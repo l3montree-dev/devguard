@@ -7,6 +7,7 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
+	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
 )
@@ -56,7 +57,7 @@ func (l *LabelController) readLabelOnLevel(ctx shared.Context) (models.Label, er
 // @Param projectSlug path string false "Project slug (project and asset level)"
 // @Param assetSlug path string false "Asset slug (asset level)"
 // @Param body body dtos.LabelRequest true "Label data"
-// @Success 200 {object} models.Label
+// @Success 200 {object} dtos.Label
 // @Router /organizations/{organization}/labels/ [post]
 // @Router /organizations/{organization}/projects/{projectSlug}/labels/ [post]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/ [post]
@@ -76,7 +77,7 @@ func (l *LabelController) Create(ctx shared.Context) error {
 		return saveLabelError(err, "could not save label")
 	}
 
-	return ctx.JSON(200, label)
+	return ctx.JSON(200, transformer.LabelToDTO(label))
 }
 
 // @Summary Update label
@@ -89,7 +90,7 @@ func (l *LabelController) Create(ctx shared.Context) error {
 // @Param assetSlug path string false "Asset slug (asset level)"
 // @Param labelID path string true "Label ID"
 // @Param body body dtos.LabelRequest true "Label data"
-// @Success 200 {object} models.Label
+// @Success 200 {object} dtos.Label
 // @Router /organizations/{organization}/labels/{labelID}/ [put]
 // @Router /organizations/{organization}/projects/{projectSlug}/labels/{labelID}/ [put]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/{labelID}/ [put]
@@ -122,7 +123,7 @@ func (l *LabelController) Update(ctx shared.Context) error {
 		return saveLabelError(err, "could not update label")
 	}
 
-	return ctx.JSON(200, label)
+	return ctx.JSON(200, transformer.LabelToDTO(label))
 }
 
 // @Summary Delete label
@@ -155,7 +156,7 @@ func (l *LabelController) Delete(ctx shared.Context) error {
 // @Security PATAuth
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
-// @Success 200 {array} models.Label
+// @Success 200 {array} dtos.Label
 // @Router /organizations/{organization}/labels/ [get]
 func (l *LabelController) ListOnOrgLevel(ctx shared.Context) error {
 	org := shared.GetOrg(ctx)
@@ -163,7 +164,7 @@ func (l *LabelController) ListOnOrgLevel(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not find labels for this org").WithInternal(err)
 	}
-	return ctx.JSON(200, labels)
+	return ctx.JSON(200, transformer.LabelsToDTO(labels))
 }
 
 // @Summary List labels on project level
@@ -173,7 +174,7 @@ func (l *LabelController) ListOnOrgLevel(ctx shared.Context) error {
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
-// @Success 200 {array} models.Label
+// @Success 200 {array} dtos.Label
 // @Router /organizations/{organization}/projects/{projectSlug}/labels/ [get]
 func (l *LabelController) ListOnProjectLevel(ctx shared.Context) error {
 	org := shared.GetOrg(ctx)
@@ -182,7 +183,7 @@ func (l *LabelController) ListOnProjectLevel(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not find labels for this project").WithInternal(err)
 	}
-	return ctx.JSON(200, labels)
+	return ctx.JSON(200, transformer.LabelsToDTO(labels))
 }
 
 // @Summary List labels on asset level
@@ -193,7 +194,7 @@ func (l *LabelController) ListOnProjectLevel(ctx shared.Context) error {
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
 // @Param assetSlug path string true "Asset slug"
-// @Success 200 {array} models.Label
+// @Success 200 {array} dtos.Label
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/ [get]
 func (l *LabelController) ListOnAssetLevel(ctx shared.Context) error {
 	org := shared.GetOrg(ctx)
@@ -203,7 +204,7 @@ func (l *LabelController) ListOnAssetLevel(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not find labels for this asset").WithInternal(err)
 	}
-	return ctx.JSON(200, labels)
+	return ctx.JSON(200, transformer.LabelsToDTO(labels))
 }
 
 // @Summary Attach label to artifact
@@ -217,7 +218,7 @@ func (l *LabelController) ListOnAssetLevel(ctx shared.Context) error {
 // @Param assetVersionSlug path string true "Asset version slug"
 // @Param artifactName path string true "Artifact name"
 // @Param body body dtos.AttachLabelRequest true "Label data"
-// @Success 200 {array} models.Label
+// @Success 200 {array} dtos.Label
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/labels/attach/ [post]
 func (l *LabelController) AttachLabel(ctx shared.Context) error {
 	var req dtos.AttachLabelRequest
@@ -269,5 +270,5 @@ func (l *LabelController) AttachLabel(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not attach labels to artifact").WithInternal(err)
 	}
-	return ctx.JSON(200, existingLabels)
+	return ctx.JSON(200, transformer.LabelsToDTO(existingLabels))
 }
