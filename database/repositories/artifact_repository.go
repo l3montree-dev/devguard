@@ -48,7 +48,7 @@ func (r *artifactRepository) GetByAssetIDs(ctx context.Context, tx *gorm.DB, ass
 
 func (r *artifactRepository) GetByAssetVersionID(ctx context.Context, tx *gorm.DB, assetVersionID uuid.UUID) ([]models.Artifact, error) {
 	var artifacts []models.Artifact
-	err := r.GetDB(ctx, tx).Where("asset_version_id = ?", assetVersionID).Find(&artifacts).Error
+	err := r.GetDB(ctx, tx).Preload("Labels").Where("asset_version_id = ?", assetVersionID).Find(&artifacts).Error
 	if err != nil {
 		return nil, err
 	}
