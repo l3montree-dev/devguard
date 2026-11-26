@@ -218,15 +218,8 @@ func (l *LabelController) ListOnAssetLevel(ctx shared.Context) error {
 // @Param artifactName path string true "Artifact name"
 // @Param body body dtos.AttachLabelRequest true "Label data"
 // @Success 200 {array} models.Label
-// @Router /organizations/{organization}/projects/{projectSlug}/labels/attach/ [post]
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/attach/ [post]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/labels/attach/ [post]
 func (l *LabelController) AttachLabel(ctx shared.Context) error {
-	var org models.Org
-	var projectID *uuid.UUID
-	var assetID *uuid.UUID
-	var artifactID *uuid.UUID
-
 	var req dtos.AttachLabelRequest
 	var err error
 	requestCtx := ctx.Request().Context()
@@ -246,27 +239,14 @@ func (l *LabelController) AttachLabel(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "duplicate labels detected, cannot attach the same id to the same resource twice")
 	}
 
-	if !shared.HasOrganization(ctx) {
-		return echo.NewHTTPError(400, "organization ID is missing")
+	if !shared.HasOrganization(ctx) || !shared.HasProject(ctx) || !shared.HasAsset(ctx) || !shared.HasArtifact(ctx) {
+		return echo.NewHTTPError(400, "organization, project, asset and artifact are required to attach labels")
 	}
 
-	if !shared.HasProject(ctx) {
-		return echo.NewHTTPError(400, "project ID is required at minimum")
-	}
-
-	org = shared.GetOrg(ctx)
-	projectExtract := shared.GetProject(ctx)
-	projectID = &projectExtract.ID
-
-	if shared.HasAsset(ctx) {
-		assetExtract := shared.GetAsset(ctx)
-		assetID = &assetExtract.ID
-	}
-
-	if shared.HasArtifact(ctx) {
-		artifactExtract := shared.GetArtifact(ctx)
-		artifactID = &artifactExtract.ID
-	}
+	org := shared.GetOrg(ctx)
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
+	artifact := shared.GetArtifact(ctx)
 
 	var parsedLabels []uuid.UUID
 	for _, stringLabel := range uniqueLabels {
@@ -277,7 +257,7 @@ func (l *LabelController) AttachLabel(ctx shared.Context) error {
 		parsedLabels = append(parsedLabels, parsed)
 	}
 
-	existingLabels, err := l.labelRepository.FindLabelsByIDsThroughHierarchy(requestCtx, tx, parsedLabels, &org.ID, projectID, assetID)
+	existingLabels, err := l.labelRepository.FindLabelsByIDsThroughHierarchy(requestCtx, tx, parsedLabels, &org.ID, &project.ID, &asset.ID)
 	if err != nil {
 		return err
 	}
@@ -285,9 +265,9 @@ func (l *LabelController) AttachLabel(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "could not find all labels, labelID list might contain invalid IDs")
 	}
 
-	err = l.labelRepository.CreateLabelAttachmentBatch(requestCtx, tx, parsedLabels, projectID, assetID, artifactID)
+	err = l.labelRepository.CreateLabelAttachmentBatch(requestCtx, tx, parsedLabels, artifact.ID)
 	if err != nil {
-		return echo.NewHTTPError(500, "could not attach labels to resources")
+		return echo.NewHTTPError(500, "could not attach labels to artifact").WithInternal(err)
 	}
 	return ctx.JSON(200, existingLabels)
 }

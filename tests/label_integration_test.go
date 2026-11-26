@@ -27,6 +27,8 @@ type labelFixture struct {
 	p1, p2, pB       models.Project
 	a1, a2, a3, aB   models.Asset
 	artifactOnAsset1 models.Artifact
+	artifactOnAsset2 models.Artifact
+	artifactOnAsset3 models.Artifact
 	labels           map[string]models.Label
 	repo             *repositories.LabelRepository
 	controller       *controllers.LabelController
@@ -61,10 +63,14 @@ func newLabelFixture(t *testing.T, db shared.DB) *labelFixture {
 	f.p1, f.p2, f.pB = newProject(f.orgA, "p1"), newProject(f.orgA, "p2"), newProject(f.orgB, "pb")
 	f.a1, f.a2, f.a3, f.aB = newAsset(f.p1, "a1"), newAsset(f.p1, "a2"), newAsset(f.p2, "a3"), newAsset(f.pB, "ab")
 
-	av := models.AssetVersion{Name: "main", AssetID: f.a1.ID, DefaultBranch: true, Slug: "main", Type: "branch"}
-	mustCreate(&av)
-	f.artifactOnAsset1 = models.Artifact{ArtifactName: "artifact", AssetVersionID: av.ID, AssetID: f.a1.ID}
-	mustCreate(&f.artifactOnAsset1)
+	newArtifact := func(asset models.Asset) models.Artifact {
+		av := models.AssetVersion{Name: "main", AssetID: asset.ID, DefaultBranch: true, Slug: "main", Type: "branch"}
+		mustCreate(&av)
+		a := models.Artifact{ArtifactName: "artifact", AssetVersionID: av.ID, AssetID: asset.ID}
+		mustCreate(&a)
+		return a
+	}
+	f.artifactOnAsset1, f.artifactOnAsset2, f.artifactOnAsset3 = newArtifact(f.a1), newArtifact(f.a2), newArtifact(f.a3)
 
 	f.repo = repositories.NewLabelRepository(db)
 	f.controller = controllers.NewLabelController(f.repo)
@@ -243,7 +249,7 @@ func TestLabelIntegration(t *testing.T) {
 		f := newLabelFixture(t, db)
 		label := f.labels["org-a"]
 
-		require.Equal(t, http.StatusOK, f.attach(t, &f.p1, nil, nil, label.ID))
+		require.Equal(t, http.StatusOK, f.attach(t, &f.p1, &f.a1, &f.artifactOnAsset1, label.ID))
 		assert.Equal(t, 1, attachmentCount(t, db, label.ID))
 
 		require.NoError(t, f.repo.Delete(ctx, nil, label.ID))
@@ -258,38 +264,33 @@ func TestLabelIntegration(t *testing.T) {
 			asset    *models.Asset
 			artifact *models.Artifact
 		}
-		onProject1 := target{"project p1", &f.p1, nil, nil}
-		onAsset1 := target{"asset a1", &f.p1, &f.a1, nil}
-		onAsset2 := target{"asset a2", &f.p1, &f.a2, nil}
-		onArtifact := target{"artifact of a1", &f.p1, &f.a1, &f.artifactOnAsset1}
-		onProject2 := target{"project p2", &f.p2, nil, nil}
+		onArtifact1 := target{"artifact of a1", &f.p1, &f.a1, &f.artifactOnAsset1}
+		onArtifact2 := target{"artifact of a2", &f.p1, &f.a2, &f.artifactOnAsset2}
+		onArtifact3 := target{"artifact of a3", &f.p2, &f.a3, &f.artifactOnAsset3}
 
 		cases := []struct {
 			label   string
 			target  target
 			allowed bool
 		}{
-			// org level labels are usable everywhere in the org
-			{"org-a", onProject1, true},
-			{"org-a", onAsset1, true},
-			{"org-a", onArtifact, true},
-			// project level labels are usable below the project only
-			{"p1", onProject1, true},
-			{"p1", onAsset2, true},
-			{"p1", onArtifact, true},
-			{"p1", onProject2, false},
-			{"p2", onProject1, false},
-			{"p2", onAsset1, false},
-			// asset level labels are usable on the asset and its artifacts only
-			{"a1", onAsset1, true},
-			{"a1", onArtifact, true},
-			{"a1", onAsset2, false},
-			{"a1", onProject1, false},
-			{"a2", onArtifact, false},
+			// org level labels are usable on every artifact in the org
+			{"org-a", onArtifact1, true},
+			{"org-a", onArtifact2, true},
+			{"org-a", onArtifact3, true},
+			// project level labels are usable on artifacts below the project only
+			{"p1", onArtifact1, true},
+			{"p1", onArtifact2, true},
+			{"p1", onArtifact3, false},
+			{"p2", onArtifact1, false},
+			{"p2", onArtifact3, true},
+			// asset level labels are usable on the artifacts of the asset only
+			{"a1", onArtifact1, true},
+			{"a1", onArtifact2, false},
+			{"a2", onArtifact1, false},
 			// labels of another org are never usable
-			{"org-b", onProject1, false},
-			{"pb", onAsset1, false},
-			{"ab", onArtifact, false},
+			{"org-b", onArtifact1, false},
+			{"pb", onArtifact1, false},
+			{"ab", onArtifact1, false},
 		}
 		for _, c := range cases {
 			t.Run(fmt.Sprintf("%s on %s", c.label, c.target.name), func(t *testing.T) {
@@ -311,7 +312,7 @@ func TestLabelIntegration(t *testing.T) {
 	t.Run("attach with an unknown label is rejected", func(t *testing.T) {
 		f := newLabelFixture(t, db)
 
-		assert.Equal(t, http.StatusBadRequest, f.attach(t, &f.p1, nil, nil, uuid.New()))
+		assert.Equal(t, http.StatusBadRequest, f.attach(t, &f.p1, &f.a1, &f.artifactOnAsset1, uuid.New()))
 	})
 
 	t.Run("attach multiple labels at once", func(t *testing.T) {
@@ -354,30 +355,22 @@ func TestLabelIntegration(t *testing.T) {
 		f := newLabelFixture(t, db)
 		label := f.labels["org-a"]
 
-		status, _ := f.attachAndRead(t, &f.p1, nil, nil, label.ID)
+		status, _ := f.attachAndRead(t, &f.p1, &f.a1, &f.artifactOnAsset1, label.ID)
 		require.Equal(t, http.StatusOK, status)
 
-		status, returned := f.attachAndRead(t, &f.p1, nil, nil, label.ID)
+		status, returned := f.attachAndRead(t, &f.p1, &f.a1, &f.artifactOnAsset1, label.ID)
 		require.Equal(t, http.StatusOK, status)
 		require.Len(t, returned, 1)
 		assert.Equal(t, label.ID, returned[0].ID)
 	})
 
-	t.Run("attach multiple labels on every level", func(t *testing.T) {
+	t.Run("labels can only be attached to artifacts", func(t *testing.T) {
 		f := newLabelFixture(t, db)
+		label := f.labels["org-a"]
 
-		// project level
-		projectLabels := []uuid.UUID{f.labels["org-a"].ID, f.labels["p1"].ID}
-		require.Equal(t, http.StatusOK, f.attach(t, &f.p1, nil, nil, projectLabels...))
-		for _, id := range projectLabels {
-			assert.Equal(t, 1, attachmentCount(t, db, id))
-		}
-
-		// asset level
-		assetLabels := []uuid.UUID{f.labels["org-a"].ID, f.labels["a1"].ID}
-		require.Equal(t, http.StatusOK, f.attach(t, &f.p1, &f.a1, nil, assetLabels...))
-		assert.Equal(t, 2, attachmentCount(t, db, f.labels["org-a"].ID), "org-a is now attached to the project and the asset")
-		assert.Equal(t, 1, attachmentCount(t, db, f.labels["a1"].ID))
+		assert.Equal(t, http.StatusBadRequest, f.attach(t, &f.p1, nil, nil, label.ID), "project level")
+		assert.Equal(t, http.StatusBadRequest, f.attach(t, &f.p1, &f.a1, nil, label.ID), "asset level")
+		assert.Equal(t, 0, attachmentCount(t, db, label.ID), "nothing may be attached")
 	})
 
 	t.Run("attaching multiple labels is all or nothing", func(t *testing.T) {
@@ -390,7 +383,7 @@ func TestLabelIntegration(t *testing.T) {
 			"sibling project":      f.labels["p2"].ID,
 			"sibling asset":        f.labels["a2"].ID,
 		} {
-			assert.Equal(t, http.StatusBadRequest, f.attach(t, &f.p1, &f.a1, nil, valid.ID, invalid), name)
+			assert.Equal(t, http.StatusBadRequest, f.attach(t, &f.p1, &f.a1, &f.artifactOnAsset1, valid.ID, invalid), name)
 			assert.Equal(t, 0, attachmentCount(t, db, valid.ID), "%s: the valid label must not be attached either", name)
 		}
 	})
@@ -399,7 +392,7 @@ func TestLabelIntegration(t *testing.T) {
 		f := newLabelFixture(t, db)
 		label := f.labels["org-a"]
 
-		assert.Equal(t, http.StatusBadRequest, f.attach(t, &f.p1, nil, nil, label.ID, label.ID))
+		assert.Equal(t, http.StatusBadRequest, f.attach(t, &f.p1, &f.a1, &f.artifactOnAsset1, label.ID, label.ID))
 		assert.Equal(t, 0, attachmentCount(t, db, label.ID), "nothing may be attached")
 	})
 
@@ -407,11 +400,11 @@ func TestLabelIntegration(t *testing.T) {
 		f := newLabelFixture(t, db)
 		label := f.labels["org-a"]
 
-		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, nil, nil, `{}`), "missing labels")
-		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, nil, nil, `{"label":null}`), "null labels")
-		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, nil, nil, `{"label":[]}`), "empty labels")
-		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, nil, nil, `{"label":["not-a-uuid"]}`), "invalid uuid")
-		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, nil, nil, `not json`), "invalid body")
+		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, &f.a1, &f.artifactOnAsset1, `{}`), "missing labels")
+		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, &f.a1, &f.artifactOnAsset1, `{"label":null}`), "null labels")
+		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, &f.a1, &f.artifactOnAsset1, `{"label":[]}`), "empty labels")
+		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, &f.a1, &f.artifactOnAsset1, `{"label":["not-a-uuid"]}`), "invalid uuid")
+		assert.Equal(t, http.StatusBadRequest, f.attachBody(t, &f.p1, &f.a1, &f.artifactOnAsset1, `not json`), "invalid body")
 		assert.Equal(t, http.StatusBadRequest, f.attach(t, nil, nil, nil, label.ID), "missing project")
 		assert.Equal(t, 0, attachmentCount(t, db, label.ID), "nothing may be attached")
 	})
@@ -431,8 +424,8 @@ func TestLabelIntegration(t *testing.T) {
 		f := newLabelFixture(t, db)
 		label := f.labels["org-a"]
 
-		require.Equal(t, http.StatusOK, f.attach(t, &f.p1, nil, nil, label.ID))
-		require.Equal(t, http.StatusOK, f.attach(t, &f.p1, nil, nil, label.ID))
+		require.Equal(t, http.StatusOK, f.attach(t, &f.p1, &f.a1, &f.artifactOnAsset1, label.ID))
+		require.Equal(t, http.StatusOK, f.attach(t, &f.p1, &f.a1, &f.artifactOnAsset1, label.ID))
 		assert.Equal(t, 1, attachmentCount(t, db, label.ID), "attachment must be idempotent")
 	})
 }
@@ -443,69 +436,44 @@ func TestLabelRepositoryCreateLabelAttachmentBatch(t *testing.T) {
 	ctx := context.Background()
 
 	type attachmentRow struct {
-		ProjectID  *uuid.UUID
-		AssetID    *uuid.UUID
-		ArtifactID *uuid.UUID
+		ArtifactID uuid.UUID
 		LabelID    uuid.UUID
 	}
-	ptr := func(id uuid.UUID) *uuid.UUID { return &id }
 	rowsOf := func(t *testing.T, labelIDs ...uuid.UUID) []attachmentRow {
 		t.Helper()
 		var rows []attachmentRow
-		require.NoError(t, db.Raw("SELECT project_id, asset_id, artifact_id, label_id FROM projects_assets_artifacts_labels WHERE label_id IN ?", labelIDs).Scan(&rows).Error)
+		require.NoError(t, db.Raw("SELECT artifact_id, label_id FROM projects_assets_artifacts_labels WHERE label_id IN ?", labelIDs).Scan(&rows).Error)
 		return rows
 	}
 
 	t.Run("an empty batch is a no-op", func(t *testing.T) {
 		f := newLabelFixture(t, db)
 
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, nil, &f.p1.ID, nil, nil))
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{}, &f.p1.ID, nil, nil))
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, nil, f.artifactOnAsset1.ID))
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{}, f.artifactOnAsset1.ID))
 	})
 
-	t.Run("the batch is stored on the most specific level that is given", func(t *testing.T) {
-		f := newLabelFixture(t, db)
-		onProject, onAsset, onArtifact := f.labels["org-a"], f.labels["p1"], f.labels["a1"]
-
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{onProject.ID}, &f.p1.ID, nil, nil))
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{onAsset.ID}, &f.p1.ID, &f.a1.ID, nil))
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{onArtifact.ID}, &f.p1.ID, &f.a1.ID, &f.artifactOnAsset1.ID))
-
-		// only the target of the most specific level is persisted, the other columns stay NULL
-		assert.ElementsMatch(t, []attachmentRow{
-			{ProjectID: ptr(f.p1.ID), LabelID: onProject.ID},
-			{AssetID: ptr(f.a1.ID), LabelID: onAsset.ID},
-			{ArtifactID: ptr(f.artifactOnAsset1.ID), LabelID: onArtifact.ID},
-		}, rowsOf(t, onProject.ID, onAsset.ID, onArtifact.ID))
-	})
-
-	t.Run("many labels can be attached to the same target in one batch", func(t *testing.T) {
+	t.Run("many labels can be attached to the same artifact in one batch", func(t *testing.T) {
 		f := newLabelFixture(t, db)
 		ids := []uuid.UUID{f.labels["org-a"].ID, f.labels["p1"].ID, f.labels["a1"].ID}
 
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, &f.p1.ID, &f.a1.ID, &f.artifactOnAsset1.ID))
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, f.artifactOnAsset1.ID))
 
-		rows := rowsOf(t, ids...)
-		require.Len(t, rows, len(ids))
-		attached := make([]uuid.UUID, 0, len(rows))
-		for _, r := range rows {
-			require.NotNil(t, r.ArtifactID)
-			assert.Equal(t, f.artifactOnAsset1.ID, *r.ArtifactID)
-			assert.Nil(t, r.ProjectID)
-			assert.Nil(t, r.AssetID)
-			attached = append(attached, r.LabelID)
+		expected := make([]attachmentRow, 0, len(ids))
+		for _, id := range ids {
+			expected = append(expected, attachmentRow{ArtifactID: f.artifactOnAsset1.ID, LabelID: id})
 		}
-		assert.ElementsMatch(t, ids, attached)
+		assert.ElementsMatch(t, expected, rowsOf(t, ids...))
 	})
 
-	t.Run("the same label can be attached to different targets", func(t *testing.T) {
+	t.Run("the same label can be attached to different artifacts", func(t *testing.T) {
 		f := newLabelFixture(t, db)
 		label := f.labels["org-a"]
 		ids := []uuid.UUID{label.ID}
 
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, &f.p1.ID, nil, nil))
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, &f.p1.ID, &f.a1.ID, nil))
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, &f.p1.ID, &f.a2.ID, nil))
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, f.artifactOnAsset1.ID))
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, f.artifactOnAsset2.ID))
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, f.artifactOnAsset3.ID))
 		assert.Equal(t, 3, attachmentCount(t, db, label.ID))
 	})
 
@@ -513,8 +481,8 @@ func TestLabelRepositoryCreateLabelAttachmentBatch(t *testing.T) {
 		f := newLabelFixture(t, db)
 		existing, fresh := f.labels["org-a"], f.labels["p1"]
 
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{existing.ID}, &f.p1.ID, nil, nil))
-		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{existing.ID, fresh.ID}, &f.p1.ID, nil, nil))
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{existing.ID}, f.artifactOnAsset1.ID))
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{existing.ID, fresh.ID}, f.artifactOnAsset1.ID))
 
 		assert.Equal(t, 1, attachmentCount(t, db, existing.ID), "no duplicate row")
 		assert.Equal(t, 1, attachmentCount(t, db, fresh.ID), "new row next to the skipped one is still inserted")
@@ -524,7 +492,7 @@ func TestLabelRepositoryCreateLabelAttachmentBatch(t *testing.T) {
 		f := newLabelFixture(t, db)
 		valid := f.labels["org-a"]
 
-		err := f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{valid.ID, uuid.New()}, &f.p1.ID, nil, nil)
+		err := f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{valid.ID, uuid.New()}, f.artifactOnAsset1.ID)
 		require.Error(t, err, "foreign key on label_id must reject the unknown label")
 		assert.Equal(t, 0, attachmentCount(t, db, valid.ID), "the valid row must be rolled back with the invalid one")
 	})

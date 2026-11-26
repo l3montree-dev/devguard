@@ -63,47 +63,25 @@ func (l *LabelRepository) ListThroughHierarchy(ctx context.Context, tx *gorm.DB,
 	return labels, nil
 }
 
-func (l *LabelRepository) CreateLabelAttachment(ctx context.Context, tx *gorm.DB, labelID, projectID, assetID, artifactID *uuid.UUID) error {
-	var res *gorm.DB
-	switch {
-	case artifactID != nil:
-		res = tx.Exec("INSERT INTO projects_assets_artifacts_labels (project_id, asset_id, artifact_id, label_id) VALUES (NULL, NULL, ?, ?) ON CONFLICT DO NOTHING",
-			artifactID, labelID)
-	case assetID != nil:
-		res = tx.Exec("INSERT INTO projects_assets_artifacts_labels (project_id, asset_id, artifact_id, label_id) VALUES (NULL, ?, NULL, ?) ON CONFLICT DO NOTHING",
-			assetID, labelID)
-	default:
-		res = tx.Exec("INSERT INTO projects_assets_artifacts_labels (project_id, asset_id, artifact_id, label_id) VALUES (?, NULL, NULL, ?) ON CONFLICT DO NOTHING",
-			projectID, labelID)
-	}
-	return res.Error
+func (l *LabelRepository) CreateLabelAttachment(ctx context.Context, tx *gorm.DB, labelID, artifactID uuid.UUID) error {
+	return l.GetDB(ctx, tx).Exec("INSERT INTO projects_assets_artifacts_labels (artifact_id, label_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+		artifactID, labelID).Error
 }
 
-func (l *LabelRepository) CreateLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, projectID, assetID, artifactID *uuid.UUID) error {
+func (l *LabelRepository) CreateLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error {
 	if len(labelIDs) == 0 {
 		return nil
-	}
-
-	var rowTemplate string
-	var target *uuid.UUID
-	switch {
-	case artifactID != nil:
-		rowTemplate, target = "(NULL, NULL, ?, ?)", artifactID
-	case assetID != nil:
-		rowTemplate, target = "(NULL, ?, NULL, ?)", assetID
-	default:
-		rowTemplate, target = "(?, NULL, NULL, ?)", projectID
 	}
 
 	placeholders := make([]string, 0, len(labelIDs))
 	args := make([]any, 0, len(labelIDs)*2)
 	for _, labelID := range labelIDs {
-		placeholders = append(placeholders, rowTemplate)
-		args = append(args, target, labelID)
+		placeholders = append(placeholders, "(?, ?)")
+		args = append(args, artifactID, labelID)
 	}
 
 	return l.GetDB(ctx, tx).Exec(
-		"INSERT INTO projects_assets_artifacts_labels (project_id, asset_id, artifact_id, label_id) VALUES "+
+		"INSERT INTO projects_assets_artifacts_labels (artifact_id, label_id) VALUES "+
 			strings.Join(placeholders, ", ")+" ON CONFLICT DO NOTHING",
 		args...).Error
 }

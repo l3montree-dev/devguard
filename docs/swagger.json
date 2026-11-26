@@ -12890,13 +12890,6 @@
                     "isPublic": {
                         "type": "boolean"
                     },
-                    "labels": {
-                        "items": {
-                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
                     "metadata": {
                         "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_types.JSONB"
                     },
@@ -12993,7 +12986,6 @@
                     "importance",
                     "integrityRequirement",
                     "isPublic",
-                    "labels",
                     "metadata",
                     "modifiedAttackComplexity",
                     "modifiedAttackVector",
@@ -13797,13 +13789,6 @@
                     "assetID": {
                         "type": "string"
                     },
-                    "assets": {
-                        "items": {
-                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
                     "backgroundColor": {
                         "type": "string"
                     },
@@ -13824,27 +13809,18 @@
                     },
                     "projectID": {
                         "type": "string"
-                    },
-                    "projects": {
-                        "items": {
-                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
                     }
                 },
                 "required": [
                     "artifacts",
                     "assetID",
-                    "assets",
                     "backgroundColor",
                     "createdAt",
                     "description",
                     "id",
                     "label",
                     "organizationID",
-                    "projectID",
-                    "projects"
+                    "projectID"
                 ],
                 "type": "object"
             },
@@ -14225,13 +14201,6 @@
                     "isPublic": {
                         "type": "boolean"
                     },
-                    "labels": {
-                        "items": {
-                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
                     "name": {
                         "type": "string"
                     },
@@ -14286,7 +14255,6 @@
                     "externalEntityProviderParentId",
                     "id",
                     "isPublic",
-                    "labels",
                     "name",
                     "organization",
                     "organizationId",
@@ -15043,12 +15011,16 @@
                     1000000000,
                     60000000000,
                     3600000000000,
+                    -9223372036854775808,
+                    9223372036854775807,
                     1,
                     1000,
                     1000000,
                     1000000000,
                     60000000000,
                     3600000000000,
+                    -9223372036854775808,
+                    9223372036854775807,
                     1,
                     1000,
                     1000000,
@@ -15084,12 +15056,16 @@
                     "Second",
                     "Minute",
                     "Hour",
+                    "minDuration",
+                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
                     "Second",
                     "Minute",
                     "Hour",
+                    "minDuration",
+                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -22589,100 +22565,6 @@
                     }
                 ],
                 "summary": "Create label",
-                "tags": [
-                    "Label"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/attach/": {
-            "post": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset slug",
-                        "in": "path",
-                        "name": "assetSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset version slug",
-                        "in": "path",
-                        "name": "assetVersionSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Artifact name",
-                        "in": "path",
-                        "name": "artifactName",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/dtos.AttachLabelRequest",
-                                "summary": "body",
-                                "description": "Label data"
-                            }
-                        }
-                    },
-                    "description": "Label data",
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "items": {
-                                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
-                                    },
-                                    "type": "array"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Attach label to artifact",
                 "tags": [
                     "Label"
                 ]
@@ -31634,100 +31516,6 @@
                     }
                 ],
                 "summary": "Create label",
-                "tags": [
-                    "Label"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/labels/attach/": {
-            "post": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset slug",
-                        "in": "path",
-                        "name": "assetSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset version slug",
-                        "in": "path",
-                        "name": "assetVersionSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Artifact name",
-                        "in": "path",
-                        "name": "artifactName",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/dtos.AttachLabelRequest",
-                                "summary": "body",
-                                "description": "Label data"
-                            }
-                        }
-                    },
-                    "description": "Label data",
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "items": {
-                                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
-                                    },
-                                    "type": "array"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Attach label to artifact",
                 "tags": [
                     "Label"
                 ]
