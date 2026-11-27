@@ -498,6 +498,49 @@ func TestLabelRepositoryCreateLabelAttachmentBatch(t *testing.T) {
 	})
 }
 
+func TestLabelRepositoryDeleteLabelAttachmentBatch(t *testing.T) {
+	db, _, terminate := InitDatabaseContainer("../initdb.sql")
+	defer terminate()
+	ctx := context.Background()
+
+	t.Run("an empty batch is a no-op", func(t *testing.T) {
+		f := newLabelFixture(t, db)
+		label := f.labels["org-a"]
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{label.ID}, f.artifactOnAsset1.ID))
+
+		require.NoError(t, f.repo.DeleteLabelAttachmentBatch(ctx, nil, nil, f.artifactOnAsset1.ID))
+		require.NoError(t, f.repo.DeleteLabelAttachmentBatch(ctx, nil, []uuid.UUID{}, f.artifactOnAsset1.ID))
+		assert.Equal(t, 1, attachmentCount(t, db, label.ID))
+	})
+
+	t.Run("only the given labels are detached", func(t *testing.T) {
+		f := newLabelFixture(t, db)
+		detached, kept := f.labels["org-a"], f.labels["p1"]
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, []uuid.UUID{detached.ID, kept.ID}, f.artifactOnAsset1.ID))
+
+		require.NoError(t, f.repo.DeleteLabelAttachmentBatch(ctx, nil, []uuid.UUID{detached.ID}, f.artifactOnAsset1.ID))
+		assert.Equal(t, 0, attachmentCount(t, db, detached.ID))
+		assert.Equal(t, 1, attachmentCount(t, db, kept.ID))
+	})
+
+	t.Run("attachments of other artifacts are kept", func(t *testing.T) {
+		f := newLabelFixture(t, db)
+		label := f.labels["org-a"]
+		ids := []uuid.UUID{label.ID}
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, f.artifactOnAsset1.ID))
+		require.NoError(t, f.repo.CreateLabelAttachmentBatch(ctx, nil, ids, f.artifactOnAsset2.ID))
+
+		require.NoError(t, f.repo.DeleteLabelAttachmentBatch(ctx, nil, ids, f.artifactOnAsset1.ID))
+		assert.Equal(t, 1, attachmentCount(t, db, label.ID))
+	})
+
+	t.Run("detaching a label that is not attached does not fail", func(t *testing.T) {
+		f := newLabelFixture(t, db)
+
+		require.NoError(t, f.repo.DeleteLabelAttachmentBatch(ctx, nil, []uuid.UUID{f.labels["org-a"].ID, uuid.New()}, f.artifactOnAsset1.ID))
+	})
+}
+
 func attachmentCount(t *testing.T, db shared.DB, labelID uuid.UUID) int {
 	t.Helper()
 	var n int

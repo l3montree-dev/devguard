@@ -11147,8 +11147,6 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
       - 1
       - 1000
       - 1000000
@@ -11160,12 +11158,6 @@ components:
       - 1000000
       - 1000000000
       - 60000000000
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
       - 1
       - 1000
       - 1000000
@@ -11188,8 +11180,6 @@ components:
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -11201,12 +11191,6 @@ components:
       - Millisecond
       - Second
       - Minute
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -13694,7 +13678,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                  $ref: '#/components/schemas/dtos.Label'
                 type: array
           description: OK
       security:
@@ -13736,7 +13720,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                $ref: '#/components/schemas/dtos.Label'
           description: OK
       security:
       - CookieAuth: []
@@ -13818,7 +13802,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                $ref: '#/components/schemas/dtos.Label'
           description: OK
       security:
       - CookieAuth: []
@@ -15510,7 +15494,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                  $ref: '#/components/schemas/dtos.Label'
                 type: array
           description: OK
       security:
@@ -15552,7 +15536,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                $ref: '#/components/schemas/dtos.Label'
           description: OK
       security:
       - CookieAuth: []
@@ -15634,7 +15618,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                $ref: '#/components/schemas/dtos.Label'
           description: OK
       security:
       - CookieAuth: []
@@ -16857,7 +16841,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                  $ref: '#/components/schemas/dtos.Label'
                 type: array
           description: OK
       security:
@@ -16865,6 +16849,58 @@ paths:
       - PATAuth: []
       - BearerAuth: []
       summary: Attach label to artifact
+      tags:
+      - Label
+  ? /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/labels/detach/
+  : post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset version slug
+        in: path
+        name: assetVersionSlug
+        required: true
+        schema:
+          type: string
+      - description: Artifact name
+        in: path
+        name: artifactName
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.AttachLabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Detach label from artifact
       tags:
       - Label
   ? /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/openvex.json/
@@ -20897,7 +20933,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                  $ref: '#/components/schemas/dtos.Label'
                 type: array
           description: OK
       security:
@@ -20939,7 +20975,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                $ref: '#/components/schemas/dtos.Label'
           description: OK
       security:
       - CookieAuth: []
@@ -21021,7 +21057,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                $ref: '#/components/schemas/dtos.Label'
           description: OK
       security:
       - CookieAuth: []

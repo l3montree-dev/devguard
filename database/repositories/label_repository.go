@@ -85,3 +85,13 @@ func (l *LabelRepository) CreateLabelAttachmentBatch(ctx context.Context, tx *go
 			strings.Join(placeholders, ", ")+" ON CONFLICT DO NOTHING",
 		args...).Error
 }
+
+func (l *LabelRepository) DeleteLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error {
+	if len(labelIDs) == 0 {
+		return nil
+	}
+
+	return l.GetDB(ctx, tx).Exec(
+		"DELETE FROM projects_assets_artifacts_labels WHERE artifact_id = ? AND label_id = ANY(?)",
+		artifactID, pq.Array(labelIDs)).Error
+}

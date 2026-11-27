@@ -314,6 +314,75 @@ func (_c *LabelRepository_Delete_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// DeleteLabelAttachmentBatch provides a mock function for the type LabelRepository
+func (_mock *LabelRepository) DeleteLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error {
+	ret := _mock.Called(ctx, tx, labelIDs, artifactID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteLabelAttachmentBatch")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, tx, labelIDs, artifactID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// LabelRepository_DeleteLabelAttachmentBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteLabelAttachmentBatch'
+type LabelRepository_DeleteLabelAttachmentBatch_Call struct {
+	*mock.Call
+}
+
+// DeleteLabelAttachmentBatch is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx *gorm.DB
+//   - labelIDs []uuid.UUID
+//   - artifactID uuid.UUID
+func (_e *LabelRepository_Expecter) DeleteLabelAttachmentBatch(ctx any, tx any, labelIDs any, artifactID any) *LabelRepository_DeleteLabelAttachmentBatch_Call {
+	return &LabelRepository_DeleteLabelAttachmentBatch_Call{Call: _e.mock.On("DeleteLabelAttachmentBatch", ctx, tx, labelIDs, artifactID)}
+}
+
+func (_c *LabelRepository_DeleteLabelAttachmentBatch_Call) Run(run func(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID)) *LabelRepository_DeleteLabelAttachmentBatch_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *LabelRepository_DeleteLabelAttachmentBatch_Call) Return(err error) *LabelRepository_DeleteLabelAttachmentBatch_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *LabelRepository_DeleteLabelAttachmentBatch_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error) *LabelRepository_DeleteLabelAttachmentBatch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindLabelByIDThroughHierarchy provides a mock function for the type LabelRepository
 func (_mock *LabelRepository) FindLabelByIDThroughHierarchy(ctx context.Context, tx *gorm.DB, labelID *uuid.UUID, orgID *uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) (models.Label, error) {
 	ret := _mock.Called(ctx, tx, labelID, orgID, projectID, assetID)

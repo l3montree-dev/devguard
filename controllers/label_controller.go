@@ -221,23 +221,12 @@ func (l *LabelController) ListOnAssetLevel(ctx shared.Context) error {
 // @Success 200 {array} dtos.Label
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/labels/attach/ [post]
 func (l *LabelController) AttachLabel(ctx shared.Context) error {
-	var req dtos.AttachLabelRequest
-	var err error
 	requestCtx := ctx.Request().Context()
 	tx := l.labelRepository.GetDB(requestCtx, nil)
 
-	if err = ctx.Bind(&req); err != nil {
-		return echo.NewHTTPError(400, "could not parse request body").WithInternal(err)
-	}
-	if err = dtos.V.Struct(req); err != nil {
-		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
-	}
-
-	uniqueLabels := utils.UniqBy(req.Labels, func(label string) string {
-		return label
-	})
-	if len(uniqueLabels) != len(req.Labels) {
-		return echo.NewHTTPError(400, "duplicate labels detected, cannot attach the same id to the same resource twice")
+	parsedLabels, err := parseLabelIDsRequest(ctx)
+	if err != nil {
+		return err
 	}
 
 	if !shared.HasOrganization(ctx) || !shared.HasProject(ctx) || !shared.HasAsset(ctx) || !shared.HasArtifact(ctx) {
@@ -249,20 +238,11 @@ func (l *LabelController) AttachLabel(ctx shared.Context) error {
 	asset := shared.GetAsset(ctx)
 	artifact := shared.GetArtifact(ctx)
 
-	var parsedLabels []uuid.UUID
-	for _, stringLabel := range uniqueLabels {
-		parsed, err := uuid.Parse(stringLabel)
-		if err != nil {
-			return echo.NewHTTPError(400, "could not parse label ID, ID might be invalid")
-		}
-		parsedLabels = append(parsedLabels, parsed)
-	}
-
 	existingLabels, err := l.labelRepository.FindLabelsByIDsThroughHierarchy(requestCtx, tx, parsedLabels, &org.ID, &project.ID, &asset.ID)
 	if err != nil {
 		return err
 	}
-	if len(existingLabels) != len(req.Labels) {
+	if len(existingLabels) != len(parsedLabels) {
 		return echo.NewHTTPError(400, "could not find all labels, labelID list might contain invalid IDs")
 	}
 
@@ -271,4 +251,67 @@ func (l *LabelController) AttachLabel(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "could not attach labels to artifact").WithInternal(err)
 	}
 	return ctx.JSON(200, transformer.LabelsToDTO(existingLabels))
+}
+
+// @Summary Detach label from artifact
+// @Tags Label
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param assetVersionSlug path string true "Asset version slug"
+// @Param artifactName path string true "Artifact name"
+// @Param body body dtos.AttachLabelRequest true "Label data"
+// @Success 200
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/labels/detach/ [post]
+func (l *LabelController) DetachLabel(ctx shared.Context) error {
+	requestCtx := ctx.Request().Context()
+	tx := l.labelRepository.GetDB(requestCtx, nil)
+
+	parsedLabels, err := parseLabelIDsRequest(ctx)
+	if err != nil {
+		return err
+	}
+
+	if !shared.HasArtifact(ctx) {
+		return echo.NewHTTPError(400, "artifact is required to detach labels")
+	}
+	artifact := shared.GetArtifact(ctx)
+
+	// only attachments of this artifact are deleted, so labels outside of the hierarchy are a no-op
+	err = l.labelRepository.DeleteLabelAttachmentBatch(requestCtx, tx, parsedLabels, artifact.ID)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not detach labels from artifact").WithInternal(err)
+	}
+	return ctx.NoContent(200)
+}
+
+// parses and validates the label ids of an attach or detach request
+func parseLabelIDsRequest(ctx shared.Context) ([]uuid.UUID, error) {
+	var req dtos.AttachLabelRequest
+	if err := ctx.Bind(&req); err != nil {
+		return nil, echo.NewHTTPError(400, "could not parse request body").WithInternal(err)
+	}
+	if err := dtos.V.Struct(req); err != nil {
+		return nil, echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
+	}
+
+	uniqueLabels := utils.UniqBy(req.Labels, func(label string) string {
+		return label
+	})
+	if len(uniqueLabels) != len(req.Labels) {
+		return nil, echo.NewHTTPError(400, "duplicate labels detected, cannot attach the same id to the same resource twice")
+	}
+
+	parsedLabels := make([]uuid.UUID, 0, len(uniqueLabels))
+	for _, stringLabel := range uniqueLabels {
+		parsed, err := uuid.Parse(stringLabel)
+		if err != nil {
+			return nil, echo.NewHTTPError(400, "could not parse label ID, ID might be invalid")
+		}
+		parsedLabels = append(parsedLabels, parsed)
+	}
+	return parsedLabels, nil
 }
