@@ -1,4 +1,4 @@
-name: VulnDB Workflow v6
+name: VulnDB Workflow v5.1
 
 on:
   workflow_dispatch:
