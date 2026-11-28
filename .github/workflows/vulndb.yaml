@@ -2,6 +2,11 @@ name: VulnDB Workflow v5.1
 
 on:
   workflow_dispatch:
+    inputs:
+      diffToPrevious:
+        description: "Diff against the previously published archive (disable for the first run)"
+        type: boolean
+        default: true
   schedule:
     - cron: "0 */1 * * *"
 
@@ -46,9 +51,12 @@ jobs:
           go run ./cmd/devguard-cli/main.go migrate
 
       - name: Export the vulnerability database archive
+        env:
+          # schedule runs have no inputs, so they always diff
+          DIFF_TO_PREVIOUS: ${{ github.event_name != 'workflow_dispatch' || inputs.diffToPrevious }}
         run: |
           # writes the database snapshot files and bundles them into a single tar.zst archive
-          go run ./cmd/devguard-cli/main.go vulndb export --diffToPrevious
+          go run ./cmd/devguard-cli/main.go vulndb export --diffToPrevious="$DIFF_TO_PREVIOUS"
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -77,7 +85,7 @@ jobs:
 
       - name: Push the database archive to GitHub Container Registry
         run: |
-          oras push ghcr.io/l3montree-dev/devguard/vulndb/v6:latest \
+          oras push ghcr.io/l3montree-dev/devguard/vulndb/v5.1:latest \
             vulndb.tar.zst
       - name: Push the archive signature to the GitHub Container Registry
         run: |
