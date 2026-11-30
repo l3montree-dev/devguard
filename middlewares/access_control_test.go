@@ -319,6 +319,78 @@ func TestProjectAccessControl(t *testing.T) {
 		assert.Equal(t, http.StatusOK, rec.Code)
 		mockPAT.AssertExpectations(t)
 	})
+
+	t.Run("denies asset token on project route without asset", func(t *testing.T) {
+		e := echo.New()
+		req := httptest.NewRequest("GET", "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		mockPAT := mocks.AccessControl{}
+		shared.SetRBAC(ctx, &mockPAT)
+		org := models.Org{Model: models.Model{ID: uuid.New()}}
+		project := models.Project{
+			Model:          models.Model{ID: uuid.New()},
+			Slug:           "test-project",
+			OrganizationID: org.ID,
+		}
+		asset := models.Asset{Model: models.Model{ID: uuid.New()}, ProjectID: project.ID}
+		mockSession := shared.NewSession(asset.ID.String(), shared.SessionActorAsset, []string{"scan"}, false)
+
+		mockPAT.On("IsAllowedInProject", mock.Anything, &project, mockSession, shared.ObjectProject, shared.ActionRead, mock.Anything).Return(true, nil)
+
+		shared.SetSession(ctx, mockSession)
+		shared.SetOrg(ctx, org)
+		shared.SetProject(ctx, project)
+		shared.SetActorScope(ctx, shared.ActorScope{Asset: &asset})
+
+		middleware := ProjectAccessControl(shared.ObjectProject, shared.ActionRead)
+
+		err := middleware(func(ctx echo.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		var httpErr *echo.HTTPError
+		assert.ErrorAs(t, err, &httpErr)
+		assert.Equal(t, http.StatusNotFound, httpErr.Code)
+		mockPAT.AssertExpectations(t)
+	})
+
+	t.Run("allows asset token on project route with asset", func(t *testing.T) {
+		e := echo.New()
+		req := httptest.NewRequest("GET", "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		mockPAT := mocks.AccessControl{}
+		shared.SetRBAC(ctx, &mockPAT)
+		org := models.Org{Model: models.Model{ID: uuid.New()}}
+		project := models.Project{
+			Model:          models.Model{ID: uuid.New()},
+			Slug:           "test-project",
+			OrganizationID: org.ID,
+		}
+		asset := models.Asset{Model: models.Model{ID: uuid.New()}, ProjectID: project.ID}
+		mockSession := shared.NewSession(asset.ID.String(), shared.SessionActorAsset, []string{"scan"}, false)
+
+		mockPAT.On("IsAllowedInProject", mock.Anything, &project, mockSession, shared.ObjectProject, shared.ActionRead, mock.Anything).Return(true, nil)
+
+		shared.SetSession(ctx, mockSession)
+		shared.SetOrg(ctx, org)
+		shared.SetProject(ctx, project)
+		shared.SetAsset(ctx, asset)
+		shared.SetActorScope(ctx, shared.ActorScope{Asset: &asset})
+
+		middleware := ProjectAccessControl(shared.ObjectProject, shared.ActionRead)
+
+		err := middleware(func(ctx echo.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		mockPAT.AssertExpectations(t)
+	})
 }
 
 // TestAssetAccessControl tests asset-level access control.
@@ -602,6 +674,36 @@ func TestMultiOrganizationMiddlewareRBAC(t *testing.T) {
 		shared.SetSession(ctx, mockSession)
 		shared.SetOrg(ctx, org)
 		shared.SetRBAC(ctx, &mockAccessControl)
+
+		middleware := MultiOrganizationMiddlewareRBAC()
+
+		err := middleware(func(ctx shared.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		mockAccessControl.AssertExpectations(t)
+	})
+
+	t.Run("does not check the external entity provider token for anonymous sessions", func(t *testing.T) {
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		providerID := "opencode"
+		org := models.Org{Model: models.Model{ID: uuid.New()}, Slug: "test-org", IsPublic: true, ExternalEntityProviderID: &providerID}
+		mockAccessControl := mocks.AccessControl{}
+		mockSession := shared.AnonymousSession
+
+		mockAccessControl.On("HasAccess", mock.Anything, mockSession, mock.Anything, mock.Anything).Return(true, nil)
+
+		shared.SetSession(ctx, mockSession)
+		shared.SetOrg(ctx, org)
+		shared.SetRBAC(ctx, &mockAccessControl)
+		// no expectations: any HasAccessToExternalEntityProvider call fails the test
+		shared.SetThirdPartyIntegration(ctx, mocks.NewIntegrationAggregate(t))
 
 		middleware := MultiOrganizationMiddlewareRBAC()
 
