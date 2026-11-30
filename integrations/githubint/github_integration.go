@@ -39,6 +39,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+	"gorm.io/gorm"
 )
 
 var githubTracer = otel.Tracer("devguard/integrations/github")
@@ -76,10 +77,11 @@ type GithubIntegration struct {
 	componentRepository             shared.ComponentRepository
 	licenseRiskRepository           shared.LicenseRiskRepository
 
-	orgRepository       shared.OrganizationRepository
-	projectRepository   shared.ProjectRepository
-	githubClientFactory func(repoID string) (shared.GithubClientFacade, error)
-	broker              events.Broker
+	orgRepository         shared.OrganizationRepository
+	projectRepository     shared.ProjectRepository
+	githubClientFactory   func(repoID string) (shared.GithubClientFacade, error)
+	listUserInstallations func(ctx context.Context, code string) ([]*github.Installation, error)
+	broker                events.Broker
 	utils.FireAndForgetSynchronizer
 }
 
@@ -128,6 +130,7 @@ func NewGithubIntegration(
 		githubClientFactory: func(repoID string) (shared.GithubClientFacade, error) {
 			return NewGithubClient(InstallationIDFromRepositoryID(repoID))
 		},
+		listUserInstallations: ListUserInstallations,
 	}
 }
 
@@ -529,6 +532,16 @@ func (githubIntegration *GithubIntegration) HandleWebhook(ctx shared.Context) er
 		case "created":
 			slog.Info("new app installation", "installationId", *event.Installation.ID, "senderId", *event.Sender.ID)
 
+			_, err := githubIntegration.githubAppInstallationRepository.Read(reqCtx, nil, int(*event.Installation.ID))
+			if err == nil {
+				slog.Info("github app installation already exists", "installationId", *event.Installation.ID)
+				return nil
+			}
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				slog.Error("could not read github app installation", "err", err)
+				return err
+			}
+
 			githubAppInstallation := models.GithubAppInstallation{
 				InstallationID:                         int(*event.Installation.ID),
 				InstallationCreatedWebhookReceivedTime: time.Now(),
@@ -538,7 +551,7 @@ func (githubIntegration *GithubIntegration) HandleWebhook(ctx shared.Context) er
 				TargetAvatarURL:                        *event.Installation.Account.AvatarURL,
 			}
 			// save the new installation to the database
-			err := githubIntegration.githubAppInstallationRepository.Save(reqCtx, nil, &githubAppInstallation)
+			err = githubIntegration.githubAppInstallationRepository.Save(reqCtx, nil, &githubAppInstallation)
 			if err != nil {
 				slog.Error("could not save github app installation", "err", err)
 				return err
@@ -577,24 +590,49 @@ func (githubIntegration *GithubIntegration) WantsToFinishInstallation(ctx shared
 }
 
 func (githubIntegration *GithubIntegration) FinishInstallation(ctx shared.Context) error {
-	// get the installation id from the request
-	installationID := ctx.QueryParam("installationId")
-	if installationID == "" {
-		return echo.NewHTTPError(400, "installationId is required")
+	var installationReq dtos.FinishInstallationRequest
+	if err := ctx.Bind(&installationReq); err != nil {
+		return echo.NewHTTPError(400, "could not bind context").WithInternal(err)
 	}
+
+	if err := dtos.V.Struct(&installationReq); err != nil {
+		return echo.NewHTTPError(400, "could not parse request body").WithInternal(err)
+	}
+
 	reqCtx := ctx.Request().Context()
+
+	installations, err := githubIntegration.listUserInstallations(reqCtx, installationReq.Code)
+	if err != nil {
+		return echo.NewHTTPError(400, "could not verify github integration").WithInternal(err)
+	}
+
+	var ghInstallation *github.Installation
+	for _, installation := range installations {
+		if installation.GetID() == int64(installationReq.InstallationID) {
+			ghInstallation = installation
+			break
+		}
+	}
+
+	if ghInstallation == nil {
+		return echo.NewHTTPError(403, "could not find installation id")
+	}
 
 	// check if the org id does match the current organization id, thus the user has access to the organization
 	organization := shared.GetOrg(ctx)
-	// convert the installation id to an integer
-	installationIDInt, err := strconv.Atoi(installationID)
-	if err != nil {
-		return echo.NewHTTPError(400, "could not convert installationId to int").WithInternal(err)
-	}
 
 	// check if the installation id exists in the database
-	appInstallation, err := githubIntegration.githubAppInstallationRepository.Read(reqCtx, nil, installationIDInt)
-	if err != nil {
+	appInstallation, err := githubIntegration.githubAppInstallationRepository.Read(reqCtx, nil, installationReq.InstallationID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		appInstallation = models.GithubAppInstallation{
+			InstallationID:                         installationReq.InstallationID,
+			InstallationCreatedWebhookReceivedTime: time.Now(),
+			SettingsURL:                            ghInstallation.GetHTMLURL(),
+			TargetType:                             ghInstallation.GetTargetType(),
+			TargetLogin:                            ghInstallation.GetAccount().GetLogin(),
+			TargetAvatarURL:                        ghInstallation.GetAccount().GetAvatarURL(),
+		}
+	} else if err != nil {
 		return echo.NewHTTPError(400, "could not finish github app installation").WithInternal(err)
 	}
 
