@@ -188,7 +188,7 @@ func ListUserInstallations(ctx context.Context, code string) ([]*github.Installa
 		Endpoint:     githuboauth.Endpoint,
 	}
 
-	ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Transport: utils.EgressTransport})
+	ctx = context.WithValue(ctx, oauth2.HTTPClient, &utils.EgressClient)
 	token, err := conf.Exchange(ctx, code)
 	if err != nil {
 		return nil, err

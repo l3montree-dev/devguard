@@ -65,5 +65,5 @@ type WebhookIntegration struct {
 
 type FinishInstallationRequest struct {
 	InstallationID int    `json:"installationId" validate:"required"`
-	Code           string `json:"code" validate:"required"`
+	Code           string `json:"code" validate:"required,max=256"`
 }
