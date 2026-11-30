@@ -17,6 +17,7 @@ package githubint
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -29,6 +30,8 @@ import (
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"golang.org/x/oauth2"
+	githuboauth "golang.org/x/oauth2/github"
 )
 
 type githubClient struct {
@@ -170,6 +173,41 @@ func NewGithubClient(installationID int) (githubClient, error) {
 		Client:                  client,
 		githubAppInstallationID: installationID,
 	}, nil
+}
+
+func ListUserInstallations(ctx context.Context, code string) ([]*github.Installation, error) {
+	clientID := os.Getenv("GITHUB_CLIENT_ID")
+	clientSecret := os.Getenv("GITHUB_CLIENT_SECRET")
+	if clientID == "" || clientSecret == "" {
+		return nil, errors.New("GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must be set")
+	}
+
+	conf := &oauth2.Config{
+		ClientID:     clientID,
+		ClientSecret: clientSecret,
+		Endpoint:     githuboauth.Endpoint,
+	}
+
+	ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Transport: utils.EgressTransport})
+	token, err := conf.Exchange(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+
+	client := github.NewClient(conf.Client(ctx, token))
+	opts := &github.ListOptions{PerPage: 100}
+	var installations []*github.Installation
+	for {
+		page, resp, err := client.Apps.ListUserInstallations(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
+		installations = append(installations, page...)
+		if resp.NextPage == 0 {
+			return installations, nil
+		}
+		opts.Page = resp.NextPage
+	}
 }
 
 func (client githubClient) GetRepositoryCollaborators(ctx context.Context, owner string, repoID string, opts *github.ListCollaboratorsOptions) ([]*github.User, *github.Response, error) {

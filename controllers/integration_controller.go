@@ -96,9 +96,9 @@ func (c *IntegrationController) ListRepositories(ctx shared.Context) error {
 // @Security PATAuth
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
-// @Param installationId query string false "Third party installation id"
+// @Param body body dtos.FinishInstallationRequest true "Installation id and OAuth code"
 // @Success 200 {string} string
-// @Router /organizations/{organization}/integrations/finish-installation/ [get]
+// @Router /organizations/{organization}/integrations/finish-installation/ [post]
 func (c *IntegrationController) FinishInstallation(ctx shared.Context) error {
 	thirdPartyIntegration := shared.GetThirdPartyIntegration(ctx)
 	gh := thirdPartyIntegration.GetIntegration(shared.GitHubIntegrationID)

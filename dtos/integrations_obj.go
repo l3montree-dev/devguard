@@ -62,3 +62,8 @@ type WebhookIntegration struct {
 	SbomEnabled bool   `json:"sbomEnabled"`
 	VulnEnabled bool   `json:"vulnEnabled"`
 }
+
+type FinishInstallationRequest struct {
+	InstallationID int    `json:"installationId" validate:"required"`
+	Code           string `json:"code" validate:"required"`
+}
