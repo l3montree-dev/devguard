@@ -71,7 +71,6 @@ func (runner *DaemonRunner) assetPipelineSteps() []assetPipelineStep {
 	return []assetPipelineStep{
 		{events.TopicPipelineDeleteOldAssetVersions, StageDeleteOldAssetVersions, "pipeline.delete-old-versions", runner.deleteOldAssetVersions},
 		{events.TopicPipelineSyncUpstream, StageSyncUpstream, "pipeline.sync-upstream", runner.syncUpstream},
-		{events.TopicPipelineResolveLicenses, StageResolveLicenses, "pipeline.resolve-licenses", runner.resolveLicenses},
 		{events.TopicPipelineFindLicenseRisks, StageFindLicenseRisks, "pipeline.find-license-risks", runner.findLicenseRisks},
 		{events.TopicPipelineApplyVEXRules, StageApplyVEXRules, "pipeline.apply-vex-rules", runner.applyAssetVEXRules},
 		{events.TopicPipelineRecalculateRisk, StageRecalculateRiskForVulnerabilities, "pipeline.recalculate-risk", runner.recalculateRiskForVulnerabilities},
@@ -456,25 +455,6 @@ func (runner *DaemonRunner) syncUpstream(ctx context.Context, a *assetWithProjec
 	return nil
 }
 
-// resolveLicenses fetches the licenses of all components which have none yet - after an upload most of them are known already
-func (runner *DaemonRunner) resolveLicenses(ctx context.Context, a *assetWithProjectAndOrg) error {
-	if runner.debugOptions.DryRun {
-		// the components are saved outside of any transaction
-		return nil
-	}
-	errs := make([]error, 0)
-	for _, assetVersion := range a.assetVersions {
-		if _, err := runner.componentService.GetAndSaveLicenseInformation(ctx, nil, assetVersion, nil); err != nil {
-			slog.Error("could not resolve licenses for asset version", "assetVersionName", assetVersion.Name, "assetID", a.asset.ID, "err", err)
-			errs = append(errs, err)
-		}
-	}
-	if len(errs) > 0 {
-		return fmt.Errorf("could not resolve licenses: %w", errors.Join(errs...))
-	}
-	return nil
-}
-
 // findLicenseRisks opens a license risk for every component whose license is not valid - and closes the ones whose license became valid
 func (runner *DaemonRunner) findLicenseRisks(ctx context.Context, a *assetWithProjectAndOrg) error {
 	errs := make([]error, 0)
@@ -497,7 +477,8 @@ func (runner *DaemonRunner) findLicenseRisksOfArtifact(ctx context.Context, asse
 	if err != nil {
 		return err
 	}
-	components, err := runner.componentRepository.FindByIDs(ctx, nil, forest.ComponentIDs())
+	componentIDs := forest.ComponentIDs()
+	components, err := runner.componentRepository.FindByIDs(ctx, nil, componentIDs)
 	if err != nil {
 		return fmt.Errorf("could not load components: %w", err)
 	}
@@ -508,7 +489,7 @@ func (runner *DaemonRunner) findLicenseRisksOfArtifact(ctx context.Context, asse
 	})
 
 	tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
-	if err := runner.licenseRiskService.FindLicenseRisksInComponents(ctx, tx, "system", nil, assetVersion, components, artifact); err != nil {
+	if err := runner.licenseRiskService.FindLicenseRisksInComponents(ctx, tx, "system", nil, assetVersion, components, componentIDs, artifact); err != nil {
 		tx.Rollback()
 		return err
 	}

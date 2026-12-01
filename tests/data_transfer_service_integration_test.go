@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -15,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
@@ -60,6 +62,39 @@ func TestDataTransferRoundtrip(t *testing.T) {
 
 			// check RBAC
 		})
+
+		t.Run("import should notify every imported asset so the components get rebuilt", func(t *testing.T) {
+			f.T = t
+			f.ResetDatabase()
+
+			exportOrg, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
+			secondAsset := f.CreateAsset(project.ID, "second-asset")
+
+			var importedAssetIDs []uuid.UUID
+			require.NoError(t, f.App.Broker.Listen(events.TopicAssetImported, func(ctx context.Context, raw json.RawMessage) error {
+				var payload events.AssetPayload
+				require.NoError(t, json.Unmarshal(raw, &payload))
+				importedAssetIDs = append(importedAssetIDs, payload.AssetID)
+				return nil
+			}))
+
+			exportRec := httptest.NewRecorder()
+			exportApp := echo.New()
+			exportReq := httptest.NewRequest("GET", fmt.Sprintf("/organizations/%s/export", exportOrg.Slug), nil)
+			exportCTX := exportApp.NewContext(exportReq, exportRec)
+			shared.SetOrg(exportCTX, exportOrg)
+			require.NoError(t, f.App.OrgController.ExportOrg(exportCTX))
+
+			f.ResetDatabase()
+
+			importOptions := dtos.DataTransferImportOptions{
+				EntityType: dtos.DataTransferEntityOrg,
+				OwnerID:    uuid.New().String(),
+			}
+			require.NoError(t, f.App.DataTransferService.ImportFile(context.Background(), exportRec.Body, importOptions))
+
+			assert.ElementsMatch(t, []uuid.UUID{asset.ID, secondAsset.ID}, importedAssetIDs)
+		})
 	})
 }
 
@@ -71,7 +106,7 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 	org, project, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
 
 	// fills artifacts, sboms, sbom_merkle_nodes and sbom_merkle_edges
-	if err := SeedDirectDependencies(f.DB, assetVersion, "test-artifact", "pkg:npm/test-component@1.0.0"); err != nil {
+	if err := seedDirectDependencies(f.DB, assetVersion, "test-artifact", "pkg:npm/test-component@1.0.0"); err != nil {
 		return org, err
 	}
 	var artifact models.Artifact
@@ -242,8 +277,6 @@ var dataTransferExportedTables = []string{
 	"assets",
 	"attestations",
 	"compliance_postures",
-	"component_projects",
-	"components",
 	"dependency_vulns",
 	"external_references",
 	"external_user_orgs",
@@ -274,6 +307,8 @@ var dataTransferNotExportedTables = []string{
 	"compliance_component_implements_controls",
 	"compliance_components",
 	"component_dependencies",
+	"component_projects",
+	"components",
 	"config",
 	"cve_affected_component",
 	"cve_relationships",

@@ -22,14 +22,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"golang.org/x/sync/errgroup"
 )
-
-//-------------------------------------------------------------------
-//						Module Definitions
-//-------------------------------------------------------------------
 
 const dataTransferVersion = 1 // current data transfer version to check compatibility
 // if breaking changes are introduced increase by 1
@@ -42,18 +39,16 @@ const (
 type DataTransferService struct {
 	pool         *pgxpool.Pool
 	rbacProvider shared.RBACProvider
+	broker       events.Broker
 }
 
-func NewDataTransferService(pool *pgxpool.Pool, rbacProvider shared.RBACProvider) *DataTransferService {
+func NewDataTransferService(pool *pgxpool.Pool, rbacProvider shared.RBACProvider, broker events.Broker) *DataTransferService {
 	return &DataTransferService{
 		pool:         pool,
 		rbacProvider: rbacProvider,
+		broker:       broker,
 	}
 }
-
-//-------------------------------------------------------------------
-//						Structs and Types
-//-------------------------------------------------------------------
 
 // resolved ids keyed by id set name, resolveScope sets every key so a misspelled key fails the export
 type exportScope map[string][]string
@@ -123,9 +118,7 @@ var TablesToSync = map[string]tableProperties{
 	"sbom_merkle_nodes": {importOrder: 0, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "node_hash", ids: "sbomMerkleNodeHashes", arrayType: "uuid[]"}}},
 	"sbom_merkle_edges": {importOrder: 1, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "subtree_hash", ids: "sbomMerkleNodeHashes", arrayType: "uuid[]"}}}, // a node hash fixes its children, so all edges of a reachable parent are in scope
 
-	// shared reference data
-	"component_projects":  {importOrder: 0, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "project_key", ids: "componentProjectKeys", arrayType: "text[]"}}},
-	"components":          {importOrder: 1, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "id", ids: "componentIDs", arrayType: "text[]"}}},
+	// shared reference data, components are rebuilt by the asset pipeline after the import
 	"frameworks_controls": {importOrder: 0, allowedInScopes: []dtos.DataTransferEntityType{orgScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "framework_control_id", ids: "frameworkControlIDs", arrayType: "text[]"}}},
 
 	// vuln events
@@ -196,12 +189,6 @@ const resolveSBOMMerkleNodeHashesSQL = `WITH RECURSIVE reachable AS (
 	UNION
 	SELECT e.direct_dependency_subtree_hash FROM sbom_merkle_edges e JOIN reachable r ON e.subtree_hash = r.node_hash
 ) SELECT node_hash FROM reachable`
-
-// components referenced by the scoped license risks
-const resolveComponentIDsSQL = `SELECT DISTINCT component_purl FROM license_risks WHERE id = ANY($1::uuid[])`
-
-// projects of those components, project_key is optional
-const resolveComponentProjectKeysSQL = `SELECT DISTINCT project_key FROM components WHERE id = ANY($1::text[]) AND project_key IS NOT NULL`
 
 // framework controls referenced by the scoped compliance postures
 const resolveFrameworkControlIDsSQL = `SELECT DISTINCT framework_control_id FROM compliance_postures WHERE id = ANY($1::uuid[]) AND framework_control_id IS NOT NULL`
@@ -530,14 +517,6 @@ func resolveScope(ctx context.Context, tx pgx.Tx, options dtos.DataTransferExpor
 	}
 
 	// and after that we can get all the ids one level deeper (e.g. resolving pivot tables)
-	if scope["componentIDs"], err = collectIDs(ctx, tx, resolveComponentIDsSQL, scope["licenseRiskIDs"]); err != nil {
-		return scope, fmt.Errorf("could not resolve component ids: %w", err)
-	}
-
-	if scope["componentProjectKeys"], err = collectIDs(ctx, tx, resolveComponentProjectKeysSQL, scope["componentIDs"]); err != nil {
-		return scope, fmt.Errorf("could not resolve component project keys: %w", err)
-	}
-
 	if scope["frameworkControlIDs"], err = collectIDs(ctx, tx, resolveFrameworkControlIDsSQL, scope["compliancePostureIDs"]); err != nil {
 		return scope, fmt.Errorf("could not resolve framework control ids: %w", err)
 	}
@@ -624,7 +603,8 @@ func (service *DataTransferService) ImportFile(ctx context.Context, importFile i
 
 	// now we also need to setup RBAC rules so the user can access the imported contents
 	// this cannot be done inside one shared transaction
-	if err := service.bootstrapImportedRBAC(ctx, importTx, importMetadata, options); err != nil {
+	importedAssets, err := service.bootstrapImportedRBAC(ctx, importTx, importMetadata, options)
+	if err != nil {
 		return fmt.Errorf("could not set up permissions for imported data: %w", err)
 	}
 
@@ -633,12 +613,17 @@ func (service *DataTransferService) ImportFile(ctx context.Context, importFile i
 		return fmt.Errorf("could not commit import transaction: %w", err)
 	}
 
+	for _, asset := range importedAssets {
+		events.NotifyAssetImported(ctx, service.broker, asset.ID)
+	}
+
 	slog.Info("successfully finished import", "time", time.Since(start))
 	return nil
 }
 
-// the importer gets the highest role on the imported entity, the rules of the import target stay untouched
-func (service *DataTransferService) bootstrapImportedRBAC(ctx context.Context, tx pgx.Tx, importMetadata dtos.DataTransferMetadata, options dtos.DataTransferImportOptions) error {
+// the importer gets the highest role on the imported entity, the rules of the import target stay untouched.
+// returns the imported assets
+func (service *DataTransferService) bootstrapImportedRBAC(ctx context.Context, tx pgx.Tx, importMetadata dtos.DataTransferMetadata, options dtos.DataTransferImportOptions) ([]models.Asset, error) {
 	owner := shared.NewSession(options.OwnerID, shared.SessionActorUser, nil, false)
 
 	switch importMetadata.EntityType {
@@ -647,49 +632,49 @@ func (service *DataTransferService) bootstrapImportedRBAC(ctx context.Context, t
 
 		err := shared.BootstrapOrg(ctx, rbac, options.OwnerID, shared.RoleOwner)
 		if err != nil {
-			return fmt.Errorf("could not bootstrap organization: %w", err)
+			return nil, fmt.Errorf("could not bootstrap organization: %w", err)
 		}
 
 		projects, assets, err := loadImportedProjectsAndAssets(ctx, tx, importedOrgProjectsSQL, importMetadata.EntityID)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		return service.bootstrapProjectsAndAssets(ctx, rbac, projects, assets)
+		return assets, service.bootstrapProjectsAndAssets(ctx, rbac, projects, assets)
 
 	case dtos.DataTransferEntityProject:
 		rbac := service.rbacProvider.GetDomainRBAC(options.TargetOrgID.String())
 
 		projects, assets, err := loadImportedProjectsAndAssets(ctx, tx, importedSubProjectsSQL, importMetadata.EntityID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if err := service.bootstrapProjectsAndAssets(ctx, rbac, projects, assets); err != nil {
-			return err
+			return nil, err
 		}
 
 		// sub projects and assets inherit the admin role of the imported project
 		if err := rbac.GrantRoleInProject(ctx, owner, shared.RoleAdmin, importMetadata.EntityID.String()); err != nil {
-			return fmt.Errorf("could not grant admin role on imported project: %w", err)
+			return nil, fmt.Errorf("could not grant admin role on imported project: %w", err)
 		}
-		return nil
+		return assets, nil
 
 	case dtos.DataTransferEntityAsset:
 		rbac := service.rbacProvider.GetDomainRBAC(options.TargetOrgID.String())
 		rows, _ := tx.Query(ctx, importedAssetSQL, importMetadata.EntityID)
 		asset, err := pgx.CollectExactlyOneRow(rows, scanImportedAsset)
 		if err != nil {
-			return fmt.Errorf("could not load imported asset: %w", err)
+			return nil, fmt.Errorf("could not load imported asset: %w", err)
 		}
 		if err := service.bootstrapProjectsAndAssets(ctx, rbac, nil, []models.Asset{asset}); err != nil {
-			return err
+			return nil, err
 		}
 		if err := rbac.GrantRoleInAsset(ctx, owner, shared.RoleAdmin, asset.ID.String()); err != nil {
-			return fmt.Errorf("could not grant admin role on imported asset: %w", err)
+			return nil, fmt.Errorf("could not grant admin role on imported asset: %w", err)
 		}
-		return nil
+		return []models.Asset{asset}, nil
 
 	default:
-		return fmt.Errorf("unknown imported entity type: %s", importMetadata.EntityType)
+		return nil, fmt.Errorf("unknown imported entity type: %s", importMetadata.EntityType)
 	}
 }
 

@@ -279,6 +279,8 @@ type ComponentRepository interface {
 	LoadComponentsWithProject(ctx context.Context, tx DB, overwrittenLicenses []models.LicenseRisk, assetVersion models.AssetVersion, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.ComponentDependency], error)
 	SearchComponentOccurrencesByProject(ctx context.Context, tx DB, projectIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[models.ComponentOccurrence], error)
 	FindByIDs(ctx context.Context, tx DB, ids []string) ([]models.Component, error)
+	FindDueForEnrichment(ctx context.Context, tx DB, afterID string, limit int) ([]models.Component, error)
+	SyncWithSBOMs(ctx context.Context, tx DB) (inserted int64, deleted int64, err error)
 }
 
 // SBOMRepository stores SBOMs as content-addressed merkle trees. Scanning an
@@ -766,6 +768,7 @@ type ComponentProjectRepository interface {
 
 type ComponentService interface {
 	GetAndSaveLicenseInformation(ctx context.Context, tx DB, assetVersion models.AssetVersion, artifactName *string) ([]models.Component, error)
+	EnrichComponents(ctx context.Context, tx DB, components []models.Component) ([]models.Component, error)
 	RefreshComponentProjectInformation(ctx context.Context, project models.ComponentProject)
 	GetLicense(ctx context.Context, component models.Component) (models.Component, error)
 	FetchComponentProject(ctx context.Context, component models.Component) (models.Component, error)
@@ -778,7 +781,7 @@ type CVERelationshipRepository interface {
 }
 
 type LicenseRiskService interface {
-	FindLicenseRisksInComponents(ctx context.Context, tx DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, artifact models.Artifact) error
+	FindLicenseRisksInComponents(ctx context.Context, tx DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, sbomComponentIDs []string, artifact models.Artifact) error
 	UpdateLicenseRiskState(ctx context.Context, tx DB, userID string, licenseRisk *models.LicenseRisk, statusType string, justification string, mechanicalJustification dtos.MechanicalJustificationType, userAgent *string) (models.VulnEvent, error)
 	MakeFinalLicenseDecision(ctx context.Context, tx DB, vulnID uuid.UUID, finalLicense, justification, userID string, userAgent *string) error
 }

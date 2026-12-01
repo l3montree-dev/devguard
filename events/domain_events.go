@@ -21,6 +21,7 @@ const (
 	TopicVEXRuleCreated             NotifyTopic = "vexRule.created"
 	TopicVEXRuleDeleted             NotifyTopic = "vexRule.deleted"
 	TopicAssetTicketSettingsChanged NotifyTopic = "asset.ticketSettingsChanged"
+	TopicAssetImported              NotifyTopic = "asset.imported"
 )
 
 // Payload is implemented by every job payload - a failing job names the context of its payload in the alert
@@ -128,7 +129,12 @@ func NotifyAssetTicketSettingsChanged(ctx context.Context, broker Broker, assetI
 	notify(ctx, broker, TopicAssetTicketSettingsChanged, AssetPayload{AssetID: assetID})
 }
 
-// NotifyVulnEventCreated - a vuln of the asset received an event. If the event changes the risk, the statistics are recalculated right away
+// NotifyAssetImported - the asset was imported from another devguard instance
+func NotifyAssetImported(ctx context.Context, broker Broker, assetID uuid.UUID) {
+	notify(ctx, broker, TopicAssetImported, AssetPayload{AssetID: assetID})
+}
+
+// NotifyVulnEventCreated -a vuln of the asset received an event. If the event changes the risk, the statistics are recalculated right away
 func NotifyVulnEventCreated(ctx context.Context, broker Broker, assetID uuid.UUID, eventType dtos.VulnEventType) {
 	switch eventType {
 	case dtos.EventTypeAccepted, dtos.EventTypeFalsePositive, dtos.EventTypeReopened:

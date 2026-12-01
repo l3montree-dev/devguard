@@ -308,13 +308,12 @@ func (repository *dependencyVulnRepository) GetByAssetVersionPaged(ctx context.C
 	// distinct CVEs. A CVE reached through several paths (or listed by several
 	// artifacts via the join below) is more than one row, so COUNT(id) sorted
 	// packages by a number the UI never shows.
-	packageNameQuery := repository.GetDB(ctx, tx).Table("components").
-		Select("SUM(dependency_vulns.risk_assessment) as total_risk, AVG(dependency_vulns.risk_assessment) as avg_risk, MAX(dependency_vulns.risk_assessment) as max_risk, MAX(\"CVE\".cvss) as max_cvss, COUNT(DISTINCT dependency_vulns.cve_id) as dependency_vuln_count, components.id as package_name").
-		Joins("INNER JOIN dependency_vulns ON components.id = dependency_vulns.component_purl AND dependency_vulns.asset_version_id = ?", assetVersionID).
+	packageNameQuery := repository.GetDB(ctx, tx).Table("dependency_vulns").
+		Select("SUM(dependency_vulns.risk_assessment) as total_risk, AVG(dependency_vulns.risk_assessment) as avg_risk, MAX(dependency_vulns.risk_assessment) as max_risk, MAX(\"CVE\".cvss) as max_cvss, COUNT(DISTINCT dependency_vulns.cve_id) as dependency_vuln_count, dependency_vulns.component_purl as package_name").
 		Joins("LEFT JOIN artifact_dependency_vulns ON artifact_dependency_vulns.dependency_vuln_id = dependency_vulns.id").
 		Joins("INNER JOIN cves \"CVE\" ON dependency_vulns.cve_id = \"CVE\".cve").
 		Where("dependency_vulns.asset_version_id = ?", assetVersionID).
-		Group("components.id").Limit(pageInfo.PageSize).Offset((pageInfo.Page - 1) * pageInfo.PageSize)
+		Group("dependency_vulns.component_purl").Limit(pageInfo.PageSize).Offset((pageInfo.Page - 1) * pageInfo.PageSize)
 	// apply the same filters to the packageNameQuery
 	for _, f := range filter {
 		packageNameQuery = f.Where(packageNameQuery)
