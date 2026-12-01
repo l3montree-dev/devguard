@@ -779,6 +779,18 @@ func TestAuthenticatedOutsiderCannotWritePublicResources(t *testing.T) {
 		assert.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound}, rec.Code,
 			"route %s %s returned %d for an authenticated user without membership on a public resource (want 401/403/404)", route.Method, route.Path, rec.Code)
 	}
+
+	for _, path := range []string{"/api/v1/scan/", "/api/v1/vex/", "/api/v1/sarif-scan/", "/api/v1/attestations/", "/api/v2/scan/", "/api/v2/sarif-scan/"} {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.Header.Set("X-Test-Actor", outsiderID)
+		req.Header.Set("X-Asset-Name", victim.orgSlug+"/"+victim.projectSlug+"/"+victim.assetSlug)
+		req.Header.Set("X-Asset-Ref", "main")
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, req)
+
+		assert.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound}, rec.Code,
+			"route POST %s returned %d for an authenticated user without membership on a public asset (want 401/403/404)", path, rec.Code)
+	}
 }
 
 func TestOrgTokenCannotAccessForeignOrganizationRoutes(t *testing.T) {

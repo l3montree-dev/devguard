@@ -72,6 +72,7 @@ func NewSessionRouter(
 		middlewares.MultiOrganizationMiddlewareRBAC(),
 		middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionRead),
 		middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionRead),
+		middlewares.DisallowPublicRequests,
 	}
 
 	fastAccessRoutes := sessionRouter.Group("",
