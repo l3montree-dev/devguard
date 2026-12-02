@@ -133,17 +133,6 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 		return org, err
 	}
 
-	frameworkControl := models.FrameworkControl{Framework: "test-framework", ControlID: "control-1", Title: "Test Control"}
-	if err := f.DB.Create(&frameworkControl).Error; err != nil {
-		return org, err
-	}
-	compliancePosture := models.CompliancePosture{FrameworkControlID: frameworkControl.FrameworkControlID, OrgID: org.ID}
-	// BeforeSave has a value receiver, so the hook does not persist the id
-	compliancePosture.ID = compliancePosture.CalculateHash()
-	if err := f.DB.Create(&compliancePosture).Error; err != nil {
-		return org, err
-	}
-
 	externalReference := models.ExternalReference{AssetID: asset.ID, URL: "https://example.com/vex.json", Type: dtos.ExternalReferenceTypeOpenVEX}
 	if err := f.DB.Create(&externalReference).Error; err != nil {
 		return org, err
@@ -214,7 +203,6 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 		{Type: dtos.EventTypeDetected, UserID: "system", DependencyVulnID: &dependencyVuln.ID},
 		{Type: dtos.EventTypeDetected, UserID: "system", LicenseRiskID: &licenseRisk.ID},
 		{Type: dtos.EventTypeDetected, UserID: "system", FirstPartyVulnID: &firstPartyVuln.ID},
-		{Type: dtos.EventTypeDetected, UserID: "system", CompliancePostureID: &compliancePosture.ID},
 		{Type: dtos.EventTypeDetected, UserID: "system", SecurityAdvisoryID: &advisory.ID},
 	}
 	if err := f.DB.Create(&vulnEvents).Error; err != nil {
@@ -276,13 +264,11 @@ var dataTransferExportedTables = []string{
 	"asset_versions",
 	"assets",
 	"attestations",
-	"compliance_postures",
 	"dependency_vulns",
 	"external_references",
 	"external_user_orgs",
 	"external_users",
 	"first_party_vulnerabilities",
-	"frameworks_controls",
 	"labels",
 	"license_risks",
 	"organizations",
@@ -306,6 +292,8 @@ var dataTransferNotExportedTables = []string{
 	"compliance_component_implements_control_statements",
 	"compliance_component_implements_controls",
 	"compliance_components",
+	"compliance_postures",
+	"frameworks_controls",
 	"component_dependencies",
 	"component_projects",
 	"components",

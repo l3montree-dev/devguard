@@ -83,11 +83,10 @@ var (
 // all tables with a simple syntax, keyed by table name
 var TablesToSync = map[string]tableProperties{
 	// org level
-	"organizations":       {importOrder: 0, allowedInScopes: []dtos.DataTransferEntityType{orgScope}, clearedColumns: []string{"external_entity_provider_id"}, filters: []scopeFilter{{column: "id", ids: "orgIDs", arrayType: "uuid[]"}}},
-	"projects":            {importOrder: 1, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope}, clearedColumns: []string{"external_entity_provider_id", "external_entity_id"}, filters: []scopeFilter{{column: "id", ids: "projectIDs", arrayType: "uuid[]"}}},
-	"compliance_postures": {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope}, filters: []scopeFilter{{column: "org_id", ids: "orgIDs", arrayType: "uuid[]"}}}, // only org exports, the posture id is a hash over the org so it does not make sense to export on project or asset level
-	"external_users":      {importOrder: 0, allowedInScopes: []dtos.DataTransferEntityType{orgScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "id", ids: "externalUserIDs", arrayType: "text[]"}}},
-	"external_user_orgs":  {importOrder: 1, allowedInScopes: []dtos.DataTransferEntityType{orgScope}, filters: []scopeFilter{{column: "org_id", ids: "orgIDs", arrayType: "uuid[]"}}},
+	"organizations":      {importOrder: 0, allowedInScopes: []dtos.DataTransferEntityType{orgScope}, clearedColumns: []string{"external_entity_provider_id"}, filters: []scopeFilter{{column: "id", ids: "orgIDs", arrayType: "uuid[]"}}},
+	"projects":           {importOrder: 1, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope}, clearedColumns: []string{"external_entity_provider_id", "external_entity_id"}, filters: []scopeFilter{{column: "id", ids: "projectIDs", arrayType: "uuid[]"}}},
+	"external_users":     {importOrder: 0, allowedInScopes: []dtos.DataTransferEntityType{orgScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "id", ids: "externalUserIDs", arrayType: "text[]"}}},
+	"external_user_orgs": {importOrder: 1, allowedInScopes: []dtos.DataTransferEntityType{orgScope}, filters: []scopeFilter{{column: "org_id", ids: "orgIDs", arrayType: "uuid[]"}}},
 
 	// project level
 	"assets": {importOrder: 2, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, clearedColumns: []string{"external_entity_provider_id", "external_entity_id"}, filters: []scopeFilter{{column: "id", ids: "assetIDs", arrayType: "uuid[]"}}},
@@ -118,15 +117,11 @@ var TablesToSync = map[string]tableProperties{
 	"sbom_merkle_nodes": {importOrder: 0, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "node_hash", ids: "sbomMerkleNodeHashes", arrayType: "uuid[]"}}},
 	"sbom_merkle_edges": {importOrder: 1, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "subtree_hash", ids: "sbomMerkleNodeHashes", arrayType: "uuid[]"}}}, // a node hash fixes its children, so all edges of a reachable parent are in scope
 
-	// shared reference data, components are rebuilt by the asset pipeline after the import
-	"frameworks_controls": {importOrder: 0, allowedInScopes: []dtos.DataTransferEntityType{orgScope}, conflictsAllowed: true, filters: []scopeFilter{{column: "framework_control_id", ids: "frameworkControlIDs", arrayType: "text[]"}}},
-
 	// vuln events
 	"vuln_events": {importOrder: 5, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{
 		{column: "dependency_vuln_id", ids: "dependencyVulnIDs", arrayType: "uuid[]"},
 		{column: "first_party_vuln_id", ids: "firstPartyVulnIDs", arrayType: "uuid[]"},
 		{column: "license_risk_id", ids: "licenseRiskIDs", arrayType: "uuid[]"},
-		{column: "compliance_posture_id", ids: "compliancePostureIDs", arrayType: "uuid[]"},
 		{column: "security_advisory_id", ids: "securityAdvisoryIDs", arrayType: "uuid[]"},
 		{column: "asset_signature", ids: "assetSignatures", arrayType: "bigint[]"}, // group events of all dependency vulns sharing the signature
 	}},
@@ -174,9 +169,6 @@ const resolveFirstPartyVulnIDsSQL = `SELECT id FROM first_party_vulnerabilities 
 const resolveLicenseRiskIDsSQL = `SELECT id FROM license_risks WHERE asset_id = ANY($1::uuid[])`
 const resolveSecurityAdvisoryIDsSQL = `SELECT id FROM advisories WHERE asset_id = ANY($1::uuid[])`
 
-// same filter as the compliance_postures table export
-const resolveCompliancePostureIDsSQL = `SELECT id FROM compliance_postures WHERE org_id = ANY($1::uuid[])`
-
 // labels defined on the scoped entities, labels of the levels above are not part of project or asset exports
 const resolveLabelIDsSQL = `SELECT id FROM labels WHERE organization_id = ANY($1::uuid[]) OR project_id = ANY($2::uuid[]) OR asset_id = ANY($3::uuid[])`
 
@@ -189,13 +181,6 @@ const resolveSBOMMerkleNodeHashesSQL = `WITH RECURSIVE reachable AS (
 	UNION
 	SELECT e.direct_dependency_subtree_hash FROM sbom_merkle_edges e JOIN reachable r ON e.subtree_hash = r.node_hash
 ) SELECT node_hash FROM reachable`
-
-// framework controls referenced by the scoped compliance postures
-const resolveFrameworkControlIDsSQL = `SELECT DISTINCT framework_control_id FROM compliance_postures WHERE id = ANY($1::uuid[]) AND framework_control_id IS NOT NULL`
-
-//-------------------------------------------------------------------
-//							Export Logic
-//-------------------------------------------------------------------
 
 func (service *DataTransferService) StartExport(ctx context.Context, options dtos.DataTransferExportOptions, out io.Writer) error {
 	start := time.Now()
@@ -500,10 +485,6 @@ func resolveScope(ctx context.Context, tx pgx.Tx, options dtos.DataTransferExpor
 		return scope, fmt.Errorf("could not resolve license risk ids: %w", err)
 	}
 
-	if scope["compliancePostureIDs"], err = collectIDs(ctx, tx, resolveCompliancePostureIDsSQL, scope["orgIDs"]); err != nil {
-		return scope, fmt.Errorf("could not resolve compliance posture ids: %w", err)
-	}
-
 	if scope["securityAdvisoryIDs"], err = collectIDs(ctx, tx, resolveSecurityAdvisoryIDsSQL, scope["assetIDs"]); err != nil {
 		return scope, fmt.Errorf("could not resolve security advisory ids: %w", err)
 	}
@@ -514,11 +495,6 @@ func resolveScope(ctx context.Context, tx pgx.Tx, options dtos.DataTransferExpor
 
 	if scope["sbomMerkleNodeHashes"], err = collectIDs(ctx, tx, resolveSBOMMerkleNodeHashesSQL, scope["assetIDs"]); err != nil {
 		return scope, fmt.Errorf("could not resolve sbom merkle node hashes: %w", err)
-	}
-
-	// and after that we can get all the ids one level deeper (e.g. resolving pivot tables)
-	if scope["frameworkControlIDs"], err = collectIDs(ctx, tx, resolveFrameworkControlIDsSQL, scope["compliancePostureIDs"]); err != nil {
-		return scope, fmt.Errorf("could not resolve framework control ids: %w", err)
 	}
 
 	return scope, nil
