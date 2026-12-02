@@ -161,10 +161,7 @@ func (s *firstPartyVulnService) SyncAllIssues(ctx context.Context, org models.Or
 		return fmt.Errorf("could not get first-party vulnerability by asset version: %w", err)
 	}
 	vulnList = utils.Filter(vulnList, func(v models.FirstPartyVuln) bool {
-		if v.State == dtos.VulnStateOpen {
-			return time.Since(v.UpdatedAt) < ticketSyncWindow
-		}
-		return v.TicketID != nil && time.Since(v.LastStateChange) < ticketSyncWindow
+		return v.NeedsTicketSync(ticketSyncWindow)
 	})
 
 	if len(vulnList) == 0 {
