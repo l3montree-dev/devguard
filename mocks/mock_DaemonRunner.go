@@ -303,12 +303,12 @@ func (_c *DaemonRunner_RunDaemonPipelineForAsset_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
-// RunVEXRuleExchangeFetchDaemon provides a mock function for the type DaemonRunner
-func (_mock *DaemonRunner) RunVEXRuleExchangeFetchDaemon(ctx context.Context) error {
+// RunExploitabilityExchangeFetchDaemon provides a mock function for the type DaemonRunner
+func (_mock *DaemonRunner) RunExploitabilityExchangeFetchDaemon(ctx context.Context) error {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
-		panic("no return value specified for RunVEXRuleExchangeFetchDaemon")
+		panic("no return value specified for RunExploitabilityExchangeFetchDaemon")
 	}
 
 	var r0 error
@@ -320,18 +320,18 @@ func (_mock *DaemonRunner) RunVEXRuleExchangeFetchDaemon(ctx context.Context) er
 	return r0
 }
 
-// DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RunVEXRuleExchangeFetchDaemon'
-type DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call struct {
+// DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RunExploitabilityExchangeFetchDaemon'
+type DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call struct {
 	*mock.Call
 }
 
-// RunVEXRuleExchangeFetchDaemon is a helper method to define mock.On call
+// RunExploitabilityExchangeFetchDaemon is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *DaemonRunner_Expecter) RunVEXRuleExchangeFetchDaemon(ctx any) *DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call {
-	return &DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call{Call: _e.mock.On("RunVEXRuleExchangeFetchDaemon", ctx)}
+func (_e *DaemonRunner_Expecter) RunExploitabilityExchangeFetchDaemon(ctx any) *DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call {
+	return &DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call{Call: _e.mock.On("RunExploitabilityExchangeFetchDaemon", ctx)}
 }
 
-func (_c *DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call) Run(run func(ctx context.Context)) *DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call {
+func (_c *DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call) Run(run func(ctx context.Context)) *DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -344,22 +344,22 @@ func (_c *DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call) Return(err error) *DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call {
+func (_c *DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call) Return(err error) *DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call) RunAndReturn(run func(ctx context.Context) error) *DaemonRunner_RunVEXRuleExchangeFetchDaemon_Call {
+func (_c *DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call) RunAndReturn(run func(ctx context.Context) error) *DaemonRunner_RunExploitabilityExchangeFetchDaemon_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// RunVEXRuleExchangeSubmitDaemon provides a mock function for the type DaemonRunner
-func (_mock *DaemonRunner) RunVEXRuleExchangeSubmitDaemon(ctx context.Context) error {
+// RunExploitabilityExchangeSubmitDaemon provides a mock function for the type DaemonRunner
+func (_mock *DaemonRunner) RunExploitabilityExchangeSubmitDaemon(ctx context.Context) error {
 	ret := _mock.Called(ctx)
 
 	if len(ret) == 0 {
-		panic("no return value specified for RunVEXRuleExchangeSubmitDaemon")
+		panic("no return value specified for RunExploitabilityExchangeSubmitDaemon")
 	}
 
 	var r0 error
@@ -371,18 +371,18 @@ func (_mock *DaemonRunner) RunVEXRuleExchangeSubmitDaemon(ctx context.Context) e
 	return r0
 }
 
-// DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RunVEXRuleExchangeSubmitDaemon'
-type DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call struct {
+// DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RunExploitabilityExchangeSubmitDaemon'
+type DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call struct {
 	*mock.Call
 }
 
-// RunVEXRuleExchangeSubmitDaemon is a helper method to define mock.On call
+// RunExploitabilityExchangeSubmitDaemon is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *DaemonRunner_Expecter) RunVEXRuleExchangeSubmitDaemon(ctx any) *DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call {
-	return &DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call{Call: _e.mock.On("RunVEXRuleExchangeSubmitDaemon", ctx)}
+func (_e *DaemonRunner_Expecter) RunExploitabilityExchangeSubmitDaemon(ctx any) *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call {
+	return &DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call{Call: _e.mock.On("RunExploitabilityExchangeSubmitDaemon", ctx)}
 }
 
-func (_c *DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call) Run(run func(ctx context.Context)) *DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call {
+func (_c *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call) Run(run func(ctx context.Context)) *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -395,12 +395,12 @@ func (_c *DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call) Return(err error) *DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call {
+func (_c *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call) Return(err error) *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call) RunAndReturn(run func(ctx context.Context) error) *DaemonRunner_RunVEXRuleExchangeSubmitDaemon_Call {
+func (_c *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call) RunAndReturn(run func(ctx context.Context) error) *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -50,8 +50,8 @@ type DaemonRunner interface {
 	UpdateVulnDB(ctx context.Context) error
 	UpdateOpenSourceInsightInformation(ctx context.Context) error
 	RunVEXRuleRecommendationDaemon(ctx context.Context) error
-	RunVEXRuleExchangeSubmitDaemon(ctx context.Context) error
-	RunVEXRuleExchangeFetchDaemon(ctx context.Context) error
+	RunExploitabilityExchangeSubmitDaemon(ctx context.Context) error
+	RunExploitabilityExchangeFetchDaemon(ctx context.Context) error
 	CollectSBOMGarbage(ctx context.Context) error
 	CollectExternalEntityGarbage(ctx context.Context) error
 	ScanAllAssets(ctx context.Context) error
@@ -592,11 +592,11 @@ type ConfigRepository interface {
 	GetDB(ctx context.Context, tx DB) DB
 }
 
-type VEXRuleExchangeClient interface {
+type ExploitabilityExchangeClient interface {
 	Enabled() bool
 	Register(ctx context.Context) error
-	SubmitVEXRules(ctx context.Context, rules []dtos.VEXExchangeRuleDTO) error
-	FetchRecommendations(ctx context.Context) ([]dtos.VEXExchangeRecommendationDTO, error)
+	SubmitVEXRules(ctx context.Context, rules []dtos.ExploitabilityExchangeRuleDTO) error
+	FetchRecommendations(ctx context.Context) ([]dtos.ExploitabilityExchangeRecommendationDTO, error)
 }
 
 type GitHubVexFetcher interface {

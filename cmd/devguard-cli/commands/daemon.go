@@ -299,21 +299,21 @@ func triggerDaemon(selectedDaemons []string) error {
 				slog.Info("asset pipeline run completed", "duration", time.Since(start))
 			}
 
-			if emptyOrContains(selectedDaemons, listeners.DaemonVEXRuleExchangeSubmit) {
+			if emptyOrContains(selectedDaemons, listeners.DaemonExploitabilityExchangeSubmit) {
 				start = time.Now()
-				if err := runner.RunVEXRuleExchangeSubmitDaemon(context.Background()); err != nil {
-					slog.Error("could not submit VEX rules to the exchange server", "err", err)
+				if err := runner.RunExploitabilityExchangeSubmitDaemon(context.Background()); err != nil {
+					slog.Error("could not submit VEX rules to the exploitability exchange server", "err", err)
 				} else {
-					slog.Info("VEX rules submitted to the exchange server", "duration", time.Since(start))
+					slog.Info("VEX rules submitted to the exploitability exchange server", "duration", time.Since(start))
 				}
 			}
 
-			if emptyOrContains(selectedDaemons, listeners.DaemonVEXRuleExchangeFetch) {
+			if emptyOrContains(selectedDaemons, listeners.DaemonExploitabilityExchangeFetch) {
 				start = time.Now()
-				if err := runner.RunVEXRuleExchangeFetchDaemon(context.Background()); err != nil {
-					slog.Error("could not fetch recommendations from the exchange server", "err", err)
+				if err := runner.RunExploitabilityExchangeFetchDaemon(context.Background()); err != nil {
+					slog.Error("could not fetch recommendations from the exploitability exchange server", "err", err)
 				} else {
-					slog.Info("recommendations fetched from the exchange server", "duration", time.Since(start))
+					slog.Info("recommendations fetched from the exploitability exchange server", "duration", time.Since(start))
 				}
 			}
 
