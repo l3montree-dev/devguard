@@ -151,11 +151,6 @@ Slugs are kept as they are, the import fails if one is already taken in the targ
 }
 
 func importOptionsFromFlags(entityType, ownerID, targetOrgID, targetProjectID string) (dtos.DataTransferImportOptions, error) {
-	switch dtos.DataTransferEntityType(entityType) {
-	case dtos.DataTransferEntityOrg, dtos.DataTransferEntityProject, dtos.DataTransferEntityAsset:
-	default:
-		return dtos.DataTransferImportOptions{}, fmt.Errorf("invalid type %q, expected org, project or asset", entityType)
-	}
 	if _, err := uuid.Parse(ownerID); err != nil {
 		return dtos.DataTransferImportOptions{}, fmt.Errorf("invalid owner id: %w", err)
 	}
@@ -175,7 +170,7 @@ func importOptionsFromFlags(entityType, ownerID, targetOrgID, targetProjectID st
 		}
 		options.TargetProjectID = &projectID
 	}
-	return options, nil
+	return options, options.Validate()
 }
 
 // only builds the dependency graph, nothing of it needs to be started for an export or import

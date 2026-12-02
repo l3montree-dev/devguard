@@ -517,11 +517,11 @@ func collectIDs(ctx context.Context, tx pgx.Tx, sql string, args ...any) ([]stri
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-//-------------------------------------------------------------------
-//						Import Logic
-//-------------------------------------------------------------------
-
 func (service *DataTransferService) ImportFile(ctx context.Context, importFile io.Reader, options dtos.DataTransferImportOptions) error {
+	if err := options.Validate(); err != nil {
+		return fmt.Errorf("invalid import options: %w", err)
+	}
+
 	slog.Info("start importing data...")
 	start := time.Now()
 
