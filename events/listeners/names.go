@@ -23,7 +23,6 @@ const (
 	StageResolveDifferencesInTicketState   = "ResolveDifferencesInTicketState"
 	StageScanAsset                         = "ScanAsset"
 	StageSyncUpstream                      = "SyncUpstream"
-	StageResolveLicenses                   = "ResolveLicenses"
 	StageFindLicenseRisks                  = "FindLicenseRisks"
 	StageApplyVEXRules                     = "ApplyVEXRules"
 	StageCollectStats                      = "CollectStats"

@@ -58,12 +58,14 @@ const (
 	TopicFixedVersions                NotifyTopic = "daemon.fixedVersions"
 	TopicDirectDependencyFixedVersion NotifyTopic = "daemon.directDependencyFixedVersion"
 	TopicCollectDebReleaseTimes       NotifyTopic = "daemon.collectDebReleaseTimes"
+	TopicTelemetry                    NotifyTopic = "daemon.telemetry"
+	TopicSyncComponents               NotifyTopic = "daemon.syncComponents"
+	TopicEnrichComponents             NotifyTopic = "daemon.enrichComponents"
 
 	// asset pipeline steps - one job per asset and step, the payload is an AssetPipelinePayload.
 	// they run on QueueAssetPipeline, see assetPipelineTopicPrefix
 	TopicPipelineDeleteOldAssetVersions   NotifyTopic = "pipeline.deleteOldAssetVersions"
 	TopicPipelineSyncUpstream             NotifyTopic = "pipeline.syncUpstream"
-	TopicPipelineResolveLicenses          NotifyTopic = "pipeline.resolveLicenses"
 	TopicPipelineFindLicenseRisks         NotifyTopic = "pipeline.findLicenseRisks"
 	TopicPipelineApplyVEXRules            NotifyTopic = "pipeline.applyVEXRules"
 	TopicPipelineRecalculateRisk          NotifyTopic = "pipeline.recalculateRisk"

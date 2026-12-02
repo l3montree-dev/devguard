@@ -7,8 +7,13 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
+	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
+	"github.com/l3montree-dev/devguard/integrations/commonint"
+	"github.com/l3montree-dev/devguard/integrations/githubint"
 	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/transformer"
@@ -17,28 +22,31 @@ import (
 )
 
 type AssetController struct {
-	assetRepository               shared.AssetRepository
-	assetVersionRepository        shared.AssetVersionRepository
-	artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository
-	assetService                  shared.AssetService
-	dependencyVulnService         shared.DependencyVulnService
-	statisticsService             shared.StatisticsService
-	thirdPartyIntegration         shared.IntegrationAggregate
-	daemonRunner                  shared.DaemonRunner
-	broker                        events.Broker
+	assetRepository                 shared.AssetRepository
+	assetVersionRepository          shared.AssetVersionRepository
+	artifactRiskHistoryRepository   shared.ArtifactRiskHistoryRepository
+	assetService                    shared.AssetService
+	dependencyVulnService           shared.DependencyVulnService
+	statisticsService               shared.StatisticsService
+	thirdPartyIntegration           shared.IntegrationAggregate
+	daemonRunner                    shared.DaemonRunner
+	broker                          events.Broker
+	githubAppInstallationRepository shared.GithubAppInstallationRepository
+	dataTransferService             shared.DataTransferService
 }
 
-func NewAssetController(repository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository, assetService shared.AssetService, dependencyVulnService shared.DependencyVulnService, statisticsService shared.StatisticsService, thirdPartyIntegration shared.IntegrationAggregate, broker events.Broker, daemonRunner shared.DaemonRunner) *AssetController {
+func NewAssetController(repository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository, assetService shared.AssetService, dependencyVulnService shared.DependencyVulnService, statisticsService shared.StatisticsService, thirdPartyIntegration shared.IntegrationAggregate, broker events.Broker, daemonRunner shared.DaemonRunner, githubAppInstallationRepository shared.GithubAppInstallationRepository, dataTransferService shared.DataTransferService) *AssetController {
 	return &AssetController{
-		assetRepository:               repository,
-		assetVersionRepository:        assetVersionRepository,
-		artifactRiskHistoryRepository: artifactRiskHistoryRepository,
-		assetService:                  assetService,
-		dependencyVulnService:         dependencyVulnService,
-		statisticsService:             statisticsService,
-		thirdPartyIntegration:         thirdPartyIntegration,
-		broker:                        broker,
-		daemonRunner:                  daemonRunner,
+		githubAppInstallationRepository: githubAppInstallationRepository,
+		assetRepository:                 repository,
+		assetVersionRepository:          assetVersionRepository,
+		artifactRiskHistoryRepository:   artifactRiskHistoryRepository,
+		assetService:                    assetService,
+		dependencyVulnService:           dependencyVulnService,
+		statisticsService:               statisticsService,
+		thirdPartyIntegration:           thirdPartyIntegration,
+		broker:                          broker,
+		daemonRunner:                    daemonRunner,
 	}
 }
 
@@ -278,6 +286,51 @@ func applyChange[T ~string](changes *[]string, label string, field *T, patch *T)
 	*field = *patch
 }
 
+// @Summary Test an asset version retention policy against the current asset versions without deleting anything
+// @Tags Assets
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param body body dtos.TestAssetVersionRetentionPolicyRequest true "Retention policy to test"
+// @Success 200 {object} dtos.TestAssetVersionRetentionPolicyResponse
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/retention-policy/test/ [post]
+func (a *AssetController) TestAssetVersionRetentionPolicy(ctx shared.Context) error {
+	var req dtos.TestAssetVersionRetentionPolicyRequest
+	if err := ctx.Bind(&req); err != nil {
+		return echo.NewHTTPError(400, "invalid request body").WithInternal(err)
+	}
+	if err := dtos.V.Struct(&req); err != nil {
+		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
+	}
+
+	asset := shared.GetAsset(ctx)
+	assetVersions, err := a.assetVersionRepository.GetAssetVersionsByAssetID(ctx.Request().Context(), nil, asset.ID)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not fetch asset versions").WithInternal(err)
+	}
+
+	toDelete, err := celrules.AssetVersionsToDelete(req.AssetVersionRetentionPolicy, assetVersions)
+	if err != nil {
+		return echo.NewHTTPError(400, fmt.Sprintf("invalid asset version retention policy: %s", err.Error()))
+	}
+
+	deleted := make(map[uuid.UUID]bool, len(toDelete))
+	for _, assetVersion := range toDelete {
+		deleted[assetVersion.ID] = true
+	}
+	kept := utils.Filter(assetVersions, func(assetVersion models.AssetVersion) bool {
+		return !deleted[assetVersion.ID]
+	})
+
+	return ctx.JSON(200, dtos.TestAssetVersionRetentionPolicyResponse{
+		ToDelete: utils.Map(toDelete, transformer.AssetVersionModelToDTO),
+		Kept:     utils.Map(kept, transformer.AssetVersionModelToDTO),
+	})
+}
+
 // @Summary Update asset
 // @Tags Assets
 // @Security CookieAuth
@@ -306,6 +359,19 @@ func (a *AssetController) Update(ctx shared.Context) error {
 
 	if err := dtos.V.Struct(patchRequest); err != nil {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
+	}
+
+	if patchRequest.RepositoryID != nil && strings.HasPrefix(*patchRequest.RepositoryID, "github:") {
+		installation, err := a.githubAppInstallationRepository.Read(reqCtx, nil, githubint.InstallationIDFromRepositoryID(*patchRequest.RepositoryID))
+		if err != nil || installation.OrgID == nil || *installation.OrgID != shared.GetOrg(ctx).GetID() {
+			return echo.NewHTTPError(403, "github app installation does not belong to this organization")
+		}
+	}
+
+	if patchRequest.AssetVersionRetentionPolicy != nil && *patchRequest.AssetVersionRetentionPolicy != "" {
+		if _, err := celrules.CompileAssetVersionRetentionPolicy(*patchRequest.AssetVersionRetentionPolicy); err != nil {
+			return echo.NewHTTPError(400, fmt.Sprintf("invalid asset version retention policy: %s", err.Error()))
+		}
 	}
 
 	var changes []string
@@ -377,19 +443,23 @@ func (a *AssetController) Update(ctx shared.Context) error {
 		//check if we have already created the labels in gitlab, if not create them
 		// do NOT update the asset in the database yet, we do this after the ticket sync
 		//we can't do this in the background task, because we need this before we save the asset
-		if asset.Metadata == nil {
-			asset.Metadata = map[string]any{}
-		}
-		if asset.Metadata["gitlabLabels"] == nil {
+		if commonint.GitlabLabelsOutdated(asset) {
 			err = a.thirdPartyIntegration.CreateLabels(reqCtx, asset)
 			if err != nil {
 				slog.Error("could not create labels in gitlab", "err", err)
 			} else {
-				asset.Metadata["gitlabLabels"] = true
+				commonint.MarkGitlabLabelsCreated(&asset)
 			}
 		}
 	}
 
+	if patchRequest.IsPublic != nil && *patchRequest.IsPublic {
+		if !shared.GetProject(ctx).IsPublic {
+			return echo.NewHTTPError(409, "project is not set to public")
+		}
+	}
+
+	oldRetentionPolicy := asset.AssetVersionRetentionPolicy
 	updated := transformer.ApplyAssetPatchRequestToModel(patchRequest, &asset)
 	if asset.Name == "" || asset.Slug == "" {
 		return echo.NewHTTPError(409, "assets with an empty name or an empty slug are not allowed").WithInternal(fmt.Errorf("assets with an empty name or an empty slug are not allowed"))
@@ -405,6 +475,12 @@ func (a *AssetController) Update(ctx shared.Context) error {
 	// after the update - the job reads the new thresholds from the database
 	if syncTickets {
 		events.NotifyAssetTicketSettingsChanged(reqCtx, a.broker, asset.ID)
+	}
+
+	if asset.AssetVersionRetentionPolicy != oldRetentionPolicy {
+		if err := a.broker.Notify(reqCtx, nil, events.TopicPipelineDeleteOldAssetVersions, events.AssetPipelinePayload{AssetID: asset.ID}, nil); err != nil {
+			slog.Error("could not enqueue asset version cleanup", "assetID", asset.ID, "err", err)
+		}
 	}
 
 	members, err := services.FetchMembersOfAsset(ctx)
@@ -529,18 +605,14 @@ func (a *AssetController) GetBadges(ctx shared.Context) error {
 			slog.Error("Error getting default asset version", "error", err)
 		}
 	}
-	var artifactName *string
-	artifact, err := shared.MaybeGetArtifact(ctx)
-	if err == nil {
-		artifactName = &artifact.ArtifactName
-	}
+	artifactID := maybeArtifactID(ctx)
 
 	svg := ""
 
 	if badge == "cvss" {
 		// Use the latest snapshot regardless of when the daily aggregation last ran —
 		// a public badge should not go gray on days the daemon hasn't ticked yet.
-		latest, err := a.artifactRiskHistoryRepository.GetLatestRiskHistory(reqCtx, nil, artifactName, assetVersion.Name, asset.ID)
+		latest, err := a.artifactRiskHistoryRepository.GetLatestRiskHistory(reqCtx, nil, artifactID, assetVersion.ID)
 		if err != nil {
 			return err
 		}
@@ -735,4 +807,33 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 	}
 
 	return c.NoContent(200)
+}
+
+// @Summary Export asset
+// @Description Exports the asset as an archive which can be imported into another DevGuard instance.
+// @Tags Assets
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Produce application/x-tar
+// @Success 200 {file} file "Export archive"
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/export [get]
+func (a *AssetController) ExportAsset(ctx shared.Context) error {
+	exportOptions := dtos.DataTransferExportOptions{
+		EntityType: dtos.DataTransferEntityAsset,
+		EntityID:   shared.GetAsset(ctx).GetID(),
+	}
+
+	ctx.Response().Header().Set(echo.HeaderContentType, "application/x-tar")
+	ctx.Response().Header().Set(echo.HeaderContentDisposition, `attachment; filename="devguard-export.tar"`)
+
+	err := a.dataTransferService.StartExport(ctx.Request().Context(), exportOptions, ctx.Response())
+	if err != nil {
+		ctx.Response().Header().Del(echo.HeaderContentDisposition)
+		return echo.NewHTTPError(500, "asset export failed").WithInternal(err)
+	}
+	return nil
 }

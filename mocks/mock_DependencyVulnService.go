@@ -500,16 +500,16 @@ func (_c *DependencyVulnService_SyncIssues_Call) RunAndReturn(run func(ctx conte
 }
 
 // UserDetectedDependencyVulnInAnotherArtifact provides a mock function for the type DependencyVulnService
-func (_mock *DependencyVulnService) UserDetectedDependencyVulnInAnotherArtifact(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifactName string) error {
-	ret := _mock.Called(ctx, tx, vulnerabilities, artifactName)
+func (_mock *DependencyVulnService) UserDetectedDependencyVulnInAnotherArtifact(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifact models.Artifact) error {
+	ret := _mock.Called(ctx, tx, vulnerabilities, artifact)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UserDetectedDependencyVulnInAnotherArtifact")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.DependencyVuln, string) error); ok {
-		r0 = returnFunc(ctx, tx, vulnerabilities, artifactName)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.DependencyVuln, models.Artifact) error); ok {
+		r0 = returnFunc(ctx, tx, vulnerabilities, artifact)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -525,12 +525,12 @@ type DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call stru
 //   - ctx context.Context
 //   - tx shared.DB
 //   - vulnerabilities []models.DependencyVuln
-//   - artifactName string
-func (_e *DependencyVulnService_Expecter) UserDetectedDependencyVulnInAnotherArtifact(ctx any, tx any, vulnerabilities any, artifactName any) *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call {
-	return &DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call{Call: _e.mock.On("UserDetectedDependencyVulnInAnotherArtifact", ctx, tx, vulnerabilities, artifactName)}
+//   - artifact models.Artifact
+func (_e *DependencyVulnService_Expecter) UserDetectedDependencyVulnInAnotherArtifact(ctx any, tx any, vulnerabilities any, artifact any) *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call {
+	return &DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call{Call: _e.mock.On("UserDetectedDependencyVulnInAnotherArtifact", ctx, tx, vulnerabilities, artifact)}
 }
 
-func (_c *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call) Run(run func(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifactName string)) *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call {
+func (_c *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call) Run(run func(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifact models.Artifact)) *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -544,9 +544,9 @@ func (_c *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call
 		if args[2] != nil {
 			arg2 = args[2].([]models.DependencyVuln)
 		}
-		var arg3 string
+		var arg3 models.Artifact
 		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg3 = args[3].(models.Artifact)
 		}
 		run(
 			arg0,
@@ -563,22 +563,22 @@ func (_c *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call
 	return _c
 }
 
-func (_c *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifactName string) error) *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call {
+func (_c *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifact models.Artifact) error) *DependencyVulnService_UserDetectedDependencyVulnInAnotherArtifact_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UserDetectedDependencyVulns provides a mock function for the type DependencyVulnService
-func (_mock *DependencyVulnService) UserDetectedDependencyVulns(ctx context.Context, tx shared.DB, userID string, userAgent *string, artifactName string, dependencyVulns []models.DependencyVuln, assetVersion models.AssetVersion, asset models.Asset) error {
-	ret := _mock.Called(ctx, tx, userID, userAgent, artifactName, dependencyVulns, assetVersion, asset)
+func (_mock *DependencyVulnService) UserDetectedDependencyVulns(ctx context.Context, tx shared.DB, userID string, userAgent *string, dependencyVulns []models.DependencyVuln, assetVersion models.AssetVersion, asset models.Asset) error {
+	ret := _mock.Called(ctx, tx, userID, userAgent, dependencyVulns, assetVersion, asset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UserDetectedDependencyVulns")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, *string, string, []models.DependencyVuln, models.AssetVersion, models.Asset) error); ok {
-		r0 = returnFunc(ctx, tx, userID, userAgent, artifactName, dependencyVulns, assetVersion, asset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, *string, []models.DependencyVuln, models.AssetVersion, models.Asset) error); ok {
+		r0 = returnFunc(ctx, tx, userID, userAgent, dependencyVulns, assetVersion, asset)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -595,15 +595,14 @@ type DependencyVulnService_UserDetectedDependencyVulns_Call struct {
 //   - tx shared.DB
 //   - userID string
 //   - userAgent *string
-//   - artifactName string
 //   - dependencyVulns []models.DependencyVuln
 //   - assetVersion models.AssetVersion
 //   - asset models.Asset
-func (_e *DependencyVulnService_Expecter) UserDetectedDependencyVulns(ctx any, tx any, userID any, userAgent any, artifactName any, dependencyVulns any, assetVersion any, asset any) *DependencyVulnService_UserDetectedDependencyVulns_Call {
-	return &DependencyVulnService_UserDetectedDependencyVulns_Call{Call: _e.mock.On("UserDetectedDependencyVulns", ctx, tx, userID, userAgent, artifactName, dependencyVulns, assetVersion, asset)}
+func (_e *DependencyVulnService_Expecter) UserDetectedDependencyVulns(ctx any, tx any, userID any, userAgent any, dependencyVulns any, assetVersion any, asset any) *DependencyVulnService_UserDetectedDependencyVulns_Call {
+	return &DependencyVulnService_UserDetectedDependencyVulns_Call{Call: _e.mock.On("UserDetectedDependencyVulns", ctx, tx, userID, userAgent, dependencyVulns, assetVersion, asset)}
 }
 
-func (_c *DependencyVulnService_UserDetectedDependencyVulns_Call) Run(run func(ctx context.Context, tx shared.DB, userID string, userAgent *string, artifactName string, dependencyVulns []models.DependencyVuln, assetVersion models.AssetVersion, asset models.Asset)) *DependencyVulnService_UserDetectedDependencyVulns_Call {
+func (_c *DependencyVulnService_UserDetectedDependencyVulns_Call) Run(run func(ctx context.Context, tx shared.DB, userID string, userAgent *string, dependencyVulns []models.DependencyVuln, assetVersion models.AssetVersion, asset models.Asset)) *DependencyVulnService_UserDetectedDependencyVulns_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -621,21 +620,17 @@ func (_c *DependencyVulnService_UserDetectedDependencyVulns_Call) Run(run func(c
 		if args[3] != nil {
 			arg3 = args[3].(*string)
 		}
-		var arg4 string
+		var arg4 []models.DependencyVuln
 		if args[4] != nil {
-			arg4 = args[4].(string)
+			arg4 = args[4].([]models.DependencyVuln)
 		}
-		var arg5 []models.DependencyVuln
+		var arg5 models.AssetVersion
 		if args[5] != nil {
-			arg5 = args[5].([]models.DependencyVuln)
+			arg5 = args[5].(models.AssetVersion)
 		}
-		var arg6 models.AssetVersion
+		var arg6 models.Asset
 		if args[6] != nil {
-			arg6 = args[6].(models.AssetVersion)
-		}
-		var arg7 models.Asset
-		if args[7] != nil {
-			arg7 = args[7].(models.Asset)
+			arg6 = args[6].(models.Asset)
 		}
 		run(
 			arg0,
@@ -645,7 +640,6 @@ func (_c *DependencyVulnService_UserDetectedDependencyVulns_Call) Run(run func(c
 			arg4,
 			arg5,
 			arg6,
-			arg7,
 		)
 	})
 	return _c
@@ -656,22 +650,22 @@ func (_c *DependencyVulnService_UserDetectedDependencyVulns_Call) Return(err err
 	return _c
 }
 
-func (_c *DependencyVulnService_UserDetectedDependencyVulns_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, userID string, userAgent *string, artifactName string, dependencyVulns []models.DependencyVuln, assetVersion models.AssetVersion, asset models.Asset) error) *DependencyVulnService_UserDetectedDependencyVulns_Call {
+func (_c *DependencyVulnService_UserDetectedDependencyVulns_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, userID string, userAgent *string, dependencyVulns []models.DependencyVuln, assetVersion models.AssetVersion, asset models.Asset) error) *DependencyVulnService_UserDetectedDependencyVulns_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UserDetectedExistingVulnOnDifferentBranch provides a mock function for the type DependencyVulnService
-func (_mock *DependencyVulnService) UserDetectedExistingVulnOnDifferentBranch(ctx context.Context, tx shared.DB, artifactName string, dependencyVulns []statemachine.BranchVulnMatch[*models.DependencyVuln], assetVersion models.AssetVersion, asset models.Asset) error {
-	ret := _mock.Called(ctx, tx, artifactName, dependencyVulns, assetVersion, asset)
+func (_mock *DependencyVulnService) UserDetectedExistingVulnOnDifferentBranch(ctx context.Context, tx shared.DB, dependencyVulns []statemachine.BranchVulnMatch[*models.DependencyVuln], assetVersion models.AssetVersion, asset models.Asset) error {
+	ret := _mock.Called(ctx, tx, dependencyVulns, assetVersion, asset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UserDetectedExistingVulnOnDifferentBranch")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, []statemachine.BranchVulnMatch[*models.DependencyVuln], models.AssetVersion, models.Asset) error); ok {
-		r0 = returnFunc(ctx, tx, artifactName, dependencyVulns, assetVersion, asset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []statemachine.BranchVulnMatch[*models.DependencyVuln], models.AssetVersion, models.Asset) error); ok {
+		r0 = returnFunc(ctx, tx, dependencyVulns, assetVersion, asset)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -686,15 +680,14 @@ type DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call struct
 // UserDetectedExistingVulnOnDifferentBranch is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - artifactName string
 //   - dependencyVulns []statemachine.BranchVulnMatch[*models.DependencyVuln]
 //   - assetVersion models.AssetVersion
 //   - asset models.Asset
-func (_e *DependencyVulnService_Expecter) UserDetectedExistingVulnOnDifferentBranch(ctx any, tx any, artifactName any, dependencyVulns any, assetVersion any, asset any) *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call {
-	return &DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call{Call: _e.mock.On("UserDetectedExistingVulnOnDifferentBranch", ctx, tx, artifactName, dependencyVulns, assetVersion, asset)}
+func (_e *DependencyVulnService_Expecter) UserDetectedExistingVulnOnDifferentBranch(ctx any, tx any, dependencyVulns any, assetVersion any, asset any) *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call {
+	return &DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call{Call: _e.mock.On("UserDetectedExistingVulnOnDifferentBranch", ctx, tx, dependencyVulns, assetVersion, asset)}
 }
 
-func (_c *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call) Run(run func(ctx context.Context, tx shared.DB, artifactName string, dependencyVulns []statemachine.BranchVulnMatch[*models.DependencyVuln], assetVersion models.AssetVersion, asset models.Asset)) *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call {
+func (_c *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call) Run(run func(ctx context.Context, tx shared.DB, dependencyVulns []statemachine.BranchVulnMatch[*models.DependencyVuln], assetVersion models.AssetVersion, asset models.Asset)) *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -704,21 +697,17 @@ func (_c *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call) 
 		if args[1] != nil {
 			arg1 = args[1].(shared.DB)
 		}
-		var arg2 string
+		var arg2 []statemachine.BranchVulnMatch[*models.DependencyVuln]
 		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg2 = args[2].([]statemachine.BranchVulnMatch[*models.DependencyVuln])
 		}
-		var arg3 []statemachine.BranchVulnMatch[*models.DependencyVuln]
+		var arg3 models.AssetVersion
 		if args[3] != nil {
-			arg3 = args[3].([]statemachine.BranchVulnMatch[*models.DependencyVuln])
+			arg3 = args[3].(models.AssetVersion)
 		}
-		var arg4 models.AssetVersion
+		var arg4 models.Asset
 		if args[4] != nil {
-			arg4 = args[4].(models.AssetVersion)
-		}
-		var arg5 models.Asset
-		if args[5] != nil {
-			arg5 = args[5].(models.Asset)
+			arg4 = args[4].(models.Asset)
 		}
 		run(
 			arg0,
@@ -726,7 +715,6 @@ func (_c *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call) 
 			arg2,
 			arg3,
 			arg4,
-			arg5,
 		)
 	})
 	return _c
@@ -737,22 +725,22 @@ func (_c *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call) 
 	return _c
 }
 
-func (_c *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactName string, dependencyVulns []statemachine.BranchVulnMatch[*models.DependencyVuln], assetVersion models.AssetVersion, asset models.Asset) error) *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call {
+func (_c *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, dependencyVulns []statemachine.BranchVulnMatch[*models.DependencyVuln], assetVersion models.AssetVersion, asset models.Asset) error) *DependencyVulnService_UserDetectedExistingVulnOnDifferentBranch_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // UserDidNotDetectDependencyVulnInArtifactAnymore provides a mock function for the type DependencyVulnService
-func (_mock *DependencyVulnService) UserDidNotDetectDependencyVulnInArtifactAnymore(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifactName string) error {
-	ret := _mock.Called(ctx, tx, vulnerabilities, artifactName)
+func (_mock *DependencyVulnService) UserDidNotDetectDependencyVulnInArtifactAnymore(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifact models.Artifact) error {
+	ret := _mock.Called(ctx, tx, vulnerabilities, artifact)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UserDidNotDetectDependencyVulnInArtifactAnymore")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.DependencyVuln, string) error); ok {
-		r0 = returnFunc(ctx, tx, vulnerabilities, artifactName)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.DependencyVuln, models.Artifact) error); ok {
+		r0 = returnFunc(ctx, tx, vulnerabilities, artifact)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -768,12 +756,12 @@ type DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call 
 //   - ctx context.Context
 //   - tx shared.DB
 //   - vulnerabilities []models.DependencyVuln
-//   - artifactName string
-func (_e *DependencyVulnService_Expecter) UserDidNotDetectDependencyVulnInArtifactAnymore(ctx any, tx any, vulnerabilities any, artifactName any) *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call {
-	return &DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call{Call: _e.mock.On("UserDidNotDetectDependencyVulnInArtifactAnymore", ctx, tx, vulnerabilities, artifactName)}
+//   - artifact models.Artifact
+func (_e *DependencyVulnService_Expecter) UserDidNotDetectDependencyVulnInArtifactAnymore(ctx any, tx any, vulnerabilities any, artifact any) *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call {
+	return &DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call{Call: _e.mock.On("UserDidNotDetectDependencyVulnInArtifactAnymore", ctx, tx, vulnerabilities, artifact)}
 }
 
-func (_c *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call) Run(run func(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifactName string)) *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call {
+func (_c *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call) Run(run func(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifact models.Artifact)) *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -787,9 +775,9 @@ func (_c *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_
 		if args[2] != nil {
 			arg2 = args[2].([]models.DependencyVuln)
 		}
-		var arg3 string
+		var arg3 models.Artifact
 		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg3 = args[3].(models.Artifact)
 		}
 		run(
 			arg0,
@@ -806,7 +794,7 @@ func (_c *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_
 	return _c
 }
 
-func (_c *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifactName string) error) *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call {
+func (_c *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, vulnerabilities []models.DependencyVuln, artifact models.Artifact) error) *DependencyVulnService_UserDidNotDetectDependencyVulnInArtifactAnymore_Call {
 	_c.Call.Return(run)
 	return _c
 }

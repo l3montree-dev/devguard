@@ -43,14 +43,14 @@ func TestScanAllAssetsDetectsVulns(t *testing.T) {
 
 		// Create artifact
 		artifact := models.Artifact{
-			ArtifactName:     "scan-test-artifact",
-			AssetVersionName: assetVersion.Name,
-			AssetID:          asset.ID,
+			ArtifactName:   "scan-test-artifact",
+			AssetVersionID: assetVersion.ID,
+			AssetID:        asset.ID,
 		}
 		err = f.DB.Create(&artifact).Error
 		assert.NoError(t, err)
 
-		err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/vulnerable-package@2.0.0")
+		err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/vulnerable-package@2.0.0")
 		assert.NoError(t, err)
 
 		runner := f.CreateDaemonRunner()
@@ -97,14 +97,14 @@ func TestScanAllAssetsFixesWithdrawnVulns(t *testing.T) {
 		assert.NoError(t, err)
 
 		artifact := models.Artifact{
-			ArtifactName:     "reconcile-test-artifact",
-			AssetVersionName: assetVersion.Name,
-			AssetID:          asset.ID,
+			ArtifactName:   "reconcile-test-artifact",
+			AssetVersionID: assetVersion.ID,
+			AssetID:        asset.ID,
 		}
 		err = f.DB.Create(&artifact).Error
 		assert.NoError(t, err)
 
-		err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/reconcile-package@2.0.0")
+		err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/reconcile-package@2.0.0")
 		assert.NoError(t, err)
 
 		runner := f.CreateDaemonRunner()

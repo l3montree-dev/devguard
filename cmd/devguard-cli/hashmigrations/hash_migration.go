@@ -32,12 +32,12 @@ import (
 
 const (
 	// Increment this when the hash calculation algorithm changes
-	CurrentHashVersion = 11
+	CurrentHashVersion = 13
 	// Config key for tracking hash migration version
 	HashMigrationVersionKey = "hash_migration_version"
 )
 
-func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRunner, vulndbService shared.VulnDBService, configService shared.ConfigService) error {
+func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRunner, vulndbService shared.VulnDBService, configService shared.ConfigService, dependencyProxySecretService shared.DependencyProxySecretService) error {
 	// Check current version from config table
 	var config models.Config
 	db := database.NewGormDB(pool)
@@ -179,6 +179,22 @@ func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRun
 		}
 
 		if currentVersion < 11 {
+			// signing keys are now created together with the dependency proxy secret - existing secrets need one
+			updated, err := dependencyProxySecretService.BackfillSigningKeys(context.Background())
+			if err != nil {
+				return fmt.Errorf("failed to backfill dependency proxy signing keys (v11): %w", err)
+			}
+			slog.Info("backfilled dependency proxy signing keys", "count", updated)
+		}
+
+		if currentVersion < 12 {
+			// npm registries switched from a single url to a list of scoped registries
+			if err := runNpmRegistryListMigration(pool); err != nil {
+				return fmt.Errorf("failed to migrate npm registries to list format (v12): %w", err)
+			}
+		}
+
+		if currentVersion < 13 {
 			// the vex_rules id now hashes the asset together with the rule content, so a changed
 			// assessment of an upstream VEX document gets a new id instead of being ignored by the diff
 			if err := runVEXRuleIDMigration(pool); err != nil {
@@ -1021,9 +1037,10 @@ func resolveCVERelationsForPurl(oldVulns []models.DependencyVuln, foundVulns []m
 		// Create vuln directly - v3 migration will add proper paths later
 		newVuln := models.DependencyVuln{
 			Vulnerability: models.Vulnerability{
-				AssetVersionName: firstOld.AssetVersionName,
-				AssetID:          firstOld.AssetID,
+				AssetVersionID: firstOld.AssetVersionID,
+				AssetID:        firstOld.AssetID,
 			},
+			AssetVersionName:  firstOld.AssetVersionName,
 			CVEID:             foundVuln.CVEID,
 			ComponentPurl:     firstOld.ComponentPurl,
 			CVE:               &foundVuln.CVE,

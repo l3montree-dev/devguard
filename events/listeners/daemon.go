@@ -7,9 +7,12 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/l3montree-dev/devguard/config"
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/monitoring"
 	"github.com/l3montree-dev/devguard/shared"
+	"github.com/l3montree-dev/devguard/telemetry"
+	"github.com/l3montree-dev/devguard/utils"
 	"github.com/pkg/errors"
 	"gorm.io/gorm"
 )
@@ -75,6 +78,11 @@ func (runner *DaemonRunner) CollectDebReleaseTimes(ctx context.Context) error {
 	return runner.debReleaseTimeService.Collect(ctx)
 }
 
+func (runner *DaemonRunner) SendTelemetry(ctx context.Context) error {
+	telemetry.SendAPIStartup(ctx, telemetry.ConfigFromEnv(), &utils.EgressClient, telemetry.NewGormAPIStatsCollector(runner.db), telemetry.RuntimeVersion(config.Version))
+	return nil
+}
+
 // job wraps fn into a queue handler: it bounds the run time, unmarshals the payload and alerts if fn fails.
 // A record deleted in the meantime is no failure - there is nothing left to do, so the job is not retried.
 func job[P events.Payload](errMsg string, fn func(ctx context.Context, payload P) error) events.NotifyHandler {
@@ -122,6 +130,8 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicExternalEntityGarbage, "20 * * * *", "could not collect external entity garbage", runner.CollectExternalEntityGarbage, nil},
 		{events.TopicVEXRuleExchangeSubmit, "45 3 * * *", "could not submit VEX rules to the exchange server", runner.RunVEXRuleExchangeSubmitDaemon, nil},
 		{events.TopicVEXRuleExchangeFetch, "15 4 * * *", "could not fetch recommendations from the exchange server", runner.RunVEXRuleExchangeFetchDaemon, nil},
+		{events.TopicSyncComponents, "25 * * * *", "could not sync components", runner.SyncComponents, new(events.TopicEnrichComponents)},
+		{events.TopicEnrichComponents, "", "could not enrich components", runner.EnrichComponents, nil},
 		{events.TopicCollectDebReleaseTimes, "40 */12 * * *", "could not collect debian release times", runner.CollectDebReleaseTimes, nil},
 		// the sweep only enqueues the due steps of every asset, see assetPipelineSteps
 		{events.TopicAssetPipeline, "*/5 * * * *", "could not sweep asset pipeline", runner.sweepAssetPipeline, nil},
@@ -130,6 +140,7 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicScan, "", "could not scan sboms", runner.ScanAllAssets, new(events.TopicFixedVersions)},
 		{events.TopicFixedVersions, "", "could not update fixed versions", runner.UpdateFixedVersions, new(events.TopicDirectDependencyFixedVersion)},
 		{events.TopicDirectDependencyFixedVersion, "", "could not resolve direct dependency fixed versions", runner.runDirectDependencyFixedVersions, nil},
+		{events.TopicTelemetry, "0 6 * * *", "could not send telemetry", runner.SendTelemetry, nil},
 	}
 
 	for _, daemon := range jobs {
@@ -165,7 +176,9 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		topic   events.NotifyTopic
 		handler events.NotifyHandler
 	}{
-		{events.TopicSBOMCreated, runner.enqueueStep(events.TopicPipelineResolveLicenses)},
+		// components without a license yet are skipped by the license risks, the next pipeline run after their enrichment picks them up
+		{events.TopicSBOMCreated, runner.enqueueStep(events.TopicPipelineFindLicenseRisks)},
+		{events.TopicSBOMCreated, runner.enqueueDaemon(events.TopicSyncComponents)},
 		{events.TopicSBOMCreated, runner.artifactJob("could not handle sbom created event", runner.sendSBOMCreatedEvent)},
 		{events.TopicDependencyVulnsDetected, runner.artifactJob("could not handle dependency vulns detected event", runner.sendDependencyVulnsDetectedEvent)},
 		// the ticket sync is followed by the ticket differences and the stats
@@ -174,6 +187,8 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicVEXRuleCreated, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		{events.TopicVEXRuleDeleted, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		{events.TopicAssetTicketSettingsChanged, runner.enqueueStep(events.TopicPipelineSyncTickets)},
+		// components are not part of an import, the sync derives them from the imported sboms
+		{events.TopicAssetImported, runner.enqueueDaemon(events.TopicSyncComponents)},
 		{events.TopicArtifactDeleted, runner.enqueueCleanup()},
 		{events.TopicAssetVersionDeleted, runner.enqueueCleanup()},
 	}

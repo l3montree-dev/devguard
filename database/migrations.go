@@ -29,6 +29,12 @@ var (
 // statements that cannot run inside the migration transaction (e.g. VACUUM), run once after the migration with that version got committed
 var postMigrationStatements = map[uint][]string{
 	20260917123342: {"VACUUM FULL public.vuln_events"},
+	// every row of these tables got rewritten, the new id columns also need fresh planner statistics
+	// the large tables which lost their text key columns only give that space back with a full rewrite
+	20261104114507: {
+		"VACUUM FULL ANALYZE public.artifact_dependency_vulns, public.artifact_license_risks, public.artifact_risk_history",
+		"VACUUM ANALYZE public.asset_versions, public.artifacts, public.attestations, public.release_items, public.sboms, public.advisories, public.dependency_vulns, public.supply_chain, public.first_party_vulnerabilities, public.in_toto_links, public.license_risks, public.asset_risk_history, public.compliance_postures",
+	},
 }
 
 func getMigrator(gormDB shared.DB) (*migrate.Migrate, error) {
@@ -123,6 +129,8 @@ func RunMigrationsFromSource(db shared.DB, src migsource.Driver) error {
 
 	defer func() { _ = tx.Rollback() }()
 
+	preferMigrationInDeadlocks(tx)
+
 	for _, v := range versions {
 		r, identifier, err := src.ReadUp(v)
 		if err != nil {
@@ -161,6 +169,23 @@ func RunMigrationsFromSource(db shared.DB, src migsource.Driver) error {
 
 	runPostMigrationStatements(sqlDB, versions)
 	return nil
+}
+
+// postgres aborts the transaction of a deadlock which checks for it first, after waiting deadlock_timeout.
+// The migrations run in one transaction holding many locks until the commit, so a running application easily
+// deadlocks with it - waiting longer than the application lets postgres abort the application's transaction instead.
+func preferMigrationInDeadlocks(tx *sql.Tx) {
+	if _, err := tx.Exec("SAVEPOINT deadlock_timeout"); err != nil {
+		slog.Warn("could not raise deadlock_timeout for the migration", "err", err)
+		return
+	}
+	if _, err := tx.Exec("SET LOCAL deadlock_timeout = '1min'"); err != nil {
+		slog.Warn("could not raise deadlock_timeout for the migration, a deadlock with the running application may abort it", "err", err)
+		// a failed statement aborts the transaction, rolling back to the savepoint makes it usable again
+		_, _ = tx.Exec("ROLLBACK TO SAVEPOINT deadlock_timeout")
+		return
+	}
+	_, _ = tx.Exec("RELEASE SAVEPOINT deadlock_timeout")
 }
 
 func runPostMigrationStatements(sqlDB *sql.DB, versions []uint) {

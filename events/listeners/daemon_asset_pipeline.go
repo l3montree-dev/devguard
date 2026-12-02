@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
@@ -70,7 +71,6 @@ func (runner *DaemonRunner) assetPipelineSteps() []assetPipelineStep {
 	return []assetPipelineStep{
 		{events.TopicPipelineDeleteOldAssetVersions, StageDeleteOldAssetVersions, "pipeline.delete-old-versions", runner.deleteOldAssetVersions},
 		{events.TopicPipelineSyncUpstream, StageSyncUpstream, "pipeline.sync-upstream", runner.syncUpstream},
-		{events.TopicPipelineResolveLicenses, StageResolveLicenses, "pipeline.resolve-licenses", runner.resolveLicenses},
 		{events.TopicPipelineFindLicenseRisks, StageFindLicenseRisks, "pipeline.find-license-risks", runner.findLicenseRisks},
 		{events.TopicPipelineApplyVEXRules, StageApplyVEXRules, "pipeline.apply-vex-rules", runner.applyAssetVEXRules},
 		{events.TopicPipelineRecalculateRisk, StageRecalculateRiskForVulnerabilities, "pipeline.recalculate-risk", runner.recalculateRiskForVulnerabilities},
@@ -375,26 +375,32 @@ func (runner *DaemonRunner) finishTx(tx shared.DB) {
 }
 
 func (runner *DaemonRunner) deleteOldAssetVersions(ctx context.Context, a *assetWithProjectAndOrg) error {
-	tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
-	deleted, err := runner.assetVersionRepository.DeleteOldAssetVersionsOfAsset(ctx, tx, a.asset.ID, 7)
+	toDelete, err := celrules.AssetVersionsToDelete(a.asset.AssetVersionRetentionPolicy, a.assetVersions)
 	if err != nil {
-		tx.Rollback()
-		return fmt.Errorf("could not delete old asset versions: %w", err)
+		// an invalid policy must not stop the remaining pipeline steps - nothing gets deleted
+		slog.Error("could not apply asset version retention policy", "assetID", a.asset.ID, "err", err)
+		return nil
+	}
+	if len(toDelete) == 0 {
+		return nil
+	}
+
+	tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
+	for i := range toDelete {
+		if err := runner.assetVersionRepository.Delete(ctx, tx, &toDelete[i]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("could not delete asset version %s: %w", toDelete[i].Name, err)
+		}
 	}
 	runner.finishTx(tx)
-	if deleted > 0 && !runner.debugOptions.DryRun {
+	if !runner.debugOptions.DryRun {
 		events.NotifyAssetVersionDeleted(ctx, runner.broker, a.asset.ID)
 	}
 
-	// Remove just-deleted versions from the in-memory slice.
-	// DeleteOldAssetVersionsOfAsset deletes branch versions with
-	// last_accessed_at older than 7 days. Without this filter, the following
-	// inline steps (e.g. collectStats) iterate over stale artifacts that no
-	// longer exist in the DB, causing fk_artifact FK violations when
-	// inserting artifact_risk_history rows.
-	cutoff := time.Now().AddDate(0, 0, -7)
+	// without this filter, the following inline steps iterate over asset versions and artifacts that no longer exist in the DB
+	deletedIDs := utils.Map(toDelete, func(av models.AssetVersion) uuid.UUID { return av.ID })
 	a.assetVersions = utils.Filter(a.assetVersions, func(av models.AssetVersion) bool {
-		return av.DefaultBranch || av.Type != models.AssetVersionBranch || !av.LastAccessedAt.Before(cutoff)
+		return !slices.Contains(deletedIDs, av.ID)
 	})
 	return nil
 }
@@ -449,31 +455,12 @@ func (runner *DaemonRunner) syncUpstream(ctx context.Context, a *assetWithProjec
 	return nil
 }
 
-// resolveLicenses fetches the licenses of all components which have none yet - after an upload most of them are known already
-func (runner *DaemonRunner) resolveLicenses(ctx context.Context, a *assetWithProjectAndOrg) error {
-	if runner.debugOptions.DryRun {
-		// the components are saved outside of any transaction
-		return nil
-	}
-	errs := make([]error, 0)
-	for _, assetVersion := range a.assetVersions {
-		if _, err := runner.componentService.GetAndSaveLicenseInformation(ctx, nil, assetVersion, nil); err != nil {
-			slog.Error("could not resolve licenses for asset version", "assetVersionName", assetVersion.Name, "assetID", a.asset.ID, "err", err)
-			errs = append(errs, err)
-		}
-	}
-	if len(errs) > 0 {
-		return fmt.Errorf("could not resolve licenses: %w", errors.Join(errs...))
-	}
-	return nil
-}
-
 // findLicenseRisks opens a license risk for every component whose license is not valid - and closes the ones whose license became valid
 func (runner *DaemonRunner) findLicenseRisks(ctx context.Context, a *assetWithProjectAndOrg) error {
 	errs := make([]error, 0)
 	for _, assetVersion := range a.assetVersions {
 		for _, artifact := range assetVersion.Artifacts {
-			if err := runner.findLicenseRisksOfArtifact(ctx, assetVersion, artifact.ArtifactName); err != nil {
+			if err := runner.findLicenseRisksOfArtifact(ctx, assetVersion, artifact); err != nil {
 				slog.Error("could not find license risks", "artifactName", artifact.ArtifactName, "assetVersionName", assetVersion.Name, "assetID", a.asset.ID, "err", err)
 				errs = append(errs, err)
 			}
@@ -485,12 +472,13 @@ func (runner *DaemonRunner) findLicenseRisks(ctx context.Context, a *assetWithPr
 	return nil
 }
 
-func (runner *DaemonRunner) findLicenseRisksOfArtifact(ctx context.Context, assetVersion models.AssetVersion, artifactName string) error {
-	forest, err := runner.assetVersionService.LoadArtifactSBOMs(ctx, nil, assetVersion, artifactName)
+func (runner *DaemonRunner) findLicenseRisksOfArtifact(ctx context.Context, assetVersion models.AssetVersion, artifact models.Artifact) error {
+	forest, err := runner.assetVersionService.LoadArtifactSBOMs(ctx, nil, assetVersion, artifact.ArtifactName)
 	if err != nil {
 		return err
 	}
-	components, err := runner.componentRepository.FindByIDs(ctx, nil, forest.ComponentIDs())
+	componentIDs := forest.ComponentIDs()
+	components, err := runner.componentRepository.FindByIDs(ctx, nil, componentIDs)
 	if err != nil {
 		return fmt.Errorf("could not load components: %w", err)
 	}
@@ -501,7 +489,7 @@ func (runner *DaemonRunner) findLicenseRisksOfArtifact(ctx context.Context, asse
 	})
 
 	tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
-	if err := runner.licenseRiskService.FindLicenseRisksInComponents(ctx, tx, "system", nil, assetVersion, components, artifactName); err != nil {
+	if err := runner.licenseRiskService.FindLicenseRisksInComponents(ctx, tx, "system", nil, assetVersion, components, componentIDs, artifact); err != nil {
 		tx.Rollback()
 		return err
 	}
@@ -542,7 +530,7 @@ func (runner *DaemonRunner) applyVEXRules(ctx context.Context, asset models.Asse
 	}
 
 	for state, rulesForState := range rulesByState {
-		representativeVulns, err := runner.dependencyVulnRepository.GetVulnsDistinctBySignature(ctx, runner.db, asset.ID, state)
+		representativeVulns, err := runner.dependencyVulnRepository.GetVulnsDistinctBySignature(ctx, runner.db, asset.ID, nil, state)
 		if err != nil {
 			slog.Error("failed to fetch existing vulns for asset", "error", err, "assetID", asset.ID, "state", state)
 			continue
@@ -569,7 +557,7 @@ func (runner *DaemonRunner) applyVEXRules(ctx context.Context, asset models.Asse
 func (runner *DaemonRunner) recalculateRiskForVulnerabilities(ctx context.Context, a *assetWithProjectAndOrg) error {
 	errs := make([]error, 0)
 	for _, assetVersion := range a.assetVersions {
-		dependencyVulns, err := runner.dependencyVulnRepository.GetDependencyVulnsByAssetVersion(ctx, nil, assetVersion.Name, assetVersion.AssetID, nil)
+		dependencyVulns, err := runner.dependencyVulnRepository.GetDependencyVulnsByAssetVersion(ctx, nil, assetVersion.ID, nil)
 		if err != nil {
 			slog.Error("failed to get dependency vulns for asset version", "assetVersionName", assetVersion.Name, "assetID", assetVersion.AssetID, "error", err)
 			errs = append(errs, err)
@@ -701,22 +689,12 @@ func (runner *DaemonRunner) resolveDifferencesInTicketState(ctx context.Context,
 }
 
 func (runner *DaemonRunner) collectStats(ctx context.Context, a *assetWithProjectAndOrg) error {
-	errs := make([]error, 0)
-	for _, assetVersion := range a.assetVersions {
-		for _, artifact := range assetVersion.Artifacts {
-			tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
-			if err := runner.statisticsService.UpdateArtifactRiskAggregation(ctx, tx, &artifact, artifact.AssetID, utils.OrDefault(artifact.LastHistoryUpdate, time.Now().AddDate(0, -1, 0)), time.Now()); err != nil {
-				tx.Rollback()
-				slog.Error("could not recalculate risk history", "err", err)
-				errs = append(errs, err)
-				continue
-			}
-			runner.finishTx(tx)
-			slog.Info("updated statistics for artifact", "artifactName", artifact.ArtifactName, "assetVersionName", artifact.AssetVersionName, "assetID", artifact.AssetID)
-		}
+	tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
+	if err := runner.statisticsService.RecalculateRiskHistory(ctx, tx, a.asset.ID); err != nil {
+		tx.Rollback()
+		return fmt.Errorf("could not recalculate risk history: %w", err)
 	}
-	if len(errs) > 0 {
-		return fmt.Errorf("could not collect stats: %w", errors.Join(errs...))
-	}
+	runner.finishTx(tx)
+	slog.Info("recalculated risk history for asset", "assetID", a.asset.ID)
 	return nil
 }

@@ -31,9 +31,9 @@ import (
 	"time"
 
 	"github.com/CycloneDX/cyclonedx-go"
-	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/cmd/devguard-scanner/config"
 	"github.com/l3montree-dev/devguard/cmd/devguard-scanner/scanner"
+	"github.com/l3montree-dev/devguard/pkg/devguard"
 	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
@@ -152,9 +152,6 @@ func prepareTrivyCommand(workdir string) {
 }
 
 func generateSBOM(ctx context.Context, pathOrImage string, isImage bool) ([]byte, error) {
-	// generate random name
-	filename := uuid.New().String() + ".json"
-
 	// check if we are scanning a dir or a single file
 	maybeFilename, isDir := maybeGetFileName(pathOrImage)
 
@@ -167,7 +164,12 @@ func generateSBOM(ctx context.Context, pathOrImage string, isImage bool) ([]byte
 	} else {
 		workDir = utils.GetDirFromPath(pathOrImage)
 	}
-	sbomFile := filepath.Join(os.TempDir(), filename)
+	dir, cleanup, err := utils.CreatePrivateTempDir("sca")
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	sbomFile := filepath.Join(dir, "sbom.json")
 
 	var trivyCmd *exec.Cmd
 
@@ -214,22 +216,14 @@ func generateSBOM(ctx context.Context, pathOrImage string, isImage bool) ([]byte
 	// get the output
 	trivyCmd.Stderr = stderr
 
-	err := trivyCmd.Run()
+	err = trivyCmd.Run()
 	if err != nil {
 		return nil, errors.Wrap(err, stderr.String())
 	}
-	file, err := os.Open(sbomFile)
-	if err != nil {
-		return nil, errors.Wrap(err, "could not open file")
-	}
-	// open the file and return the path
-	content, err := io.ReadAll(file)
+	content, err := os.ReadFile(sbomFile)
 	if err != nil {
 		return nil, errors.Wrap(err, "could not read file")
 	}
-
-	// delete the file after reading it
-	defer os.Remove(sbomFile)
 	return content, nil
 }
 
@@ -802,24 +796,18 @@ func scanExternalImage(ctx context.Context, openSourceInsightService shared.Open
 		// but it is not from upstream - it is the image we are currently looking at.
 		vexResp, err := scanner.UploadVEX(vexBuff)
 		if err != nil {
-			slog.Error("could not upload vex", "err", err)
+			config.AddWarning("VEX NOT UPLOADED", err.Error())
 		} else {
 			defer vexResp.Body.Close()
 			if vexResp.StatusCode != http.StatusOK {
-				slog.Error("could not upload vex", "status", vexResp.Status)
+				config.AddWarning("VEX NOT UPLOADED", devguard.NewAPIError(vexResp).Error())
 			} else {
 				slog.Info("uploaded vex successfully")
 			}
 		}
 	}
 	if resp.StatusCode != http.StatusOK {
-		// read the body
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return errors.Wrap(err, "could not scan file")
-		}
-
-		return fmt.Errorf("could not scan file: %s %s", resp.Status, string(body))
+		return fmt.Errorf("could not scan file: %w", devguard.NewAPIError(resp))
 	}
 
 	return handleScanResponse(resp.Body)
@@ -898,13 +886,7 @@ func scanLocalFilePath(ctx context.Context, openSourceInsightService shared.Open
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		// read the body
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return errors.Wrap(err, "could not scan file")
-		}
-
-		return fmt.Errorf("could not scan file: %s %s", resp.Status, string(body))
+		return fmt.Errorf("could not scan file: %w", devguard.NewAPIError(resp))
 	}
 
 	return handleScanResponse(resp.Body)
@@ -951,10 +933,11 @@ func scaCommand(cmd *cobra.Command, args []string) error {
 
 	if config.RuntimeBaseConfig.AssetName != "" && config.RuntimeBaseConfig.Token != "" {
 		// download any config file if exists
-		configFilePath, err := config.GetAndWriteConfigFile(ctx, "trivy.yaml", config.RuntimeBaseConfig.AssetName)
+		configFilePath, cleanup, err := config.GetAndWriteConfigFile(ctx, "trivy.yaml", config.RuntimeBaseConfig.AssetName)
 		if err != nil {
 			slog.Debug("could not get config file, using default trivy config", "file", "trivy.yaml", "err", err)
 		} else {
+			defer cleanup()
 			// set the config file path in the runtime config so that it can be used by the scanner commands
 			config.RuntimeBaseConfig.ConfigFilePath = configFilePath
 		}

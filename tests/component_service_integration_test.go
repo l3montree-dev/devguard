@@ -82,16 +82,16 @@ func TestGetAndSaveLicenseInformation(t *testing.T) {
 
 			// Create component dependencies
 			artifact := models.Artifact{
-				ArtifactName:     "artifact1",
-				AssetVersionName: assetVersion.Name,
-				AssetID:          assetVersion.AssetID,
+				ArtifactName:   "artifact1",
+				AssetVersionID: assetVersion.ID,
+				AssetID:        assetVersion.AssetID,
 			}
 
 			// First create the artifact
 			err = f.DB.Create(&artifact).Error
 			assert.NoError(t, err)
 
-			err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName,
+			err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName,
 				componentWithInvalidLicense.ID, componentWithValidLicense.ID, componentWithoutLicense.ID)
 			assert.NoError(t, err)
 
@@ -169,26 +169,27 @@ func TestGetAndSaveLicenseInformation(t *testing.T) {
 			assert.NoError(t, err)
 
 			artifact := models.Artifact{
-				ArtifactName:     "artifact1",
-				AssetVersionName: assetVersion.Name,
-				AssetID:          assetVersion.AssetID,
+				ArtifactName:   "artifact1",
+				AssetVersionID: assetVersion.ID,
+				AssetID:        assetVersion.AssetID,
 			}
 
 			// First create the artifact
 			err = f.DB.Create(&artifact).Error
 			assert.NoError(t, err)
 
-			err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, componentWithInvalidLicense.ID)
+			err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, componentWithInvalidLicense.ID)
 			assert.NoError(t, err)
 
 			// Create existing license risk
 			existingLicenseRisk := models.LicenseRisk{
 				Vulnerability: models.Vulnerability{
-					AssetVersionName: assetVersion.Name,
-					AssetID:          assetVersion.AssetID,
-					State:            dtos.VulnStateOpen,
+					AssetVersionID: assetVersion.ID,
+					AssetID:        assetVersion.AssetID,
+					State:          dtos.VulnStateOpen,
 				},
-				ComponentPurl: componentWithInvalidLicense.ID,
+				AssetVersionName: assetVersion.Name,
+				ComponentPurl:    componentWithInvalidLicense.ID,
 			}
 			// Manually set the ID using the same calculation as the model
 			existingLicenseRisk.ID = existingLicenseRisk.CalculateHash()

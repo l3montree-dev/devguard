@@ -1100,7 +1100,7 @@ func TestBranchInheritanceIgnoresGitAncestry(t *testing.T) {
 		}
 
 		createEvent := func(branch string, dependencyVulnID string, statusType dtos.VulnEventType, justification string) {
-			assetVersion, err := f.App.AssetVersionRepository.Read(context.Background(), nil, branch, asset.ID)
+			assetVersion, err := f.App.AssetVersionRepository.ReadByName(context.Background(), nil, branch, asset.ID)
 			assert.Nil(t, err)
 
 			msg := dtos.CreateEventRequest{
@@ -1220,7 +1220,7 @@ func TestVulnerabilityStateOnMultipleArtifacts(t *testing.T) {
 			branchAVuln = vulns[0]
 			assert.Equal(t, "branch-a", branchAVuln.AssetVersionName)
 			assert.Equal(t, dtos.VulnStateAccepted, branchAVuln.State)
-			assert.Len(t, branchAVuln.Events, 2)
+			assert.Len(t, branchAVuln.Events, 4) // detected, detectedInArtifact, accepted, detectedInArtifact of the second artifact
 
 		})
 	})
@@ -1294,7 +1294,7 @@ func TestVulnerabilityLifecycleManagementOnMultipleArtifacts(t *testing.T) {
 			branchAVuln = vulns[0]
 			assert.Equal(t, "branch-a", branchAVuln.AssetVersionName)
 			assert.Equal(t, dtos.VulnStateOpen, branchAVuln.State)
-			assert.Len(t, branchAVuln.Events, 1)
+			assert.Len(t, branchAVuln.Events, 3) // detected + one detectedInArtifact per artifact
 
 			recorder = httptest.NewRecorder()
 			sbomFile = sbomWithVulnerability()
@@ -1325,10 +1325,10 @@ func TestVulnerabilityLifecycleManagementOnMultipleArtifacts(t *testing.T) {
 
 			assert.Equal(t, "branch-a", branchAFinalVuln.AssetVersionName)
 			assert.Equal(t, dtos.VulnStateOpen, branchAFinalVuln.State)
-			assert.Len(t, branchAFinalVuln.Events, 1)
+			assert.Len(t, branchAFinalVuln.Events, 3)
 			assert.Equal(t, "branch-b", branchBVuln.AssetVersionName)
 			assert.Equal(t, dtos.VulnStateOpen, branchBVuln.State)
-			assert.Len(t, branchBVuln.Events, 1) // only one event should be copied
+			assert.Len(t, branchBVuln.Events, 2) // the copied detected event + detectedInArtifact of the branch b artifact, link events are not copied
 		})
 	})
 }
@@ -1394,7 +1394,7 @@ func TestVulnerabilityLifecycleManagement(t *testing.T) {
 			assert.Len(t, vulns, 1)
 			branchAVuln = vulns[0]
 			assert.Equal(t, dtos.VulnStateAccepted, branchAVuln.State)
-			assert.Len(t, branchAVuln.Events, 3)
+			assert.Len(t, branchAVuln.Events, 4) // detected, detectedInArtifact, accepted, comment
 
 			recorder = httptest.NewRecorder()
 			sbomFile = sbomWithVulnerability()
@@ -1426,11 +1426,11 @@ func TestVulnerabilityLifecycleManagement(t *testing.T) {
 
 			assert.Equal(t, "branch-a", branchAFinalVuln.AssetVersionName)
 			assert.Equal(t, dtos.VulnStateAccepted, branchAFinalVuln.State)
-			assert.Len(t, branchAFinalVuln.Events, 3)
+			assert.Len(t, branchAFinalVuln.Events, 4)
 
 			assert.Equal(t, "branch-b", branchBVuln.AssetVersionName)
 			assert.Equal(t, dtos.VulnStateAccepted, branchBVuln.State)
-			assert.Len(t, branchBVuln.Events, 3)
+			assert.Len(t, branchBVuln.Events, 4) // the 3 copied events + detectedInArtifact of the branch b artifact
 
 			branchBEvents := branchBVuln.Events
 
@@ -1492,7 +1492,7 @@ func TestVulnerabilityLifecycleManagement(t *testing.T) {
 
 			assert.Equal(t, "branch-c", branchCVuln.AssetVersionName)
 			assert.Equal(t, dtos.VulnStateAccepted, branchCVuln.State)
-			assert.Len(t, branchCVuln.Events, 3)
+			assert.Len(t, branchCVuln.Events, 4)
 		})
 
 		t.Run("should handle false positive events in lifecycle management", func(t *testing.T) {
@@ -1551,7 +1551,7 @@ func TestVulnerabilityLifecycleManagement(t *testing.T) {
 			}
 
 			assert.Equal(t, dtos.VulnStateFalsePositive, branchEVuln.State)
-			assert.Len(t, branchEVuln.Events, 2)
+			assert.Len(t, branchEVuln.Events, 3) // the 2 copied events + detectedInArtifact of the branch e artifact
 
 			var copiedFPEvent models.VulnEvent
 			for _, event := range branchEVuln.Events {
@@ -1698,7 +1698,13 @@ func TestTicketHandling(t *testing.T) {
 		// scan the vulnerable sbom
 		app := echo.New()
 		createCVE2025_46569(f.DB)
-		org, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
+		org, project, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+		// the scans below create their artifacts in the main asset version, the vulns reference them by id
+		artifactInMain := func(name string) models.Artifact {
+			artifact := models.Artifact{ArtifactName: name, AssetVersionID: assetVersion.ID, AssetID: asset.ID}
+			assert.Nil(t, f.App.ArtifactRepository.FindOrCreate(context.Background(), nil, &artifact))
+			return artifact
+		}
 		setupContext := func(ctx shared.Context) {
 			authSession := NewUserSession(t, "abc")
 			shared.SetAsset(ctx, asset)
@@ -1752,14 +1758,15 @@ func TestTicketHandling(t *testing.T) {
 				ComponentPurl:     "pkg:golang/github.com/open-policy-agent/opa@v0.68.0",
 				VulnerabilityPath: []string{"pkg:golang/github.com/open-policy-agent/opa@v0.68.0"},
 				Vulnerability: models.Vulnerability{
-					AssetVersionName: "main",
-					State:            dtos.VulnStateOpen,
-					AssetID:          asset.ID,
+					AssetVersionID: assetVersion.ID,
+					State:          dtos.VulnStateOpen,
+					AssetID:        asset.ID,
 					// use numeric project id to mimic real stored value format gitlab:<projectID>/<issueIID>
 					TicketID: new("gitlab:123/789"),
 				},
+				AssetVersionName: "main",
 				Artifacts: []models.Artifact{
-					{ArtifactName: "artifact-4", AssetVersionName: "main", AssetID: asset.ID},
+					artifactInMain("artifact-4"),
 				},
 			}).Error
 			assert.Nil(t, err)
@@ -1787,14 +1794,15 @@ func TestTicketHandling(t *testing.T) {
 				ComponentPurl:     "pkg:golang/github.com/open-policy-agent/opa@v0.68.0",
 				VulnerabilityPath: []string{"pkg:golang/github.com/open-policy-agent/opa@v0.68.0"},
 				Vulnerability: models.Vulnerability{
-					AssetVersionName: "main",
-					State:            dtos.VulnStateOpen,
-					AssetID:          asset.ID,
-					TicketID:         new("gitlab:123/789"),
+					AssetVersionID: assetVersion.ID,
+					State:          dtos.VulnStateOpen,
+					AssetID:        asset.ID,
+					TicketID:       new("gitlab:123/789"),
 				},
+				AssetVersionName: "main",
 				Artifacts: []models.Artifact{
-					{ArtifactName: "some-other-artifact", AssetVersionName: "main", AssetID: asset.ID},
-					{ArtifactName: "artifact-4", AssetVersionName: "main", AssetID: asset.ID},
+					artifactInMain("some-other-artifact"),
+					artifactInMain("artifact-4"),
 				},
 			}).Error
 			assert.Nil(t, err)
@@ -1832,12 +1840,13 @@ func TestTicketHandling(t *testing.T) {
 				ComponentPurl:     "pkg:golang/github.com/open-policy-agent/opa@v0.68.0",
 				VulnerabilityPath: []string{"pkg:golang/github.com/open-policy-agent/opa@v0.68.0"},
 				Vulnerability: models.Vulnerability{
-					State:            dtos.VulnStateAccepted,
-					AssetVersionName: "main",
-					AssetID:          asset.ID,
+					AssetVersionID: assetVersion.ID,
+					State:          dtos.VulnStateAccepted,
+					AssetID:        asset.ID,
 				},
+				AssetVersionName: "main",
 				Artifacts: []models.Artifact{
-					{ArtifactName: "artifact-4", AssetVersionName: "main", AssetID: asset.ID},
+					artifactInMain("artifact-4"),
 				},
 			}
 			err = f.DB.Clauses(clause.OnConflict{
@@ -1878,14 +1887,15 @@ func TestTicketHandling(t *testing.T) {
 				CVEID:         "CVE-2025-46569",
 				ComponentPurl: "pkg:golang/github.com/open-policy-agent/opa@v0.68.0",
 				Vulnerability: models.Vulnerability{
-					State:            dtos.VulnStateOpen,
-					AssetVersionName: "main",
-					AssetID:          asset.ID,
-					TicketID:         nil,
+					AssetVersionID: assetVersion.ID,
+					State:          dtos.VulnStateOpen,
+					AssetID:        asset.ID,
+					TicketID:       nil,
 				},
+				AssetVersionName:  "main",
 				VulnerabilityPath: []string{"pkg:golang/github.com/open-policy-agent/opa@v0.68.0"},
 				Artifacts: []models.Artifact{
-					{ArtifactName: "artifact-4", AssetVersionName: "main", AssetID: asset.ID},
+					artifactInMain("artifact-4"),
 				},
 			}
 			err = f.DB.Clauses(clause.OnConflict{
@@ -2117,7 +2127,7 @@ func TestIdempotency(t *testing.T) {
 			req = httptest.NewRequest("GET", fmt.Sprintf("/assets/%s/asset-versions/%s/sbom/normalized", asset.ID, "idempotency-artifact"), nil)
 			ctx = app.NewContext(req, recorder)
 			setupContext(ctx)
-			shared.SetArtifact(ctx, models.Artifact{ArtifactName: "idempotency-artifact", AssetVersionName: assetVersion.Name, AssetID: asset.ID})
+			shared.SetArtifact(ctx, models.Artifact{ArtifactName: "idempotency-artifact", AssetVersionID: assetVersion.ID, AssetID: asset.ID})
 
 			err = artifactController.SBOMJSON(ctx)
 			assert.Nil(t, err)
@@ -2142,7 +2152,7 @@ func TestIdempotency(t *testing.T) {
 			req = httptest.NewRequest("GET", fmt.Sprintf("/assets/%s/asset-versions/%s/sbom/normalized", asset.ID, "idempotency-artifact"), nil)
 			ctx = app.NewContext(req, recorder)
 			setupContext(ctx)
-			shared.SetArtifact(ctx, models.Artifact{ArtifactName: "idempotency-artifact", AssetVersionName: assetVersion.Name, AssetID: asset.ID})
+			shared.SetArtifact(ctx, models.Artifact{ArtifactName: "idempotency-artifact", AssetVersionID: assetVersion.ID, AssetID: asset.ID})
 			err = artifactController.SBOMJSON(ctx)
 			assert.Nil(t, err)
 			assert.Equal(t, 200, recorder.Code)

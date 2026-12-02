@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"log/slog"
+	"time"
 
 	"github.com/l3montree-dev/devguard/database/models"
 	databasetypes "github.com/l3montree-dev/devguard/database/types"
@@ -101,10 +102,13 @@ func (s *ComponentService) GetLicense(ctx context.Context, component models.Comp
 			parsedPurl,
 		)
 
-		if err != nil {
-			slog.Warn("could not get license information", "err", err, "purl", pURL)
+		if errors.Is(err, ErrEcosystemNotSupported) || errors.Is(err, ErrVersionNotFound) {
 			component.License = new("unknown")
 			return component, nil
+		}
+		if err != nil {
+			// the license stays nil, so the component is retried
+			return component, err
 		}
 
 		if len(resp.Licenses) > 0 {
@@ -177,9 +181,9 @@ func (s *ComponentService) GetAndSaveLicenseInformation(ctx context.Context, tx 
 	var sboms []models.SBOM
 	var err error
 	if artifactName != nil {
-		sboms, err = s.sbomRepository.FindByArtifact(ctx, tx, assetVersion.AssetID, assetVersion.Name, *artifactName)
+		sboms, err = s.sbomRepository.FindByArtifact(ctx, tx, assetVersion.ID, *artifactName)
 	} else {
-		sboms, err = s.sbomRepository.FindByAssetVersion(ctx, tx, assetVersion.AssetID, assetVersion.Name)
+		sboms, err = s.sbomRepository.FindByAssetVersion(ctx, tx, assetVersion.ID)
 	}
 	if err != nil {
 		return nil, errors.Wrap(err, "could not load sboms")
@@ -205,43 +209,24 @@ func (s *ComponentService) GetAndSaveLicenseInformation(ctx context.Context, tx 
 	}
 
 	// a component with no row yet has no licence either, so it always needs fetching
-	componentsWithoutLicense := make([]models.Component, 0)
+	componentsNeedingEnrichment := make([]models.Component, 0)
 	for _, id := range ids {
 		component, exists := byID[id]
 		if !exists {
 			component = models.Component{ID: id}
 		}
-		if component.License == nil {
-			componentsWithoutLicense = append(componentsWithoutLicense, component)
+		if component.NeedsEnrichment() {
+			componentsNeedingEnrichment = append(componentsNeedingEnrichment, component)
 		}
 	}
 
-	if len(componentsWithoutLicense) == 0 {
+	if len(componentsNeedingEnrichment) == 0 {
 		slog.Info("no components without license found, skipping license fetch")
 		return known, nil
 	}
 
-	slog.Info("getting license information for components", "amount", len(componentsWithoutLicense))
-	errGroup := utils.ErrGroup[models.Component](10)
-	for _, component := range componentsWithoutLicense {
-		errGroup.Go(func() (models.Component, error) {
-			comp, err := s.GetLicense(ctx, component)
-			if err != nil {
-				return comp, err
-			}
-			return s.FetchComponentProject(ctx, comp)
-		})
-	}
-
-	// wait for all components to be processed
-	components, err := errGroup.WaitAndCollect()
-
+	components, err := s.EnrichComponents(ctx, nil, componentsNeedingEnrichment)
 	if err != nil {
-		return nil, err
-	}
-
-	// save the components
-	if err := s.componentRepository.SaveBatch(ctx, nil, components); err != nil {
 		return nil, err
 	}
 
@@ -258,4 +243,47 @@ func (s *ComponentService) GetAndSaveLicenseInformation(ctx context.Context, tx 
 	}
 
 	return allComponents, nil
+}
+
+const maxEnrichmentBackoff = 30 * 24 * time.Hour
+
+// doubles with every failed attempt in a row, starting at one hour
+func enrichmentBackoff(attempts int) time.Duration {
+	backoff := time.Hour
+	for i := 1; i < attempts && backoff < maxEnrichmentBackoff; i++ {
+		backoff *= 2
+	}
+	return min(backoff, maxEnrichmentBackoff)
+}
+
+// EnrichComponents fetches the license and the project of the components from deps.dev and saves them
+func (s *ComponentService) EnrichComponents(ctx context.Context, tx shared.DB, components []models.Component) ([]models.Component, error) {
+	slog.Info("getting license information for components", "amount", len(components))
+	errGroup := utils.ErrGroup[models.Component](10)
+	for _, component := range components {
+		errGroup.Go(func() (models.Component, error) {
+			comp, err := s.GetLicense(ctx, component)
+			if err != nil {
+				slog.Warn("could not get license information", "err", err, "purl", comp.ID)
+				comp.EnrichmentAttempts++
+				comp.EnrichmentError = new(err.Error())
+				comp.EnrichmentNextTry = new(time.Now().Add(enrichmentBackoff(comp.EnrichmentAttempts)))
+				return comp, nil
+			}
+			comp.EnrichmentAttempts = 0
+			comp.EnrichmentError = nil
+			comp.EnrichmentNextTry = nil
+			return s.FetchComponentProject(ctx, comp)
+		})
+	}
+
+	enriched, err := errGroup.WaitAndCollect()
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.componentRepository.SaveBatch(ctx, tx, enriched); err != nil {
+		return nil, err
+	}
+	return enriched, nil
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/l3montree-dev/devguard/cmd/devguard-scanner/config"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/normalize"
+	"github.com/l3montree-dev/devguard/pkg/devguard"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 )
@@ -83,7 +84,7 @@ func purlInspectCmd(cmd *cobra.Command, args []string) error {
 	ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 	defer cancel()
 
-	url := fmt.Sprintf("%s/api/v1/vulndb/purl-inspect/%s", config.RuntimeBaseConfig.APIURL, netURL.PathEscape(purlString))
+	url := fmt.Sprintf("%s/api/v1/vulndb/purl-inspect/%s/", config.RuntimeBaseConfig.APIURL, netURL.PathEscape(purlString))
 	fmt.Println("Inspecting PURL via API:", url)
 
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
@@ -100,7 +101,7 @@ func purlInspectCmd(cmd *cobra.Command, args []string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("API returned status code %d", resp.StatusCode)
+		return fmt.Errorf("could not inspect purl: %w", devguard.NewAPIError(resp))
 	}
 
 	var result struct {

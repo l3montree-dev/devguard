@@ -83,14 +83,14 @@ func TestSyncAllIssuesDuplicateTicketCreation(t *testing.T) {
 
 			// Create two artifacts
 			artifact1 := models.Artifact{
-				ArtifactName:     "artifact-1",
-				AssetVersionName: assetVersion.Name,
-				AssetID:          asset.ID,
+				ArtifactName:   "artifact-1",
+				AssetVersionID: assetVersion.ID,
+				AssetID:        asset.ID,
 			}
 			artifact2 := models.Artifact{
-				ArtifactName:     "artifact-2",
-				AssetVersionName: assetVersion.Name,
-				AssetID:          asset.ID,
+				ArtifactName:   "artifact-2",
+				AssetVersionID: assetVersion.ID,
+				AssetID:        asset.ID,
 			}
 			assert.NoError(t, f.DB.Create(&artifact1).Error)
 			assert.NoError(t, f.DB.Create(&artifact2).Error)
@@ -98,13 +98,14 @@ func TestSyncAllIssuesDuplicateTicketCreation(t *testing.T) {
 			// Create a dependency vuln associated with both artifacts
 			depVuln := models.DependencyVuln{
 				Vulnerability: models.Vulnerability{
-					State:            dtos.VulnStateOpen,
-					AssetVersionName: assetVersion.Name,
-					AssetID:          asset.ID,
+					AssetVersionID: assetVersion.ID,
+					State:          dtos.VulnStateOpen,
+					AssetID:        asset.ID,
 				},
-				CVEID:         cve.CVE,
-				ComponentPurl: "pkg:npm/vulnerable-package@1.0.0",
-				Artifacts:     []models.Artifact{artifact1, artifact2},
+				AssetVersionName: assetVersion.Name,
+				CVEID:            cve.CVE,
+				ComponentPurl:    "pkg:npm/vulnerable-package@1.0.0",
+				Artifacts:        []models.Artifact{artifact1, artifact2},
 			}
 			assert.NoError(t, f.DB.Create(&depVuln).Error)
 
@@ -160,32 +161,34 @@ func TestSyncAllIssuesDuplicateTicketCreation(t *testing.T) {
 
 			// Create one artifact
 			artifact3 := models.Artifact{
-				ArtifactName:     "artifact-3",
-				AssetVersionName: assetVersion2.Name,
-				AssetID:          asset.ID,
+				ArtifactName:   "artifact-3",
+				AssetVersionID: assetVersion2.ID,
+				AssetID:        asset.ID,
 			}
 			assert.NoError(t, f.DB.Create(&artifact3).Error)
 
 			// Create two different dependency vulns
 			depVuln1 := models.DependencyVuln{
 				Vulnerability: models.Vulnerability{
-					State:            dtos.VulnStateOpen,
-					AssetVersionName: assetVersion2.Name,
-					AssetID:          asset.ID,
+					AssetVersionID: assetVersion2.ID,
+					State:          dtos.VulnStateOpen,
+					AssetID:        asset.ID,
 				},
-				CVEID:         cve1.CVE,
-				ComponentPurl: "pkg:npm/package-a@1.0.0",
-				Artifacts:     []models.Artifact{artifact3},
+				AssetVersionName: assetVersion2.Name,
+				CVEID:            cve1.CVE,
+				ComponentPurl:    "pkg:npm/package-a@1.0.0",
+				Artifacts:        []models.Artifact{artifact3},
 			}
 			depVuln2 := models.DependencyVuln{
 				Vulnerability: models.Vulnerability{
-					State:            dtos.VulnStateOpen,
-					AssetVersionName: assetVersion2.Name,
-					AssetID:          asset.ID,
+					AssetVersionID: assetVersion2.ID,
+					State:          dtos.VulnStateOpen,
+					AssetID:        asset.ID,
 				},
-				CVEID:         cve2.CVE,
-				ComponentPurl: "pkg:npm/package-b@2.0.0",
-				Artifacts:     []models.Artifact{artifact3},
+				AssetVersionName: assetVersion2.Name,
+				CVEID:            cve2.CVE,
+				ComponentPurl:    "pkg:npm/package-b@2.0.0",
+				Artifacts:        []models.Artifact{artifact3},
 			}
 			assert.NoError(t, f.DB.Create(&depVuln1).Error)
 			assert.NoError(t, f.DB.Create(&depVuln2).Error)
@@ -223,6 +226,8 @@ func TestSyncIssuesWithExistingTickets(t *testing.T) {
 
 	mockThirdPartyIntegration.On("UpdateIssue",
 		mock.Anything, // context
+		mock.Anything, // org
+		mock.Anything, // project
 		mock.Anything, // asset
 		mock.Anything, // assetVersionSlug
 		mock.Anything, // vuln
@@ -264,9 +269,9 @@ func TestSyncIssuesWithExistingTickets(t *testing.T) {
 
 			// Create artifact
 			artifact := models.Artifact{
-				ArtifactName:     "artifact-with-ticket",
-				AssetVersionName: assetVersion.Name,
-				AssetID:          asset.ID,
+				ArtifactName:   "artifact-with-ticket",
+				AssetVersionID: assetVersion.ID,
+				AssetID:        asset.ID,
 			}
 			assert.NoError(t, f.DB.Create(&artifact).Error)
 
@@ -274,14 +279,15 @@ func TestSyncIssuesWithExistingTickets(t *testing.T) {
 			existingTicketID := "ISSUE-123"
 			depVuln := models.DependencyVuln{
 				Vulnerability: models.Vulnerability{
-					State:            dtos.VulnStateOpen,
-					AssetVersionName: assetVersion.Name,
-					AssetID:          asset.ID,
-					TicketID:         &existingTicketID,
+					AssetVersionID: assetVersion.ID,
+					State:          dtos.VulnStateOpen,
+					AssetID:        asset.ID,
+					TicketID:       &existingTicketID,
 				},
-				CVEID:         cve.CVE,
-				ComponentPurl: "pkg:npm/existing-ticket-package@1.0.0",
-				Artifacts:     []models.Artifact{artifact},
+				AssetVersionName: assetVersion.Name,
+				CVEID:            cve.CVE,
+				ComponentPurl:    "pkg:npm/existing-ticket-package@1.0.0",
+				Artifacts:        []models.Artifact{artifact},
 			}
 			assert.NoError(t, f.DB.Create(&depVuln).Error)
 
@@ -292,6 +298,50 @@ func TestSyncIssuesWithExistingTickets(t *testing.T) {
 			// Verify UpdateIssue was called once and CreateIssue was not called
 			assert.Equal(t, 0, createIssueCallCount, "CreateIssue should not be called when ticket already exists")
 			assert.Equal(t, 1, updateIssueCallCount, "UpdateIssue should be called once when ticket already exists")
+		})
+
+		t.Run("should update the ticket of a fixed vuln so it gets closed", func(t *testing.T) {
+			createIssueCallCount = 0
+			updateIssueCallCount = 0
+
+			fixedAssetVersion := models.AssetVersion{
+				Name:          "fixed-branch",
+				AssetID:       asset.ID,
+				DefaultBranch: true,
+				Slug:          "fixed-branch",
+				Type:          "branch",
+			}
+			assert.NoError(t, f.DB.Create(&fixedAssetVersion).Error)
+
+			cve := models.CVE{
+				CVE:              "CVE-2024-88888",
+				Description:      "Test vulnerability which got fixed",
+				CVSS:             9.0,
+				Vector:           "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+				DatePublished:    fixedAssetVersion.CreatedAt,
+				DateLastModified: fixedAssetVersion.UpdatedAt,
+			}
+			assert.NoError(t, f.DB.Create(&cve).Error)
+
+			ticketID := "ISSUE-456"
+			depVuln := models.DependencyVuln{
+				Vulnerability: models.Vulnerability{
+					AssetVersionID: fixedAssetVersion.ID,
+					State:          dtos.VulnStateFixed,
+					AssetID:        asset.ID,
+					TicketID:       &ticketID,
+				},
+				AssetVersionName: fixedAssetVersion.Name,
+				CVEID:            cve.CVE,
+				ComponentPurl:    "pkg:npm/fixed-package@1.0.0",
+			}
+			assert.NoError(t, f.DB.Create(&depVuln).Error)
+
+			err := f.App.DependencyVulnService.SyncAllIssues(context.Background(), org, project, asset, fixedAssetVersion, nil)
+			assert.NoError(t, err)
+
+			assert.Equal(t, 0, createIssueCallCount)
+			assert.Equal(t, 1, updateIssueCallCount, "UpdateIssue should be called for a fixed vuln with a ticket, otherwise the ticket stays open")
 		})
 	})
 }

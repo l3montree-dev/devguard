@@ -169,6 +169,7 @@ func (s *ScanController) DependencyVulnScan(c shared.Context, bom *cdx.BOM) (ope
 	if assetVersionName == "" {
 		slog.Warn("no X-Asset-Ref header found. Using main as ref name")
 		assetVersionName = "main"
+		defaultBranch = "main"
 	}
 	artifactName := normalize.ArtifactName(c.Request().Header.Get("X-Artifact-Name"))
 	origin := c.Request().Header.Get("X-Origin")
@@ -214,9 +215,9 @@ func (s *ScanController) DependencyVulnScan(c shared.Context, bom *cdx.BOM) (ope
 	}
 
 	artifact := models.Artifact{
-		ArtifactName:     artifactName,
-		AssetVersionName: assetVersion.Name,
-		AssetID:          asset.ID,
+		ArtifactName:   artifactName,
+		AssetVersionID: assetVersion.ID,
+		AssetID:        asset.ID,
 	}
 
 	// When noWrite, save the artifact within the early transaction so FK constraints are
@@ -225,7 +226,7 @@ func (s *ScanController) DependencyVulnScan(c shared.Context, bom *cdx.BOM) (ope
 	if noWrite {
 		artifactTx = earlyTx
 	}
-	if err = s.artifactService.SaveArtifact(scanCtx, artifactTx, &artifact); err != nil {
+	if err = s.artifactService.FindOrCreateArtifact(scanCtx, artifactTx, &artifact); err != nil {
 		slog.Error("could not save artifact", "err", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
@@ -242,7 +243,7 @@ func (s *ScanController) DependencyVulnScan(c shared.Context, bom *cdx.BOM) (ope
 		defer tx.Rollback()
 	}
 
-	wholeSBOM, err := s.assetVersionService.UpdateSBOM(scanCtx, tx, org, project, asset, assetVersion, artifactName, sbomOrigin, normalized)
+	wholeSBOM, err := s.assetVersionService.UpdateSBOM(scanCtx, tx, org, project, asset, assetVersion, artifact, sbomOrigin, normalized)
 	if err != nil {
 		slog.Error("could not update sbom", "err", err)
 		span.RecordError(err)
@@ -261,6 +262,12 @@ func (s *ScanController) DependencyVulnScan(c shared.Context, bom *cdx.BOM) (ope
 	if !noWrite {
 		if err := s.IngestVexFromExternalReferences(scanCtx, tx, bom, asset); err != nil {
 			slog.Error("could not ingest vex from external references", "err", err)
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			return nil, nil, nil, empty, err
+		}
+		if err := s.assetVersionRepository.UpdateLastUploadAt(scanCtx, tx, &assetVersion); err != nil {
+			slog.Error("could not update last upload", "err", err)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
 			return nil, nil, nil, empty, err
@@ -370,6 +377,7 @@ func (s *ScanController) FirstPartyVulnScan(ctx shared.Context) error {
 		return ctx.JSON(500, map[string]string{"error": "could not handle scan result"})
 	}
 
+	assetVersion.LastUploadAt = new(time.Now())
 	err = s.assetVersionRepository.Save(reqCtx, nil, &assetVersion)
 	if err != nil {
 		slog.Error("could not save asset", "err", err)
@@ -784,6 +792,7 @@ func (s *ScanController) ScanSarifFile(c shared.Context) error {
 			span.SetStatus(codes.Error, err.Error())
 			return c.JSON(500, map[string]string{"error": "could not handle scan result"})
 		}
+		assetVersion.LastUploadAt = new(time.Now())
 		if err := s.assetVersionRepository.Save(c.Request().Context(), nil, &assetVersion); err != nil {
 			slog.Error("could not save asset", "err", err)
 		}

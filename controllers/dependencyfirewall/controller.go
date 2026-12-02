@@ -24,12 +24,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	pathpkg "path"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hashicorp/golang-lru/v2/expirable"
 	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
@@ -40,6 +42,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	"golang.org/x/sync/singleflight"
 	"gopkg.in/yaml.v3"
 )
 
@@ -50,9 +53,15 @@ func trimWithRegex(path string, re *regexp.Regexp) string {
 	encoded := re.ReplaceAllString(path, "")
 	decoded, err := url.PathUnescape(encoded)
 	if err != nil {
-		return encoded
+		decoded = encoded
 	}
-	return decoded
+	// collapse dot segments like url.JoinPath does before the upstream fetch - otherwise routing and the
+	// package checks see a different path than the one fetched (e.g. "evil.apk/x/.." fetches "evil.apk")
+	cleaned := strings.TrimPrefix(pathpkg.Clean("/"+decoded), "/")
+	if cleaned != "" && strings.HasSuffix(decoded, "/") {
+		cleaned += "/"
+	}
+	return cleaned
 }
 
 type DependencyProxyCache struct {
@@ -66,6 +75,7 @@ type DependencyProxyConfigs struct {
 	Rules      []celrules.CompiledPackageRule `yaml:"-"`
 	Registries dtos.RegistryConfigs           `yaml:"registries"`
 	Secret     uuid.UUID                      `yaml:"-"`
+	Hash       string                         `yaml:"-"`
 }
 
 func (c DependencyProxyConfigs) getRegistry(eco ecosystem, defaultRegistry string) string {
@@ -81,9 +91,12 @@ type DependencyProxyController struct {
 	projectRepository      shared.ProjectRepository
 	orgRepository          shared.OrganizationRepository
 	dependencyProxyService shared.DependencyProxySecretService
+	secretService          shared.SecretService
 	maliciousChecker       shared.MaliciousPackageChecker
 	caches                 *secretCaches
 	client                 *http.Client
+	configCache            *expirable.LRU[string, DependencyProxyConfigs]
+	configInFlight         *singleflight.Group
 }
 
 func NewDependencyProxyController(
@@ -93,6 +106,7 @@ func NewDependencyProxyController(
 	assetRepository shared.AssetRepository,
 	projectRepository shared.ProjectRepository,
 	orgRepository shared.OrganizationRepository,
+	secretService shared.SecretService,
 ) *DependencyProxyController {
 	if maliciousChecker == nil {
 		panic("maliciousChecker must not be nil: dependency proxy firewall would be silently disabled")
@@ -105,6 +119,9 @@ func NewDependencyProxyController(
 		assetRepository:        assetRepository,
 		projectRepository:      projectRepository,
 		orgRepository:          orgRepository,
+		secretService:          secretService,
+		configInFlight:         &singleflight.Group{},
+		configCache:            expirable.NewLRU[string, DependencyProxyConfigs](0, nil, 5*time.Minute),
 		client: &http.Client{
 			Timeout:   60 * time.Second,
 			Transport: utils.EgressTransport,
@@ -113,6 +130,10 @@ func NewDependencyProxyController(
 }
 
 func (d *DependencyProxyController) fetchFromUpstream(ctx context.Context, eco ecosystem, upstreamURL, requestPath string, headers http.Header, body io.Reader) ([]byte, http.Header, int, error) {
+	return d.fetchFromUpstreamWithAuth(ctx, eco, upstreamURL, requestPath, nil, headers, body)
+}
+
+func (d *DependencyProxyController) fetchFromUpstreamWithAuth(ctx context.Context, eco ecosystem, upstreamURL, requestPath string, auth *dtos.RegistryAuth, headers http.Header, body io.Reader) ([]byte, http.Header, int, error) {
 	requestPath = strings.TrimRight(requestPath, "/")
 	url, err := url.JoinPath(upstreamURL, requestPath)
 	if err != nil {
@@ -130,6 +151,14 @@ func (d *DependencyProxyController) fetchFromUpstream(ctx context.Context, eco e
 		return nil, nil, 0, fmt.Errorf("failed to create request: %w", err)
 	}
 
+	switch {
+	case auth == nil:
+	case auth.Type == "token":
+		req.Header.Set("Authorization", "Bearer "+auth.Token)
+	case auth.Type == "basic-auth":
+		req.SetBasicAuth(auth.Username, auth.Password)
+	}
+
 	if method == "POST" {
 		if contentType := headers.Get("Content-Type"); contentType != "" {
 			req.Header.Set("Content-Type", contentType)
@@ -142,13 +171,16 @@ func (d *DependencyProxyController) fetchFromUpstream(ctx context.Context, eco e
 	}
 	defer resp.Body.Close()
 
-	data, err := io.ReadAll(resp.Body)
+	data, err := utils.ReadLimited(resp.Body, maxUpstreamResponseBytes)
 	if err != nil {
 		return nil, nil, resp.StatusCode, fmt.Errorf("failed to read response: %w", err)
 	}
 
 	return data, resp.Header, resp.StatusCode, nil
 }
+
+// responses are held in memory
+const maxUpstreamResponseBytes = 2 << 30 // 2GB
 
 func ensureReadMethod(c shared.Context) error {
 	if c.Request().Method != http.MethodGet && c.Request().Method != http.MethodHead {
@@ -157,8 +189,28 @@ func ensureReadMethod(c shared.Context) error {
 	return nil
 }
 
+func SecurityHeadersMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		c.Response().Header().Set("X-Content-Type-Options", "nosniff")
+		c.Response().Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		return next(c)
+	}
+}
+
+func isOriginStateHeader(key string) bool {
+	switch http.CanonicalHeaderKey(key) {
+	case "Set-Cookie", "Set-Cookie2", "Clear-Site-Data", "Refresh", "Strict-Transport-Security",
+		"Content-Security-Policy", "Content-Security-Policy-Report-Only", "X-Content-Type-Options":
+		return true
+	}
+	return strings.HasPrefix(http.CanonicalHeaderKey(key), "Access-Control-")
+}
+
 func (d *DependencyProxyController) passthroughUpstreamResponse(c shared.Context, headers http.Header, statusCode int, data []byte) error {
 	for key, values := range headers {
+		if isOriginStateHeader(key) {
+			continue
+		}
 		for _, value := range values {
 			c.Response().Header().Add(key, value)
 		}
@@ -281,6 +333,8 @@ func (d *DependencyProxyController) GetDependencyProxyURLs(ctx shared.Context) e
 	proxies["debian"] = registryURL + "/" + secret.String() + "/deb/debian"
 	proxies["maven"] = registryURL + "/" + secret.String() + "/maven/"
 	proxies["composer"] = registryURL + "/" + secret.String() + "/composer/"
+	proxies["alpine"] = registryURL + "/" + secret.String() + "/apk/alpine"
+
 	// OCI: images are pulled via the root /v2/ endpoint so standard Docker clients work.
 	// Usage: docker pull <ociPrefix>/docker.io/library/nginx:latest
 	ociBaseURL := os.Getenv("OCI_REGISTRY_BASE_URL")
@@ -293,8 +347,8 @@ func (d *DependencyProxyController) GetDependencyProxyURLs(ctx shared.Context) e
 	return ctx.JSON(http.StatusOK, proxies)
 }
 
-// LoadConfigsBySecret resolves DependencyProxyConfigs for a secret string.
-func (d *DependencyProxyController) LoadConfigsBySecret(c shared.Context, secret string) (DependencyProxyConfigs, error) {
+// loadConfigsBySecret resolves DependencyProxyConfigs for a secret string.
+func (d *DependencyProxyController) loadConfigsBySecret(c shared.Context, secret string) (DependencyProxyConfigs, error) {
 	var configs DependencyProxyConfigs
 	if secret == "" {
 		return configs, errors.New("invalid dependency proxy secret: empty")
@@ -305,31 +359,46 @@ func (d *DependencyProxyController) LoadConfigsBySecret(c shared.Context, secret
 	}
 	configs.Secret = uuidSecret
 
-	scope, uuid, err := d.dependencyProxyService.GetModelBySecret(c.Request().Context(), uuidSecret)
+	scope, modelID, err := d.dependencyProxyService.GetModelBySecret(c.Request().Context(), uuidSecret)
 	if err != nil {
 		return configs, fmt.Errorf("failed to get dependency proxy model by secret: %w", err)
 	}
 
 	var configFilesJSON any
+	var orgID uuid.UUID
+	var asset models.Asset
+	var assetID *uuid.UUID
+	var projectID *uuid.UUID
 
 	switch scope {
 	case "asset":
-		asset, err := d.assetRepository.Read(c.Request().Context(), nil, uuid) // nosemgrep: bola-controller-read-without-tenant-check -- uuid comes from a secret-authenticated proxy token lookup (not a user-controlled path param); the secret already scopes the request to this tenant
+		asset, err = d.assetRepository.Read(c.Request().Context(), nil, modelID) // nosemgrep: bola-controller-read-without-tenant-check -- uuid comes from a secret-authenticated proxy token lookup (not a user-controlled path param); the secret already scopes the request to this tenant
 		if err != nil {
 			return configs, fmt.Errorf("failed to read asset: %w", err)
 		}
+		project, err := d.projectRepository.Read(c.Request().Context(), nil, asset.ProjectID)
+		if err != nil {
+			return configs, fmt.Errorf("failed to load org for asset: %w", err)
+		}
+		projectID = &project.ID
+		assetID = &asset.ID
+		orgID = project.OrganizationID
 		configFilesJSON = asset.ConfigFiles["dependency-proxy-configs"]
 	case "project":
-		project, err := d.projectRepository.Read(c.Request().Context(), nil, uuid) // nosemgrep: bola-controller-read-without-tenant-check -- uuid comes from a secret-authenticated proxy token lookup (not a user-controlled path param); the secret already scopes the request to this tenant
+		project, err := d.projectRepository.Read(c.Request().Context(), nil, modelID) // nosemgrep: bola-controller-read-without-tenant-check -- uuid comes from a secret-authenticated proxy token lookup (not a user-controlled path param); the secret already scopes the request to this tenant
 		if err != nil {
 			return configs, fmt.Errorf("failed to read project: %w", err)
 		}
+
+		orgID = project.OrganizationID
+		projectID = &project.ID
 		configFilesJSON = project.ConfigFiles["dependency-proxy-configs"]
 	case "organization":
-		org, err := d.orgRepository.Read(c.Request().Context(), nil, uuid) // nosemgrep: bola-controller-read-without-tenant-check -- uuid comes from a secret-authenticated proxy token lookup (not a user-controlled path param); the secret already scopes the request to this tenant
+		org, err := d.orgRepository.Read(c.Request().Context(), nil, modelID) // nosemgrep: bola-controller-read-without-tenant-check -- uuid comes from a secret-authenticated proxy token lookup (not a user-controlled path param); the secret already scopes the request to this tenant
 		if err != nil {
 			return configs, fmt.Errorf("failed to read organization: %w", err)
 		}
+		orgID = org.ID
 		configFilesJSON = org.ConfigFiles["dependency-proxy-configs"]
 	default:
 		return configs, fmt.Errorf("invalid proxy scope: %s", scope)
@@ -340,15 +409,31 @@ func (d *DependencyProxyController) LoadConfigsBySecret(c shared.Context, secret
 		if !ok {
 			return configs, fmt.Errorf("unexpected config file json type: %T", configFilesJSON)
 		}
-		parsed, err := parseDependencyProxyConfigs(s)
+
+		// fetch the org
+		org, err := d.orgRepository.Read(c.Request().Context(), nil, orgID)
+		if err != nil {
+			return DependencyProxyConfigs{}, err
+		}
+
+		parsed, err := d.parseDependencyProxyConfigs(c.Request().Context(), orgID, projectID, assetID, org.Name, utils.EmptyThenNil(asset.Name), s)
+		if err != nil {
+			return configs, fmt.Errorf("failed to parse config: %w", err)
+		}
+
 		parsed.Secret = configs.Secret
-		return parsed, err
+		return parsed, nil
 	}
 
 	return configs, nil
 }
 
-func parseDependencyProxyConfigs(s string) (DependencyProxyConfigs, error) {
+func (d *DependencyProxyController) parseDependencyProxyConfigs(ctx context.Context, orgID uuid.UUID, projectID, assetID *uuid.UUID, orgName string, assetName *string, s string) (DependencyProxyConfigs, error) {
+	s, err := d.secretService.ReplaceSecretsInString(ctx, orgID, projectID, assetID, orgName, assetName, s)
+	if err != nil {
+		return DependencyProxyConfigs{}, err
+	}
+
 	var configs DependencyProxyConfigs
 	if err := yaml.Unmarshal([]byte(s), &configs); err != nil {
 		return configs, err
@@ -359,14 +444,31 @@ func parseDependencyProxyConfigs(s string) (DependencyProxyConfigs, error) {
 		return configs, err
 	}
 	configs.Rules = rules
+	configs.Hash = utils.HashString(s)
 
 	return configs, nil
 }
 
 // GetDependencyProxyConfigs reads the proxy secret from the `:secret` route
 // parameter and delegates to LoadConfigsBySecret.
+// will cache the resolved dependency config to avoid database hits.
 func (d *DependencyProxyController) GetDependencyProxyConfigs(c shared.Context) (DependencyProxyConfigs, error) {
-	return d.LoadConfigsBySecret(c, c.Param("secret"))
+	// running this in singleflight to avoid an initial burst of an npm install
+	secret := c.Param("secret")
+	// check if already in cache
+	if v, ok := d.configCache.Get(secret); ok {
+		return v, nil
+	}
+
+	v, err, _ := d.configInFlight.Do(secret, func() (any, error) {
+		return d.loadConfigsBySecret(c, secret)
+	})
+	if err != nil {
+		return DependencyProxyConfigs{}, err
+	}
+	config := v.(DependencyProxyConfigs)
+	d.configCache.Add(secret, config)
+	return config, nil
 }
 
 func proxyBaseURL(c shared.Context, prefixRe *regexp.Regexp) string {
@@ -396,6 +498,19 @@ func checkDistHost(distURL string, allowedHosts ...string) error {
 		return fmt.Errorf("dist host %s is not allowed", parsed.Hostname())
 	}
 	return nil
+}
+
+func lastModifiedTime(headers http.Header) time.Time {
+	lastModified := headers.Get("Last-Modified")
+	if lastModified == "" {
+		return time.Time{}
+	}
+	t, err := http.ParseTime(lastModified)
+	if err != nil {
+		slog.Debug("Could not parse Last-Modified header", "value", lastModified, "error", err)
+		return time.Time{}
+	}
+	return t
 }
 
 func newPackage(eco ecosystem, registry, name, version string, releasedAt time.Time) celrules.Package {

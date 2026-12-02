@@ -17,6 +17,8 @@ package dtos
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -34,6 +36,59 @@ type DebianRegistryConfig struct {
 	Keyring           *string `yaml:"keyring" validate:"omitempty,pgp_keyring"`
 }
 
+// AlpineRegistryConfig is a custom alpine registry. If Keys is set, its APKINDEX must be signed by one of
+// these PEM encoded RSA public keys and the proxy re-signs the filtered index with its own key - otherwise
+// the filtered index is served unsigned.
+type AlpineRegistryConfig struct {
+	URLRegistryConfig `yaml:",inline"`
+	Keys              []string `yaml:"keys" validate:"omitempty,dive,rsa_public_key"`
+}
+
+// NpmRegistryConfig is a modified RegistryConfig to allow different upstream registries with
+// additional scopes and auth
+type NpmRegistryConfig struct {
+	URLRegistryConfig `yaml:",inline"`
+	Scopes            []string      `yaml:"scopes" validate:"omitempty,dive,startswith=@"`
+	Auth              *RegistryAuth `yaml:"auth"`
+}
+
+// MavenRegistryConfig is a modified RegistryConfig to allow additional auth
+type MavenRegistryConfig struct {
+	URLRegistryConfig `yaml:",inline"`
+	Auth              *RegistryAuth `yaml:"auth"`
+}
+
+type RegistryAuth struct {
+	Type     string `yaml:"type" validate:"required,oneof=token basic-auth"`
+	Token    string `yaml:"token" validate:"required_if=Type token,omitempty,startswith=$"`
+	Username string `yaml:"username" validate:"required_if=Type basic-auth"`
+	Password string `yaml:"password" validate:"required_if=Type basic-auth,omitempty,startswith=$"`
+}
+
+type NpmRegistryConfigs []NpmRegistryConfig
+
+func (c NpmRegistryConfigs) GetURL() string {
+	return c.ForPackage("").URL
+}
+
+func (c NpmRegistryConfigs) ForPackage(packageName string) NpmRegistryConfig {
+	scope, _, _ := strings.Cut(packageName, "/")
+
+	for _, entry := range c {
+		if slices.Contains(entry.Scopes, scope) {
+			return entry
+		}
+	}
+
+	for _, entry := range c {
+		if len(entry.Scopes) == 0 {
+			return entry
+		}
+	}
+
+	return NpmRegistryConfig{URLRegistryConfig: URLRegistryConfig{URL: "https://registry.npmjs.org"}}
+}
+
 type RegistryConfig interface {
 	GetURL() string
 }
@@ -44,6 +99,29 @@ func (r RegistryConfigs) DebConfig() *DebianRegistryConfig {
 	if config, ok := r["deb"]; ok {
 		if debConfig, ok := config.(DebianRegistryConfig); ok {
 			return &debConfig
+		}
+	}
+	return nil
+}
+
+func (r RegistryConfigs) AlpineConfig() *AlpineRegistryConfig {
+	if config, ok := r["apk"]; ok {
+		if alpineConfig, ok := config.(AlpineRegistryConfig); ok {
+			return &alpineConfig
+		}
+	}
+	return nil
+}
+
+func (r RegistryConfigs) NpmConfig() NpmRegistryConfigs {
+	config, _ := r["npm"].(NpmRegistryConfigs)
+	return config
+}
+
+func (r RegistryConfigs) MavenConfig() *MavenRegistryConfig {
+	if config, ok := r["maven"]; ok {
+		if mavenConfig, ok := config.(MavenRegistryConfig); ok {
+			return &mavenConfig
 		}
 	}
 	return nil
@@ -64,7 +142,33 @@ func (r *RegistryConfigs) UnmarshalYAML(node *yaml.Node) error {
 				return fmt.Errorf("registries.%s: %w", eco, err)
 			}
 			(*r)[eco] = config
-		case "npm", "go", "pypi", "maven", "composer":
+		case "apk":
+			var config AlpineRegistryConfig
+			if err := value.Decode(&config); err != nil {
+				return fmt.Errorf("registries.%s: %w", eco, err)
+			}
+			(*r)[eco] = config
+		case "npm":
+			var config NpmRegistryConfigs
+			if err := value.Decode(&config); err != nil {
+				return fmt.Errorf("registries.%s: %w", eco, err)
+			}
+			(*r)[eco] = config
+		case "maven":
+			if value.Kind == yaml.ScalarNode {
+				var url string
+				if err := value.Decode(&url); err != nil {
+					return fmt.Errorf("registries.%s: %w", eco, err)
+				}
+				(*r)[eco] = MavenRegistryConfig{URLRegistryConfig: URLRegistryConfig{URL: url}}
+				continue
+			}
+			var config MavenRegistryConfig
+			if err := value.Decode(&config); err != nil {
+				return fmt.Errorf("registries.%s: %w", eco, err)
+			}
+			(*r)[eco] = config
+		case "go", "pypi", "composer":
 			var url string
 			if err := value.Decode(&url); err != nil {
 				return fmt.Errorf("registries.%s: %w", eco, err)
@@ -79,7 +183,7 @@ func (r *RegistryConfigs) UnmarshalYAML(node *yaml.Node) error {
 
 // DependencyProxyConfig is the config-file payload persisted for the dependency proxy.
 type DependencyProxyConfig struct {
-	Registries RegistryConfigs `yaml:"registries" validate:"dive,keys,oneof=npm go pypi maven composer deb,endkeys,required"`
+	Registries RegistryConfigs `yaml:"registries" validate:"dive,keys,oneof=npm go pypi maven composer deb apk,endkeys,required"`
 }
 
 // dependencyProxyConfigFileID is the key under which dependency-proxy settings
@@ -91,5 +195,8 @@ func ValidateDependencyProxyConfigFile(content []byte) error {
 	if err := yaml.Unmarshal(content, &cfg); err != nil {
 		return err
 	}
-	return V.Struct(cfg)
+	if err := V.Struct(cfg); err != nil {
+		return err
+	}
+	return V.Var(cfg.Registries.NpmConfig(), "omitempty,dive")
 }

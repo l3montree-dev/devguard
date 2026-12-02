@@ -4357,12 +4357,18 @@ components:
           type: string
         assetId:
           type: string
+        assetVersionId:
+          type: string
         assetVersionName:
+          type: string
+        id:
           type: string
       required:
       - artifactName
       - assetId
+      - assetVersionId
       - assetVersionName
+      - id
       type: object
     dtos.ArtifactVulnDistribution:
       properties:
@@ -4406,6 +4412,8 @@ components:
       type: object
     dtos.Asset:
       properties:
+        assetVersionRetentionPolicy:
+          type: string
         availabilityRequirement:
           $ref: '#/components/schemas/dtos.RequirementLevel'
         avatar:
@@ -4476,6 +4484,7 @@ components:
         state:
           type: string
       required:
+      - assetVersionRetentionPolicy
       - availabilityRequirement
       - avatar
       - centralDependencyVulnManagement
@@ -4589,6 +4598,8 @@ components:
       type: object
     dtos.AssetDetails:
       properties:
+        assetVersionRetentionPolicy:
+          type: string
         availabilityRequirement:
           $ref: '#/components/schemas/dtos.RequirementLevel'
         avatar:
@@ -4664,6 +4675,7 @@ components:
         state:
           type: string
       required:
+      - assetVersionRetentionPolicy
       - availabilityRequirement
       - avatar
       - centralDependencyVulnManagement
@@ -4701,6 +4713,8 @@ components:
       type: object
     dtos.AssetDetailsWithSecrets:
       properties:
+        assetVersionRetentionPolicy:
+          type: string
         availabilityRequirement:
           $ref: '#/components/schemas/dtos.RequirementLevel'
         avatar:
@@ -4778,6 +4792,7 @@ components:
         webhookSecret:
           type: string
       required:
+      - assetVersionRetentionPolicy
       - availabilityRequirement
       - avatar
       - centralDependencyVulnManagement
@@ -4843,6 +4858,10 @@ components:
       type: object
     dtos.AssetPatchRequest:
       properties:
+        assetVersionRetentionPolicy:
+          description: an empty string resets to the default policy
+          maxLength: 4000
+          type: string
         availabilityRequirement:
           $ref: '#/components/schemas/dtos.RequirementLevel'
         centralDependencyVulnManagement:
@@ -4904,6 +4923,7 @@ components:
           maxLength: 1024
           type: string
       required:
+      - assetVersionRetentionPolicy
       - availabilityRequirement
       - centralDependencyVulnManagement
       - confidentialityRequirement
@@ -4938,7 +4958,7 @@ components:
           type: string
         defaultBranch:
           type: boolean
-        lastAccessedAt:
+        lastUploadAt:
           type: string
         metadata:
           additionalProperties: {}
@@ -4957,7 +4977,7 @@ components:
       - assetId
       - createdAt
       - defaultBranch
-      - lastAccessedAt
+      - lastUploadAt
       - metadata
       - name
       - signingPubKey
@@ -5014,6 +5034,19 @@ components:
       - name
       - projectSlug
       - slug
+      type: object
+    dtos.AttachLabelRequest:
+      properties:
+        label:
+          items:
+            maxLength: 256
+            type: string
+          maxItems: 256
+          minItems: 1
+          type: array
+          uniqueItems: false
+      required:
+      - label
       type: object
     dtos.AverageRemediationTimes:
       properties:
@@ -6087,6 +6120,8 @@ components:
       properties:
         assetId:
           type: string
+        assetVersionId:
+          type: string
         assetVersionName:
           type: string
         author:
@@ -6140,6 +6175,7 @@ components:
           type: string
       required:
       - assetId
+      - assetVersionId
       - assetVersionName
       - author
       - commit
@@ -6172,6 +6208,8 @@ components:
           uniqueItems: false
         assetId:
           type: string
+        assetVersionId:
+          type: string
         assetVersionName:
           type: string
         component:
@@ -6200,6 +6238,7 @@ components:
       required:
       - artifacts
       - assetId
+      - assetVersionId
       - assetVersionName
       - component
       - componentPurl
@@ -6400,6 +6439,8 @@ components:
       properties:
         assetId:
           type: string
+        assetVersionId:
+          type: string
         assetVersionName:
           type: string
         author:
@@ -6448,6 +6489,7 @@ components:
           type: string
       required:
       - assetId
+      - assetVersionId
       - assetVersionName
       - author
       - commit
@@ -6682,6 +6724,22 @@ components:
       - url
       - userEmail
       type: object
+    dtos.LabelRequest:
+      properties:
+        backgroundColor:
+          maxLength: 7
+          type: string
+        description:
+          maxLength: 2000
+          type: string
+        label:
+          maxLength: 256
+          type: string
+      required:
+      - backgroundColor
+      - description
+      - label
+      type: object
     dtos.LicenseRiskArtifact:
       properties:
         artifactName:
@@ -6690,10 +6748,13 @@ components:
           type: string
         assetVersionName:
           type: string
+        id:
+          type: string
       required:
       - artifactName
       - assetId
       - assetVersionName
+      - id
       type: object
     dtos.Log:
       properties:
@@ -7034,6 +7095,11 @@ components:
             $ref: '#/components/schemas/dtos.Project'
           type: array
           uniqueItems: false
+        redmineIntegrations:
+          items:
+            $ref: '#/components/schemas/dtos.RedmineIntegration'
+          type: array
+          uniqueItems: false
         sharesVulnInformation:
           type: boolean
         slug:
@@ -7061,6 +7127,7 @@ components:
       - nist
       - numberOfEmployees
       - projects
+      - redmineIntegrations
       - sharesVulnInformation
       - slug
       - updatedAt
@@ -7183,6 +7250,11 @@ components:
             $ref: '#/components/schemas/dtos.Project'
           type: array
           uniqueItems: false
+        redmineIntegrations:
+          items:
+            $ref: '#/components/schemas/dtos.RedmineIntegration'
+          type: array
+          uniqueItems: false
         sharesVulnInformation:
           type: boolean
         slug:
@@ -7212,6 +7284,7 @@ components:
       - nist
       - numberOfEmployees
       - projects
+      - redmineIntegrations
       - sharesVulnInformation
       - slug
       - updatedAt
@@ -7517,6 +7590,11 @@ components:
             $ref: '#/components/schemas/dtos.Project'
           type: array
           uniqueItems: false
+        redmineIntegrations:
+          items:
+            $ref: '#/components/schemas/dtos.RedmineIntegration'
+          type: array
+          uniqueItems: false
         sharesVulnInformation:
           type: boolean
         slug:
@@ -7551,6 +7629,7 @@ components:
       - nist
       - numberOfEmployees
       - projects
+      - redmineIntegrations
       - sharesVulnInformation
       - slug
       - updatedAt
@@ -7611,6 +7690,8 @@ components:
           type: string
         lastUsedAt:
           type: string
+        pubKey:
+          type: string
         scopes:
           type: string
       required:
@@ -7620,6 +7701,7 @@ components:
       - fingerprint
       - id
       - lastUsedAt
+      - pubKey
       - scopes
       type: object
     dtos.PATCreateResponse:
@@ -7638,6 +7720,8 @@ components:
           type: string
         lastUsedAt:
           type: string
+        pubKey:
+          type: string
         scopes:
           type: string
       required:
@@ -7648,6 +7732,7 @@ components:
       - fingerprint
       - id
       - lastUsedAt
+      - pubKey
       - scopes
       type: object
     dtos.Package:
@@ -8091,6 +8176,98 @@ components:
       required:
       - recommendedVersion
       type: object
+    dtos.RedmineIntegration:
+      properties:
+        closeStatusId:
+          type: integer
+        criticalPriorityId:
+          type: integer
+        defaultStatusId:
+          type: integer
+        highPriorityId:
+          type: integer
+        id:
+          type: string
+        lowPriorityId:
+          type: integer
+        mediumPriorityId:
+          type: integer
+        mermaidIntegration:
+          type: string
+        name:
+          type: string
+        obfuscatedToken:
+          type: string
+        trackerId:
+          type: integer
+        url:
+          type: string
+      required:
+      - closeStatusId
+      - criticalPriorityId
+      - defaultStatusId
+      - highPriorityId
+      - id
+      - lowPriorityId
+      - mediumPriorityId
+      - mermaidIntegration
+      - name
+      - obfuscatedToken
+      - trackerId
+      - url
+      type: object
+    dtos.RedmineIntegrationProperties:
+      properties:
+        priorities:
+          items:
+            $ref: '#/components/schemas/dtos.RedminePriority'
+          type: array
+          uniqueItems: false
+        statuses:
+          items:
+            $ref: '#/components/schemas/dtos.RedmineStatus'
+          type: array
+          uniqueItems: false
+        trackers:
+          items:
+            $ref: '#/components/schemas/dtos.RedmineTracker'
+          type: array
+          uniqueItems: false
+      required:
+      - priorities
+      - statuses
+      - trackers
+      type: object
+    dtos.RedminePriority:
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required:
+      - id
+      - name
+      type: object
+    dtos.RedmineStatus:
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required:
+      - id
+      - name
+      type: object
+    dtos.RedmineTracker:
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required:
+      - id
+      - name
+      type: object
     dtos.Relationship:
       properties:
         relationshipType:
@@ -8160,6 +8337,8 @@ components:
       type: object
     dtos.ReleaseItem:
       properties:
+        artifactId:
+          type: string
         artifactName:
           type: string
         assetId:
@@ -8175,6 +8354,7 @@ components:
         releaseId:
           type: string
       required:
+      - artifactId
       - artifactName
       - assetId
       - assetVersionName
@@ -8592,6 +8772,44 @@ components:
       - amountOpened
       - dependencyVulns
       type: object
+    dtos.SecretCreateRequest:
+      properties:
+        name:
+          maxLength: 256
+          type: string
+        value:
+          maxLength: 8192
+          type: string
+      required:
+      - name
+      - value
+      type: object
+    dtos.SecretDTO:
+      properties:
+        id:
+          type: string
+        inheritedFrom:
+          type: string
+        name:
+          type: string
+        scope:
+          $ref: '#/components/schemas/dtos.SecretScope'
+      required:
+      - id
+      - inheritedFrom
+      - name
+      - scope
+      type: object
+    dtos.SecretScope:
+      enum:
+      - organization
+      - project
+      - asset
+      type: string
+      x-enum-varnames:
+      - ScopeOrganization
+      - ScopeProject
+      - ScopeAsset
     dtos.SemverEvent:
       properties:
         fixed:
@@ -8642,6 +8860,30 @@ components:
       - subProjectDescription
       - subProjectExternalEntityId
       - subProjectName
+      type: object
+    dtos.TestAssetVersionRetentionPolicyRequest:
+      properties:
+        assetVersionRetentionPolicy:
+          maxLength: 4000
+          type: string
+      required:
+      - assetVersionRetentionPolicy
+      type: object
+    dtos.TestAssetVersionRetentionPolicyResponse:
+      properties:
+        kept:
+          items:
+            $ref: '#/components/schemas/dtos.AssetVersion'
+          type: array
+          uniqueItems: false
+        toDelete:
+          items:
+            $ref: '#/components/schemas/dtos.AssetVersion'
+          type: array
+          uniqueItems: false
+      required:
+      - kept
+      - toDelete
       type: object
     dtos.TestVEXRulesRequest:
       properties:
@@ -8809,6 +9051,8 @@ components:
       - VexRuleRecommendationTypeUpstream
     dtos.VulnEvent:
       properties:
+        artifactId:
+          type: string
         createdAt:
           type: string
         createdByVexRule:
@@ -8842,6 +9086,7 @@ components:
         vulnType:
           $ref: '#/components/schemas/dtos.VulnType'
       required:
+      - artifactId
       - createdAt
       - createdByVexRule
       - id
@@ -8877,6 +9122,8 @@ components:
       - attachedComplianceComponent
       - removedComplianceComponent
       - detected
+      - detectedInArtifact
+      - fixedInArtifact
       - rawRiskAssessmentUpdated
       type: string
       x-enum-varnames:
@@ -8896,6 +9143,8 @@ components:
       - EventTypeAttachedComplianceComponent
       - EventTypeRemovedComplianceComponent
       - EventTypeDetected
+      - EventTypeDetectedInArtifact
+      - EventTypeFixedInArtifact
       - EventTypeRawRiskAssessmentUpdated
     dtos.VulnInPackage:
       properties:
@@ -9093,7 +9342,10 @@ components:
           uniqueItems: false
         assetVersion:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetVersion'
+        assetVersionId:
+          type: string
         assetVersionName:
+          description: not stored on advisories, filled by selecting withAssetVersionName
           type: string
         createdAt:
           type: string
@@ -9130,6 +9382,7 @@ components:
       required:
       - affectedPackages
       - assetVersion
+      - assetVersionId
       - assetVersionName
       - createdAt
       - description
@@ -9218,7 +9471,7 @@ components:
           type: string
         assetVersion:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetVersion'
-        assetVersionName:
+        assetVersionId:
           type: string
         createdAt:
           type: string
@@ -9227,16 +9480,16 @@ components:
             $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.DependencyVuln'
           type: array
           uniqueItems: false
-        lastHistoryUpdate:
+        id:
           type: string
+        labels:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          type: array
+          uniqueItems: false
         licenseRisks:
           items:
             $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.LicenseRisk'
-          type: array
-          uniqueItems: false
-        riskHistories:
-          items:
-            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.ArtifactRiskHistory'
           type: array
           uniqueItems: false
         vulnAssetId:
@@ -9244,159 +9497,19 @@ components:
       required:
       - artifactName
       - assetVersion
-      - assetVersionName
+      - assetVersionId
       - createdAt
       - dependencyVulns
-      - lastHistoryUpdate
+      - id
+      - labels
       - licenseRisks
-      - riskHistories
       - vulnAssetId
-      type: object
-    github_com_l3montree-dev_devguard_database_models.ArtifactRiskHistory:
-      properties:
-        artifactName:
-          type: string
-        assetId:
-          type: string
-        assetVersionName:
-          type: string
-        averageClosedRisk:
-          type: number
-        averageOpenRisk:
-          type: number
-        critical:
-          type: integer
-        criticalCvss:
-          type: integer
-        cvePurlCritical:
-          type: integer
-        cvePurlCriticalCvss:
-          type: integer
-        cvePurlFixableCritical:
-          type: integer
-        cvePurlFixableCriticalCvss:
-          type: integer
-        cvePurlFixableHigh:
-          type: integer
-        cvePurlFixableHighCvss:
-          type: integer
-        cvePurlFixableLow:
-          type: integer
-        cvePurlFixableLowCvss:
-          type: integer
-        cvePurlFixableMedium:
-          type: integer
-        cvePurlFixableMediumCvss:
-          type: integer
-        cvePurlHigh:
-          type: integer
-        cvePurlHighCvss:
-          type: integer
-        cvePurlLow:
-          type: integer
-        cvePurlLowCvss:
-          type: integer
-        cvePurlMedium:
-          type: integer
-        cvePurlMediumCvss:
-          type: integer
-        day:
-          description: on the day 2024-08-12 the asset had a sumRisk of 25.
-          type: string
-        fixableCritical:
-          type: integer
-        fixableCriticalCvss:
-          type: integer
-        fixableHigh:
-          type: integer
-        fixableHighCvss:
-          type: integer
-        fixableLow:
-          type: integer
-        fixableLowCvss:
-          type: integer
-        fixableMedium:
-          type: integer
-        fixableMediumCvss:
-          type: integer
-        fixedDependencyVulns:
-          type: integer
-        high:
-          type: integer
-        highCvss:
-          type: integer
-        low:
-          type: integer
-        lowCvss:
-          type: integer
-        maxClosedRisk:
-          type: number
-        maxOpenRisk:
-          type: number
-        medium:
-          type: integer
-        mediumCvss:
-          type: integer
-        minClosedRisk:
-          type: number
-        minOpenRisk:
-          type: number
-        openDependencyVulns:
-          type: integer
-        sumClosedRisk:
-          type: number
-        sumOpenRisk:
-          type: number
-      required:
-      - artifactName
-      - assetId
-      - assetVersionName
-      - averageClosedRisk
-      - averageOpenRisk
-      - critical
-      - criticalCvss
-      - cvePurlCritical
-      - cvePurlCriticalCvss
-      - cvePurlFixableCritical
-      - cvePurlFixableCriticalCvss
-      - cvePurlFixableHigh
-      - cvePurlFixableHighCvss
-      - cvePurlFixableLow
-      - cvePurlFixableLowCvss
-      - cvePurlFixableMedium
-      - cvePurlFixableMediumCvss
-      - cvePurlHigh
-      - cvePurlHighCvss
-      - cvePurlLow
-      - cvePurlLowCvss
-      - cvePurlMedium
-      - cvePurlMediumCvss
-      - day
-      - fixableCritical
-      - fixableCriticalCvss
-      - fixableHigh
-      - fixableHighCvss
-      - fixableLow
-      - fixableLowCvss
-      - fixableMedium
-      - fixableMediumCvss
-      - fixedDependencyVulns
-      - high
-      - highCvss
-      - low
-      - lowCvss
-      - maxClosedRisk
-      - maxOpenRisk
-      - medium
-      - mediumCvss
-      - minClosedRisk
-      - minOpenRisk
-      - openDependencyVulns
-      - sumClosedRisk
-      - sumOpenRisk
       type: object
     github_com_l3montree-dev_devguard_database_models.Asset:
       properties:
+        assetVersionRetentionPolicy:
+          description: the default lives in the database, see celrules.DefaultAssetVersionRetentionPolicy
+          type: string
         availabilityRequirement:
           $ref: '#/components/schemas/dtos.RequirementLevel'
         avatar:
@@ -9423,6 +9536,11 @@ components:
           $ref: '#/components/schemas/dtos.RequirementLevel'
         isPublic:
           type: boolean
+        labels:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          type: array
+          uniqueItems: false
         metadata:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_types.JSONB'
         modifiedAttackComplexity:
@@ -9479,6 +9597,7 @@ components:
         webhookSecret:
           type: string
       required:
+      - assetVersionRetentionPolicy
       - availabilityRequirement
       - avatar
       - confidentialityRequirement
@@ -9492,6 +9611,7 @@ components:
       - importance
       - integrityRequirement
       - isPublic
+      - labels
       - metadata
       - modifiedAttackComplexity
       - modifiedAttackVector
@@ -9556,7 +9676,12 @@ components:
             $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.DependencyVuln'
           type: array
           uniqueItems: false
-        lastAccessedAt:
+        id:
+          type: string
+        lastUploadAt:
+          description: |-
+            only set by scans uploaded by a client - background rescans of upstream SBOMs do not count
+            includes both sbom and sarif imports
           type: string
         metadata:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_types.JSONB'
@@ -9582,7 +9707,8 @@ components:
       - createdAt
       - defaultBranch
       - dependencyVulns
-      - lastAccessedAt
+      - id
+      - lastUploadAt
       - metadata
       - name
       - signingPubKey
@@ -9603,9 +9729,10 @@ components:
       properties:
         artifact:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Artifact'
-          description: 'Ensure foreign key field order matches Artifact primary key:
-            ArtifactName, AssetVersionName, AssetID'
+        artifactId:
+          type: string
         artifactName:
+          description: not stored in this table, filled by joining artifacts and asset_versions
           type: string
         assetId:
           type: string
@@ -9621,6 +9748,7 @@ components:
           type: string
       required:
       - artifact
+      - artifactId
       - artifactName
       - assetId
       - assetVersionName
@@ -9685,11 +9813,6 @@ components:
           $ref: '#/components/schemas/dtos.RiskMetrics'
         vector:
           type: string
-        weaknesses:
-          items:
-            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Weakness'
-          type: array
-          uniqueItems: false
         withdrawn:
           type: string
       required:
@@ -9714,7 +9837,6 @@ components:
       - relationships
       - risk
       - vector
-      - weaknesses
       - withdrawn
       type: object
     github_com_l3montree-dev_devguard_database_models.CVERelationship:
@@ -9814,7 +9936,11 @@ components:
           type: integer
         assetVersion:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetVersion'
+        assetVersionId:
+          type: string
         assetVersionName:
+          description: part of the content hash, the asset version relation itself
+            is kept by AssetVersionID
           type: string
         componentFixedVersion:
           type: string
@@ -9866,6 +9992,7 @@ components:
       - artifacts
       - assetSignature
       - assetVersion
+      - assetVersionId
       - assetVersionName
       - componentFixedVersion
       - componentPurl
@@ -9993,7 +10120,7 @@ components:
       properties:
         assetId:
           type: string
-        assetVersionName:
+        assetVersionId:
           type: string
         createdAt:
           type: string
@@ -10015,7 +10142,7 @@ components:
           type: string
       required:
       - assetId
-      - assetVersionName
+      - assetVersionId
       - createdAt
       - filename
       - pat
@@ -10082,6 +10209,52 @@ components:
       - url
       - userEmail
       type: object
+    github_com_l3montree-dev_devguard_database_models.Label:
+      properties:
+        artifacts:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Artifact'
+          type: array
+          uniqueItems: false
+        assetID:
+          type: string
+        assets:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset'
+          type: array
+          uniqueItems: false
+        backgroundColor:
+          type: string
+        createdAt:
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+        label:
+          type: string
+        organizationID:
+          type: string
+        projectID:
+          type: string
+        projects:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project'
+          type: array
+          uniqueItems: false
+      required:
+      - artifacts
+      - assetID
+      - assets
+      - backgroundColor
+      - createdAt
+      - description
+      - id
+      - label
+      - organizationID
+      - projectID
+      - projects
+      type: object
     github_com_l3montree-dev_devguard_database_models.LicenseRisk:
       properties:
         artifacts:
@@ -10091,7 +10264,11 @@ components:
           uniqueItems: false
         assetVersion:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetVersion'
+        assetVersionId:
+          type: string
         assetVersionName:
+          description: part of the content hash, the asset version relation itself
+            is kept by AssetVersionID
           type: string
         component:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Component'
@@ -10127,6 +10304,7 @@ components:
       required:
       - artifacts
       - assetVersion
+      - assetVersionId
       - assetVersionName
       - component
       - componentPurl
@@ -10142,6 +10320,16 @@ components:
       - updatedAt
       - vulnAssetId
       type: object
+    github_com_l3montree-dev_devguard_database_models.MermaidIntegrationType:
+      enum:
+      - none
+      - macro
+      - commonmark
+      type: string
+      x-enum-varnames:
+      - None
+      - Macro
+      - CommonMark
     github_com_l3montree-dev_devguard_database_models.Org:
       properties:
         configFiles:
@@ -10196,6 +10384,11 @@ components:
             $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project'
           type: array
           uniqueItems: false
+        redmineIntegrations:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.RedmineIntegration'
+          type: array
+          uniqueItems: false
         sharesVulnInformation:
           type: boolean
         slug:
@@ -10228,6 +10421,7 @@ components:
       - nist
       - numberOfEmployees
       - projects
+      - redmineIntegrations
       - sharesVulnInformation
       - slug
       - updatedAt
@@ -10340,6 +10534,11 @@ components:
           type: string
         isPublic:
           type: boolean
+        labels:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          type: array
+          uniqueItems: false
         name:
           type: string
         organization:
@@ -10381,6 +10580,7 @@ components:
       - externalEntityProviderParentId
       - id
       - isPublic
+      - labels
       - name
       - organization
       - organizationId
@@ -10410,13 +10610,62 @@ components:
       x-enum-varnames:
       - ProjectTypeDefault
       - ProjectTypeDynamic
+    github_com_l3montree-dev_devguard_database_models.RedmineIntegration:
+      properties:
+        closeStatusId:
+          type: integer
+        createdAt:
+          type: string
+        criticalPriorityId:
+          type: integer
+        defaultStatusId:
+          type: integer
+        highPriorityId:
+          type: integer
+        id:
+          type: string
+        lowPriorityId:
+          type: integer
+        mediumPriorityId:
+          type: integer
+        mermaidIntegration:
+          $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.MermaidIntegrationType'
+        name:
+          type: string
+        org:
+          $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Org'
+        orgId:
+          type: string
+        trackerId:
+          type: integer
+        updatedAt:
+          type: string
+        url:
+          type: string
+      required:
+      - closeStatusId
+      - createdAt
+      - criticalPriorityId
+      - defaultStatusId
+      - highPriorityId
+      - id
+      - lowPriorityId
+      - mediumPriorityId
+      - mermaidIntegration
+      - name
+      - org
+      - orgId
+      - trackerId
+      - updatedAt
+      - url
+      type: object
     github_com_l3montree-dev_devguard_database_models.SupplyChain:
       properties:
         assetId:
           type: string
         assetVersion:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetVersion'
-        assetVersionName:
+        assetVersionId:
           type: string
         createdAt:
           type: string
@@ -10431,7 +10680,7 @@ components:
       required:
       - assetId
       - assetVersion
-      - assetVersionName
+      - assetVersionId
       - createdAt
       - supplyChainId
       - supplyChainOutputDigest
@@ -10497,6 +10746,8 @@ components:
       type: object
     github_com_l3montree-dev_devguard_database_models.VulnEvent:
       properties:
+        artifactId:
+          type: string
         assetSignature:
           description: |-
             set instead of DependencyVulnID for a group event applying to every
@@ -10535,6 +10786,7 @@ components:
         vexRuleId:
           type: string
       required:
+      - artifactId
       - assetSignature
       - compliancePostureId
       - createdAt
@@ -10552,22 +10804,6 @@ components:
       - userId
       - vexRule
       - vexRuleId
-      type: object
-    github_com_l3montree-dev_devguard_database_models.Weakness:
-      properties:
-        cve:
-          type: string
-        cwe:
-          type: string
-        source:
-          type: string
-        type:
-          type: string
-      required:
-      - cve
-      - cwe
-      - source
-      - type
       type: object
     github_com_l3montree-dev_devguard_database_models.WebhookIntegration:
       properties:
@@ -10909,6 +11145,26 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
       - 1
       - 1000
       - 1000000
@@ -10927,6 +11183,26 @@ components:
       - Hour
       - minDuration
       - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
+      - minDuration
+      - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -11637,6 +11913,28 @@ paths:
       summary: Get compliance component details
       tags:
       - Compliance Components
+  /dependency-proxy/{secret}/apk/{path}:
+    get:
+      parameters:
+      - description: dependency proxy secret
+        in: path
+        name: secret
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: file
+          description: OK
+      security:
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Proxy Alpine repository request
+      tags:
+      - Dependency Firewall
   /dependency-proxy/{secret}/composer/{path}:
     get:
       parameters:
@@ -12783,6 +13081,87 @@ paths:
       summary: List dependency vulnerabilities by organization
       tags:
       - Vulnerabilities
+  /organizations/{organization}/devguard-secrets:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/dtos.SecretDTO'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List organization secrets
+      tags:
+      - Secrets
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.SecretCreateRequest'
+              description: Request body
+              summary: body
+        description: Request body
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.SecretDTO'
+          description: Created
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create organization secret
+      tags:
+      - Secrets
+  /organizations/{organization}/devguard-secrets/{id}:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Secret ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete organization secret
+      tags:
+      - Secrets
   /organizations/{organization}/first-party-vulns:
     get:
       parameters:
@@ -12967,6 +13346,154 @@ paths:
       summary: Test and save Jira integration credentials
       tags:
       - Integrations
+  /organizations/{organization}/integrations/redmine/{redmine_integration_id}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Redmine integration ID
+        in: path
+        name: redmine_integration_id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete a Redmine integration access token
+      tags:
+      - Integrations
+  /organizations/{organization}/integrations/redmine/{redmine_integration_id}/properties/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Redmine integration ID
+        in: path
+        name: redmine_integration_id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.RedmineIntegrationProperties'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Retrieve Redmine integration properties (trackers, statuses, priorities)
+      tags:
+      - Integrations
+  /organizations/{organization}/integrations/redmine/{redmine_integration_id}/settings/:
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Redmine integration ID
+        in: path
+        name: redmine_integration_id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                closeStatus:
+                  type: integer
+                criticalPriority:
+                  type: integer
+                defaultStatus:
+                  type: integer
+                highPriority:
+                  type: integer
+                lowPriority:
+                  type: integer
+                mediumPriority:
+                  type: integer
+                mermaidIntegration:
+                  type: string
+                tracker:
+                  type: integer
+              title: body
+              type: object
+        description: Redmine integration settings
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.RedmineIntegration'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Update Redmine integration settings
+      tags:
+      - Integrations
+  /organizations/{organization}/integrations/redmine/test-and-save/:
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                name:
+                  type: string
+                token:
+                  type: string
+                tracker:
+                  type: string
+                url:
+                  type: string
+              title: body
+              type: object
+        description: Redmine credentials
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.RedmineIntegration'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Test and save Redmine integration credentials
+      tags:
+      - Integrations
   /organizations/{organization}/integrations/repositories:
     get:
       parameters:
@@ -13148,6 +13675,154 @@ paths:
       summary: Revoke an organization invitation
       tags:
       - Organizations
+  /organizations/{organization}/labels/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List labels on organization level
+      tags:
+      - Label
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create label
+      tags:
+      - Label
+  /organizations/{organization}/labels/{labelID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete label
+      tags:
+      - Label
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Update label
+      tags:
+      - Label
   /organizations/{organization}/logs/:
     get:
       parameters:
@@ -14429,6 +15104,123 @@ paths:
         or asset
       tags:
       - Dependency Firewall
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/devguard-secrets:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/dtos.SecretDTO'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List repository secrets
+      tags:
+      - Secrets
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.SecretCreateRequest'
+              description: Request body
+              summary: body
+        description: Request body
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.SecretDTO'
+          description: Created
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create repository secret
+      tags:
+      - Secrets
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/devguard-secrets/{id}:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Secret ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete repository secret
+      tags:
+      - Secrets
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/external-references:
     get:
       parameters:
@@ -14687,6 +15479,224 @@ paths:
       summary: Auto-setup the GitLab integration for an asset
       tags:
       - Integrations
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List labels on asset level
+      tags:
+      - Label
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create label
+      tags:
+      - Label
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/{labelID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete label
+      tags:
+      - Label
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Update label
+      tags:
+      - Label
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/attach/:
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset version slug
+        in: path
+        name: assetVersionSlug
+        required: true
+        schema:
+          type: string
+      - description: Artifact name
+        in: path
+        name: artifactName
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.AttachLabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Attach label to artifact
+      tags:
+      - Label
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/logs/:
     get:
       parameters:
@@ -15853,6 +16863,64 @@ paths:
       summary: Get an aggregated CSAF VEX for all of the artifact's vulnerabilities
       tags:
       - Artifacts
+  ? /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/labels/attach/
+  : post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset version slug
+        in: path
+        name: assetVersionSlug
+        required: true
+        schema:
+          type: string
+      - description: Artifact name
+        in: path
+        name: artifactName
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.AttachLabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Attach label to artifact
+      tags:
+      - Label
   ? /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/openvex.json/
   : get:
       parameters:
@@ -18384,6 +19452,43 @@ paths:
       summary: Get risk history for an asset version
       tags:
       - Statistics
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/vex-rules/recommendations:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  $ref: '#/components/schemas/dtos.VexRuleRecommendation'
+                type: object
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Get crowdsourced VEX recommendations for all vulns of an asset
+      tags:
+      - CrowdsourcedVexing
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/vex.json/:
     get:
       parameters:
@@ -18425,6 +19530,51 @@ paths:
       summary: Get VEX as CycloneDX JSON
       tags:
       - Asset Versions
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/retention-policy/test/:
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.TestAssetVersionRetentionPolicyRequest'
+              description: Retention policy to test
+              summary: body
+        description: Retention policy to test
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.TestAssetVersionRetentionPolicyResponse'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Test an asset version retention policy against the current asset versions
+        without deleting anything
+      tags:
+      - Assets
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/sbom-file:
     post:
       parameters:
@@ -19441,6 +20591,105 @@ paths:
       summary: List dependency vulnerabilities by project
       tags:
       - Vulnerabilities
+  /organizations/{organization}/projects/{projectSlug}/devguard-secrets:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/dtos.SecretDTO'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List project secrets
+      tags:
+      - Secrets
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.SecretCreateRequest'
+              description: Request body
+              summary: body
+        description: Request body
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.SecretDTO'
+          description: Created
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create project secret
+      tags:
+      - Secrets
+  /organizations/{organization}/projects/{projectSlug}/devguard-secrets/{id}:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Secret ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete project secret
+      tags:
+      - Secrets
   /organizations/{organization}/projects/{projectSlug}/external/{providerID}:
     get:
       description: Returns the full tree of projects, sub-projects, assets, asset
@@ -19681,6 +20930,218 @@ paths:
       summary: Create webhook integration (project)
       tags:
       - Webhooks
+  /organizations/{organization}/projects/{projectSlug}/labels/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List labels on project level
+      tags:
+      - Label
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create label
+      tags:
+      - Label
+  /organizations/{organization}/projects/{projectSlug}/labels/{labelID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete label
+      tags:
+      - Label
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Update label
+      tags:
+      - Label
+  /organizations/{organization}/projects/{projectSlug}/labels/attach/:
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset version slug
+        in: path
+        name: assetVersionSlug
+        required: true
+        schema:
+          type: string
+      - description: Artifact name
+        in: path
+        name: artifactName
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.AttachLabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Attach label to artifact
+      tags:
+      - Label
   /organizations/{organization}/projects/{projectSlug}/logs/:
     get:
       parameters:
@@ -20474,90 +21935,6 @@ paths:
       summary: Get release SBOM as XML
       tags:
       - Releases
-  /organizations/{organization}/projects/{projectSlug}/releases/{releaseID}/stats/average-fixing-time/:
-    get:
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      - description: Project slug
-        in: path
-        name: projectSlug
-        required: true
-        schema:
-          type: string
-      - description: Release ID
-        in: path
-        name: releaseID
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/dtos.RemediationTimeAverages'
-          description: OK
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: Get average remediation times for a release
-      tags:
-      - Statistics
-  /organizations/{organization}/projects/{projectSlug}/releases/{releaseID}/stats/risk-history/:
-    get:
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      - description: Project slug
-        in: path
-        name: projectSlug
-        required: true
-        schema:
-          type: string
-      - description: Release ID
-        in: path
-        name: releaseID
-        required: true
-        schema:
-          type: string
-      - description: Start date (YYYY-MM-DD)
-        in: query
-        name: start
-        required: true
-        schema:
-          type: string
-      - description: End date (YYYY-MM-DD)
-        in: query
-        name: end
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: '#/components/schemas/dtos.RiskHistory'
-                type: array
-          description: OK
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: Get risk history for a release
-      tags:
-      - Statistics
   /organizations/{organization}/projects/{projectSlug}/releases/{releaseID}/vex.json:
     get:
       parameters:

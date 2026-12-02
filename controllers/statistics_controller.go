@@ -47,9 +47,8 @@ func NewStatisticsController(statisticsService shared.StatisticsService, statist
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/stats/average-fixing-time/ [get]
 func (c *StatisticsController) GetAverageFixingTimes(ctx shared.Context) error {
 	assetVersion := shared.GetAssetVersion(ctx)
-	artifact := ctx.QueryParam("artifactName")
 
-	averages, err := c.statisticsRepository.AverageFixingTimes(ctx.Request().Context(), nil, utils.EmptyThenNil(artifact), assetVersion.Name, assetVersion.AssetID)
+	averages, err := c.statisticsRepository.AverageFixingTimes(ctx.Request().Context(), nil, maybeArtifactID(ctx), assetVersion.ID)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get average fixing time").WithInternal(err)
 	}
@@ -71,15 +70,13 @@ func (c *StatisticsController) GetAverageFixingTimes(ctx shared.Context) error {
 // @Success 200 {array} dtos.RiskHistory
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/stats/risk-history/ [get]
 func (c *StatisticsController) GetArtifactRiskHistory(ctx shared.Context) error {
-	artifact := ctx.QueryParam("artifactName")
 	// get the start and end query params
 	start := ctx.QueryParam("start")
 	end := ctx.QueryParam("end")
 
 	assetVersion := shared.GetAssetVersion(ctx)
-	asset := shared.GetAsset(ctx)
 
-	results, err := c.getArtifactRiskHistory(ctx.Request().Context(), utils.EmptyThenNil(artifact), assetVersion.Name, asset.ID, start, end)
+	results, err := c.getArtifactRiskHistory(ctx.Request().Context(), maybeArtifactID(ctx), assetVersion.ID, start, end)
 	if err != nil {
 		slog.Error("Error getting assetversion risk history", "error", err)
 		return ctx.JSON(500, nil)
@@ -94,7 +91,7 @@ func (c *StatisticsController) GetArtifactRiskHistory(ctx shared.Context) error 
 	return ctx.JSON(200, dtoResults)
 }
 
-func (c *StatisticsController) getArtifactRiskHistory(ctx context.Context, artifactName *string, assetVersionName string, assetID uuid.UUID, start, end string) ([]models.ArtifactRiskHistory, error) {
+func (c *StatisticsController) getArtifactRiskHistory(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID, start, end string) ([]models.ArtifactRiskHistory, error) {
 
 	if start == "" || end == "" {
 		return nil, fmt.Errorf("start and end query parameters are required")
@@ -111,7 +108,7 @@ func (c *StatisticsController) getArtifactRiskHistory(ctx context.Context, artif
 		return nil, errors.Wrap(err, "error parsing end date")
 	}
 
-	return c.statisticsService.GetArtifactRiskHistory(ctx, artifactName, assetVersionName, assetID, beginTime, endTime)
+	return c.statisticsService.GetArtifactRiskHistory(ctx, artifactID, assetVersionID, beginTime, endTime)
 }
 
 // @Summary Get risk history for an asset across all asset versions
@@ -194,56 +191,6 @@ func (c *StatisticsController) GetCVESWithKnownExploits(ctx shared.Context) erro
 	return ctx.JSON(200, cves)
 }
 
-// @Summary Get risk history for a release
-// @Tags Statistics
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param projectSlug path string true "Project slug"
-// @Param releaseID path string true "Release ID"
-// @Param start query string true "Start date (YYYY-MM-DD)"
-// @Param end query string true "End date (YYYY-MM-DD)"
-// @Success 200 {array} dtos.RiskHistory
-// @Router /organizations/{organization}/projects/{projectSlug}/releases/{releaseID}/stats/risk-history/ [get]
-func (c *StatisticsController) GetReleaseRiskHistory(ctx shared.Context) error {
-	// parse release id from param
-	releaseIDParam := shared.GetParam(ctx, "releaseID")
-	releaseID, err := uuid.Parse(releaseIDParam)
-	if err != nil {
-		return ctx.JSON(400, map[string]string{"error": "invalid release id"})
-	}
-
-	start := ctx.QueryParam("start")
-	end := ctx.QueryParam("end")
-	if start == "" || end == "" {
-		return ctx.JSON(400, map[string]string{"error": "start and end query parameters are required"})
-	}
-	beginTime, err := time.Parse(time.DateOnly, start)
-	if err != nil {
-		return ctx.JSON(400, map[string]string{"error": "invalid start date"})
-	}
-	endTime, err := time.Parse(time.DateOnly, end)
-	if err != nil {
-		return ctx.JSON(400, map[string]string{"error": "invalid end date"})
-	}
-
-	// delegate to service
-	res, err := c.statisticsService.GetReleaseRiskHistory(ctx.Request().Context(), releaseID, beginTime, endTime)
-	if err != nil {
-		slog.Error("could not get release risk history", "err", err)
-		return ctx.JSON(500, nil)
-	}
-
-	// convert to dto
-	dtoResults := make([]dtos.RiskHistory, 0, len(res))
-	for _, r := range res {
-		dtoResults = append(dtoResults, transformer.ArtifactRiskHistoryToDTO(r))
-	}
-
-	return ctx.JSON(200, dtoResults)
-}
-
 // @Summary Get component risk distribution for an asset version
 // @Tags Statistics
 // @Security CookieAuth
@@ -258,40 +205,13 @@ func (c *StatisticsController) GetReleaseRiskHistory(ctx shared.Context) error {
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/stats/component-risk/ [get]
 func (c *StatisticsController) GetComponentRisk(ctx shared.Context) error {
 	assetVersion := shared.GetAssetVersion(ctx)
-	artifact := ctx.QueryParam("artifactName")
-	results, err := c.statisticsService.GetComponentRisk(ctx.Request().Context(), utils.EmptyThenNil(artifact), assetVersion.Name, assetVersion.AssetID)
+	results, err := c.statisticsService.GetComponentRisk(ctx.Request().Context(), maybeArtifactID(ctx), assetVersion.ID)
 
 	if err != nil {
 		return err
 	}
 
 	return ctx.JSON(200, results)
-}
-
-// @Summary Get average remediation times for a release
-// @Tags Statistics
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param projectSlug path string true "Project slug"
-// @Param releaseID path string true "Release ID"
-// @Success 200 {object} dtos.RemediationTimeAverages
-// @Router /organizations/{organization}/projects/{projectSlug}/releases/{releaseID}/stats/average-fixing-time/ [get]
-func (c *StatisticsController) GetAverageReleaseFixingTime(ctx shared.Context) error {
-	releaseIDParam := shared.GetParam(ctx, "releaseID")
-	releaseID, err := uuid.Parse(releaseIDParam)
-	if err != nil {
-		return ctx.JSON(400, map[string]string{"error": "invalid release id"})
-	}
-
-	averages, err := c.statisticsService.GetRemediationTimeAveragesForRelease(ctx.Request().Context(), releaseID)
-	if err != nil {
-		slog.Error("could not get remediation time averages for release", "error", err)
-		return ctx.JSON(500, nil)
-	}
-
-	return ctx.JSON(200, averages)
 }
 
 // @Summary Get organization statistics overview

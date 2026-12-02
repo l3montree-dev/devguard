@@ -2,6 +2,192 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.20.1] - 2026-11-27
+
+Thanks to external contributor [@Zayed2006](https://github.com/Zayed2006) for scoping first party vulnerabilities to their asset version! 🎉
+
+### Added
+
+- The personal access token API returns the token's `pubKey`
+
+### Fixed
+
+- **First party vulnerabilities are scoped to their asset version** — findings with a fingerprint got the same id in every asset version (and every asset), so the same finding on different branches collided. The id now includes the asset version. A migration recalculates the ids of existing first party vulnerabilities and their events
+- **OAuth2 error for anonymous users** — users who are not logged in are no longer redirected to the oauth2 error page when visiting a public organization managed by an external entity provider
+- **VEX rule group events** — events which a VEX rule applies to all vulnerabilities with the same asset signature are now loaded with the dependency vulnerabilities, counted in the number of vulnerabilities matched by a VEX rule, and included in the remediation statistics
+
+---
+
+## [v1.20.0] - 2026-11-25
+
+Thanks to external contributors [@Xenira](https://github.com/Xenira) for the Redmine integration and for fixing the integration test sharding, and [@tridev-tej](https://github.com/tridev-tej) for fixing the vulnerable components statistics! 🎉
+
+### Added
+
+- **Redmine integration** — DevGuard can create, update, close and reopen Redmine issues for vulnerabilities, like the existing GitHub, GitLab and Jira integrations. Organizations can configure the tracker, state and priority of the created issues. If an issue was deleted in Redmine, it is recreated on reopen
+- **DevGuard secrets** — organizations, projects and assets can store secrets via `GET/POST/DELETE .../devguard-secrets/`. Secrets are inherited down the hierarchy: an asset secret overrides a project secret, which overrides a secret of a parent project or the organization. Secret values are encrypted and never returned by the API
+- **Multiple npm registries for the dependency proxy** — `registries.npm` is now a list. Each entry can be bound to package scopes (e.g. `@my-company`), and the entry without scopes is used for all other packages
+- **Authenticated upstream registries** — npm and Maven registries of the dependency proxy accept an `auth` block of type `token` or `basic-auth`. Tokens and passwords reference a DevGuard secret (`$MY_SECRET`) instead of being stored in plain text
+- **Scanner version check** — `devguard-scanner` warns if its minor version differs from the DevGuard API version
+- `FUNDING.yml`
+
+### Changed
+
+- **`devguard-scanner` requires `--assetName` when a token is provided** — a scan without a token still runs, but shows a warning box stating that the results were not saved to DevGuard
+- **Readable scanner errors** — API errors are shown with their message in a highlighted box instead of the raw response body, and "not found" and missing scope errors for token requests are explained
+- **npm registry config migration** — existing `npm: <url>` dependency proxy configs are migrated to the new list format. Rules and comments in the config are kept
+- The dependency proxy caches resolved configs for 5 minutes and deduplicates concurrent lookups, so an `npm install` no longer causes a burst of database queries
+- An index on `(signature, id)` of open dependency vulnerabilities speeds up the VEX rule recommendation daemon
+
+### Fixed
+
+- **External entity garbage collection** — only projects and assets of the provider which manages the organization are garbage collected. Previously, provider-created projects and assets in organizations whose members only hold organization level roles were deleted
+- **Vulnerable components statistics** — CVEs without a CVSS score no longer show up as components with `0 0 0 0` vulnerabilities
+- **Integration test sharding** — a quarter of the integration tests was not executed in CI
+- The scanner API version check uses the egress client
+
+---
+
+## [v1.19.2] - 2026-11-20
+
+Thanks to external contributor [@amalsaidov](https://github.com/amalsaidov) for scoping the project search to the current subgroup! 🎉
+
+### Added
+
+- **Asset version retention policy (Preview)** — each asset has a configurable `assetVersionRetentionPolicy`, a CEL expression deciding which asset versions the daemon keeps. The default reproduces the former hard coded cleanup: tags are kept, branches are deleted after 7 days without a scan.
+- **Asset versions are addressable by name** — if the path parameter is not a known asset version slug, it is looked up as the asset version name. The `devguard-scanner slug` command is removed, as it is no longer needed
+- `security-insights.yml` describing the security posture of the project
+
+### Changed
+
+- Asset version slugs are unique per asset. The migration renames colliding slugs (e.g. `feature/foo` and `feature-foo`): the oldest asset version keeps the slug, the others get the first free `-<n>` suffix
+
+### Fixed
+
+- **Tickets of fixed vulnerabilities are closed again** — the ticket sync skipped every vulnerability which was not open, so tickets of fixed (or accepted / false positive) dependency and first party vulnerabilities were no longer updated and closed
+- **OAuth2 error on public resources** — requests targeting a public project or asset no longer require a valid oauth2 token for the external entity provider
+- **Project search in subgroups** — a search from inside a subgroup is restricted to its descendants, so matches outside the subgroup no longer push the subgroup's own results out of the page
+- **Integration deletion** — the asset repository connection is cleared when the GitHub, GitLab or Jira integration is deleted
+- **VEX path patterns** — fixes an error in the path pattern matching
+- **Withdrawn CVEs** — the `withdrawn` flag is now included in the CVE API response
+- An empty CWE list is returned for CVEs without CWEs
+- Nix flake check passes again
+
+---
+
+## [v1.19.1] - 2026-11-18
+
+### Changed
+
+- The PostgreSQL image is bumped to `16.16`, and the PostgreSQL version of the Nix dev shell is pinned so the `devguard-maint` CLI works again
+- The GitLab mirror workflow uses a concurrency group
+
+### Fixed
+
+- **OAuth2 reauthorization redirect** — for organizations backed by an external entity provider (e.g. GitLab) the oauth2 token is now verified against the provider, so users with an expired token are redirected to reauthorize instead of running into errors. Successful checks are cached for 15 minutes
+- **Conflicting VEX rules** — if several VEX rules matched the same vulnerability, their events were written with the same timestamp and applied in random order. The event is now picked deterministically (`falsePositive` > `reopened` > `accepted`, then the smallest rule id)
+- **Migration for VEX rule conflicts** — removes the conflicting VEX rule events and rebuilds the vulnerability state intervals and the current state of the affected vulnerabilities
+- **Vulnerability state intervals** — events sharing a timestamp no longer start two intervals at the same `valid_from`
+
+---
+
+## [v1.19.0] - 2026-11-17
+
+Thanks to external contributors [@shounakjoshi88-a11y](https://github.com/shounakjoshi88-a11y) for serving the OpenVEX document with the JSON content type, [@magndotcc](https://github.com/magndotcc) for accepting SBOMs whose root component has no `bom-ref`, [@xi72yow](https://github.com/xi72yow) for fixing the Red Hat layered products matching, and [@sarankumar1325](https://github.com/sarankumar1325) for the SARIF and package sorting fixes! 🎉
+
+### Added
+
+- **VEX rule recommendations per branch** — recommendations can now be requested for a single asset version via `GET .../refs/:assetVersionSlug/vex-rules/recommendations/`
+- **Weaknesses are available in CEL rules** — the CWEs of a CVE can be used in VEX rule expressions
+- **`vuln_state_intervals` table** — the time ranges in which a vulnerability was in a given state are now stored explicitly and used to build the artifact risk history
+
+### Changed
+
+- **Statistics are calculated from vulnerability state intervals** — the release risk history and the `last_history_update` column are removed, and the artifact risk history repository was rewritten on top of the new table
+- **Asset version and artifact primary keys are single `uuid` columns** — the foreign key references are migrated, and orphaned foreign keys are cleaned up
+- Only vulnerabilities that actually changed are saved when a scan is processed
+- CI workflows abort in-progress runs from the same ref
+
+### Fixed
+
+- **Toggling VEX rules** — enabling and disabling a rule now applies correctly, and a deadlock in a migration is fixed
+- **Duplicate license risks and events** — duplicate license risk events and other duplicated vulnerability events are removed by migration, and a bug that created "fixed" license risk events is fixed
+- **Ticket updates and sync** — ticket integration updates are synchronized correctly
+- **Risk assessment `displayName`** is now set to the id
+- **SBOMs whose root component has no `bom-ref`** are accepted
+- **Red Hat layered products** — rpm packages are matched against their own Red Hat product only
+- **SARIF results** without a location, and all locations of a result, are kept
+- **Packages are sorted by distinct CVE count**, the count shown in the UI
+- The dependency proxy no longer returns the Alpine signing key in the asset version DTO
+- The OpenVEX document is served with the JSON content type
+
+---
+
+## [v1.18.2] - 2026-11-06
+
+### Changed
+
+- **Telemetry ping is sent daily** — instead of once on API startup, the instance now sends its anonymous usage ping every day at 06:00 as a daemon job.
+
+### Fixed
+
+- **`replace_pg_semver_with_bytea` migration no longer loads the `pg_semver` library** — the shared library is no longer shipped, so `ALTER COLUMN ... TYPE` and `TRUNCATE` (which rebuilds indexes) failed on it. The migration now drops the `semver_introduced` and `semver_fixed` columns of `affected_components` and `malicious_affected_components`, re-adds them as `bytea` and recreates their indexes
+- **GitLab risk labels are refreshed every 7 days** — the labels were created only once per asset and never updated afterwards
+- **Default branch not set for scans without `X-Asset-Ref`** — if the header is missing, the ref falls back to `main`, and `main` is now also used as the default branch
+- **Nix setup no longer overrides PostgreSQL Python packages**, which caused a reproducibility issue
+
+---
+
+## [v1.18.1] - 2026-11-06
+
+### Fixed
+
+- **API ran out of memory during the hourly vulnerability scan** — the scan determines the paths from a vulnerable component to every SBOM containing it. It enumerated every single path, even though at most 11 paths per SBOM are stored. Dependency graphs in which many packages share the same dependencies (e.g. the Rust proc-macro crates around `proc-macro2`) have millions of such paths, so the scan used up all memory and the pod was OOM killed.
+---
+
+## [v1.18.0] - 2026-11-05
+
+Thanks to external contributors [@Xenira](https://github.com/Xenira) for caching the lint target, which cuts the lint time from about 4 minutes to 6 seconds, and [@lsmith77](https://github.com/lsmith77) for fixing the `publiccode.yml` source repository URL! 🎉
+
+### Added
+
+- **CEL rules for the dependency proxy** — proxy configs are now written as CEL expressions instead of fixed options. This applies to all ecosystems (npm, Go, PyPI, Maven, Composer, Aline and Debian). The package struct available in expressions has optional types, and undefined fields are guarded. Configs are validated with struct tags, and the hash of the proxy configs is part of the cache key
+- **Alpine dependency proxy** — the proxy now serves Alpine packages. The package index only lists allowed packages and is signed with a per-secret signing key. Existing secrets get a key through a backfill migration, and new secrets get one on creation
+- **Debian proxy builds its own `Packages.xz` and `Packages.gz`**, so tools like Renovate can read the filtered index. Release times are fetched twice a day
+- **Dependency proxy hides malicious versions** from the package metadata it serves
+- **Maven proxy supports `HEAD` requests** and sets the `Last-Modified` header
+- **Dependency table search by alias** — the dependency table can now be searched for CVE aliases
+- **`devguard-scanner sca` warns about shallow Go binaries** — for a compiled Go binary only the flat module list is known, without the dependencies between the modules. The scanner warns and shows how to provide a supplementary SBOM via `--sbomPath`
+- **VulnDB v5** — new workflow for exporting the vulnerability database. The `vulndb` workflow has a `diffToPrevious` input to disable the quick-diff when exporting to a new vulndb path. Scheduled runs always diff
+
+### Changed
+
+- **CSAF VEX import maps more information to VEX rules** — CSAF flags and description notes are mapped to VEX rule justifications, and products are also read from `product_tree` branches
+- **Risk assessment can be "N/A"** — CVEs without a CVSS score (`-1`) now yield `-1` for the risk and all risk metrics instead of a calculated value
+- The proxy limits the size of upstream responses, strips upstream response headers and sets content type headers on its own responses
+- `pg_semver` is no longer required. The extension is removed from the migrations, the init SQL and the Nix setup
+- The `make lint` target caches its results, which cuts the lint time considerably
+- `publiccode.yml` points `url` to the source repository
+- **`devguard-scanner` uses private temp directories** — SBOMs, scan results (SAST, IaC, secret scanning), the semgrep home and downloaded scanner configs are written to a fresh directory per run (config files with `0600`) and removed afterwards, instead of to fixed or guessable paths in the shared temp directory
+- **`devguard-scanner` fails on configs it cannot sanitize** — if a downloaded scanner config cannot be parsed or re-marshaled for sanitization, the scan now fails instead of using the unsanitized config
+
+### Fixed
+
+- **`last_state_change` not updated** when a group VEX rule event was applied
+- **Overview statistics showed risk and CVSS as equal**
+- **Mermaid diagrams** — all non-alphanumeric characters in node ids are sanitized, which fixes broken diagrams
+- **Danger zone validation** — an asset can no longer be made public while its project is private (the update is rejected with a `409`), and the organization and project controllers received similar checks
+- Sanitization of request paths in the dependency proxy
+- **Organization access errors** — a missing organization and denied access to one both return `404` with "could not find organization", and the middleware no longer writes the status code twice
+- **VulnDB v2, v3, v4 and v4.1 workflows failed** since GitHub's `ubuntu-latest` moved to Ubuntu 26, which has no `apt-key`. The PostgreSQL apt key is now set via `signed-by`, so the vulnerability database is exported for older versions again
+
+### Dependencies
+
+- Flake update. The dependency proxy model uses new column names, which are migrated automatically
+- **PostgreSQL image** — barman's Python dependencies are patched to pyasn1 0.6.5 ([GHSA-2qm8-x737-gmw5](https://github.com/advisories/GHSA-2qm8-x737-gmw5)) and PyJWT 2.15.0 (PYSEC-2026-4183) until nixpkgs ships the fixed versions
+
+---
+
 ## [v1.17.2]
 
 ### Added

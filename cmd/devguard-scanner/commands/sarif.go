@@ -32,6 +32,7 @@ import (
 	"github.com/l3montree-dev/devguard/cmd/devguard-scanner/config"
 	"github.com/l3montree-dev/devguard/cmd/devguard-scanner/scanner"
 	"github.com/l3montree-dev/devguard/dtos/sarif"
+	"github.com/l3montree-dev/devguard/pkg/devguard"
 
 	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/utils"
@@ -40,6 +41,8 @@ import (
 )
 
 func sarifCmd(cmd *cobra.Command, args []string) error {
+	scanner.WarnOnVersionMismatch()
+
 	filePath := args[0]
 	if _, err := os.Stat(filePath); os.IsNotExist(err) {
 		return fmt.Errorf("file does not exist: %s", filePath)
@@ -93,12 +96,7 @@ func sarifCmd(cmd *cobra.Command, args []string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return errors.Wrap(err, "could not scan file")
-		}
-
-		return fmt.Errorf("could not scan file: %s %s", resp.Status, string(body))
+		return fmt.Errorf("could not scan file: %w", devguard.NewAPIError(resp))
 	}
 
 	return handleSarifResponse(resp.Body, config.RuntimeBaseConfig.ScannerID)
@@ -250,7 +248,10 @@ func expandSnippet(fileContent []byte, startLine, endLine int, original string) 
 
 func sarifCommandFactory(scannerID string) func(cmd *cobra.Command, args []string) error {
 	return func(cmd *cobra.Command, args []string) error {
-		scanner.WarnIfUnauthenticated()
+		if err := scanner.CheckTokenAndAssetName(); err != nil {
+			return err
+		}
+		scanner.WarnOnVersionMismatch()
 
 		sarifResult, err := executeCodeScan(cmd.Context(), scannerID, config.RuntimeBaseConfig.Path, config.RuntimeBaseConfig.OutputPath)
 		if err != nil {
@@ -325,12 +326,7 @@ func sarifCommandFactory(scannerID string) func(cmd *cobra.Command, args []strin
 		}
 
 		if resp.StatusCode != http.StatusOK {
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return errors.Wrap(err, "could not scan file")
-			}
-
-			return fmt.Errorf("could not scan file: %s %s", resp.Status, string(body))
+			return fmt.Errorf("could not scan file: %w", devguard.NewAPIError(resp))
 		}
 
 		return handleSarifResponse(resp.Body, scannerID)
@@ -361,10 +357,11 @@ func executeCodeScan(ctx context.Context, scannerID, path, outputPath string) (*
 	case "secret-scanning":
 		if config.RuntimeBaseConfig.AssetName != "" && config.RuntimeBaseConfig.Token != "" {
 			// download any config file if exists
-			configFilePath, err := config.GetAndWriteConfigFile(ctx, "gitleaks.toml", config.RuntimeBaseConfig.AssetName)
+			configFilePath, cleanup, err := config.GetAndWriteConfigFile(ctx, "gitleaks.toml", config.RuntimeBaseConfig.AssetName)
 			if err != nil {
 				slog.Debug("could not get config file, using default gitleaks config", "file", "gitleaks.toml", "err", err)
 			} else {
+				defer cleanup()
 				// set the config file path in the runtime config so that it can be used in the secret scanner
 				config.RuntimeBaseConfig.ConfigFilePath = configFilePath
 			}
@@ -374,10 +371,11 @@ func executeCodeScan(ctx context.Context, scannerID, path, outputPath string) (*
 	case "sast":
 		if config.RuntimeBaseConfig.AssetName != "" && config.RuntimeBaseConfig.Token != "" {
 			// download any config file if exists
-			configFilePath, err := config.GetAndWriteConfigFile(ctx, ".semgrep.yaml", config.RuntimeBaseConfig.AssetName)
+			configFilePath, cleanup, err := config.GetAndWriteConfigFile(ctx, ".semgrep.yaml", config.RuntimeBaseConfig.AssetName)
 			if err != nil {
 				slog.Debug("could not get config file, using default semgrep config", "file", ".semgrep.yaml", "err", err)
 			} else {
+				defer cleanup()
 				slog.Info("using semgrep config from DevGuard", "file", configFilePath)
 				config.RuntimeBaseConfig.ConfigFilePath = configFilePath
 			}
@@ -389,10 +387,11 @@ func executeCodeScan(ctx context.Context, scannerID, path, outputPath string) (*
 	case "iac":
 		if config.RuntimeBaseConfig.AssetName != "" && config.RuntimeBaseConfig.Token != "" {
 			// download any config file if exists
-			configFilePath, err := config.GetAndWriteConfigFile(ctx, ".checkov.yml", config.RuntimeBaseConfig.AssetName)
+			configFilePath, cleanup, err := config.GetAndWriteConfigFile(ctx, ".checkov.yml", config.RuntimeBaseConfig.AssetName)
 			if err != nil {
 				slog.Debug("could not get config file, using default checkov config", "file", ".checkov.yml", "err", err)
 			} else {
+				defer cleanup()
 				// set the config file path in the runtime config so that it can be used in the iac scanner
 				config.RuntimeBaseConfig.ConfigFilePath = configFilePath
 			}

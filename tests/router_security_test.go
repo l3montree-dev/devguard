@@ -30,8 +30,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/cmd/devguard/api"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/database/repositories"
 	"github.com/l3montree-dev/devguard/mocks"
 	"github.com/l3montree-dev/devguard/router"
+	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
 	"github.com/ory/client-go"
@@ -63,6 +65,7 @@ var routeMinLevel = map[string]shared.Role{
 	"DELETE /api/v1/organizations/:organization/compliance-postures/components/:statementID/":                                                                shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/integrations/gitlab/:gitlab_integration_id/":                                                                 shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/integrations/jira/:jira_integration_id/":                                                                     shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/integrations/redmine/:redmine_integration_id/":                                                               shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/integrations/webhook/:id/":                                                                                   shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/invitation/:ID/":                                                                                             shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/members/:userID/":                                                                                            shared.RoleAdmin,
@@ -75,6 +78,11 @@ var routeMinLevel = map[string]shared.Role{
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/pats/:tokenID/":                                                      shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/":                                             shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/:id/":                                shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/devguard-secrets/:id/":                                               shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/devguard-secrets/:id/":                                                                 shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/devguard-secrets/:id/":                                                                                       shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/devguard-secrets/":                                                                        shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/devguard-secrets/":                                                                                              shared.RoleAdmin,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/:id/events/":                           shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/":                     shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/components/:statementID/": shared.RoleMember,
@@ -103,6 +111,7 @@ var routeMinLevel = map[string]shared.Role{
 	"GET /api/v1/compliance-components/:complianceComponentID/":                                                                                                shared.RoleGuest,
 	"GET /api/v1/dependency-proxy/:secret/go":                                                                                                                  shared.RoleGuest,
 	"GET /api/v1/dependency-proxy/:secret/go/*":                                                                                                                shared.RoleGuest,
+	"GET /api/v1/dependency-proxy/:secret/apk/*":                                                                                                               shared.RoleGuest,
 	"GET /api/v1/dependency-proxy/:secret/deb/*":                                                                                                               shared.RoleGuest,
 	"GET /api/v1/dependency-proxy/:secret/maven/*":                                                                                                             shared.RoleGuest,
 	"HEAD /api/v1/dependency-proxy/:secret/maven/*":                                                                                                            shared.RoleGuest,
@@ -217,11 +226,13 @@ var routeMinLevel = map[string]shared.Role{
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/stats/risk-history/":                               shared.RoleMember,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/stats/risk-history/":                                                      shared.RoleMember,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/vex.json/":                                         shared.RoleMember,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/devguard-secrets/":                                                        shared.RoleAdmin,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/secrets/":                                                                 shared.RoleAdmin,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/":                                                               shared.RoleMember,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/:ruleId/":                                                       shared.RoleMember,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/recommendations/":                                               shared.RoleMember,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/recommendations/:dependencyVulnID/":                             shared.RoleMember,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/vex-rules/recommendations/":                        shared.RoleMember,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/":                                                                       shared.RoleMember,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/:frameworkControlID/":                                                   shared.RoleMember,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/oscal/":                                                                 shared.RoleMember,
@@ -288,44 +299,48 @@ var routeMinLevel = map[string]shared.Role{
 	"HEAD /v2/:secret/:registry/:ns1/:ns2/:image/manifests/:reference/":  shared.RoleGuest,
 	"PATCH /api/v1/admin/assets/:assetID/":                               shared.RoleInstanceAdmin,
 
-	"PATCH /api/v1/admin/settings/":                                                                                                                          shared.RoleInstanceAdmin,
-	"PATCH /api/v1/organizations/:organization/":                                                                                                             shared.RoleAdmin,
-	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/":                                                                                       shared.RoleAdmin,
-	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/":                                                                     shared.RoleAdmin,
-	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/:id/":                                 shared.RoleAdmin,
-	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/":                                                                   shared.RoleAdmin,
-	"POST /api/v1/accept-invitation/":                                                                                                                        shared.RoleMember,
-	"POST /api/v1/admin/daemons/asset-pipeline-all/trigger/":                                                                                                 shared.RoleInstanceAdmin,
-	"POST /api/v1/admin/daemons/asset-pipeline-single/trigger/":                                                                                              shared.RoleInstanceAdmin,
-	"POST /api/v1/admin/daemons/fixed-versions/trigger/":                                                                                                     shared.RoleInstanceAdmin,
-	"POST /api/v1/admin/daemons/open-source-insights/trigger/":                                                                                               shared.RoleInstanceAdmin,
-	"POST /api/v1/admin/daemons/vulndb/trigger/":                                                                                                             shared.RoleInstanceAdmin,
-	"POST /api/v1/attestations/":                                                                                                                             shared.RoleMember,
-	"POST /api/v1/dependency-proxy/:secret/npm/*":                                                                                                            shared.RoleGuest,
-	"POST /api/v1/organizations/":                                                                                                                            shared.RoleMember,
-	"POST /api/v1/organizations/:organization/compliance-postures/:frameworkControlID/":                                                                      shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/compliance-postures/:frameworkControlID/components/:complianceComponentID/":                                    shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/integrations/gitlab/test-and-save/":                                                                            shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/integrations/jira/test-and-save/":                                                                              shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/integrations/webhook/test-and-save/":                                                                           shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/integrations/webhook/test/":                                                                                    shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/members/":                                                                                                      shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/pats/":                                                                                                         shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/policies/":                                                                                                     shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/":                                                                                                     shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/":                                                                                 shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/external-references/":                                                  shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/external-references/sync/":                                             shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/in-toto/":                                                              shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/integrations/gitlab/autosetup/":                                        shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/members/":                                                              shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/pats/":                                                                 shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/pipeline-trigger/":                                                     shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/":                                                                 shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/":                                      shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/":                                     shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/sync-external-sources/": shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/:frameworkControlID/":       shared.RoleMember,
+	"PATCH /api/v1/admin/settings/":                                                                                                                                                      shared.RoleInstanceAdmin,
+	"PATCH /api/v1/organizations/:organization/":                                                                                                                                         shared.RoleAdmin,
+	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/":                                                                                                                   shared.RoleAdmin,
+	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/":                                                                                                 shared.RoleAdmin,
+	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/:id/":                                                             shared.RoleAdmin,
+	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/":                                                                                               shared.RoleAdmin,
+	"POST /api/v1/accept-invitation/":                                                                                                                                                    shared.RoleMember,
+	"POST /api/v1/admin/daemons/asset-pipeline-all/trigger/":                                                                                                                             shared.RoleInstanceAdmin,
+	"POST /api/v1/admin/daemons/asset-pipeline-single/trigger/":                                                                                                                          shared.RoleInstanceAdmin,
+	"POST /api/v1/admin/daemons/fixed-versions/trigger/":                                                                                                                                 shared.RoleInstanceAdmin,
+	"POST /api/v1/admin/daemons/open-source-insights/trigger/":                                                                                                                           shared.RoleInstanceAdmin,
+	"POST /api/v1/admin/daemons/vulndb/trigger/":                                                                                                                                         shared.RoleInstanceAdmin,
+	"POST /api/v1/attestations/":                                                                                                                                                         shared.RoleMember,
+	"POST /api/v1/dependency-proxy/:secret/npm/*":                                                                                                                                        shared.RoleGuest,
+	"POST /api/v1/organizations/":                                                                                                                                                        shared.RoleMember,
+	"POST /api/v1/organizations/:organization/compliance-postures/:frameworkControlID/":                                                                                                  shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/compliance-postures/:frameworkControlID/components/:complianceComponentID/":                                                                shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/integrations/gitlab/test-and-save/":                                                                                                        shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/integrations/jira/test-and-save/":                                                                                                          shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/integrations/redmine/test-and-save/":                                                                                                       shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/integrations/redmine/:redmine_integration_id/properties/":                                                                                   shared.RoleAdmin,
+	"PUT /api/v1/organizations/:organization/integrations/redmine/:redmine_integration_id/settings/":                                                                                     shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/integrations/webhook/test-and-save/":                                                                                                       shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/integrations/webhook/test/":                                                                                                                shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/members/":                                                                                                                                  shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/pats/":                                                                                                                                     shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/policies/":                                                                                                                                 shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/":                                                                                                                                 shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/":                                                                                                             shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/external-references/":                                                                              shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/external-references/sync/":                                                                         shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/in-toto/":                                                                                          shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/integrations/gitlab/autosetup/":                                                                    shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/members/":                                                                                          shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/pats/":                                                                                             shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/pipeline-trigger/":                                                                                 shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/":                                                                                             shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/retention-policy/test/":                                                                            shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/":                                                                  shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/":                                                                 shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/sync-external-sources/":                             shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/:frameworkControlID/":                                   shared.RoleMember,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/:frameworkControlID/components/:complianceComponentID/": shared.RoleMember,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/components/licenses/refresh/":                                               shared.RoleMember,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-vulns/:dependencyVulnID/":                                        shared.RoleMember,
@@ -341,6 +356,7 @@ var routeMinLevel = map[string]shared.Role{
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/license-risks/:licenseRiskID/mitigate/":                                     shared.RoleMember,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/make-default/":                                                              shared.RoleAdmin,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/sbom-file/":                                                                                        shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/devguard-secrets/":                                                                                 shared.RoleAdmin,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/signing-key/":                                                                                      shared.RoleAdmin,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/":                                                                                        shared.RoleMember,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/test/":                                                                                   shared.RoleMember,
@@ -353,6 +369,8 @@ var routeMinLevel = map[string]shared.Role{
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/pats/":                                                                                                               shared.RoleAdmin,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/releases/":                                                                                                           shared.RoleAdmin,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/items/":                                                                                          shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/devguard-secrets/":                                                                                                   shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/devguard-secrets/":                                                                                                                         shared.RoleAdmin,
 	"POST /api/v1/pats/":                       shared.RoleMember,
 	"POST /api/v1/pats/revoke-by-private-key/": shared.RoleMember,
 	"POST /api/v1/sarif-scan-unauthenticated/": shared.RoleGuest,
@@ -382,6 +400,26 @@ var routeMinLevel = map[string]shared.Role{
 	"PUT /api/v1/organizations/:organization/projects/:projectSlug/integrations/webhook/:id/":                                                             shared.RoleAdmin,
 	"PUT /api/v1/organizations/:organization/projects/:projectSlug/members/:userID/":                                                                      shared.RoleAdmin,
 	"PUT /api/v1/organizations/:organization/projects/:projectSlug/policies/:policyID/":                                                                   shared.RoleAdmin,
+	// labels: managing and attaching labels requires update access on the owning resource
+	"DELETE /api/v1/organizations/:organization/labels/:labelID/":                                                                                    shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/labels/":                                                                                                shared.RoleMember,
+	"POST /api/v1/organizations/:organization/labels/":                                                                                               shared.RoleAdmin,
+	"PUT /api/v1/organizations/:organization/labels/:labelID/":                                                                                       shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/labels/:labelID/":                                                              shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/labels/":                                                                          shared.RoleMember,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/labels/":                                                                         shared.RoleAdmin,
+	"PUT /api/v1/organizations/:organization/projects/:projectSlug/labels/:labelID/":                                                                 shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/labels/attach/":                                                                  shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/:labelID/":                                            shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/":                                                        shared.RoleMember,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/":                                                       shared.RoleAdmin,
+	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/:labelID/":                                               shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/attach/":                                                shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/labels/attach/": shared.RoleAdmin,
+
+	"GET /api/v1/organizations/:organization/export/":                                         shared.RoleOwner,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/export/":                   shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/export/": shared.RoleAdmin,
 }
 
 // accessLevelFor is a strict lookup - every route from e.Routes() must be
@@ -424,6 +462,16 @@ func setupIntotoTestKey(t *testing.T) {
 		t.Fatalf("failed to write intoto test key: %v", err)
 	}
 	t.Setenv("INTOTO_PRIVATE_KEY_PATH", keyPath)
+}
+
+// The dependency-proxy URL endpoints decrypt the per-secret signing key and 500 without one.
+func setupAppSideEncryptionKey(t *testing.T) {
+	t.Helper()
+	keyPath := t.TempDir() + "/app-side-encryption.key"
+	if err := os.WriteFile(keyPath, []byte(strings.Repeat("ab", 32)), 0600); err != nil {
+		t.Fatalf("failed to write encryption test key: %v", err)
+	}
+	t.Setenv(services.KeyFilePathENVName, keyPath)
 }
 
 type seededResources struct {
@@ -473,6 +521,7 @@ func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 	t.Cleanup(terminate)
 
 	setupIntotoTestKey(t)
+	setupAppSideEncryptionKey(t)
 
 	connCfg := pool.Config().ConnConfig
 	t.Setenv("POSTGRES_HOST", connCfg.Host)
@@ -608,8 +657,10 @@ func seedRBACFixture(t *testing.T, e *echo.Echo, app *TestApp, public bool, slug
 		t.Fatalf("failed to grant admin role: %v", err)
 	}
 
-	proxySecret := models.DependencyProxySecret{OrgID: &org.ID}
-	if err := app.DB.Create(&proxySecret).Error; err != nil {
+	// via the repository so the secret gets a signing key, like in production
+	proxySecret, err := repositories.NewDependencyProxyRepository(app.DB, services.NewDBEncryptionService()).
+		GetOrCreateByOrgID(ctx.Request().Context(), nil, org.ID)
+	if err != nil {
 		t.Fatalf("failed to seed dependency proxy secret: %v", err)
 	}
 

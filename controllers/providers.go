@@ -120,6 +120,7 @@ var ControllerModule = fx.Options(
 	fx.Provide(NewIntegrationController),
 	fx.Provide(NewVulnDBController),
 	fx.Provide(NewWebhookController),
+	fx.Provide(NewSecretController),
 
 	// Release & Statistics
 	fx.Provide(NewReleaseController),
@@ -140,6 +141,7 @@ var ControllerModule = fx.Options(
 	fx.Provide(dependencyfirewall.NewMavenDependencyProxyController),
 	fx.Provide(dependencyfirewall.NewComposerDependencyProxyController),
 	fx.Provide(dependencyfirewall.NewDebDependencyProxyController),
+	fx.Provide(dependencyfirewall.NewAlpineDependencyProxyController),
 
 	//Crowdsourced Vexing
 	fx.Provide(NewVexRuleRecommendationController),
@@ -149,4 +151,6 @@ var ControllerModule = fx.Options(
 
 	fx.Provide(NewAdvisoryController),
 	fx.Provide(NewSLSAController),
+
+	fx.Provide(NewLabelController),
 )

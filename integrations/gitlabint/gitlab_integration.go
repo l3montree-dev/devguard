@@ -108,7 +108,6 @@ type GitlabIntegration struct {
 	projectRepository           shared.ProjectRepository
 	assetRepository             shared.AssetRepository
 	assetVersionRepository      shared.AssetVersionRepository
-	componentRepository         shared.ComponentRepository
 	casbinRBACProvider          shared.RBACProvider
 	licenseRiskRepository       shared.LicenseRiskRepository
 	broker                      events.Broker
@@ -133,7 +132,6 @@ func NewGitlabIntegration(
 	assetRepository shared.AssetRepository,
 	assetVersionRepository shared.AssetVersionRepository,
 	projectRepository shared.ProjectRepository,
-	componentRepository shared.ComponentRepository,
 	firstPartyVulnRepository shared.FirstPartyVulnRepository,
 	gitlabOauth2TokenRepository shared.GitLabOauth2TokenRepository,
 	licenseRiskRepository shared.LicenseRiskRepository,
@@ -159,7 +157,6 @@ func NewGitlabIntegration(
 		externalUserRepository:      externalUserRepository,
 		firstPartyVulnRepository:    firstPartyVulnRepository,
 		projectRepository:           projectRepository,
-		componentRepository:         componentRepository,
 		orgRepository:               orgRepository,
 		casbinRBACProvider:          casbinRBACProvider,
 		clientFactory:               clientFactory,
@@ -220,6 +217,58 @@ func oauth2TokenToOrg(token models.GitLabOauth2Token) models.Org {
 		ExternalEntityProviderID: &token.ProviderID,
 		IsPublic:                 true,
 	}
+}
+
+func (g *GitlabIntegration) HasAccessToExternalEntityProvider(ctx shared.Context, externalEntityProviderID string) (bool, error) {
+	// get the oauth2 tokens for this session owner
+	session := shared.GetSession(ctx)
+	ownerID, ownerType := session.GetActorID(), session.GetSessionActorType()
+	if ownerType != shared.SessionActorUser {
+		return false, fmt.Errorf("only users can have gitlab oauth2 tokens")
+	}
+	token, err := g.gitlabOauth2TokenRepository.FindByUserIDAndProviderID(ctx.Request().Context(), nil, ownerID, externalEntityProviderID)
+	if err != nil {
+		slog.Error("failed to find gitlab oauth2 tokens", "err", err)
+		// if we do not find the corresponding token, we aks the user to reauthorize.
+		return false, shared.ErrOauth2TokenNotValidRedirectionRequired
+	}
+
+	// check that the token is valid
+	if !g.checkIfTokenIsValid(ctx, *token, 0) {
+		slog.Error("gitlab oauth2 token is not valid", "providerID", externalEntityProviderID)
+		return false, shared.ErrOauth2TokenNotValidRedirectionRequired
+	}
+
+	return true, nil
+}
+
+func (g *GitlabIntegration) checkIfTokenIsValid(ctx shared.Context, token models.GitLabOauth2Token, iteration int) bool {
+	reqCtx, span := gitlabTracer.Start(ctx.Request().Context(), "gitlab.checkIfTokenIsValid")
+	defer span.End()
+	span.SetAttributes(attribute.Int("iteration", iteration))
+
+	// create a new gitlab batch client
+	gitlabClient, err := g.clientFactory.FromOauth2Token(reqCtx, token, true)
+	if err != nil {
+		slog.Error("failed to create gitlab batch client", "err", err)
+		return false
+	}
+
+	// check if the token is valid by fetching the user
+	_, _, err = gitlabClient.GetVersion(reqCtx)
+	if err != nil {
+		if iteration >= 3 {
+			// we tried 3 times to check if the token is valid, but it is still not valid
+			slog.Error("gitlab oauth2 token is not valid", "err", err, "tokenHash", utils.HashString(token.AccessToken), "iteration", iteration)
+			return false
+		}
+		slog.Error("gitlab oauth2 token is not valid", "err", err, "tokenHash", utils.HashString(token.AccessToken), "iteration", iteration)
+		// wait 1 second before trying again
+		time.Sleep(1 * time.Second)
+		return g.checkIfTokenIsValid(ctx, token, iteration+1)
+	}
+
+	return true
 }
 
 func (g *GitlabIntegration) getAndSaveOauth2TokenFromAuthServer(ctx shared.Context) ([]models.GitLabOauth2Token, error) {
@@ -1169,7 +1218,12 @@ func (g *GitlabIntegration) Delete(ctx shared.Context) error {
 		})
 	}
 
-	err = g.gitlabIntegrationRepository.Delete(ctx.Request().Context(), nil, parsedID)
+	err = g.assetRepository.Transaction(ctx.Request().Context(), func(tx shared.DB) error {
+		if err := g.gitlabIntegrationRepository.Delete(ctx.Request().Context(), tx, parsedID); err != nil {
+			return err
+		}
+		return g.assetRepository.RemoveRepositoryConnectionByPrefix(ctx.Request().Context(), tx, fmt.Sprintf("gitlab:%s:", parsedID))
+	})
 	if err != nil {
 		if shared.IsNotFound(err) {
 			return ctx.JSON(404, map[string]any{
@@ -1239,7 +1293,7 @@ func (g *GitlabIntegration) TestAndSave(ctx shared.Context) error {
 	})
 }
 
-func (g *GitlabIntegration) UpdateIssue(ctx context.Context, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
+func (g *GitlabIntegration) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
 	ctx, span := gitlabTracer.Start(ctx, "GitlabIntegration.UpdateIssue")
 	defer span.End()
 	span.SetAttributes(
@@ -1248,18 +1302,6 @@ func (g *GitlabIntegration) UpdateIssue(ctx context.Context, asset models.Asset,
 	)
 	client, projectID, err := g.GetClientBasedOnAsset(ctx, asset)
 	if err != nil {
-		return err
-	}
-
-	project, err := g.projectRepository.GetProjectByAssetID(ctx, nil, asset.ID)
-	if err != nil {
-		slog.Error("could not get project by asset id", "err", err)
-		return err
-	}
-
-	org, err := g.orgRepository.GetOrgByID(ctx, nil, project.OrganizationID)
-	if err != nil {
-		slog.Error("could not get org by id", "err", err)
 		return err
 	}
 
@@ -1307,7 +1349,7 @@ func (g *GitlabIntegration) updateFirstPartyIssue(ctx context.Context, dependenc
 	_, _, err = client.EditIssue(ctx, projectID, gitlabTicketIDInt, &gitlab.UpdateIssueOptions{
 		StateEvent:  new(stateEvent),
 		Title:       new(dependencyVuln.Title()),
-		Description: new(commonint.RenderMarkdownForFirstPartyVuln(*dependencyVuln, g.frontendURL, orgSlug, projectSlug, asset.Slug, assetVersionSlug)),
+		Description: new(commonint.RenderMarkdownForFirstPartyVuln(*dependencyVuln, g.frontendURL, orgSlug, projectSlug, asset.Slug, assetVersionSlug, true)),
 		Labels:      new(gitlab.LabelOptions(labels)),
 	})
 	return err
@@ -1334,7 +1376,7 @@ func (g *GitlabIntegration) updateDependencyVulnIssue(ctx context.Context, depen
 	_, _, err = client.EditIssue(ctx, projectID, gitlabTicketIDInt, &gitlab.UpdateIssueOptions{
 		StateEvent:  new(expectedState.ToGitlab()),
 		Title:       new(fmt.Sprintf("%s found in %s", dependencyVuln.CVEID, utils.RemovePrefixInsensitive(dependencyVuln.ComponentPurl, "pkg:"))),
-		Description: new(exp.Markdown(g.frontendURL, orgSlug, projectSlug, asset.Slug, assetVersionSlug, componentTree)),
+		Description: new(exp.Markdown(g.frontendURL, orgSlug, projectSlug, asset.Slug, assetVersionSlug, componentTree, true)),
 		Labels:      new(gitlab.LabelOptions(labels)),
 	})
 	return err
@@ -1439,7 +1481,7 @@ func (g *GitlabIntegration) createFirstPartyVulnIssue(ctx context.Context, vuln 
 
 	issue := &gitlab.CreateIssueOptions{
 		Title:       new(vuln.Title()),
-		Description: new(commonint.RenderMarkdownForFirstPartyVuln(*vuln, g.frontendURL, orgSlug, projectSlug, asset.Slug, assetVersionSlug)),
+		Description: new(commonint.RenderMarkdownForFirstPartyVuln(*vuln, g.frontendURL, orgSlug, projectSlug, asset.Slug, assetVersionSlug, true)),
 		Labels:      new(gitlab.LabelOptions(labels)),
 	}
 
@@ -1471,7 +1513,7 @@ func (g *GitlabIntegration) createDependencyVulnIssue(ctx context.Context, depen
 
 	issue := &gitlab.CreateIssueOptions{
 		Title:       new(fmt.Sprintf("%s found in %s", dependencyVuln.CVEID, utils.RemovePrefixInsensitive(dependencyVuln.ComponentPurl, "pkg:"))),
-		Description: new(exp.Markdown(g.frontendURL, orgSlug, projectSlug, assetSlug, assetVersionSlug, componentTree)),
+		Description: new(exp.Markdown(g.frontendURL, orgSlug, projectSlug, assetSlug, assetVersionSlug, componentTree, true)),
 		Labels:      new(gitlab.LabelOptions(labels)),
 	}
 

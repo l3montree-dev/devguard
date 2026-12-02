@@ -10,6 +10,7 @@ import (
 	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/package-url/packageurl-go"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // createTestAffectedComponent creates a properly populated AffectedComponent for testing
@@ -67,14 +68,14 @@ func TestDaemonPipelineEndToEnd(t *testing.T) {
 
 			// Create artifact
 			artifact := models.Artifact{
-				ArtifactName:     "test-artifact",
-				AssetVersionName: assetVersion.Name,
-				AssetID:          asset.ID,
+				ArtifactName:   "test-artifact",
+				AssetVersionID: assetVersion.ID,
+				AssetID:        asset.ID,
 			}
 			err = f.DB.Create(&artifact).Error
 			assert.NoError(t, err)
 
-			err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/test-package@1.0.0")
+			err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/test-package@1.0.0")
 			assert.NoError(t, err)
 
 			// Run the daemon pipeline for this specific asset
@@ -92,10 +93,11 @@ func TestDaemonPipelineEndToEnd(t *testing.T) {
 			assert.Greater(t, len(vulnerabilities), 0, "Should detect at least one vulnerability")
 
 			// Verify statistics were collected
-			var stats []models.ArtifactRiskHistory
-			err = f.DB.Find(&stats, "asset_id = ?", asset.ID).Error
-			assert.NoError(t, err)
-			assert.Greater(t, len(stats), 0, "Should have risk statistics")
+			today := time.Now().UTC()
+			stats, err := f.App.StatisticsService.GetArtifactRiskHistory(context.Background(), nil, assetVersion.ID, today, today)
+			require.NoError(t, err)
+			require.Len(t, stats, 1)
+			assert.Greater(t, stats[0].OpenDependencyVulns, 0, "Should have risk statistics")
 		})
 	})
 }
@@ -144,9 +146,9 @@ func TestDaemonPipelineEmptyArtifact(t *testing.T) {
 		assetVersion := f.CreateAssetVersion(asset.ID, "main", true)
 		// Create artifact but no components
 		artifact := models.Artifact{
-			ArtifactName:     "empty-artifact",
-			AssetVersionName: assetVersion.Name,
-			AssetID:          asset.ID,
+			ArtifactName:   "empty-artifact",
+			AssetVersionID: assetVersion.ID,
+			AssetID:        asset.ID,
 		}
 		err := f.DB.Create(&artifact).Error
 		assert.NoError(t, err)
@@ -169,8 +171,7 @@ func TestDaemonPipelineEmptyArtifact(t *testing.T) {
 
 // TestDaemonPipelineDeleteOldVersionsDoesNotCauseRiskHistoryFKViolation verifies that
 // when DeleteOldAssetVersions removes a stale branch version (and its artifacts), the
-// downstream CollectStats stage does not attempt to insert artifact_risk_history rows
-// for those now-deleted artifacts, which would violate the fk_artifact constraint.
+// downstream stages do not fail on the now-deleted artifacts.
 func TestDaemonPipelineDeleteOldVersionsDoesNotCauseRiskHistoryFKViolation(t *testing.T) {
 	t.Parallel()
 	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
@@ -181,32 +182,34 @@ func TestDaemonPipelineDeleteOldVersionsDoesNotCauseRiskHistoryFKViolation(t *te
 		// Main branch: survives DeleteOldAssetVersions
 		mainVersion := f.CreateAssetVersion(asset.ID, "main", true)
 
-		// Stale branch: last_accessed_at is 10 days ago → qualifies for deletion
+		// Stale branch: created and last uploaded 10 days ago → qualifies for deletion
+		// (the retention policy keeps branches created or uploaded within the last 7 days)
 		staleVersion := models.AssetVersion{
-			Name:           "stale-branch",
-			AssetID:        asset.ID,
-			DefaultBranch:  false,
-			Slug:           "stale-branch",
-			Type:           models.AssetVersionBranch,
-			LastAccessedAt: time.Now().AddDate(0, 0, -10),
+			CreatedAt:     time.Now().AddDate(0, 0, -10),
+			Name:          "stale-branch",
+			AssetID:       asset.ID,
+			DefaultBranch: false,
+			Slug:          "stale-branch",
+			Type:          models.AssetVersionBranch,
+			LastUploadAt:  new(time.Now().AddDate(0, 0, -10)),
 		}
 		err := f.DB.Create(&staleVersion).Error
 		assert.NoError(t, err)
 
-		// Give the stale branch an artifact so CollectStats has something to iterate
+		// Give the stale branch an artifact so the downstream stages have something to iterate
 		staleArtifact := models.Artifact{
-			ArtifactName:     "stale-artifact",
-			AssetVersionName: staleVersion.Name,
-			AssetID:          asset.ID,
+			ArtifactName:   "stale-artifact",
+			AssetVersionID: staleVersion.ID,
+			AssetID:        asset.ID,
 		}
 		err = f.DB.Create(&staleArtifact).Error
 		assert.NoError(t, err)
 
 		// Give the main branch an artifact too (to confirm it still works after the fix)
 		mainArtifact := models.Artifact{
-			ArtifactName:     "main-artifact",
-			AssetVersionName: mainVersion.Name,
-			AssetID:          asset.ID,
+			ArtifactName:   "main-artifact",
+			AssetVersionID: mainVersion.ID,
+			AssetID:        asset.ID,
 		}
 		err = f.DB.Create(&mainArtifact).Error
 		assert.NoError(t, err)
@@ -214,25 +217,15 @@ func TestDaemonPipelineDeleteOldVersionsDoesNotCauseRiskHistoryFKViolation(t *te
 		err = f.App.AssetRepository.Save(context.Background(), nil, &asset)
 		assert.NoError(t, err)
 
-		// Running the pipeline must not error with:
-		// "insert or update on table artifact_risk_history violates foreign key
-		// constraint fk_artifact (SQLSTATE 23503)"
 		runner := f.CreateDaemonRunner()
 		err = runner.RunDaemonPipelineForAsset(context.Background(), asset.ID)
 		assert.NoError(t, err)
 
 		// The stale version and its artifact must have been removed
 		var remainingArtifacts []models.Artifact
-		err = f.DB.Find(&remainingArtifacts, "asset_version_name = ? AND asset_id = ?", staleVersion.Name, asset.ID).Error
+		err = f.DB.Find(&remainingArtifacts, "asset_version_id = ?", staleVersion.ID).Error
 		assert.NoError(t, err)
 		assert.Empty(t, remainingArtifacts, "stale branch artifacts must be deleted")
-
-		// No orphaned risk history rows must exist for the deleted artifact
-		var orphanedHistory []models.ArtifactRiskHistory
-		err = f.DB.Find(&orphanedHistory, "artifact_name = ? AND asset_version_name = ? AND asset_id = ?",
-			staleArtifact.ArtifactName, staleVersion.Name, asset.ID).Error
-		assert.NoError(t, err)
-		assert.Empty(t, orphanedHistory, "must not have risk history for deleted artifact")
 	})
 }
 
@@ -272,14 +265,14 @@ func TestDaemonPipelineRiskCalculation(t *testing.T) {
 
 			// Create artifact
 			artifact := models.Artifact{
-				ArtifactName:     "risk-test-artifact",
-				AssetVersionName: assetVersion.Name,
-				AssetID:          asset.ID,
+				ArtifactName:   "risk-test-artifact",
+				AssetVersionID: assetVersion.ID,
+				AssetID:        asset.ID,
 			}
 			err = f.DB.Create(&artifact).Error
 			assert.NoError(t, err)
 
-			err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/risk-test-package@1.0.0")
+			err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/risk-test-package@1.0.0")
 			assert.NoError(t, err)
 
 			err = f.App.AssetRepository.Save(context.Background(), nil, &asset)

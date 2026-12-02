@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -96,9 +95,10 @@ func TestMultiOrganizationMiddleware(t *testing.T) {
 		middleware := chainResourceFetchAndOrgAccess(&mockRBACProvider, &mockOrgService, &mockProjectRepo, &mockAssetRepo)
 
 		// act
-		middleware(func(ctx echo.Context) error {
+		err := middleware(func(ctx echo.Context) error {
 			return ctx.JSON(http.StatusOK, "success")
-		})(ctx) // nolint:errcheck
+		})(ctx)
+		e.HTTPErrorHandler(err, ctx)
 
 		// assert
 		assert.Equal(t, http.StatusNotFound, rec.Code)
@@ -223,8 +223,10 @@ func TestAccessControlMiddleware(t *testing.T) {
 		})(ctx) // nolint:errcheck
 
 		// assert
-		assert.Equal(t, http.StatusNotFound, rec.Code)
-		assert.Error(t, err)
+		var httpErr *echo.HTTPError
+		assert.ErrorAs(t, err, &httpErr)
+		assert.Equal(t, http.StatusNotFound, httpErr.Code)
+		assert.Equal(t, "could not find organization", httpErr.Message)
 		mockPAT.AssertExpectations(t)
 	})
 
@@ -291,8 +293,9 @@ func TestAccessControlMiddleware(t *testing.T) {
 		})(ctx) // nolint:errcheck
 
 		// assert
-		assert.Equal(t, http.StatusInternalServerError, rec.Code)
-		assert.Error(t, err)
+		var httpErr *echo.HTTPError
+		assert.ErrorAs(t, err, &httpErr)
+		assert.Equal(t, http.StatusInternalServerError, httpErr.Code)
 		mockPAT.AssertExpectations(t)
 	})
 }
@@ -398,7 +401,7 @@ func TestMiddlewareNeededScope(t *testing.T) {
 }
 
 func TestAssetVersionMiddleware(t *testing.T) {
-	t.Run("it should update LastAccessedAt timestamp when asset version is found", func(t *testing.T) {
+	t.Run("it should set the asset version in the context when it is found", func(t *testing.T) {
 		// arrange
 		e := echo.New()
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -427,14 +430,6 @@ func TestAssetVersionMiddleware(t *testing.T) {
 
 		// Mock the repository calls
 		mockAssetVersionRepository.On("ReadBySlug", mock.Anything, mock.Anything, assetID, assetVersionSlug).Return(assetVersion, nil)
-		mockAssetVersionRepository.On("Save", mock.Anything, (*gorm.DB)(nil), mock.MatchedBy(func(av *models.AssetVersion) bool {
-			// Verify that the asset version has the correct basic fields
-			if av.Name != "v1.0.0" || av.AssetID != assetID || av.Slug != assetVersionSlug {
-				return false
-			}
-			// Verify that LastAccessedAt is set and is recent (should not be zero time)
-			return !av.LastAccessedAt.IsZero() && time.Since(av.LastAccessedAt) < time.Minute
-		})).Return(nil)
 
 		middleware := middlewares.AssetVersionMiddleware(mockAssetVersionRepository)
 
@@ -442,9 +437,6 @@ func TestAssetVersionMiddleware(t *testing.T) {
 		err := middleware(func(ctx echo.Context) error {
 			return ctx.JSON(http.StatusOK, "success")
 		})(ctx)
-
-		// Wait a bit for the goroutine to complete
-		time.Sleep(100 * time.Millisecond)
 
 		// assert
 		assert.NoError(t, err)
@@ -480,6 +472,7 @@ func TestAssetVersionMiddleware(t *testing.T) {
 
 		// Mock the repository to return an error for default slug
 		mockAssetVersionRepository.On("ReadBySlug", mock.Anything, mock.Anything, assetID, "default").Return(models.AssetVersion{}, errors.New("not found"))
+		mockAssetVersionRepository.On("ReadByName", mock.Anything, mock.Anything, "default", assetID).Return(models.AssetVersion{}, errors.New("not found"))
 
 		middleware := middlewares.AssetVersionMiddleware(mockAssetVersionRepository)
 
@@ -522,6 +515,7 @@ func TestAssetVersionMiddleware(t *testing.T) {
 
 		// Mock the repository to return an error
 		mockAssetVersionRepository.On("ReadBySlug", mock.Anything, mock.Anything, assetID, assetVersionSlug).Return(models.AssetVersion{}, errors.New("not found"))
+		mockAssetVersionRepository.On("ReadByName", mock.Anything, mock.Anything, assetVersionSlug, assetID).Return(models.AssetVersion{}, errors.New("not found"))
 
 		middleware := middlewares.AssetVersionMiddleware(mockAssetVersionRepository)
 
@@ -574,5 +568,87 @@ func TestAssetVersionMiddleware(t *testing.T) {
 		assert.Equal(t, "invalid asset version slug", httpErr.Message)
 
 		mockAssetVersionRepository.AssertExpectations(t)
+	})
+}
+
+func TestArtifactQueryMiddleware(t *testing.T) {
+	t.Run("it should resolve the artifact of the artifactName query parameter", func(t *testing.T) {
+		// arrange
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/?artifactName=pkg:oci/app", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		mockArtifactRepository := mocks.NewArtifactRepository(t)
+
+		assetVersion := models.AssetVersion{ID: uuid.New(), Name: "main", AssetID: uuid.New()}
+		artifact := models.Artifact{ID: uuid.New(), ArtifactName: "pkg:oci/app", AssetVersionID: assetVersion.ID, AssetID: assetVersion.AssetID}
+		shared.SetAssetVersion(ctx, assetVersion)
+
+		mockArtifactRepository.On("ReadArtifact", mock.Anything, mock.Anything, "pkg:oci/app", assetVersion.ID).Return(artifact, nil)
+
+		middleware := middlewares.ArtifactQueryMiddleware(mockArtifactRepository)
+
+		// act
+		err := middleware(func(ctx echo.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		// assert
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, artifact, shared.GetArtifact(ctx))
+	})
+
+	t.Run("it should set an artifact without id if the artifact does not exist", func(t *testing.T) {
+		// arrange
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/?artifactName=unknown", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		mockArtifactRepository := mocks.NewArtifactRepository(t)
+
+		assetVersion := models.AssetVersion{ID: uuid.New(), Name: "main", AssetID: uuid.New()}
+		shared.SetAssetVersion(ctx, assetVersion)
+
+		mockArtifactRepository.On("ReadArtifact", mock.Anything, mock.Anything, "unknown", assetVersion.ID).Return(models.Artifact{}, gorm.ErrRecordNotFound)
+
+		middleware := middlewares.ArtifactQueryMiddleware(mockArtifactRepository)
+
+		// act
+		err := middleware(func(ctx echo.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		// assert
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		artifact := shared.GetArtifact(ctx)
+		assert.Equal(t, uuid.Nil, artifact.ID)
+		assert.Equal(t, "unknown", artifact.ArtifactName)
+	})
+
+	t.Run("it should not scope the request to an artifact without the artifactName query parameter", func(t *testing.T) {
+		// arrange
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		mockArtifactRepository := mocks.NewArtifactRepository(t)
+
+		middleware := middlewares.ArtifactQueryMiddleware(mockArtifactRepository)
+
+		// act
+		err := middleware(func(ctx echo.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		// assert
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		_, err = shared.MaybeGetArtifact(ctx)
+		assert.Error(t, err)
 	})
 }

@@ -39,6 +39,13 @@ func (runner *DaemonRunner) enqueueStep(step events.NotifyTopic) events.NotifyHa
 	})
 }
 
+// enqueueDaemon enqueues the daemon - bursts of events collapse into a single job
+func (runner *DaemonRunner) enqueueDaemon(daemon events.NotifyTopic) events.NotifyHandler {
+	return job("could not enqueue "+string(daemon), func(ctx context.Context, _ events.EmptyPayload) error {
+		return runner.broker.Notify(ctx, nil, daemon, nil, nil)
+	})
+}
+
 // enqueueCleanup enqueues the orphan cleanup - bursts of deletions collapse into a single job
 func (runner *DaemonRunner) enqueueCleanup() events.NotifyHandler {
 	return job("could not enqueue the orphan cleanup", func(ctx context.Context, _ events.EmptyPayload) error {
@@ -72,7 +79,7 @@ func (runner *DaemonRunner) fetchArtifactDetails(ctx context.Context, payload ev
 	if err != nil {
 		return artifactWithDetails{}, fmt.Errorf("could not fetch asset: %w", err)
 	}
-	assetVersion, err := runner.assetVersionRepository.Read(ctx, nil, payload.AssetVersionName, payload.AssetID)
+	assetVersion, err := runner.assetVersionRepository.ReadByName(ctx, nil, payload.AssetVersionName, payload.AssetID)
 	if err != nil {
 		return artifactWithDetails{}, fmt.Errorf("could not fetch asset version: %w", err)
 	}

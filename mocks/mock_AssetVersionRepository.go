@@ -234,156 +234,6 @@ func (_c *AssetVersionRepository_Delete_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
-// DeleteOldAssetVersions provides a mock function for the type AssetVersionRepository
-func (_mock *AssetVersionRepository) DeleteOldAssetVersions(ctx context.Context, tx shared.DB, day int) (int64, error) {
-	ret := _mock.Called(ctx, tx, day)
-
-	if len(ret) == 0 {
-		panic("no return value specified for DeleteOldAssetVersions")
-	}
-
-	var r0 int64
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, int) (int64, error)); ok {
-		return returnFunc(ctx, tx, day)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, int) int64); ok {
-		r0 = returnFunc(ctx, tx, day)
-	} else {
-		r0 = ret.Get(0).(int64)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, int) error); ok {
-		r1 = returnFunc(ctx, tx, day)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// AssetVersionRepository_DeleteOldAssetVersions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteOldAssetVersions'
-type AssetVersionRepository_DeleteOldAssetVersions_Call struct {
-	*mock.Call
-}
-
-// DeleteOldAssetVersions is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - day int
-func (_e *AssetVersionRepository_Expecter) DeleteOldAssetVersions(ctx any, tx any, day any) *AssetVersionRepository_DeleteOldAssetVersions_Call {
-	return &AssetVersionRepository_DeleteOldAssetVersions_Call{Call: _e.mock.On("DeleteOldAssetVersions", ctx, tx, day)}
-}
-
-func (_c *AssetVersionRepository_DeleteOldAssetVersions_Call) Run(run func(ctx context.Context, tx shared.DB, day int)) *AssetVersionRepository_DeleteOldAssetVersions_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 int
-		if args[2] != nil {
-			arg2 = args[2].(int)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *AssetVersionRepository_DeleteOldAssetVersions_Call) Return(n int64, err error) *AssetVersionRepository_DeleteOldAssetVersions_Call {
-	_c.Call.Return(n, err)
-	return _c
-}
-
-func (_c *AssetVersionRepository_DeleteOldAssetVersions_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, day int) (int64, error)) *AssetVersionRepository_DeleteOldAssetVersions_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// DeleteOldAssetVersionsOfAsset provides a mock function for the type AssetVersionRepository
-func (_mock *AssetVersionRepository) DeleteOldAssetVersionsOfAsset(ctx context.Context, tx shared.DB, assetID uuid.UUID, day int) (int64, error) {
-	ret := _mock.Called(ctx, tx, assetID, day)
-
-	if len(ret) == 0 {
-		panic("no return value specified for DeleteOldAssetVersionsOfAsset")
-	}
-
-	var r0 int64
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, int) (int64, error)); ok {
-		return returnFunc(ctx, tx, assetID, day)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, int) int64); ok {
-		r0 = returnFunc(ctx, tx, assetID, day)
-	} else {
-		r0 = ret.Get(0).(int64)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, int) error); ok {
-		r1 = returnFunc(ctx, tx, assetID, day)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteOldAssetVersionsOfAsset'
-type AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call struct {
-	*mock.Call
-}
-
-// DeleteOldAssetVersionsOfAsset is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - assetID uuid.UUID
-//   - day int
-func (_e *AssetVersionRepository_Expecter) DeleteOldAssetVersionsOfAsset(ctx any, tx any, assetID any, day any) *AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call {
-	return &AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call{Call: _e.mock.On("DeleteOldAssetVersionsOfAsset", ctx, tx, assetID, day)}
-}
-
-func (_c *AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, day int)) *AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 int
-		if args[3] != nil {
-			arg3 = args[3].(int)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-		)
-	})
-	return _c
-}
-
-func (_c *AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call) Return(n int64, err error) *AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call {
-	_c.Call.Return(n, err)
-	return _c
-}
-
-func (_c *AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, day int) (int64, error)) *AssetVersionRepository_DeleteOldAssetVersionsOfAsset_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // FindOrCreate provides a mock function for the type AssetVersionRepository
 func (_mock *AssetVersionRepository) FindOrCreate(ctx context.Context, tx shared.DB, assetVersionName string, assetID uuid.UUID, tag bool, defaultBranchName *string) (models.AssetVersion, error) {
 	ret := _mock.Called(ctx, tx, assetVersionName, assetID, tag, defaultBranchName)
@@ -1190,11 +1040,83 @@ func (_c *AssetVersionRepository_GetDefaultAssetVersionsByProjectIDs_Call) RunAn
 }
 
 // Read provides a mock function for the type AssetVersionRepository
-func (_mock *AssetVersionRepository) Read(ctx context.Context, tx shared.DB, assetVersionName string, assetID uuid.UUID) (models.AssetVersion, error) {
-	ret := _mock.Called(ctx, tx, assetVersionName, assetID)
+func (_mock *AssetVersionRepository) Read(ctx context.Context, tx shared.DB, id uuid.UUID) (models.AssetVersion, error) {
+	ret := _mock.Called(ctx, tx, id)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Read")
+	}
+
+	var r0 models.AssetVersion
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) (models.AssetVersion, error)); ok {
+		return returnFunc(ctx, tx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) models.AssetVersion); ok {
+		r0 = returnFunc(ctx, tx, id)
+	} else {
+		r0 = ret.Get(0).(models.AssetVersion)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AssetVersionRepository_Read_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Read'
+type AssetVersionRepository_Read_Call struct {
+	*mock.Call
+}
+
+// Read is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - id uuid.UUID
+func (_e *AssetVersionRepository_Expecter) Read(ctx any, tx any, id any) *AssetVersionRepository_Read_Call {
+	return &AssetVersionRepository_Read_Call{Call: _e.mock.On("Read", ctx, tx, id)}
+}
+
+func (_c *AssetVersionRepository_Read_Call) Run(run func(ctx context.Context, tx shared.DB, id uuid.UUID)) *AssetVersionRepository_Read_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *AssetVersionRepository_Read_Call) Return(assetVersion models.AssetVersion, err error) *AssetVersionRepository_Read_Call {
+	_c.Call.Return(assetVersion, err)
+	return _c
+}
+
+func (_c *AssetVersionRepository_Read_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, id uuid.UUID) (models.AssetVersion, error)) *AssetVersionRepository_Read_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReadByName provides a mock function for the type AssetVersionRepository
+func (_mock *AssetVersionRepository) ReadByName(ctx context.Context, tx shared.DB, assetVersionName string, assetID uuid.UUID) (models.AssetVersion, error) {
+	ret := _mock.Called(ctx, tx, assetVersionName, assetID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReadByName")
 	}
 
 	var r0 models.AssetVersion
@@ -1215,21 +1137,21 @@ func (_mock *AssetVersionRepository) Read(ctx context.Context, tx shared.DB, ass
 	return r0, r1
 }
 
-// AssetVersionRepository_Read_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Read'
-type AssetVersionRepository_Read_Call struct {
+// AssetVersionRepository_ReadByName_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReadByName'
+type AssetVersionRepository_ReadByName_Call struct {
 	*mock.Call
 }
 
-// Read is a helper method to define mock.On call
+// ReadByName is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
 //   - assetVersionName string
 //   - assetID uuid.UUID
-func (_e *AssetVersionRepository_Expecter) Read(ctx any, tx any, assetVersionName any, assetID any) *AssetVersionRepository_Read_Call {
-	return &AssetVersionRepository_Read_Call{Call: _e.mock.On("Read", ctx, tx, assetVersionName, assetID)}
+func (_e *AssetVersionRepository_Expecter) ReadByName(ctx any, tx any, assetVersionName any, assetID any) *AssetVersionRepository_ReadByName_Call {
+	return &AssetVersionRepository_ReadByName_Call{Call: _e.mock.On("ReadByName", ctx, tx, assetVersionName, assetID)}
 }
 
-func (_c *AssetVersionRepository_Read_Call) Run(run func(ctx context.Context, tx shared.DB, assetVersionName string, assetID uuid.UUID)) *AssetVersionRepository_Read_Call {
+func (_c *AssetVersionRepository_ReadByName_Call) Run(run func(ctx context.Context, tx shared.DB, assetVersionName string, assetID uuid.UUID)) *AssetVersionRepository_ReadByName_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1257,12 +1179,12 @@ func (_c *AssetVersionRepository_Read_Call) Run(run func(ctx context.Context, tx
 	return _c
 }
 
-func (_c *AssetVersionRepository_Read_Call) Return(assetVersion models.AssetVersion, err error) *AssetVersionRepository_Read_Call {
+func (_c *AssetVersionRepository_ReadByName_Call) Return(assetVersion models.AssetVersion, err error) *AssetVersionRepository_ReadByName_Call {
 	_c.Call.Return(assetVersion, err)
 	return _c
 }
 
-func (_c *AssetVersionRepository_Read_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetVersionName string, assetID uuid.UUID) (models.AssetVersion, error)) *AssetVersionRepository_Read_Call {
+func (_c *AssetVersionRepository_ReadByName_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetVersionName string, assetID uuid.UUID) (models.AssetVersion, error)) *AssetVersionRepository_ReadByName_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1551,6 +1473,69 @@ func (_c *AssetVersionRepository_UpdateAssetDefaultBranch_Call) Return(err error
 }
 
 func (_c *AssetVersionRepository_UpdateAssetDefaultBranch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, defaultBranch string) error) *AssetVersionRepository_UpdateAssetDefaultBranch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateLastUploadAt provides a mock function for the type AssetVersionRepository
+func (_mock *AssetVersionRepository) UpdateLastUploadAt(ctx context.Context, tx shared.DB, assetVersion *models.AssetVersion) error {
+	ret := _mock.Called(ctx, tx, assetVersion)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateLastUploadAt")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *models.AssetVersion) error); ok {
+		r0 = returnFunc(ctx, tx, assetVersion)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AssetVersionRepository_UpdateLastUploadAt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateLastUploadAt'
+type AssetVersionRepository_UpdateLastUploadAt_Call struct {
+	*mock.Call
+}
+
+// UpdateLastUploadAt is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - assetVersion *models.AssetVersion
+func (_e *AssetVersionRepository_Expecter) UpdateLastUploadAt(ctx any, tx any, assetVersion any) *AssetVersionRepository_UpdateLastUploadAt_Call {
+	return &AssetVersionRepository_UpdateLastUploadAt_Call{Call: _e.mock.On("UpdateLastUploadAt", ctx, tx, assetVersion)}
+}
+
+func (_c *AssetVersionRepository_UpdateLastUploadAt_Call) Run(run func(ctx context.Context, tx shared.DB, assetVersion *models.AssetVersion)) *AssetVersionRepository_UpdateLastUploadAt_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 *models.AssetVersion
+		if args[2] != nil {
+			arg2 = args[2].(*models.AssetVersion)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *AssetVersionRepository_UpdateLastUploadAt_Call) Return(err error) *AssetVersionRepository_UpdateLastUploadAt_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AssetVersionRepository_UpdateLastUploadAt_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetVersion *models.AssetVersion) error) *AssetVersionRepository_UpdateLastUploadAt_Call {
 	_c.Call.Return(run)
 	return _c
 }

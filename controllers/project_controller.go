@@ -46,9 +46,10 @@ type ProjectController struct {
 	webhookRepository      shared.WebhookIntegrationRepository
 	scanService            shared.ScanService
 	broker                 events.Broker
+	dataTransferService    shared.DataTransferService
 }
 
-func NewProjectController(repository shared.ProjectRepository, assetRepository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRepository shared.ArtifactRepository, assetVersionService shared.AssetVersionService, assetService shared.AssetService, releaseService shared.ReleaseService, projectService shared.ProjectService, webhookRepository shared.WebhookIntegrationRepository, scanService shared.ScanService, broker events.Broker) *ProjectController {
+func NewProjectController(repository shared.ProjectRepository, assetRepository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRepository shared.ArtifactRepository, assetVersionService shared.AssetVersionService, assetService shared.AssetService, releaseService shared.ReleaseService, projectService shared.ProjectService, webhookRepository shared.WebhookIntegrationRepository, scanService shared.ScanService, broker events.Broker, dataTransferService shared.DataTransferService) *ProjectController {
 	return &ProjectController{
 		projectRepository:      repository,
 		assetRepository:        assetRepository,
@@ -61,6 +62,7 @@ func NewProjectController(repository shared.ProjectRepository, assetRepository s
 		webhookRepository:      webhookRepository,
 		scanService:            scanService,
 		broker:                 broker,
+		dataTransferService:    dataTransferService,
 	}
 }
 
@@ -487,6 +489,36 @@ func (projectController *ProjectController) Update(c shared.Context) error {
 
 	project := shared.GetProject(c)
 
+	if patchRequest.IsPublic != nil && *patchRequest.IsPublic {
+		if project.Parent == nil && !shared.GetOrg(c).IsPublic {
+			return echo.NewHTTPError(409, "organization is not set to public")
+		}
+		if project.Parent != nil && !project.Parent.IsPublic {
+			return echo.NewHTTPError(409, "parent project is not set to public")
+		}
+	}
+
+	if patchRequest.IsPublic != nil && !*patchRequest.IsPublic {
+		subProjects, err := projectController.projectRepository.GetDirectChildProjects(reqCtx, nil, project.ID)
+		if err != nil {
+			return echo.NewHTTPError(500, "could not get sub-projects").WithInternal(err)
+		}
+		for _, subProject := range subProjects {
+			if subProject.IsPublic {
+				return echo.NewHTTPError(409, fmt.Sprintf("this sub-project is still public: %s", subProject.Name))
+			}
+		}
+		assets, err := projectController.assetRepository.GetByProjectID(reqCtx, nil, project.ID)
+		if err != nil {
+			return echo.NewHTTPError(500, "could not get assets").WithInternal(err)
+		}
+		for _, asset := range assets {
+			if asset.IsPublic {
+				return echo.NewHTTPError(409, fmt.Sprintf("this asset is still public: %s", asset.Name))
+			}
+		}
+	}
+
 	updated := transformer.ApplyProjectPatchRequestToModel(patchRequest, &project)
 
 	if project.Name == "" || project.Slug == "" {
@@ -685,11 +717,11 @@ func (projectController *ProjectController) HandleExternalSubprojectRequest(ctx 
 	}
 
 	artifact := models.Artifact{
-		ArtifactName:     normalize.ArtifactName(probe.Artifact),
-		AssetVersionName: assetVersion.Name,
-		AssetID:          asset.ID,
+		ArtifactName:   normalize.ArtifactName(probe.Artifact),
+		AssetVersionID: assetVersion.ID,
+		AssetID:        asset.ID,
 	}
-	if err := projectController.artifactRepository.Save(ctx.Request().Context(), nil, &artifact); err != nil {
+	if err := projectController.artifactRepository.FindOrCreate(ctx.Request().Context(), nil, &artifact); err != nil {
 		slog.Error("trivy operator: could not save artifact", "err", err)
 		return ctx.JSON(500, map[string]string{"error": "could not save artifact"})
 	}
@@ -701,10 +733,9 @@ func (projectController *ProjectController) HandleExternalSubprojectRequest(ctx 
 
 	//add or update release item
 	releaseItem := models.ReleaseItem{
-		ReleaseID:        release.ID,
-		ArtifactName:     &artifact.ArtifactName,
-		AssetID:          &asset.ID,
-		AssetVersionName: &assetVersion.Name,
+		ReleaseID:  release.ID,
+		ArtifactID: &artifact.ID,
+		AssetID:    &asset.ID,
 	}
 
 	err = projectController.releaseService.AddItem(ctx.Request().Context(), &releaseItem)
@@ -725,7 +756,7 @@ func (projectController *ProjectController) HandleExternalSubprojectRequest(ctx 
 	tx := projectController.artifactRepository.GetDB(ctx.Request().Context(), nil).Begin()
 	defer tx.Rollback()
 
-	wholeSBOM, err := projectController.assetVersionService.UpdateSBOM(ctx.Request().Context(), tx, organization, *project, *asset, assetVersion, probe.Artifact, "operator", normalized)
+	wholeSBOM, err := projectController.assetVersionService.UpdateSBOM(ctx.Request().Context(), tx, organization, *project, *asset, assetVersion, artifact, "operator", normalized)
 	if err != nil {
 		slog.Error("trivy operator: could not update SBOM", "err", err)
 		return ctx.JSON(500, map[string]string{"error": "could not update SBOM"})
@@ -736,6 +767,11 @@ func (projectController *ProjectController) HandleExternalSubprojectRequest(ctx 
 	if err != nil {
 		slog.Error("trivy operator: scan failed", "err", err)
 		return ctx.JSON(500, map[string]string{"error": "scan failed"})
+	}
+
+	if err := projectController.assetVersionRepository.UpdateLastUploadAt(ctx.Request().Context(), tx, &assetVersion); err != nil {
+		slog.Error("trivy operator: could not update last upload", "err", err)
+		return ctx.JSON(500, map[string]string{"error": "could not update last upload"})
 	}
 
 	tx.Commit()
@@ -810,4 +846,32 @@ func (projectController *ProjectController) ListExternalSubprojects(ctx shared.C
 	}
 
 	return ctx.JSON(200, transformer.BuildExternalProjectTree(projects, subProjects, allAssets, allAssetVersions, allArtifacts))
+}
+
+// @Summary Export project
+// @Description Exports the project with all its sub projects and assets as an archive which can be imported into another DevGuard instance.
+// @Tags Projects
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Produce application/x-tar
+// @Success 200 {file} file "Export archive"
+// @Router /organizations/{organization}/projects/{projectSlug}/export [get]
+func (projectController *ProjectController) ExportProject(ctx shared.Context) error {
+	exportOptions := dtos.DataTransferExportOptions{
+		EntityType: dtos.DataTransferEntityProject,
+		EntityID:   shared.GetProject(ctx).ID,
+	}
+
+	ctx.Response().Header().Set(echo.HeaderContentType, "application/x-tar")
+	ctx.Response().Header().Set(echo.HeaderContentDisposition, `attachment; filename="devguard-export.tar"`)
+
+	err := projectController.dataTransferService.StartExport(ctx.Request().Context(), exportOptions, ctx.Response())
+	if err != nil {
+		ctx.Response().Header().Del(echo.HeaderContentDisposition)
+		return echo.NewHTTPError(500, "project export failed").WithInternal(err)
+	}
+	return nil
 }

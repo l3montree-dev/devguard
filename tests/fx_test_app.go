@@ -66,6 +66,7 @@ type TestApp struct {
 	OpenSourceInsightService shared.OpenSourceInsightService
 	MaliciousPackageChecker  shared.MaliciousPackageChecker
 	LogService               shared.LogService
+	DataTransferService      shared.DataTransferService
 
 	// Controllers
 	AssetController             *controllers.AssetController
@@ -247,6 +248,8 @@ func createMockedComponentService(t testing.TB, realCS shared.ComponentService) 
 
 	// Mock GetAndSaveLicenseInformation to return empty slice (prevent HTTP calls)
 	mockCS.On("GetAndSaveLicenseInformation", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return([]models.Component{}, nil)
+	mockCS.On("EnrichComponents", mock.Anything, mock.Anything, mock.Anything).
 		Return([]models.Component{}, nil)
 
 	// Mock other methods to delegate to real implementation

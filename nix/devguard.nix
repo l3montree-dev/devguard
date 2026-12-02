@@ -10,7 +10,7 @@
   trivy ? null,
 }:
 rec {
-  common = import ./common.nix { inherit self lib; };
+  common = import ./common.nix { inherit self; };
   ldflags = [
     "-s"
     "-w"
@@ -43,6 +43,7 @@ rec {
       ../shared/debian-keyring/archive-key-13.asc
       ../shared/debian-keyring/release-12.asc
       ../shared/debian-keyring/release-13.asc
+      ../controllers/dependencyfirewall/alpine-keys
     ];
   };
 
@@ -122,7 +123,7 @@ rec {
     externalReferences = [
       {
         type = "exploitability-statement";
-        url = "https://api.main.devguard.org/api/v1/public/e1f24270-6e68-4571-9168-9c151c639c97/refs/${common.versionSlug}/artifacts/pkg%3Agolang%2Fgithub.com%2Fl3montree-dev%2Fdevguard/csaf.json/";
+        url = "https://api.main.devguard.org/api/v1/public/e1f24270-6e68-4571-9168-9c151c639c97/refs/${lib.escapeURL common.version}/artifacts/pkg%3Agolang%2Fgithub.com%2Fl3montree-dev%2Fdevguard/csaf.json/";
       }
     ];
   };
