@@ -220,7 +220,7 @@ func (service *DataTransferService) StartExport(ctx context.Context, options dto
 	}
 
 	// ensure correct export scope
-	if _, err := snapshotTx.Exec(ctx, "SET search_path TO public"); err != nil {
+	if _, err := snapshotTx.Exec(ctx, "SET LOCAL search_path TO public"); err != nil {
 		return fmt.Errorf("could not set search path for export: %w", err)
 	}
 
