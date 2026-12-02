@@ -105,7 +105,11 @@ var TablesToSync = map[string]tableProperties{
 	"first_party_vulnerabilities": {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
 	"dependency_vulns":            {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
 	"advisories":                  {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
+	"affected_packages":           {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "id", ids: "affectedPackageIDs", arrayType: "uuid[]"}}},
 	"artifacts":                   {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
+
+	// advisory level
+	"advisories_affected_packages": {importOrder: 5, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "advisory_id", ids: "securityAdvisoryIDs", arrayType: "uuid[]"}}},
 
 	// artifact level
 	"attestations":              {importOrder: 5, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
@@ -168,6 +172,9 @@ const resolveDependencyVulnIDsSQL = `SELECT id FROM dependency_vulns WHERE asset
 const resolveFirstPartyVulnIDsSQL = `SELECT id FROM first_party_vulnerabilities WHERE asset_id = ANY($1::uuid[])`
 const resolveLicenseRiskIDsSQL = `SELECT id FROM license_risks WHERE asset_id = ANY($1::uuid[])`
 const resolveSecurityAdvisoryIDsSQL = `SELECT id FROM advisories WHERE asset_id = ANY($1::uuid[])`
+
+// affected packages of the scoped advisories
+const resolveAffectedPackageIDsSQL = `SELECT DISTINCT affected_package_id FROM advisories_affected_packages WHERE advisory_id = ANY($1::uuid[])`
 
 // labels defined on the scoped entities, labels of the levels above are not part of project or asset exports
 const resolveLabelIDsSQL = `SELECT id FROM labels WHERE organization_id = ANY($1::uuid[]) OR project_id = ANY($2::uuid[]) OR asset_id = ANY($3::uuid[])`
@@ -487,6 +494,10 @@ func resolveScope(ctx context.Context, tx pgx.Tx, options dtos.DataTransferExpor
 
 	if scope["securityAdvisoryIDs"], err = collectIDs(ctx, tx, resolveSecurityAdvisoryIDsSQL, scope["assetIDs"]); err != nil {
 		return scope, fmt.Errorf("could not resolve security advisory ids: %w", err)
+	}
+
+	if scope["affectedPackageIDs"], err = collectIDs(ctx, tx, resolveAffectedPackageIDsSQL, scope["securityAdvisoryIDs"]); err != nil {
+		return scope, fmt.Errorf("could not resolve affected package ids: %w", err)
 	}
 
 	if scope["assetSignatures"], err = collectIDs(ctx, tx, resolveAssetSignaturesSQL, scope["assetIDs"]); err != nil {

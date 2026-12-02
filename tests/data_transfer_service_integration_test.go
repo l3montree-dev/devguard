@@ -28,6 +28,8 @@ func TestDataTransferRoundtrip(t *testing.T) {
 	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
 		t.Run("export devguard state and import into empty database should result in no error and identical database states", func(t *testing.T) {
 			f.T = t
+			require.ElementsMatch(t, dataTransferExportedTables, slices.Collect(maps.Keys(services.TablesToSync)), "services.TablesToSync does not export the expected tables")
+
 			exportOrg, err := f.CreateTestData()
 			require.NoError(t, err)
 			exportRec := httptest.NewRecorder()
@@ -193,7 +195,10 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 		return org, err
 	}
 
-	advisory := models.Advisory{Vulnerability: vulnerability, Title: "Test Advisory", Severity: "high"}
+	// the affected packages field also fills the advisories_affected_packages pivot table
+	advisory := models.Advisory{Vulnerability: vulnerability, Title: "Test Advisory", Severity: "high", AffectedPackages: []models.AffectedPackage{
+		{Ecosystem: "npm", PackageName: "test-component", VersionIntroduced: new("1.0.0"), VersionFixed: new("1.0.1")},
+	}}
 	if err := f.DB.Create(&advisory).Error; err != nil {
 		return org, err
 	}
@@ -212,7 +217,7 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 	return org, nil
 }
 
-// calculate the content hash for all tables synced by the export/import
+// calculate the content hash for all tables which are expected to be exported - not services.TablesToSync, a table missing there has to fail the comparison
 func (f *TestFixture) calculateDatabaseContentHash(ctx context.Context) (string, error) {
 	tx, err := f.Pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -221,8 +226,8 @@ func (f *TestFixture) calculateDatabaseContentHash(ctx context.Context) (string,
 	defer tx.Commit(ctx) // nolint
 
 	hash := ""
-	// map iteration and row order are not deterministic, so sort both to get a stable hash
-	for _, table := range slices.Sorted(maps.Keys(services.TablesToSync)) {
+	// row order is not deterministic, so sort the rows to get a stable hash
+	for _, table := range dataTransferExportedTables {
 		err := func() error {
 			sql := fmt.Sprintf("SELECT row_to_json(t)::text FROM public.%s t ORDER BY 1", table)
 			rows, err := tx.Query(ctx, sql)
@@ -258,6 +263,8 @@ func (f *TestFixture) calculateDatabaseContentHash(ctx context.Context) (string,
 // every table of the migrated schema is listed in exactly one of the two lists, so a new table fails this test and cannot be silently missed by the data transfer export
 var dataTransferExportedTables = []string{
 	"advisories",
+	"advisories_affected_packages",
+	"affected_packages",
 	"artifact_dependency_vulns",
 	"artifact_license_risks",
 	"artifacts",
@@ -283,9 +290,7 @@ var dataTransferExportedTables = []string{
 
 var dataTransferNotExportedTables = []string{
 	"access_tokens",
-	"advisories_affected_packages",
 	"affected_components",
-	"affected_packages",
 	"artifact_risk_history",
 	"asset_risk_history",
 	"casbin_rule",
