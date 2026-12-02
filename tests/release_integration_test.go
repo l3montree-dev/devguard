@@ -70,10 +70,10 @@ func TestReleaseSBOMMergeIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 		// each artifact gets its own SBOM, so the release merges two of them
-		if err := SeedDirectDependencies(f.DB, assetVersion, a1.ArtifactName, compA.ID); err != nil {
+		if err := seedDirectDependencies(f.DB, assetVersion, a1.ArtifactName, compA.ID); err != nil {
 			t.Fatal(err)
 		}
-		if err := SeedDirectDependencies(f.DB, assetVersion, a2.ArtifactName, compB.ID); err != nil {
+		if err := seedDirectDependencies(f.DB, assetVersion, a2.ArtifactName, compB.ID); err != nil {
 			t.Fatal(err)
 		}
 

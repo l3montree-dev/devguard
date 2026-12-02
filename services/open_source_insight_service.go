@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -24,6 +25,12 @@ var _ shared.OpenSourceInsightService = (*openSourceInsightService)(nil) // Ensu
 func NewOpenSourceInsightService() *openSourceInsightService {
 	return &openSourceInsightService{}
 }
+
+// permanent misses - retrying them does not change the answer
+var (
+	ErrEcosystemNotSupported = errors.New("ecosystem is not supported")
+	ErrVersionNotFound       = errors.New("version not found")
+)
 
 var openSourceInsightsAPIURL = "https://api.deps.dev/v3"
 var packagistAPIURL = "https://repo.packagist.org/p2"
@@ -83,7 +90,7 @@ func translateEcosystem(ecosystem string) (string, error) {
 		return "composer", nil
 	}
 
-	return "", fmt.Errorf("ecosystem %s is not supported", ecosystem)
+	return "", fmt.Errorf("%w: %s", ErrEcosystemNotSupported, ecosystem)
 }
 
 func (s *openSourceInsightService) GetVersion(ctx context.Context, purl packageurl.PackageURL) (dtos.OpenSourceInsightsVersionResponse, error) {
@@ -135,6 +142,9 @@ func resolveGoModuleCanonicalPurl(ctx context.Context, client *http.Client, purl
 	}
 	defer res.Body.Close()
 
+	if res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone {
+		return purl, fmt.Errorf("%w: go module proxy returned %s for %s", ErrVersionNotFound, res.Status, modURL)
+	}
 	if res.StatusCode != http.StatusOK {
 		return purl, fmt.Errorf("go module proxy returned %s for %s", res.Status, modURL)
 	}
@@ -201,6 +211,9 @@ func (s *openSourceInsightService) getVersion(ctx context.Context, purl packageu
 			return dtos.OpenSourceInsightsVersionResponse{}, err
 		}
 
+		if res.StatusCode == http.StatusNotFound {
+			return dtos.OpenSourceInsightsVersionResponse{}, fmt.Errorf("could not get version information: %w: %s", ErrVersionNotFound, res.Status)
+		}
 		if res.StatusCode != http.StatusOK {
 			return dtos.OpenSourceInsightsVersionResponse{}, fmt.Errorf("could not get version information: %s", res.Status)
 		}
@@ -235,6 +248,9 @@ func (s *openSourceInsightService) getVersion(ctx context.Context, purl packageu
 			return dtos.OpenSourceInsightsVersionResponse{}, err
 		}
 
+		if res.StatusCode == http.StatusNotFound {
+			return dtos.OpenSourceInsightsVersionResponse{}, fmt.Errorf("could not get version information: %w: %s", ErrVersionNotFound, res.Status)
+		}
 		if res.StatusCode != http.StatusOK {
 			return dtos.OpenSourceInsightsVersionResponse{}, fmt.Errorf("could not get version information: %s", res.Status)
 		}

@@ -51,16 +51,16 @@ func (_m *LicenseRiskService) EXPECT() *LicenseRiskService_Expecter {
 }
 
 // FindLicenseRisksInComponents provides a mock function for the type LicenseRiskService
-func (_mock *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, tx shared.DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, artifact models.Artifact) error {
-	ret := _mock.Called(ctx, tx, userID, userAgent, assetVersion, components, artifact)
+func (_mock *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, tx shared.DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, sbomComponentIDs []string, artifact models.Artifact) error {
+	ret := _mock.Called(ctx, tx, userID, userAgent, assetVersion, components, sbomComponentIDs, artifact)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindLicenseRisksInComponents")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, *string, models.AssetVersion, []models.Component, models.Artifact) error); ok {
-		r0 = returnFunc(ctx, tx, userID, userAgent, assetVersion, components, artifact)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, *string, models.AssetVersion, []models.Component, []string, models.Artifact) error); ok {
+		r0 = returnFunc(ctx, tx, userID, userAgent, assetVersion, components, sbomComponentIDs, artifact)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -79,12 +79,13 @@ type LicenseRiskService_FindLicenseRisksInComponents_Call struct {
 //   - userAgent *string
 //   - assetVersion models.AssetVersion
 //   - components []models.Component
+//   - sbomComponentIDs []string
 //   - artifact models.Artifact
-func (_e *LicenseRiskService_Expecter) FindLicenseRisksInComponents(ctx any, tx any, userID any, userAgent any, assetVersion any, components any, artifact any) *LicenseRiskService_FindLicenseRisksInComponents_Call {
-	return &LicenseRiskService_FindLicenseRisksInComponents_Call{Call: _e.mock.On("FindLicenseRisksInComponents", ctx, tx, userID, userAgent, assetVersion, components, artifact)}
+func (_e *LicenseRiskService_Expecter) FindLicenseRisksInComponents(ctx any, tx any, userID any, userAgent any, assetVersion any, components any, sbomComponentIDs any, artifact any) *LicenseRiskService_FindLicenseRisksInComponents_Call {
+	return &LicenseRiskService_FindLicenseRisksInComponents_Call{Call: _e.mock.On("FindLicenseRisksInComponents", ctx, tx, userID, userAgent, assetVersion, components, sbomComponentIDs, artifact)}
 }
 
-func (_c *LicenseRiskService_FindLicenseRisksInComponents_Call) Run(run func(ctx context.Context, tx shared.DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, artifact models.Artifact)) *LicenseRiskService_FindLicenseRisksInComponents_Call {
+func (_c *LicenseRiskService_FindLicenseRisksInComponents_Call) Run(run func(ctx context.Context, tx shared.DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, sbomComponentIDs []string, artifact models.Artifact)) *LicenseRiskService_FindLicenseRisksInComponents_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -110,9 +111,13 @@ func (_c *LicenseRiskService_FindLicenseRisksInComponents_Call) Run(run func(ctx
 		if args[5] != nil {
 			arg5 = args[5].([]models.Component)
 		}
-		var arg6 models.Artifact
+		var arg6 []string
 		if args[6] != nil {
-			arg6 = args[6].(models.Artifact)
+			arg6 = args[6].([]string)
+		}
+		var arg7 models.Artifact
+		if args[7] != nil {
+			arg7 = args[7].(models.Artifact)
 		}
 		run(
 			arg0,
@@ -122,6 +127,7 @@ func (_c *LicenseRiskService_FindLicenseRisksInComponents_Call) Run(run func(ctx
 			arg4,
 			arg5,
 			arg6,
+			arg7,
 		)
 	})
 	return _c
@@ -132,7 +138,7 @@ func (_c *LicenseRiskService_FindLicenseRisksInComponents_Call) Return(err error
 	return _c
 }
 
-func (_c *LicenseRiskService_FindLicenseRisksInComponents_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, artifact models.Artifact) error) *LicenseRiskService_FindLicenseRisksInComponents_Call {
+func (_c *LicenseRiskService_FindLicenseRisksInComponents_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, sbomComponentIDs []string, artifact models.Artifact) error) *LicenseRiskService_FindLicenseRisksInComponents_Call {
 	_c.Call.Return(run)
 	return _c
 }
