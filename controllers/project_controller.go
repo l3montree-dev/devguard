@@ -388,16 +388,7 @@ func (projectController *ProjectController) getWebhooks(c shared.Context) ([]dto
 		return nil, fmt.Errorf("could not fetch webhooks: %w", err)
 	}
 
-	return utils.Map(webhooks, func(w models.WebhookIntegration) dtos.WebhookIntegration {
-		return dtos.WebhookIntegration{
-			ID:          w.ID.String(),
-			Name:        *w.Name,
-			Description: *w.Description,
-			URL:         w.URL,
-			SbomEnabled: w.SbomEnabled,
-			VulnEnabled: w.VulnEnabled,
-		}
-	}), nil
+	return utils.Map(webhooks, transformer.ObfuscateWebhookIntegrations), nil
 }
 
 // @Summary List sub-projects and assets
