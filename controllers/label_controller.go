@@ -186,6 +186,42 @@ func (l *LabelController) ListOnProjectLevel(ctx shared.Context) error {
 	return ctx.JSON(200, transformer.LabelsToDTO(labels))
 }
 
+// @Summary List the texts of all labels in an organization
+// @Tags Label
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Success 200 {array} string
+// @Router /organizations/{organization}/stats/labels/ [get]
+func (l *LabelController) ListLabelTextsOnOrgLevel(ctx shared.Context) error {
+	org := shared.GetOrg(ctx)
+	labels, err := l.labelRepository.ListLabelTexts(ctx.Request().Context(), nil, org.ID, nil)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not find labels for this org").WithInternal(err)
+	}
+	return ctx.JSON(200, labels)
+}
+
+// @Summary List the texts of all labels which can be attached in a project
+// @Tags Label
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Success 200 {array} string
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/labels/ [get]
+func (l *LabelController) ListLabelTextsOnProjectLevel(ctx shared.Context) error {
+	org := shared.GetOrg(ctx)
+	project := shared.GetProject(ctx)
+	labels, err := l.labelRepository.ListLabelTexts(ctx.Request().Context(), nil, org.ID, &project.ID)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not find labels for this project").WithInternal(err)
+	}
+	return ctx.JSON(200, labels)
+}
+
 // @Summary List labels on asset level
 // @Tags Label
 // @Security CookieAuth

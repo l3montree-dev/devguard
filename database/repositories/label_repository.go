@@ -23,11 +23,23 @@ func NewLabelRepository(db *gorm.DB) *LabelRepository {
 	}
 }
 
+const ancestorProjectIDsSQL = `WITH RECURSIVE ancestors AS (
+		SELECT id, parent_id FROM projects WHERE id = ?
+		UNION ALL
+		SELECT p.id, p.parent_id FROM projects p JOIN ancestors a ON p.id = a.parent_id
+	) SELECT id FROM ancestors`
+
+const descendantProjectIDsSQL = `WITH RECURSIVE descendants AS (
+		SELECT id FROM projects WHERE id = ?
+		UNION ALL
+		SELECT p.id FROM projects p JOIN descendants d ON p.parent_id = d.id
+	) SELECT id FROM descendants`
+
 func (l *LabelRepository) FindLabelByIDThroughHierarchy(ctx context.Context, tx *gorm.DB, labelID, orgID, projectID, assetID *uuid.UUID) (models.Label, error) {
 	var label models.Label
 	err := l.GetDB(ctx, tx).Where(`id = ? AND organization_id = ? AND ( 
-	(project_id IS NULL AND asset_id IS NULL) OR 
-	(project_id = ? AND asset_id IS NULL) OR 
+	(project_id IS NULL AND asset_id IS NULL) OR
+	(asset_id IS NULL AND project_id IN (`+ancestorProjectIDsSQL+`)) OR
 	(project_id = ? AND asset_id = ?)
 	)`, labelID, orgID, projectID, projectID, assetID).First(&label).Error
 	if err != nil {
@@ -39,8 +51,8 @@ func (l *LabelRepository) FindLabelByIDThroughHierarchy(ctx context.Context, tx 
 func (l *LabelRepository) FindLabelsByIDsThroughHierarchy(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, orgID, projectID, assetID *uuid.UUID) ([]models.Label, error) {
 	var labels []models.Label
 	err := l.GetDB(ctx, tx).Where(`id = ANY(?) AND organization_id = ? AND (
-	(project_id IS NULL AND asset_id IS NULL) OR 
-	(project_id = ? AND asset_id IS NULL) OR 
+	(project_id IS NULL AND asset_id IS NULL) OR
+	(asset_id IS NULL AND project_id IN (`+ancestorProjectIDsSQL+`)) OR
 	(project_id = ? AND asset_id = ?)
 	)`, pq.Array(labelIDs), orgID, projectID, projectID, assetID).Find(&labels).Error
 	if err != nil {
@@ -52,8 +64,8 @@ func (l *LabelRepository) FindLabelsByIDsThroughHierarchy(ctx context.Context, t
 func (l *LabelRepository) ListThroughHierarchy(ctx context.Context, tx *gorm.DB, orgID, projectID, assetID *uuid.UUID) ([]models.Label, error) {
 	var labels []models.Label
 	err := l.GetDB(ctx, tx).Where(`organization_id = ? AND(
-	(project_id IS NULL AND asset_id IS NULL) OR 
-	(project_id = ? AND asset_id IS NULL) OR 
+	(project_id IS NULL AND asset_id IS NULL) OR
+	(asset_id IS NULL AND project_id IN (`+ancestorProjectIDsSQL+`)) OR
 	(project_id = ? AND asset_id = ?)
 	)`,
 		orgID, projectID, projectID, assetID).Find(&labels).Error
@@ -61,11 +73,6 @@ func (l *LabelRepository) ListThroughHierarchy(ctx context.Context, tx *gorm.DB,
 		return []models.Label{}, err
 	}
 	return labels, nil
-}
-
-func (l *LabelRepository) CreateLabelAttachment(ctx context.Context, tx *gorm.DB, labelID, artifactID uuid.UUID) error {
-	return l.GetDB(ctx, tx).Exec("INSERT INTO projects_assets_artifacts_labels (artifact_id, label_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
-		artifactID, labelID).Error
 }
 
 func (l *LabelRepository) CreateLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error {
@@ -94,4 +101,23 @@ func (l *LabelRepository) DeleteLabelAttachmentBatch(ctx context.Context, tx *go
 	return l.GetDB(ctx, tx).Exec(
 		"DELETE FROM projects_assets_artifacts_labels WHERE artifact_id = ? AND label_id = ANY(?)",
 		artifactID, pq.Array(labelIDs)).Error
+}
+
+func (l *LabelRepository) ListLabelTexts(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]string, error) {
+	labels := []string{}
+	query := l.GetDB(ctx, tx).Model(&models.Label{}).
+		Distinct("label").
+		Where("organization_id = ? AND label NOT LIKE 'contact=%'", orgID)
+
+	if projectID != nil {
+		query = query.Where(`(project_id IS NULL AND asset_id IS NULL) OR
+			(asset_id IS NULL AND project_id IN (`+ancestorProjectIDsSQL+`)) OR
+			project_id IN (`+descendantProjectIDsSQL+`)`, *projectID, *projectID)
+	}
+
+	err := query.Order("label").Pluck("label", &labels).Error
+	if err != nil {
+		return []string{}, err
+	}
+	return labels, nil
 }
