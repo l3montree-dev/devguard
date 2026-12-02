@@ -164,7 +164,7 @@ func (c *StatisticsController) getLabelStatistics(ctx shared.Context, projectID 
 
 	start, end, err := parseDateRange(ctx.QueryParam("start"), ctx.QueryParam("end"))
 	if err != nil {
-		return echo.NewHTTPError(400, err.Error()).WithInternal(err)
+		return echo.NewHTTPError(400, fmt.Sprintf("invalid time range: %s", err.Error())).WithInternal(err)
 	}
 
 	statistics, err := c.statisticsService.GetLabelStatistics(ctx.Request().Context(), org.ID, projectID, labels, start, end)
