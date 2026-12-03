@@ -5843,6 +5843,46 @@ components:
       - ticketUrl
       - vulnerabilityPath
       type: object
+    dtos.DependencyVulnInArtifact:
+      properties:
+        artifactName:
+          type: string
+        assetName:
+          type: string
+        assetSlug:
+          type: string
+        assetVersionName:
+          type: string
+        assetVersionSlug:
+          type: string
+        componentPurl:
+          type: string
+        cveID:
+          type: string
+        cvss:
+          type: number
+        id:
+          type: string
+        projectSlug:
+          type: string
+        risk:
+          type: number
+        state:
+          $ref: '#/components/schemas/dtos.VulnState'
+      required:
+      - artifactName
+      - assetName
+      - assetSlug
+      - assetVersionName
+      - assetVersionSlug
+      - componentPurl
+      - cveID
+      - cvss
+      - id
+      - projectSlug
+      - risk
+      - state
+      type: object
     dtos.DetailedDependencyVuln:
       properties:
         artifacts:
@@ -10810,6 +10850,25 @@ components:
       - pageSize
       - total
       type: object
+    github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/dtos.DependencyVulnInArtifact'
+          type: array
+          uniqueItems: false
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+      required:
+      - data
+      - page
+      - pageSize
+      - total
+      type: object
     github_com_l3montree-dev_devguard_shared.Paged-dtos_Log:
       properties:
         data:
@@ -11047,48 +11106,24 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
       - 1
       - 1000
       - 1000000
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
       - 1
       - 1000
       - 1000000
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
       - 1
       - 1000
       - 1000000
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
       - 1
       - 1000
       - 1000000
@@ -11113,48 +11148,24 @@ components:
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -12771,6 +12782,15 @@ paths:
         name: search
         schema:
           type: string
+      - description: Label texts, only artifacts which have all of them are searched
+        in: query
+        name: labels
+        required: true
+        schema:
+          items:
+            type: string
+          type: array
+        style: form
       responses:
         "200":
           content:
@@ -12999,7 +13019,7 @@ paths:
         or asset
       tags:
       - Dependency Firewall
-  /organizations/{organization}/dependency-vulns:
+  /organizations/{organization}/dependency-vulns/:
     get:
       parameters:
       - description: Organization slug
@@ -13008,23 +13028,43 @@ paths:
         required: true
         schema:
           type: string
-      - description: Search term
+      - description: Page number
+        in: query
+        name: page
+        schema:
+          type: integer
+      - description: Page size
+        in: query
+        name: pageSize
+        schema:
+          type: integer
+      - description: CVE id or an alias of it
         in: query
         name: search
         schema:
           type: string
+      - description: Label texts, only artifacts which have all of them are searched
+        in: query
+        name: labels
+        required: true
+        schema:
+          items:
+            type: string
+          type: array
+        style: form
       responses:
         "200":
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact'
           description: OK
       security:
       - CookieAuth: []
       - PATAuth: []
       - BearerAuth: []
-      summary: List dependency vulnerabilities by organization
+      summary: Search the dependency vulnerabilities of the labeled artifacts in an
+        organization
       tags:
       - Vulnerabilities
   /organizations/{organization}/devguard-secrets:
@@ -20351,6 +20391,30 @@ paths:
         required: true
         schema:
           type: string
+      - description: Page number
+        in: query
+        name: page
+        schema:
+          type: integer
+      - description: Page size
+        in: query
+        name: pageSize
+        schema:
+          type: integer
+      - description: Search term
+        in: query
+        name: search
+        schema:
+          type: string
+      - description: Label texts, only artifacts which have all of them are searched
+        in: query
+        name: labels
+        required: true
+        schema:
+          items:
+            type: string
+          type: array
+        style: form
       responses:
         "200":
           content:
@@ -20497,7 +20561,7 @@ paths:
         or asset
       tags:
       - Dependency Firewall
-  /organizations/{organization}/projects/{projectSlug}/dependency-vulns:
+  /organizations/{organization}/projects/{projectSlug}/dependency-vulns/:
     get:
       parameters:
       - description: Organization slug
@@ -20512,23 +20576,43 @@ paths:
         required: true
         schema:
           type: string
-      - description: Search term
+      - description: Page number
+        in: query
+        name: page
+        schema:
+          type: integer
+      - description: Page size
+        in: query
+        name: pageSize
+        schema:
+          type: integer
+      - description: CVE id or an alias of it
         in: query
         name: search
         schema:
           type: string
+      - description: Label texts, only artifacts which have all of them are searched
+        in: query
+        name: labels
+        required: true
+        schema:
+          items:
+            type: string
+          type: array
+        style: form
       responses:
         "200":
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact'
           description: OK
       security:
       - CookieAuth: []
       - PATAuth: []
       - BearerAuth: []
-      summary: List dependency vulnerabilities by project
+      summary: Search the dependency vulnerabilities of the labeled artifacts in a
+        project
       tags:
       - Vulnerabilities
   /organizations/{organization}/projects/{projectSlug}/devguard-secrets:
