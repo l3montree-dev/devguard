@@ -115,7 +115,13 @@ func (s *statisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.U
 	}
 
 	if len(artifactIDs) == 0 {
-		return dtos.LabelStatistics{}, nil
+		return dtos.LabelStatistics{
+			Artifacts:           []dtos.ArtifactStatistics{},
+			KnownExploitedVulns: []dtos.KnownExploitedVuln{},
+			MaliciousPackages:   []dtos.MaliciousPackageInOrg{},
+			RiskHistory:         []dtos.OrgRiskHistory{},
+			Ecosystems:          []dtos.EcosystemUsage{},
+		}, nil
 	}
 
 	return s.computeArtifactStatistics(ctx, artifactIDs, start, end)
