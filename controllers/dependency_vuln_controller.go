@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/shared"
@@ -33,89 +34,88 @@ type dependencyVulnsByPackage struct {
 type DependencyVulnController struct {
 	dependencyVulnRepository shared.DependencyVulnRepository
 	dependencyVulnService    shared.DependencyVulnService
-	projectService           shared.ProjectService
+	artifactRepository       shared.ArtifactRepository
 	vulnEventRepository      shared.VulnEventRepository
 	cveRepository            shared.CveRepository
 	broker                   events.Broker
 }
 
-func NewDependencyVulnController(dependencyVulnRepository shared.DependencyVulnRepository, dependencyVulnService shared.DependencyVulnService, projectService shared.ProjectService, vulnEventRepository shared.VulnEventRepository, broker events.Broker, cveRepository shared.CveRepository) *DependencyVulnController {
+func NewDependencyVulnController(dependencyVulnRepository shared.DependencyVulnRepository, dependencyVulnService shared.DependencyVulnService, artifactRepository shared.ArtifactRepository, vulnEventRepository shared.VulnEventRepository, broker events.Broker, cveRepository shared.CveRepository) *DependencyVulnController {
 	return &DependencyVulnController{
 		dependencyVulnRepository: dependencyVulnRepository,
 		dependencyVulnService:    dependencyVulnService,
-		projectService:           projectService,
+		artifactRepository:       artifactRepository,
 		vulnEventRepository:      vulnEventRepository,
 		broker:                   broker,
 		cveRepository:            cveRepository,
 	}
 }
 
-// @Summary List dependency vulnerabilities by organization
+// @Summary Search the dependency vulnerabilities of the labeled artifacts in an organization
 // @Tags Vulnerabilities
 // @Security CookieAuth
 // @Security PATAuth
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
-// @Param search query string false "Search term"
-// @Success 200 {object} object
-// @Router /organizations/{organization}/dependency-vulns [get]
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "CVE id or an alias of it"
+// @Param labels query []string true "Label texts, only artifacts which have all of them are searched" collectionFormat(multi)
+// @Success 200 {object} shared.Paged[dtos.DependencyVulnInArtifact]
+// @Router /organizations/{organization}/dependency-vulns/ [get]
 func (controller *DependencyVulnController) ListByOrgPaged(ctx shared.Context) error {
-
-	userAllowedProjectIds, err := controller.projectService.ListAllowedProjects(ctx)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get projects").WithInternal(err)
-	}
-
-	pagedResp, err := controller.dependencyVulnRepository.GetDefaultDependencyVulnsByOrgIDPaged(
-		ctx.Request().Context(), nil,
-
-		utils.Map(userAllowedProjectIds, func(p models.Project) string {
-			return p.GetID().String()
-		}),
-		shared.GetPageInfo(ctx),
-		strings.TrimSpace(ctx.QueryParam("search")),
-		shared.GetFilterQuery(ctx),
-		shared.GetSortQuery(ctx),
-	)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get dependencyVulns").WithInternal(err)
-	}
-
-	return ctx.JSON(200, pagedResp.Map(func(dependencyVuln models.DependencyVuln) any {
-		return transformer.DependencyVulnToDetailedDTO(dependencyVuln)
-	}))
+	return controller.searchDependencyVulns(ctx, nil)
 }
 
-// @Summary List dependency vulnerabilities by project
+// @Summary Search the dependency vulnerabilities of the labeled artifacts in a project
 // @Tags Vulnerabilities
 // @Security CookieAuth
 // @Security PATAuth
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
-// @Param search query string false "Search term"
-// @Success 200 {object} object
-// @Router /organizations/{organization}/projects/{projectSlug}/dependency-vulns [get]
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "CVE id or an alias of it"
+// @Param labels query []string true "Label texts, only artifacts which have all of them are searched" collectionFormat(multi)
+// @Success 200 {object} shared.Paged[dtos.DependencyVulnInArtifact]
+// @Router /organizations/{organization}/projects/{projectSlug}/dependency-vulns/ [get]
 func (controller *DependencyVulnController) ListByProjectPaged(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
+	return controller.searchDependencyVulns(ctx, &project.ID)
+}
 
-	pagedResp, err := controller.dependencyVulnRepository.GetDefaultDependencyVulnsByProjectIDPaged(
-		ctx.Request().Context(), nil,
-		project.ID,
+// searches the artifacts which have all given labels for dependency vulns whose cve or one of its aliases matches the search
+func (controller *DependencyVulnController) searchDependencyVulns(ctx shared.Context, projectID *uuid.UUID) error {
+	org := shared.GetOrg(ctx)
+	pageInfo := shared.GetPageInfo(ctx)
 
-		shared.GetPageInfo(ctx),
-		strings.TrimSpace(ctx.QueryParam("search")),
-		shared.GetFilterQuery(ctx),
-		shared.GetSortQuery(ctx),
-	)
+	search := strings.TrimSpace(ctx.QueryParam("search"))
 
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get dependencyVulns").WithInternal(err)
+	// the labels are passed as repeated param (labels=a&labels=b)
+	labels := []string{}
+	for _, label := range ctx.QueryParams()["labels"] {
+		if label != "" {
+			labels = append(labels, label)
+		}
+	}
+	if len(labels) == 0 {
+		return echo.NewHTTPError(400, "at least one label is required")
 	}
 
-	return ctx.JSON(200, pagedResp.Map(func(dependencyVuln models.DependencyVuln) any {
-		return transformer.DependencyVulnToDetailedDTO(dependencyVuln)
-	}))
+	artifactIDs, err := controller.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, org.ID, projectID, labels)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
+	}
+	if len(artifactIDs) == 0 {
+		return ctx.JSON(200, shared.NewPaged(pageInfo, 0, []dtos.DependencyVulnInArtifact{}))
+	}
+
+	vulns, err := controller.dependencyVulnRepository.SearchDependencyVulnsByArtifacts(ctx.Request().Context(), nil, artifactIDs, pageInfo, search)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not search dependency vulns").WithInternal(err)
+	}
+	return ctx.JSON(200, vulns)
 }
 
 // @Summary List dependency vulnerabilities
