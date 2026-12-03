@@ -79,6 +79,8 @@ func TestLabelStatisticsQueries(t *testing.T) {
 	team := createLabel("team", &group.ID, nil)
 	createLabel("sub", &subGroup.ID, nil)
 	createLabel("asset-a", &group.ID, &assetA.ID)
+	prodOfAssetA := models.Label{Label: "prod", BackgroundColor: "#ffffff", OrganizationID: org.ID, ProjectID: &group.ID, AssetID: &assetA.ID}
+	require.NoError(t, db.Create(&prodOfAssetA).Error)
 	// the contact of the group also counts for the assets of its sub group
 	createLabel("contact=ops@example.com", &group.ID, nil)
 
@@ -210,18 +212,37 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.ElementsMatch(t, []uuid.UUID{service.ID}, ids, "the parent group must not show up in the sub group")
 	})
 
-	t.Run("ListLabelTexts lists the labels which can be attached in the scope", func(t *testing.T) {
-		texts, err := labelRepo.ListLabelTexts(ctx, nil, org.ID, nil)
+	t.Run("ListUniqueLabels lists the labels which can be attached in the scope", func(t *testing.T) {
+		toTexts := func(labels []models.Label) []string {
+			texts := make([]string, 0, len(labels))
+			for _, l := range labels {
+				texts = append(texts, l.Label)
+			}
+			return texts
+		}
+
+		labels, err := labelRepo.ListUniqueLabels(ctx, nil, org.ID, nil)
 		require.NoError(t, err)
+		texts := toTexts(labels)
 		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts)
 
-		texts, err = labelRepo.ListLabelTexts(ctx, nil, org.ID, &group.ID)
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID)
 		require.NoError(t, err)
+		texts = toTexts(labels)
 		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the sub group and the assets are included")
 
-		texts, err = labelRepo.ListLabelTexts(ctx, nil, org.ID, &subGroup.ID)
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &subGroup.ID)
 		require.NoError(t, err)
+		texts = toTexts(labels)
 		assert.Equal(t, []string{"contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the parent group are included, the ones of its assets are not")
+
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID)
+		require.NoError(t, err)
+		for _, l := range labels {
+			if l.Label == "prod" {
+				assert.Equal(t, "#000000", l.BackgroundColor, "the color of the org label wins over the one of the asset")
+			}
+		}
 	})
 
 	t.Run("ListThroughHierarchy includes the labels of all parent projects", func(t *testing.T) {

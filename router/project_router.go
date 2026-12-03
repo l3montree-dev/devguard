@@ -65,7 +65,7 @@ func NewProjectRouter(
 	projectRouter.GET("/compliance-postures/oscal/", compliancePostureController.ProjectGetOSCAL)
 	projectRouter.GET("/compliance-postures/stats/", compliancePostureController.ProjectStats)
 	projectRouter.GET("/stats/label-statistics/", statisticsController.GetProjectLabelStatistics, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate)) // like the org statistics only for admins
-	projectRouter.GET("/stats/labels/", labelController.ListLabelTextsOnProjectLevel, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
+	projectRouter.GET("/stats/labels/", labelController.ListUniqueLabelsOnProjectLevel, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 	projectRouter.GET("/compliance-postures/:frameworkControlID/", compliancePostureController.ProjectRead)
 	projectRouter.GET("/assets/", assetController.List)
 	projectRouter.GET("/members/", projectController.Members)

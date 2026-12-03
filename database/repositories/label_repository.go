@@ -103,10 +103,10 @@ func (l *LabelRepository) DeleteLabelAttachmentBatch(ctx context.Context, tx *go
 		artifactID, pq.Array(labelIDs)).Error
 }
 
-func (l *LabelRepository) ListLabelTexts(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]string, error) {
-	labels := []string{}
+func (l *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error) {
+	labels := []models.Label{}
 	query := l.GetDB(ctx, tx).Model(&models.Label{}).
-		Distinct("label").
+		Select("DISTINCT ON (label) *").
 		Where("organization_id = ?", orgID)
 
 	if projectID != nil {
@@ -115,9 +115,9 @@ func (l *LabelRepository) ListLabelTexts(ctx context.Context, tx *gorm.DB, orgID
 			project_id IN (`+descendantProjectIDsSQL+`)`, *projectID, *projectID)
 	}
 
-	err := query.Order("label").Pluck("label", &labels).Error
+	err := query.Order("label, project_id IS NOT NULL, asset_id IS NOT NULL, created_at").Find(&labels).Error
 	if err != nil {
-		return []string{}, err
+		return []models.Label{}, err
 	}
 	return labels, nil
 }
