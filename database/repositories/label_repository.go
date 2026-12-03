@@ -107,7 +107,7 @@ func (l *LabelRepository) ListLabelTexts(ctx context.Context, tx *gorm.DB, orgID
 	labels := []string{}
 	query := l.GetDB(ctx, tx).Model(&models.Label{}).
 		Distinct("label").
-		Where("organization_id = ? AND label NOT LIKE 'contact=%'", orgID)
+		Where("organization_id = ?", orgID)
 
 	if projectID != nil {
 		query = query.Where(`(project_id IS NULL AND asset_id IS NULL) OR

@@ -210,18 +210,18 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.ElementsMatch(t, []uuid.UUID{service.ID}, ids, "the parent group must not show up in the sub group")
 	})
 
-	t.Run("ListLabelTexts lists the labels which can be attached in the scope without contact labels", func(t *testing.T) {
+	t.Run("ListLabelTexts lists the labels which can be attached in the scope", func(t *testing.T) {
 		texts, err := labelRepo.ListLabelTexts(ctx, nil, org.ID, nil)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"asset-a", "prod", "sub", "team"}, texts)
+		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts)
 
 		texts, err = labelRepo.ListLabelTexts(ctx, nil, org.ID, &group.ID)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"asset-a", "prod", "sub", "team"}, texts, "the labels of the sub group and the assets are included")
+		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the sub group and the assets are included")
 
 		texts, err = labelRepo.ListLabelTexts(ctx, nil, org.ID, &subGroup.ID)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"prod", "sub", "team"}, texts, "the labels of the parent group are included, the ones of its assets are not")
+		assert.Equal(t, []string{"contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the parent group are included, the ones of its assets are not")
 	})
 
 	t.Run("ListThroughHierarchy includes the labels of all parent projects", func(t *testing.T) {
