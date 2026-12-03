@@ -219,7 +219,7 @@ type ArtifactStatistics struct {
 	AssetSlug            string                   `json:"assetSlug" gorm:"column:asset_slug"`
 	ProjectSlug          string                   `json:"projectSlug" gorm:"column:project_slug"`
 	LastSbomAt           *time.Time               `json:"lastSbomAt" gorm:"column:last_sbom_at"`
-	HasContact           bool                     `json:"hasContact" gorm:"column:has_contact"`
+	Contact              *string                  `json:"contact" gorm:"column:contact"`
 	OpenVulns            int                      `json:"openVulns" gorm:"column:open_vulns"`
 	OpenVulnDistribution VulnSeverityDistribution `json:"openVulnDistribution" gorm:"embedded"`
 	KnownExploitedVulns  int                      `json:"knownExploitedVulns" gorm:"column:known_exploited_vulns"`

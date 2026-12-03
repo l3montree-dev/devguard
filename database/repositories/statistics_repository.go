@@ -142,12 +142,12 @@ WITH RECURSIVE walk AS (
 func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) ([]dtos.ArtifactStatistics, error) {
 	artifacts := []dtos.ArtifactStatistics{}
 	err := r.GetDB(ctx, tx).Raw(`
-	WITH RECURSIVE project_chain AS ( -- every project of the artifacts together with all of its ancestors (itself included)
-		SELECT p.id AS project_id, p.id AS ancestor_id, p.parent_id
+	WITH RECURSIVE project_chain AS ( -- every project of the artifacts together with all of its ancestors (itself included at depth 0)
+		SELECT p.id AS project_id, p.id AS ancestor_id, p.parent_id, 0 AS depth
 		FROM projects p
 		WHERE p.id IN (SELECT a.project_id FROM artifacts art JOIN assets a ON a.id = art.asset_id WHERE art.id = ANY (@artifactIDs))
 		UNION
-		SELECT pc.project_id, p.id, p.parent_id
+		SELECT pc.project_id, p.id, p.parent_id, pc.depth + 1
 		FROM project_chain pc
 		JOIN projects p ON p.id = pc.parent_id
 	), vulns AS (
@@ -186,16 +186,19 @@ func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *go
 		a.slug AS asset_slug,
 		p.slug AS project_slug,
 		su.last_sbom_at,
-		EXISTS (
-			SELECT 1 FROM labels l
+		( -- the contact which applies: the asset wins over its project, a project over its parents and those over the org
+			SELECT l.label FROM labels l
+			LEFT JOIN project_chain pc ON pc.project_id = p.id AND pc.ancestor_id = l.project_id AND l.asset_id IS NULL
 			WHERE l.organization_id = p.organization_id
 			AND l.label LIKE 'contact=%'
 			AND (
 				l.asset_id = a.id -- defined on the asset
-				OR (l.asset_id IS NULL AND l.project_id IN (SELECT pc.ancestor_id FROM project_chain pc WHERE pc.project_id = p.id)) -- on the project or a parent project
+				OR pc.ancestor_id IS NOT NULL -- on the project or a parent project
 				OR (l.asset_id IS NULL AND l.project_id IS NULL) -- on the org
 			)
-		) AS has_contact,
+			ORDER BY (l.asset_id IS NOT NULL) DESC, pc.depth ASC NULLS LAST, l.created_at DESC
+			LIMIT 1
+		) AS contact,
 		COALESCE(v.open_vulns, 0) AS open_vulns,
 		COALESCE(v.known_exploited_vulns, 0) AS known_exploited_vulns,
 		COALESCE(v.fixable, 0) AS fixable,

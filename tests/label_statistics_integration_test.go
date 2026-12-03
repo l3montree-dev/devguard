@@ -259,9 +259,11 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Equal(t, 1, binaryRow.KnownExploitedVulns)
 		assert.Nil(t, binaryRow.LastSbomAt)
 
-		assert.True(t, imageRow.HasContact, "the contact is defined on the group of the asset")
-		assert.True(t, byName["service"].HasContact, "the contact of the parent group counts for the sub group")
-		assert.False(t, byName["worker"].HasContact)
+		require.NotNil(t, imageRow.Contact, "the contact is defined on the group of the asset")
+		assert.Equal(t, "contact=ops@example.com", *imageRow.Contact)
+		require.NotNil(t, byName["service"].Contact, "the contact of the parent group counts for the sub group")
+		assert.Equal(t, "contact=ops@example.com", *byName["service"].Contact)
+		assert.Nil(t, byName["worker"].Contact)
 		assert.Equal(t, 0, byName["worker"].OpenVulns)
 	})
 
