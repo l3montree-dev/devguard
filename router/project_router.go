@@ -58,7 +58,7 @@ func NewProjectRouter(
 	projectRouter.GET("/", projectController.Read)
 	projectRouter.GET("/resources/", projectController.ListSubProjectsAndAssets)
 	projectRouter.GET("/policies/", policyController.GetProjectPolicies)
-	projectRouter.GET("/dependency-vulns/", dependencyVulnController.ListByProjectPaged)
+	projectRouter.GET("/dependency-vulns/", dependencyVulnController.ListByProjectPaged, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate)) // like the label statistics only for admins
 	projectRouter.GET("/logs/", logController.ListPagedForProject, middlewares.NeededScope([]string{"scan"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionRead))
 	projectRouter.GET("/compliance/", complianceController.ProjectCompliance)
 	projectRouter.GET("/compliance-postures/", compliancePostureController.ProjectListPaged)
