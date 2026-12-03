@@ -23,8 +23,8 @@ import (
 	"encoding/hex"
 
 	"github.com/google/cel-go/cel"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/normalize"
 	"github.com/l3montree-dev/devguard/database/models"
-	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/utils"
 )
 

@@ -29,6 +29,7 @@ import (
 	toto "github.com/in-toto/in-toto-golang/in_toto"
 	"pault.ag/go/debian/control"
 
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/dtos/sarif"
@@ -595,12 +596,9 @@ type ConfigRepository interface {
 type ExploitabilityExchangeClient interface {
 	Enabled() bool
 	Register(ctx context.Context) error
-	SubmitVEXRules(ctx context.Context, rules []dtos.ExploitabilityExchangeRuleDTO) error
-	FetchRecommendations(ctx context.Context) ([]dtos.ExploitabilityExchangeRecommendationDTO, error)
-}
-
-type GitHubVexFetcher interface {
-	FetchVexFromGitHub(ctx context.Context, targetURL string, targetBranch string) (vexRules []models.UpstreamVEXRule, err error)
+	SubmitVEXStatements(ctx context.Context, submission schemas.VEXSubmission) error
+	FetchRecommendations(ctx context.Context) ([]schemas.VEXRecommendation, error)
+	QueryDatasets(ctx context.Context, query schemas.DatasetQuery) ([]schemas.PathPatternVEXStatement, error)
 }
 
 type CVERelationshipService interface {

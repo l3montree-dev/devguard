@@ -54,7 +54,6 @@ type VulnDBService struct {
 	maliciousPackages *MaliciousPackageChecker
 	configService     shared.ConfigService
 	pool              *pgxpool.Pool
-	ghVexFetcher      shared.GitHubVexFetcher
 	broker            events.Broker
 }
 
@@ -65,7 +64,6 @@ func NewVulnDBService(
 	exploitRepository shared.ExploitRepository,
 	maliciousPackageChecker *MaliciousPackageChecker,
 	configService shared.ConfigService,
-	ghVexFetcher shared.GitHubVexFetcher,
 	pool *pgxpool.Pool,
 	riverInstance events.Broker,
 ) *VulnDBService {
@@ -80,7 +78,6 @@ func NewVulnDBService(
 		maliciousPackages: maliciousPackageChecker,
 		configService:     configService,
 		pool:              pool,
-		ghVexFetcher:      ghVexFetcher,
 		broker:            riverInstance,
 	}
 }
@@ -156,10 +153,6 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 		return fmt.Errorf("could not truncate malicious package tables: %w", err)
 	}
 
-	if err := truncateUpstreamVEXRules(ctx, tx); err != nil {
-		return fmt.Errorf("could not truncate system vex rules: %w", err)
-	}
-
 	// prepare the tables for bulk insert before any loading begins
 	if err := PrepareBulkInsert(ctx, tx); err != nil {
 		return fmt.Errorf("could not prepare bulk insert: %w", err)
@@ -226,22 +219,11 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 
 	// Fetch the remaining sources in parallel (network only — no DB writes yet).
 	var (
-		epssData       map[string]dtos.EPSS
-		kevEntries     []KEVEntry
-		allExploits    []models.Exploit
-		systemVexRules []models.UpstreamVEXRule
+		epssData    map[string]dtos.EPSS
+		kevEntries  []KEVEntry
+		allExploits []models.Exploit
 	)
 	group, groupCtx := errgroup.WithContext(ctx)
-
-	group.Go(func() error {
-		slog.Info("start fetching system VEX rules from GitHub sources")
-		systemVexRules, err = FetchVexRulesFromGitHubSources(groupCtx, service.ghVexFetcher)
-		if err != nil {
-			return fmt.Errorf("could not fetch system VEX rules from GitHub sources: %w", err)
-		}
-		slog.Info("successfully fetched system VEX rules from GitHub sources", "entries", len(systemVexRules))
-		return nil
-	})
 
 	group.Go(func() error {
 		slog.Info("start fetching EPSS data")
@@ -337,12 +319,6 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 	if err := flushNonOSVStagingTables(ctx, tx); err != nil {
 		return fmt.Errorf("could not flush staging tables: %w", err)
 	}
-	if err := insertSystemVexRulesBulk(ctx, tx, systemVexRules, "upstream_vex_rules_stage"); err != nil {
-		return fmt.Errorf("could not write system VEX rules: %w", err)
-	}
-	if err := flushUpstreamVEXRulesStagingTable(ctx, tx); err != nil {
-		return fmt.Errorf("could not flush system VEX rules: %w", err)
-	}
 
 	// Compute the diff now — while the transaction still holds both the snapshot
 	// (prev state) and the freshly loaded live tables (new state).
@@ -367,8 +343,7 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 		if len(ti.Checksum) == 0 {
 			return fmt.Errorf("refusing to export: table %q has empty checksum — database is likely incomplete", ti.TableName)
 		}
-		// upstream_vex_rules is legitimately empty when GITHUB_SOURCES is unset (e.g. local/test environments).
-		if ti.TotalCount == 0 && ti.TableName != "upstream_vex_rules" {
+		if ti.TotalCount == 0 {
 			return fmt.Errorf("refusing to export: table %q has zero rows — database is likely incomplete", ti.TableName)
 		}
 		slog.Info("table integrity", "table", ti.TableName, "count", ti.TotalCount, "checksum", string(ti.Checksum))
@@ -402,9 +377,6 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 	if err := writeGobFileItems(exploitToGobTransformer(allExploits), "exploits.gob"); err != nil {
 		return fmt.Errorf("could not write exploits gob: %w", err)
 	}
-	if err := writeGobFileItems(systemVexRules, "upstream_vex_rules.gob"); err != nil {
-		return fmt.Errorf("could not write system vex rules gob: %w", err)
-	}
 
 	if err := writeGobFileItems(euvdRelationships, "euvd_relationships.gob"); err != nil {
 		return fmt.Errorf("could not write EUVD gob: %w", err)
@@ -424,7 +396,6 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 		"epss.gob",
 		"cisakev.gob",
 		"exploits.gob",
-		"upstream_vex_rules.gob",
 		"integrity_checks.json",
 	}
 	if quickDiff != nil {
@@ -612,7 +583,6 @@ func (service *VulnDBService) populateDBFromGobsStream(ctx context.Context, tx p
 	vulndbChan := make(chan vulndbRows, 4)
 	exploitChan := make(chan []models.Exploit, 4)
 	malPkgChan := make(chan malRows, 4)
-	systemVexRulesChan := make(chan []models.UpstreamVEXRule, 4)
 
 	group.Go(func() error {
 		defer close(vulndbChan)
@@ -663,24 +633,7 @@ func (service *VulnDBService) populateDBFromGobsStream(ctx context.Context, tx p
 	})
 
 	group.Go(func() error {
-		defer close(systemVexRulesChan)
-		t := time.Now()
-		if err := readGobFileStream(groupCtx, workingDir+"/upstream_vex_rules.gob", func(batch []models.UpstreamVEXRule) error {
-			select {
-			case systemVexRulesChan <- batch:
-			case <-groupCtx.Done():
-				return groupCtx.Err()
-			}
-			return nil
-		}); err != nil {
-			return fmt.Errorf("could not read system vex rules gob: %w", err)
-		}
-		slog.Info("decoded upstream_vex_rules.gob", "took", time.Since(t))
-		return nil
-	})
-
-	group.Go(func() error {
-		return streamToDatabase(groupCtx, tx, vulndbChan, exploitChan, malPkgChan, systemVexRulesChan, euvdRelationships, csafAdvisories)
+		return streamToDatabase(groupCtx, tx, vulndbChan, exploitChan, malPkgChan, euvdRelationships, csafAdvisories)
 	})
 
 	if err := group.Wait(); err != nil {
@@ -715,7 +668,6 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 		epssData          map[string]dtos.EPSS
 		kevEntries        []KEVEntry
 		gobExploit        []GobExploit
-		systemVexRules    []models.UpstreamVEXRule
 	)
 
 	group.Go(func() error {
@@ -774,16 +726,6 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 		slog.Info("decoded exploits.gob", "entries", len(gobExploit), "took", time.Since(t))
 		return nil
 	})
-	group.Go(func() error {
-		t := time.Now()
-		var err error
-		systemVexRules, err = readAllGobItems[models.UpstreamVEXRule](workingDir + "/upstream_vex_rules.gob")
-		if err != nil {
-			return fmt.Errorf("could not read system vex rules gob: %w", err)
-		}
-		slog.Info("decoded upstream_vex_rules.gob", "entries", len(systemVexRules), "took", time.Since(t))
-		return nil
-	})
 
 	if err := group.Wait(); err != nil {
 		return err
@@ -793,7 +735,7 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 	malRows := gobOSVToMalTransformer(osvEntries)
 	exploits := gobExploitFilterTransformer(gobExploit)
 
-	if err := writeToDatabase(ctx, tx, vulnRows, exploits, malRows, epssData, kevEntries, euvdRelationships, csafAdvisories, systemVexRules); err != nil {
+	if err := writeToDatabase(ctx, tx, vulnRows, exploits, malRows, epssData, kevEntries, euvdRelationships, csafAdvisories); err != nil {
 		return err
 	}
 	return nil
@@ -808,7 +750,7 @@ func heapMB() uint64 {
 	return m.HeapAlloc / 1024 / 1024
 }
 
-func writeToDatabase(ctx context.Context, tx pgx.Tx, rows vulndbRows, exploits []models.Exploit, mal malRows, epssData map[string]dtos.EPSS, kevEntries []KEVEntry, euvdRelationships []models.CVERelationship, csafAdvisories []models.CVE, systemVexRules []models.UpstreamVEXRule) error {
+func writeToDatabase(ctx context.Context, tx pgx.Tx, rows vulndbRows, exploits []models.Exploit, mal malRows, epssData map[string]dtos.EPSS, kevEntries []KEVEntry, euvdRelationships []models.CVERelationship, csafAdvisories []models.CVE) error {
 	advisoryRelationships := make([]models.CVERelationship, 0, len(csafAdvisories)*8)
 	for i := range csafAdvisories {
 		advisoryRelationships = append(advisoryRelationships, csafAdvisories[i].Relationships...)
@@ -873,12 +815,6 @@ func writeToDatabase(ctx context.Context, tx pgx.Tx, rows vulndbRows, exploits [
 	slog.Info("copied malicious_packages to staging", "count", len(mal.pkgs), "took", time.Since(t), "heap_alloc_mb", heapMB())
 
 	t = time.Now()
-	if err := insertSystemVexRulesBulk(ctx, tx, systemVexRules, "upstream_vex_rules_stage"); err != nil {
-		return fmt.Errorf("could not copy system vex rules to staging: %w", err)
-	}
-	slog.Info("copied upstream_vex_rules to staging", "count", len(systemVexRules), "took", time.Since(t), "heap_alloc_mb", heapMB())
-
-	t = time.Now()
 	if err := SyncAllTables(ctx, tx); err != nil {
 		return fmt.Errorf("could not sync staging tables to live: %w", err)
 	}
@@ -917,13 +853,6 @@ func TruncateCVERelatedTables(ctx context.Context, tx pgx.Tx) error {
 func truncateMaliciousPackageRelatedTables(ctx context.Context, tx pgx.Tx) error {
 	if _, err := tx.Exec(ctx, `TRUNCATE malicious_packages, malicious_affected_components CASCADE`); err != nil {
 		return fmt.Errorf("could not truncate malicious package-related tables: %w", err)
-	}
-	return nil
-}
-
-func truncateUpstreamVEXRules(ctx context.Context, tx pgx.Tx) error {
-	if _, err := tx.Exec(ctx, `TRUNCATE upstream_vex_rules CASCADE`); err != nil {
-		return fmt.Errorf("could not truncate system vex rules: %w", err)
 	}
 	return nil
 }
@@ -1125,9 +1054,9 @@ func pullVulnDBFromOCI(ctx context.Context) (string, string, error) {
 	return outpath, digest, nil
 }
 
-// streamToDatabase drains all four input channels in a single goroutine, writes all rows
+// streamToDatabase drains all three input channels in a single goroutine, writes all rows
 // into staging tables, then syncs to live tables.
-func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRows, exploitsIn <-chan []models.Exploit, malPkgIn <-chan malRows, systemVexRulesIn <-chan []models.UpstreamVEXRule, euvdRelationships []models.CVERelationship, advisories []models.CVE) error {
+func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRows, exploitsIn <-chan []models.Exploit, malPkgIn <-chan malRows, euvdRelationships []models.CVERelationship, advisories []models.CVE) error {
 	slog.Info("start writing rows to database")
 	start := time.Now()
 
@@ -1139,8 +1068,8 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 		return fmt.Errorf("could not create staging tables: %w", err)
 	}
 
-	var cveCount, relationshipCount, affectedComponentCount, cveAffectedComponentCount, exploitCount, malPkgCount, malAffectedComponentCount, systemVexRuleCount int
-	var cvesTime, relationshipsTime, affectedComponentsTime, cveAffectedComponentsTime, exploitsTime, malPkgTime, systemVexRulesTime time.Duration
+	var cveCount, relationshipCount, affectedComponentCount, cveAffectedComponentCount, exploitCount, malPkgCount, malAffectedComponentCount int
+	var cvesTime, relationshipsTime, affectedComponentsTime, cveAffectedComponentsTime, exploitsTime, malPkgTime time.Duration
 	ticker := time.NewTicker(4 * time.Second)
 	defer ticker.Stop()
 
@@ -1152,9 +1081,6 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 		openChans++
 	}
 	if malPkgIn != nil {
-		openChans++
-	}
-	if systemVexRulesIn != nil {
 		openChans++
 	}
 
@@ -1170,7 +1096,6 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 				"cve_affected_component", cveAffectedComponentCount, "cve_affected_component_insert_time", cveAffectedComponentsTime.Round(time.Millisecond),
 				"exploits", exploitCount, "exploits_insert_time", exploitsTime.Round(time.Millisecond),
 				"malicious_packages", malPkgCount, "malicious_packages_insert_time", malPkgTime.Round(time.Millisecond),
-				"upstream_vex_rules", systemVexRuleCount, "upstream_vex_rules_insert_time", systemVexRulesTime.Round(time.Millisecond),
 				"heap_alloc_mb", heapMB(),
 				"took", time.Since(start),
 			)
@@ -1234,18 +1159,6 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 			malPkgTime += time.Since(t)
 			malPkgCount += len(malPkg.pkgs)
 			malAffectedComponentCount += len(malPkg.comps)
-		case rules, ok := <-systemVexRulesIn:
-			if !ok {
-				systemVexRulesIn = nil
-				openChans--
-				continue
-			}
-			t := time.Now()
-			if err := insertSystemVexRulesBulk(ctx, tx, rules, "upstream_vex_rules_stage"); err != nil {
-				return fmt.Errorf("could not insert system vex rules: %w", err)
-			}
-			systemVexRulesTime += time.Since(t)
-			systemVexRuleCount += len(rules)
 		}
 	}
 
@@ -1276,7 +1189,6 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 		"exploits", exploitCount,
 		"malicious_packages", malPkgCount,
 		"malicious_affected_components", malAffectedComponentCount,
-		"upstream_vex_rules", systemVexRuleCount,
 		"took", time.Since(start),
 	)
 	return nil
