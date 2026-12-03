@@ -138,7 +138,6 @@ func TestGithubIntegrationHandleEvent(t *testing.T) {
 		req := httptest.NewRequest("POST", "/webhook", bytes.NewBufferString(`{"comment": "test"}`))
 		e := echo.New()
 		ctx := e.NewContext(req, httptest.NewRecorder())
-		componentRepository := mocks.NewComponentRepository(t)
 
 		dependencyVulnRepository := mocks.NewDependencyVulnRepository(t)
 		aggregatedVulnRepository := mocks.NewVulnRepository(t)
@@ -179,7 +178,6 @@ func TestGithubIntegrationHandleEvent(t *testing.T) {
 			dependencyVulnRepository: dependencyVulnRepository,
 			githubClientFactory:      githubClientFactory,
 			frontendURL:              "http://localhost:3000",
-			componentRepository:      componentRepository,
 			aggregatedVulnRepository: aggregatedVulnRepository,
 		}
 
@@ -230,8 +228,6 @@ func TestGithubIntegrationHandleEvent(t *testing.T) {
 		dependencyVulnRepository.On("Read", mock.Anything, mock.Anything, uuid.MustParse("ffffffff-ffff-ffff-ffff-ffffffffffff")).Return(expectDependencyVuln, nil)
 		aggregatedVulnRepository.On("ApplyAndSave", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
-		componentRepository := mocks.NewComponentRepository(t)
-
 		githubClientFactory := func(repoID string) (shared.GithubClientFacade, error) {
 			facade := mocks.NewGithubClientFacade(t)
 
@@ -252,7 +248,6 @@ func TestGithubIntegrationHandleEvent(t *testing.T) {
 			dependencyVulnRepository: dependencyVulnRepository,
 			githubClientFactory:      githubClientFactory,
 			frontendURL:              "http://localhost:3000",
-			componentRepository:      componentRepository,
 			aggregatedVulnRepository: aggregatedVulnRepository,
 		}
 
@@ -536,4 +531,34 @@ func TestIsGithubUserAuthorized(t *testing.T) {
 		assert.Equal(t, "missing event data, could not resolve if user is authorized", err.Error())
 		assert.False(t, isAuthorized)
 	})
+}
+
+func TestFinishInstallationDoesNotLeakInstallationState(t *testing.T) {
+	foreignOrgID := uuid.New()
+
+	cases := map[string]struct {
+		installation models.GithubAppInstallation
+		readErr      error
+	}{
+		"unknown installation":        {readErr: fmt.Errorf("record not found")},
+		"installation of another org": {installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &foreignOrgID}},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			ctx := echo.New().NewContext(httptest.NewRequest("GET", "/?installationId=222", nil), httptest.NewRecorder())
+			shared.SetOrg(ctx, models.Org{Model: models.Model{ID: uuid.New()}})
+
+			installationRepository := mocks.NewGithubAppInstallationRepository(t)
+			installationRepository.On("Read", mock.Anything, mock.Anything, 222).Return(tc.installation, tc.readErr).Once()
+
+			githubIntegration := GithubIntegration{githubAppInstallationRepository: installationRepository}
+			err := githubIntegration.FinishInstallation(ctx)
+
+			httpErr, ok := err.(*echo.HTTPError)
+			assert.True(t, ok)
+			assert.Equal(t, 400, httpErr.Code)
+			assert.Equal(t, "could not finish github app installation", httpErr.Message)
+		})
+	}
 }

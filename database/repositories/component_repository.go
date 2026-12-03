@@ -17,11 +17,13 @@ package repositories
 
 import (
 	"context"
+	"database/sql"
 	"log/slog"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/lib/pq"
@@ -42,10 +44,33 @@ func NewComponentRepository(db *gorm.DB) *componentRepository {
 	}
 }
 
-func (c *componentRepository) FindAllWithoutLicense(ctx context.Context, tx *gorm.DB) ([]models.Component, error) {
+// paged by id - the caller passes the last id of the previous page
+func (c *componentRepository) FindDueForEnrichment(ctx context.Context, tx *gorm.DB, afterID string, limit int) ([]models.Component, error) {
 	var components []models.Component
-	err := c.GetDB(ctx, tx).Where("license IS NULL OR license = ''").Find(&components).Error
+	err := c.GetDB(ctx, tx).
+		Where("enrichment_next_try <= now() AND id > ?", afterID).
+		Order("id").Limit(limit).Find(&components).Error
 	return components, err
+}
+
+// SyncWithSBOMs creates an id only row for every component of the sbom merkle nodes and deletes the components no node references anymore
+func (c *componentRepository) SyncWithSBOMs(ctx context.Context, tx *gorm.DB) (inserted int64, deleted int64, err error) {
+	err = c.GetDB(ctx, tx).Raw(`
+		WITH inserted AS (
+			INSERT INTO components (id)
+			SELECT DISTINCT n.component_id FROM sbom_merkle_nodes n
+			WHERE n.component_id <> @root AND NOT EXISTS (SELECT 1 FROM components c WHERE c.id = n.component_id)
+			ON CONFLICT (id) DO NOTHING
+			RETURNING 1
+		), deleted AS (
+			DELETE FROM components c
+			WHERE NOT EXISTS (SELECT 1 FROM sbom_merkle_nodes n WHERE n.component_id = c.id AND n.component_id <> @root)
+			RETURNING 1
+		)
+		SELECT (SELECT COUNT(*) FROM inserted), (SELECT COUNT(*) FROM deleted)`,
+		sql.Named("root", normalize.MerkleRootID),
+	).Row().Scan(&inserted, &deleted)
+	return inserted, deleted, err
 }
 
 func (c *componentRepository) LoadComponentsWithProject(ctx context.Context, tx *gorm.DB, overwrittenLicenses []models.LicenseRisk, assetVersion models.AssetVersion, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[models.ComponentDependency], error) {

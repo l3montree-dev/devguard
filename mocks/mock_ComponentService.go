@@ -48,6 +48,80 @@ func (_m *ComponentService) EXPECT() *ComponentService_Expecter {
 	return &ComponentService_Expecter{mock: &_m.Mock}
 }
 
+// EnrichComponents provides a mock function for the type ComponentService
+func (_mock *ComponentService) EnrichComponents(ctx context.Context, tx shared.DB, components []models.Component) ([]models.Component, error) {
+	ret := _mock.Called(ctx, tx, components)
+
+	if len(ret) == 0 {
+		panic("no return value specified for EnrichComponents")
+	}
+
+	var r0 []models.Component
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.Component) ([]models.Component, error)); ok {
+		return returnFunc(ctx, tx, components)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.Component) []models.Component); ok {
+		r0 = returnFunc(ctx, tx, components)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.Component)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []models.Component) error); ok {
+		r1 = returnFunc(ctx, tx, components)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// ComponentService_EnrichComponents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'EnrichComponents'
+type ComponentService_EnrichComponents_Call struct {
+	*mock.Call
+}
+
+// EnrichComponents is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - components []models.Component
+func (_e *ComponentService_Expecter) EnrichComponents(ctx any, tx any, components any) *ComponentService_EnrichComponents_Call {
+	return &ComponentService_EnrichComponents_Call{Call: _e.mock.On("EnrichComponents", ctx, tx, components)}
+}
+
+func (_c *ComponentService_EnrichComponents_Call) Run(run func(ctx context.Context, tx shared.DB, components []models.Component)) *ComponentService_EnrichComponents_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []models.Component
+		if args[2] != nil {
+			arg2 = args[2].([]models.Component)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *ComponentService_EnrichComponents_Call) Return(components1 []models.Component, err error) *ComponentService_EnrichComponents_Call {
+	_c.Call.Return(components1, err)
+	return _c
+}
+
+func (_c *ComponentService_EnrichComponents_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, components []models.Component) ([]models.Component, error)) *ComponentService_EnrichComponents_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FetchComponentProject provides a mock function for the type ComponentService
 func (_mock *ComponentService) FetchComponentProject(ctx context.Context, component models.Component) (models.Component, error) {
 	ret := _mock.Called(ctx, component)

@@ -24,7 +24,6 @@ type AssetVersionController struct {
 	assetVersionRepository   shared.AssetVersionRepository
 	assetVersionService      shared.AssetVersionService
 	dependencyVulnRepository shared.DependencyVulnRepository
-	componentRepository      shared.ComponentRepository
 	supplyChainRepository    shared.SupplyChainRepository
 	componentService         shared.ComponentService
 	statisticsService        shared.StatisticsService
@@ -37,7 +36,6 @@ func NewAssetVersionController(
 	assetVersionRepository shared.AssetVersionRepository,
 	assetVersionService shared.AssetVersionService,
 	dependencyVulnRepository shared.DependencyVulnRepository,
-	componentRepository shared.ComponentRepository,
 	supplyChainRepository shared.SupplyChainRepository,
 	componentService shared.ComponentService,
 	statisticsService shared.StatisticsService,
@@ -49,7 +47,6 @@ func NewAssetVersionController(
 		assetVersionRepository:   assetVersionRepository,
 		assetVersionService:      assetVersionService,
 		dependencyVulnRepository: dependencyVulnRepository,
-		componentRepository:      componentRepository,
 		supplyChainRepository:    supplyChainRepository,
 		componentService:         componentService,
 		statisticsService:        statisticsService,

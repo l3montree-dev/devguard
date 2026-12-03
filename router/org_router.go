@@ -72,6 +72,9 @@ func NewOrgRouter(
 		middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionRead),
 		middlewares.ExternalEntityProviderRefreshMiddleware(externalEntityProviderService))
 
+	// only owner are allowed to export an organization
+	organizationRouter.GET("/export/", orgController.ExportOrg, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionDelete))
+
 	organizationRouter.GET("/stats/label-statistics/", statisticsController.GetOrgLabelStatistics, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 	organizationRouter.GET("/stats/labels/", labelController.ListUniqueLabelsOnOrgLevel, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 

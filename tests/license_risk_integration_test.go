@@ -66,7 +66,7 @@ func TestLicenseRiskArtifactAssociation(t *testing.T) {
 			assert.NoError(t, f.DB.Create(&artifact2).Error)
 
 			// First run: detect risk for artifact-1 using FX-injected service
-			err := f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{componentWithInvalidLicense}, artifact1)
+			err := f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{componentWithInvalidLicense}, []string{componentWithInvalidLicense.ID}, artifact1)
 			assert.NoError(t, err)
 
 			// Verify license risk exists and is associated with artifact-1
@@ -77,7 +77,7 @@ func TestLicenseRiskArtifactAssociation(t *testing.T) {
 			assert.Equal(t, "artifact-1", risksAfterFirst[0].Artifacts[0].ArtifactName)
 
 			// Second run: process same component for artifact-2
-			err = f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{componentWithInvalidLicense}, artifact2)
+			err = f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{componentWithInvalidLicense}, []string{componentWithInvalidLicense.ID}, artifact2)
 			assert.NoError(t, err)
 
 			// Verify the license risk is now associated with both artifacts
@@ -122,7 +122,7 @@ func TestLicenseRiskClosedOnceTheLicenseIsValid(t *testing.T) {
 		assert.NoError(t, f.DB.Create(&artifact).Error)
 
 		// Store the component in an SBOM so the pipeline step can find it
-		assert.NoError(t, SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, comp.ID))
+		assert.NoError(t, seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, comp.ID))
 
 		runner := f.CreateDaemonRunner()
 		runner.SetDebugOptions(listeners.DebugOptions{LimitToStages: []string{listeners.StageFindLicenseRisks}})
@@ -148,6 +148,45 @@ func TestLicenseRiskClosedOnceTheLicenseIsValid(t *testing.T) {
 	})
 }
 
+// license = NULL means the component is not enriched yet - the risk is still unknown and must not be closed as if the component was removed
+func TestLicenseRiskStaysOpenWhileComponentIsNotEnriched(t *testing.T) {
+	t.Parallel()
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		_, _, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+
+		comp := models.Component{ID: "pkg:npm/not-enriched-package@1.0.0", License: new("PROPRIETARY")}
+		assert.NoError(t, f.DB.Create(&comp).Error)
+		artifact := models.Artifact{ArtifactName: "test-artifact", AssetVersionID: assetVersion.ID, AssetID: assetVersion.AssetID}
+		assert.NoError(t, f.DB.Create(&artifact).Error)
+		assert.NoError(t, seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, comp.ID))
+
+		runner := f.CreateDaemonRunner()
+		runner.SetDebugOptions(listeners.DebugOptions{LimitToStages: []string{listeners.StageFindLicenseRisks}})
+		assert.NoError(t, runner.RunDaemonPipelineForAsset(context.Background(), asset.ID))
+
+		assertOpen := func(t *testing.T) {
+			risks, err := f.App.LicenseRiskRepository.GetByAssetID(context.Background(), nil, asset.ID)
+			assert.NoError(t, err)
+			if assert.Len(t, risks, 1) {
+				assert.Equal(t, dtos.VulnStateOpen, risks[0].State)
+			}
+		}
+		assertOpen(t)
+
+		t.Run("license not enriched yet", func(t *testing.T) {
+			assert.NoError(t, f.DB.Model(&comp).Update("license", nil).Error)
+			assert.NoError(t, runner.RunDaemonPipelineForAsset(context.Background(), asset.ID))
+			assertOpen(t)
+		})
+
+		t.Run("component row not synced yet", func(t *testing.T) {
+			assert.NoError(t, f.DB.Delete(&comp).Error)
+			assert.NoError(t, runner.RunDaemonPipelineForAsset(context.Background(), asset.ID))
+			assertOpen(t)
+		})
+	})
+}
+
 // every scan used to fix the already fixed license risks again and added the same event over and over
 func TestLicenseRiskIsFixedOnlyOnce(t *testing.T) {
 	t.Parallel()
@@ -168,10 +207,10 @@ func TestLicenseRiskIsFixedOnlyOnce(t *testing.T) {
 			artifact := models.Artifact{ArtifactName: "removed-artifact", AssetVersionID: assetVersion.ID, AssetID: assetVersion.AssetID}
 			assert.NoError(t, f.DB.Create(&artifact).Error)
 
-			assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{comp}, artifact))
+			assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{comp}, []string{comp.ID}, artifact))
 
 			for range 3 {
-				assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{}, artifact))
+				assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{}, []string{}, artifact))
 			}
 
 			assert.Equal(t, int64(1), countEvents(t, dtos.EventTypeFixed))
@@ -183,11 +222,11 @@ func TestLicenseRiskIsFixedOnlyOnce(t *testing.T) {
 			artifact := models.Artifact{ArtifactName: "relicensed-artifact", AssetVersionID: assetVersion.ID, AssetID: assetVersion.AssetID}
 			assert.NoError(t, f.DB.Create(&artifact).Error)
 
-			assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{comp}, artifact))
+			assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{comp}, []string{comp.ID}, artifact))
 
 			comp.License = new("MIT")
 			for range 3 {
-				assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{comp}, artifact))
+				assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{comp}, []string{comp.ID}, artifact))
 			}
 
 			assert.Equal(t, int64(1), countEvents(t, dtos.EventTypeLicenseDecision))
@@ -246,6 +285,10 @@ func TestLicenseRiskLifecycleManagement(t *testing.T) {
 		}
 		assert.NoError(t, f.DB.Create(&artifact).Error)
 
+		// the upload only syncs and enriches the components, the license risks follow with the next pipeline run
+		runner := f.CreateDaemonRunner()
+		runner.SetDebugOptions(listeners.DebugOptions{LimitToStages: []string{listeners.StageFindLicenseRisks}})
+
 		t.Run("should copy all events when license risk is found on different branches", func(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			sbomFile := getSBOMWithWithLicenseRisk()
@@ -260,6 +303,7 @@ func TestLicenseRiskLifecycleManagement(t *testing.T) {
 			err := controller.ScanDependencyVulnFromProject(ctx)
 			assert.Nil(t, err)
 			assert.Equal(t, 200, recorder.Code)
+			assert.NoError(t, runner.RunDaemonPipelineForAsset(context.Background(), asset.ID))
 
 			// Use FX-injected repository (now with GetByAssetID in interface)
 			risks, err := f.App.LicenseRiskRepository.GetByAssetID(context.Background(), nil, asset.ID)
@@ -293,6 +337,7 @@ func TestLicenseRiskLifecycleManagement(t *testing.T) {
 			err = controller.ScanDependencyVulnFromProject(ctx)
 			assert.Nil(t, err)
 			assert.Equal(t, 200, recorder.Code)
+			assert.NoError(t, runner.RunDaemonPipelineForAsset(context.Background(), asset.ID))
 
 			// Use FX-injected repository (now with GetByAssetID in interface)
 			risks, err = f.App.LicenseRiskRepository.GetByAssetID(context.Background(), nil, asset.ID)
@@ -330,7 +375,7 @@ func TestLicenseRiskConcurrentArtifacts(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				errs[i] = f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{component}, artifact)
+				errs[i] = f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, assetVersion, []models.Component{component}, []string{component.ID}, artifact)
 			}()
 		}
 		wg.Wait()

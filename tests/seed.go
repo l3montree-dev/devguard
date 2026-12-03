@@ -16,12 +16,12 @@ import (
 // artifact's direct dependencies, mirroring what the CycloneDX parser produces.
 const sbomSeedRoot = "seed-root"
 
-// SeedSBOM stores one SBOM for an artifact the way an ingest would, so tests
+// seedSBOM stores one SBOM for an artifact the way an ingest would, so tests
 // exercise the same content-addressed storage the product reads.
 //
 // children maps a component id to the component ids it depends on; the entry
 // under sbomSeedRoot is the artifact's direct dependencies.
-func SeedSBOM(db shared.DB, assetVersion models.AssetVersion, artifactName, source string, children map[string][]string) error {
+func seedSBOM(db shared.DB, assetVersion models.AssetVersion, artifactName, source string, children map[string][]string) error {
 	tree := normalize.BuildMerkleTree(
 		normalize.Adjacency{Children: children},
 		sbomSeedRoot,
@@ -37,10 +37,10 @@ func SeedSBOM(db shared.DB, assetVersion models.AssetVersion, artifactName, sour
 	}, tree)
 }
 
-// SeedDirectDependencies is SeedSBOM for the common case of an artifact that
+// seedDirectDependencies is SeedSBOM for the common case of an artifact that
 // just depends on a flat list of components.
-func SeedDirectDependencies(db shared.DB, assetVersion models.AssetVersion, artifactName string, componentIDs ...string) error {
-	return SeedSBOM(db, assetVersion, artifactName, "test", map[string][]string{
+func seedDirectDependencies(db shared.DB, assetVersion models.AssetVersion, artifactName string, componentIDs ...string) error {
+	return seedSBOM(db, assetVersion, artifactName, "test", map[string][]string{
 		sbomSeedRoot: componentIDs,
 	})
 }

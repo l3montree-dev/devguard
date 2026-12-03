@@ -319,6 +319,78 @@ func TestProjectAccessControl(t *testing.T) {
 		assert.Equal(t, http.StatusOK, rec.Code)
 		mockPAT.AssertExpectations(t)
 	})
+
+	t.Run("denies asset token on project route without asset", func(t *testing.T) {
+		e := echo.New()
+		req := httptest.NewRequest("GET", "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		mockPAT := mocks.AccessControl{}
+		shared.SetRBAC(ctx, &mockPAT)
+		org := models.Org{Model: models.Model{ID: uuid.New()}}
+		project := models.Project{
+			Model:          models.Model{ID: uuid.New()},
+			Slug:           "test-project",
+			OrganizationID: org.ID,
+		}
+		asset := models.Asset{Model: models.Model{ID: uuid.New()}, ProjectID: project.ID}
+		mockSession := shared.NewSession(asset.ID.String(), shared.SessionActorAsset, []string{"scan"}, false)
+
+		mockPAT.On("IsAllowedInProject", mock.Anything, &project, mockSession, shared.ObjectProject, shared.ActionRead, mock.Anything).Return(true, nil)
+
+		shared.SetSession(ctx, mockSession)
+		shared.SetOrg(ctx, org)
+		shared.SetProject(ctx, project)
+		shared.SetActorScope(ctx, shared.ActorScope{Asset: &asset})
+
+		middleware := ProjectAccessControl(shared.ObjectProject, shared.ActionRead)
+
+		err := middleware(func(ctx echo.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		var httpErr *echo.HTTPError
+		assert.ErrorAs(t, err, &httpErr)
+		assert.Equal(t, http.StatusNotFound, httpErr.Code)
+		mockPAT.AssertExpectations(t)
+	})
+
+	t.Run("allows asset token on project route with asset", func(t *testing.T) {
+		e := echo.New()
+		req := httptest.NewRequest("GET", "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		mockPAT := mocks.AccessControl{}
+		shared.SetRBAC(ctx, &mockPAT)
+		org := models.Org{Model: models.Model{ID: uuid.New()}}
+		project := models.Project{
+			Model:          models.Model{ID: uuid.New()},
+			Slug:           "test-project",
+			OrganizationID: org.ID,
+		}
+		asset := models.Asset{Model: models.Model{ID: uuid.New()}, ProjectID: project.ID}
+		mockSession := shared.NewSession(asset.ID.String(), shared.SessionActorAsset, []string{"scan"}, false)
+
+		mockPAT.On("IsAllowedInProject", mock.Anything, &project, mockSession, shared.ObjectProject, shared.ActionRead, mock.Anything).Return(true, nil)
+
+		shared.SetSession(ctx, mockSession)
+		shared.SetOrg(ctx, org)
+		shared.SetProject(ctx, project)
+		shared.SetAsset(ctx, asset)
+		shared.SetActorScope(ctx, shared.ActorScope{Asset: &asset})
+
+		middleware := ProjectAccessControl(shared.ObjectProject, shared.ActionRead)
+
+		err := middleware(func(ctx echo.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		mockPAT.AssertExpectations(t)
+	})
 }
 
 // TestAssetAccessControl tests asset-level access control.
@@ -613,6 +685,36 @@ func TestMultiOrganizationMiddlewareRBAC(t *testing.T) {
 		assert.Equal(t, http.StatusOK, rec.Code)
 		mockAccessControl.AssertExpectations(t)
 	})
+
+	t.Run("does not check the external entity provider token for anonymous sessions", func(t *testing.T) {
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		providerID := "opencode"
+		org := models.Org{Model: models.Model{ID: uuid.New()}, Slug: "test-org", IsPublic: true, ExternalEntityProviderID: &providerID}
+		mockAccessControl := mocks.AccessControl{}
+		mockSession := shared.AnonymousSession
+
+		mockAccessControl.On("HasAccess", mock.Anything, mockSession, mock.Anything, mock.Anything).Return(true, nil)
+
+		shared.SetSession(ctx, mockSession)
+		shared.SetOrg(ctx, org)
+		shared.SetRBAC(ctx, &mockAccessControl)
+		// no expectations: any HasAccessToExternalEntityProvider call fails the test
+		shared.SetThirdPartyIntegration(ctx, mocks.NewIntegrationAggregate(t))
+
+		middleware := MultiOrganizationMiddlewareRBAC()
+
+		err := middleware(func(ctx shared.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		assert.NoError(t, err)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		mockAccessControl.AssertExpectations(t)
+	})
 }
 
 // TestResourceFetchMiddleware tests the single entity-resolution middleware:
@@ -795,6 +897,67 @@ func TestResourceFetchMiddleware(t *testing.T) {
 		assert.True(t, ok)
 		assert.Equal(t, http.StatusNotFound, httpErr.Code)
 	})
+}
+
+func TestOrganization404IsIndistinguishable(t *testing.T) {
+	renderNonexistentOrg := func(t *testing.T) *httptest.ResponseRecorder {
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+		ctx.SetParamNames("organization")
+		ctx.SetParamValues("nonexistent-org")
+
+		mockOrgService := mocks.OrgService{}
+		mockRBACProvider := mocks.RBACProvider{}
+		mockProjectRepo := mocks.ProjectRepository{}
+		mockAssetRepo := mocks.AssetRepository{}
+
+		mockOrgService.On("ReadBySlug", mock.Anything, "nonexistent-org").Return(nil, errors.New("record not found"))
+
+		shared.SetSession(ctx, shared.AnonymousSession)
+
+		err := ResourceFetchMiddleware(&mockRBACProvider, &mockOrgService, &mockProjectRepo, &mockAssetRepo)(func(ctx echo.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		assert.Error(t, err)
+		e.HTTPErrorHandler(err, ctx)
+		return rec
+	}
+
+	renderPrivateOrgWithoutAccess := func(t *testing.T) *httptest.ResponseRecorder {
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		org := models.Org{Model: models.Model{ID: uuid.New()}, Slug: "victim-org"}
+		mockAccessControl := mocks.AccessControl{}
+		mockSession := shared.AnonymousSession
+
+		mockAccessControl.On("HasAccess", mock.Anything, mockSession, mock.Anything, mock.Anything).Return(false, nil)
+
+		shared.SetSession(ctx, mockSession)
+		shared.SetOrg(ctx, org)
+		shared.SetRBAC(ctx, &mockAccessControl)
+
+		err := MultiOrganizationMiddlewareRBAC()(func(ctx shared.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		assert.Error(t, err)
+		e.HTTPErrorHandler(err, ctx)
+		return rec
+	}
+
+	nonexistent := renderNonexistentOrg(t)
+	private := renderPrivateOrgWithoutAccess(t)
+
+	assert.Equal(t, http.StatusNotFound, nonexistent.Code)
+	assert.Equal(t, http.StatusNotFound, private.Code)
+	assert.Equal(t, nonexistent.Body.String(), private.Body.String())
+	assert.Equal(t, nonexistent.Header().Get(echo.HeaderContentLength), private.Header().Get(echo.HeaderContentLength))
 }
 
 // TestAccessControlHierarchy tests that the access control respects the org -> project -> asset hierarchy
