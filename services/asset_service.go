@@ -201,6 +201,13 @@ func FetchMembersOfAsset(ctx shared.Context) ([]dtos.User, error) {
 	if err != nil {
 		return nil, echo.NewHTTPError(500, "could not get members of project").WithInternal(err)
 	}
+	members = utils.Filter(members, func(user string) bool {
+		if shared.IsSessionActor(ctx, user) {
+			return true
+		}
+		managed, err := rbac.IsManagedViaTeamInAsset(user, asset.ID.String())
+		return err != nil || !managed
+	})
 	if len(members) == 0 {
 		return []dtos.User{}, nil
 	}

@@ -51,6 +51,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 
 		// Mock RBAC to return members
 		mockRBAC.On("GetAllMembersOfAsset", assetID.String()).Return([]string{userID1, userID2}, nil)
+		mockRBAC.On("IsManagedViaTeamInAsset", mock.Anything, assetID.String()).Return(false, nil)
 
 		// Mock admin client to return user identities
 		identities := []client.Identity{
@@ -132,6 +133,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 		mockAdminClient := mocks.NewAdminClient(t)
 
 		mockRBAC.On("GetAllMembersOfAsset", assetID.String()).Return([]string{"user-123"}, nil)
+		mockRBAC.On("IsManagedViaTeamInAsset", mock.Anything, assetID.String()).Return(false, nil)
 		mockAdminClient.On("ListUser", mock.Anything).Return([]client.Identity{}, errors.New("auth service error"))
 
 		shared.SetAsset(ctx, asset)
@@ -160,6 +162,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 		userID1 := "user-123"
 
 		mockRBAC.On("GetAllMembersOfAsset", assetID.String()).Return([]string{userID1}, nil)
+		mockRBAC.On("IsManagedViaTeamInAsset", mock.Anything, assetID.String()).Return(false, nil)
 
 		identities := []client.Identity{
 			{

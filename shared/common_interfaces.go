@@ -1,4 +1,4 @@
-// Copyright (C) 2025 timbastin
+// Copyright (C) 2026 l3montree GmbH
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -140,6 +140,11 @@ type ProjectRepository interface {
 	SearchProjectsWithSubProjectsAndAssetsPaged(ctx context.Context, tx DB, allowedAssetIDs []string, allowedProjectIDs []string, parentID *uuid.UUID, orgID uuid.UUID, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[dtos.Project], error)
 	All(ctx context.Context, tx DB) ([]models.Project, error)
 	CleanupExternalProjectAssetVersion(ctx context.Context, tx DB, organizationID uuid.UUID, providerID string, projectExternalEntityID string, assetExternalEntityID string, assetVersionName string, artifactName string) error
+}
+
+type TeamRepository interface {
+	utils.Repository[uuid.UUID, models.Team, DB]
+	GetByOrgID(ctx context.Context, tx DB, orgID uuid.UUID) ([]models.Team, error)
 }
 
 type PolicyRepository interface {
@@ -840,14 +845,25 @@ type AccessControl interface {
 	GrantRoleInProject(ctx context.Context, session AuthSession, role Role, project string) error
 	GrantRoleInAsset(ctx context.Context, session AuthSession, role Role, asset string) error
 
+	GrantTeamRoleInProject(ctx context.Context, team string, role Role, project string) error
+	GrantTeamRoleInAsset(ctx context.Context, team string, role Role, asset string) error
+
 	RevokeRoleInProject(ctx context.Context, session AuthSession, role Role, project string) error
 	RevokeRoleInAsset(ctx context.Context, session AuthSession, role Role, asset string) error
+
+	RevokeTeamRoleInProject(ctx context.Context, team string, role Role, project string) error
+	RevokeTeamRoleInAsset(ctx context.Context, team string, role Role, asset string) error
 
 	RevokeAllRolesInProjectForUser(ctx context.Context, user string, project string) error
 	RevokeAllRolesInAssetForUser(ctx context.Context, user string, asset string) error
 
+	AddUserToTeam(ctx context.Context, user string, team string) error
+	RemoveUserFromTeam(ctx context.Context, user string, team string) error
+	RemoveUserFromAllTeams(ctx context.Context, user string) error
+
 	RevokeAllRolesInProject(ctx context.Context, project string) error
 	RevokeAllRolesInAsset(ctx context.Context, asset string) error
+	RevokeAllRolesOfTeam(ctx context.Context, team string) error
 
 	InheritProjectRole(ctx context.Context, roleWhichGetsPermissions, roleWhichProvidesPermissions Role, project string) error
 	InheritAssetRole(ctx context.Context, roleWhichGetsPermissions, roleWhichProvidesPermissions Role, asset string) error
@@ -882,6 +898,12 @@ type AccessControl interface {
 	GetAssetRole(user string, asset string) (Role, error)
 
 	GetExternalEntityProviderID() *string
+
+	GetTeamMembers(team string) ([]string, error)
+	GetTeamsOfProject(project string) (map[string]Role, error)
+	GetTeamsOfAsset(asset string) (map[string]Role, error)
+	IsManagedViaTeamInProject(user string, project string) (bool, error)
+	IsManagedViaTeamInAsset(user string, asset string) (bool, error)
 }
 type CompliancePostureRepository interface {
 	utils.Repository[uuid.UUID, models.CompliancePosture, DB]

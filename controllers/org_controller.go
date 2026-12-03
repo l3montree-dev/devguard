@@ -407,6 +407,9 @@ func (controller *OrgController) RemoveMember(ctx shared.Context) error {
 	//
 	rbac.RevokeRole(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), "member") // nolint:errcheck// we do not care if the user is not a member
 	rbac.RevokeRole(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), "admin")  // nolint:errcheck// we do not care if the user is not an admin
+	if err := rbac.RemoveUserFromAllTeams(reqCtx, userID); err != nil {
+		return echo.NewHTTPError(500, "could not remove user from teams").WithInternal(err)
+	}
 	shared.InvalidateMembersCache(shared.GetOrg(ctx).ID)
 
 	// remove member from all projects

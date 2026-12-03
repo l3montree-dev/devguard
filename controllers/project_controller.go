@@ -105,6 +105,13 @@ func FetchMembersOfProject(ctx shared.Context) ([]dtos.User, error) {
 	if err != nil {
 		return nil, echo.NewHTTPError(500, "could not get members of project").WithInternal(err)
 	}
+	members = utils.Filter(members, func(user string) bool {
+		if shared.IsSessionActor(ctx, user) {
+			return true
+		}
+		managed, err := rbac.IsManagedViaTeamInProject(user, project.ID.String())
+		return err != nil || !managed
+	})
 	if len(members) == 0 {
 		return []dtos.User{}, nil
 	}
@@ -218,6 +225,10 @@ func (projectController *ProjectController) RemoveMember(c shared.Context) error
 		return echo.NewHTTPError(400, "userID is required")
 	}
 
+	if err := ensureNotManagedViaTeamInProject(rbac, userID, project.ID.String()); err != nil {
+		return err
+	}
+
 	// revoke admin and member role
 	rbac.RevokeRoleInProject(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleAdmin, project.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
 	rbac.RevokeRoleInProject(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleMember, project.ID.String()) // nolint:errcheck // we don't care if the user is not a member
@@ -252,6 +263,10 @@ func (projectController *ProjectController) ChangeRole(c shared.Context) error {
 
 	if userID == shared.GetSession(c).GetActorName() {
 		return echo.NewHTTPError(400, "cannot change your own role")
+	}
+
+	if err := ensureNotManagedViaTeamInProject(rbac, userID, project.ID.String()); err != nil {
+		return err
 	}
 
 	if err := c.Bind(&req); err != nil {
