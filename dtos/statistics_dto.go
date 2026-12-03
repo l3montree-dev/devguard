@@ -227,6 +227,22 @@ type ArtifactStatistics struct {
 	QuickFixable         int                      `json:"quickFixable" gorm:"column:quick_fixable"`
 }
 
+// a dependency vuln found in an artifact, the result of the impact search
+type DependencyVulnInArtifact struct {
+	ID               uuid.UUID `json:"id" gorm:"column:id"`
+	CVEID            string    `json:"cveID" gorm:"column:cve_id"`
+	ComponentPurl    string    `json:"componentPurl" gorm:"column:component_purl"`
+	State            VulnState `json:"state" gorm:"column:state"`
+	Risk             float64   `json:"risk" gorm:"column:risk"`
+	CVSS             float64   `json:"cvss" gorm:"column:cvss"`
+	ArtifactName     string    `json:"artifactName" gorm:"column:artifact_name"`
+	AssetName        string    `json:"assetName" gorm:"column:asset_name"`
+	ProjectSlug      string    `json:"projectSlug" gorm:"column:project_slug"`
+	AssetSlug        string    `json:"assetSlug" gorm:"column:asset_slug"`
+	AssetVersionName string    `json:"assetVersionName" gorm:"column:asset_version_name"`
+	AssetVersionSlug string    `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
+}
+
 type KnownExploitedVuln struct {
 	ID               uuid.UUID `json:"id" gorm:"column:id"`
 	ProjectSlug      string    `json:"projectSlug" gorm:"column:project_slug"`
