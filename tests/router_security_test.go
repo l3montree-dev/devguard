@@ -416,6 +416,21 @@ var routeMinLevel = map[string]shared.Role{
 	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/:labelID/":                                               shared.RoleAdmin,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/attach/":                                                shared.RoleAdmin,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/labels/attach/": shared.RoleAdmin,
+	// teams: team management happens on organization level, projects and assets only assign teams
+	"GET /api/v1/organizations/:organization/teams/":                                                    shared.RoleMember,
+	"GET /api/v1/organizations/:organization/teams/:teamID/":                                            shared.RoleMember,
+	"GET /api/v1/organizations/:organization/teams/:teamID/members/":                                    shared.RoleMember,
+	"POST /api/v1/organizations/:organization/teams/":                                                   shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/teams/:teamID/members/":                                   shared.RoleAdmin,
+	"PUT /api/v1/organizations/:organization/teams/:teamID/":                                            shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/teams/:teamID/":                                         shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/teams/:teamID/members/:userID/":                         shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/teams/":                              shared.RoleMember,
+	"PUT /api/v1/organizations/:organization/projects/:projectSlug/teams/:teamID/":                      shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/teams/:teamID/":                   shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/teams/":            shared.RoleMember,
+	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/teams/:teamID/":    shared.RoleAdmin,
+	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/teams/:teamID/": shared.RoleAdmin,
 }
 
 // accessLevelFor is a strict lookup - every route from e.Routes() must be
