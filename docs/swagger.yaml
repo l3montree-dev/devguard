@@ -8861,6 +8861,55 @@ components:
       - subProjectExternalEntityId
       - subProjectName
       type: object
+    dtos.TeamMemberRequest:
+      properties:
+        ids:
+          items:
+            type: string
+          maxItems: 100
+          type: array
+          uniqueItems: false
+      required:
+      - ids
+      type: object
+    dtos.TeamRequest:
+      properties:
+        description:
+          maxLength: 2000
+          type: string
+        name:
+          maxLength: 256
+          type: string
+      required:
+      - description
+      - name
+      type: object
+    dtos.TeamRoleRequest:
+      properties:
+        role:
+          enum:
+          - member
+          - admin
+          type: string
+      required:
+      - role
+      type: object
+    dtos.TeamWithRole:
+      properties:
+        description:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+      required:
+      - description
+      - id
+      - name
+      - role
+      type: object
     dtos.TestAssetVersionRetentionPolicyRequest:
       properties:
         assetVersionRetentionPolicy:
@@ -8928,12 +8977,15 @@ components:
           type: string
         name:
           type: string
+        pending:
+          type: boolean
         role:
           type: string
       required:
       - avatarUrl
       - id
       - name
+      - pending
       - role
       type: object
     dtos.VEXRule:
@@ -10687,6 +10739,28 @@ components:
       - updatedAt
       - verified
       type: object
+    github_com_l3montree-dev_devguard_database_models.Team:
+      properties:
+        createdAt:
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        organizationId:
+          type: string
+        updatedAt:
+          type: string
+      required:
+      - createdAt
+      - description
+      - id
+      - name
+      - organizationId
+      - updatedAt
+      type: object
     github_com_l3montree-dev_devguard_database_models.VEXRule:
       properties:
         asset:
@@ -11171,6 +11245,12 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
       type: integer
       x-enum-varnames:
       - minDuration
@@ -11191,6 +11271,12 @@ components:
       - Hour
       - minDuration
       - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -19759,6 +19845,125 @@ paths:
       summary: Get risk history for an asset across all asset versions
       tags:
       - Statistics
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/teams/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/dtos.TeamWithRole'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List teams of asset
+      tags:
+      - Teams
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/teams/{teamID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Remove team from asset
+      tags:
+      - Teams
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.TeamRoleRequest'
+              description: Role
+              summary: body
+        description: Role
+        required: true
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Set role of team in asset
+      tags:
+      - Teams
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules:
     get:
       parameters:
@@ -22078,6 +22283,107 @@ paths:
       summary: List sub-projects and assets
       tags:
       - Projects
+  /organizations/{organization}/projects/{projectSlug}/teams/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/dtos.TeamWithRole'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List teams of project
+      tags:
+      - Teams
+  /organizations/{organization}/projects/{projectSlug}/teams/{teamID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Remove team from project
+      tags:
+      - Teams
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.TeamRoleRequest'
+              description: Role
+              summary: body
+        description: Role
+        required: true
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Set role of team in project
+      tags:
+      - Teams
   /organizations/{organization}/projects/search/:
     get:
       parameters:
@@ -22188,6 +22494,247 @@ paths:
       summary: Get organization statistics overview
       tags:
       - Organizations
+  /organizations/{organization}/teams/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Team'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List teams
+      tags:
+      - Teams
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.TeamRequest'
+              description: Team data
+              summary: body
+        description: Team data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Team'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create team
+      tags:
+      - Teams
+  /organizations/{organization}/teams/{teamID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete team
+      tags:
+      - Teams
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Team'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Get team
+      tags:
+      - Teams
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.TeamRequest'
+              description: Team data
+              summary: body
+        description: Team data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Team'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Update team
+      tags:
+      - Teams
+  /organizations/{organization}/teams/{teamID}/members/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  type: string
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List team members
+      tags:
+      - Teams
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.TeamMemberRequest'
+              description: User IDs
+              summary: body
+        description: User IDs
+        required: true
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Add members to team
+      tags:
+      - Teams
+  /organizations/{organization}/teams/{teamID}/members/{userID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      - description: User ID
+        in: path
+        name: userID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Remove member from team
+      tags:
+      - Teams
   /organizations/{organization}/trigger-sync:
     get:
       parameters:

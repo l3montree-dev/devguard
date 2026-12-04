@@ -1,4 +1,4 @@
-// Copyright (C) 2024 Tim Bastin, l3montree GmbH
+// Copyright (C) 2026 l3montree GmbH
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -11,7 +11,7 @@
 // GNU Affero General Public License for more details.
 //
 // You should have received a copy of the GNU Affero General Public License
-// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 package repositories
 
@@ -30,6 +30,7 @@ var Module = fx.Options(
 	fx.Provide(fx.Annotate(NewStatisticsRepository, fx.As(new(shared.StatisticsRepository)))),
 	fx.Provide(fx.Annotate(NewReleaseRepository, fx.As(new(shared.ReleaseRepository)))),
 	fx.Provide(fx.Annotate(NewProjectRepository, fx.As(new(shared.ProjectRepository)))),
+	fx.Provide(fx.Annotate(NewTeamRepository, fx.As(new(shared.TeamRepository)))),
 	fx.Provide(fx.Annotate(NewComponentRepository, fx.As(new(shared.ComponentRepository)))),
 	fx.Provide(fx.Annotate(NewSBOMRepository, fx.As(new(shared.SBOMRepository)))),
 	fx.Provide(fx.Annotate(NewVulnEventRepository, fx.As(new(shared.VulnEventRepository)))),
