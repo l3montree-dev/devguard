@@ -46,7 +46,7 @@ func deduplicateLicenseRisksByID(licenseRisks []models.LicenseRisk) []models.Lic
 	})
 }
 
-func (s *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, tx *gorm.DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, artifact models.Artifact) error {
+func (s *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, tx *gorm.DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, sbomComponentIDs []string, artifact models.Artifact) error {
 	// get all license risks for the assetVersion (across artifacts) so we can deduplicate
 	existingLicenseRisks, err := s.licenseRiskRepository.GetAllLicenseRisksForAssetVersion(ctx, tx, assetVersion.ID)
 	if err != nil {
@@ -63,7 +63,6 @@ func (s *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, t
 		}
 
 		if comp.License == nil {
-			slog.Warn("license is nil, avoided nil pointer dereference")
 			continue
 		}
 
@@ -137,8 +136,7 @@ func (s *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, t
 	// Apply branch diffing to new license risks
 	newDetectedRisksNotOnOtherBranch, newDetectedButOnOtherBranchExisting, existingEvents := diffLicenseRisksBetweenBranches(newLicenseRisks, existingRisksOnOtherBranch)
 
-	// for fixed risks, either the component now has a valid license or the component was removed
-	// we can only check for now valid license components
+	// for fixed risks, either the component now has a valid license or the component was removed from the sbom
 	validLicenseFixed := make([]licenseRiskWithNewLicense, 0)
 	fixedByRemoval := make([]models.LicenseRisk, 0)
 	for _, fr := range fixedLicenseRisks {
@@ -152,9 +150,10 @@ func (s *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, t
 				LicenseRisk:     fr,
 				NewFinalLicense: validLicense,
 			})
-		} else {
+		} else if !slices.Contains(sbomComponentIDs, fr.ComponentPurl) {
 			fixedByRemoval = append(fixedByRemoval, fr)
 		}
+		// still in the sbom without a license: the component is not enriched yet, the risk stays as it is
 	}
 
 	existingNeedsAssoc := make([]models.LicenseRisk, 0)

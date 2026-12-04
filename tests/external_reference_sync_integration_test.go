@@ -122,7 +122,7 @@ func TestSyncExternalReferences(t *testing.T) {
 		}
 		err := f.DB.Create(&localArtifact).Error
 		assert.NoError(t, err)
-		err = SeedDirectDependencies(f.DB, upstreamVersion, localArtifact.ArtifactName, "pkg:npm/local-package@1.0.0")
+		err = seedDirectDependencies(f.DB, upstreamVersion, localArtifact.ArtifactName, "pkg:npm/local-package@1.0.0")
 		assert.NoError(t, err)
 
 		upstreamArtifact := models.Artifact{
@@ -133,7 +133,7 @@ func TestSyncExternalReferences(t *testing.T) {
 		err = f.DB.Create(&upstreamArtifact).Error
 		assert.NoError(t, err)
 		// an outdated revision of the upstream source, so the first sync sees a change
-		err = SeedSBOM(f.DB, upstreamVersion, upstreamArtifact.ArtifactName, upstreamServer.URL, map[string][]string{sbomSeedRoot: {}})
+		err = seedSBOM(f.DB, upstreamVersion, upstreamArtifact.ArtifactName, upstreamServer.URL, map[string][]string{sbomSeedRoot: {}})
 		assert.NoError(t, err)
 
 		syncIfChanged := func(t *testing.T, artifact models.Artifact) bool {

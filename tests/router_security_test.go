@@ -431,6 +431,10 @@ var routeMinLevel = map[string]shared.Role{
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/teams/":            shared.RoleMember,
 	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/teams/:teamID/":    shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/teams/:teamID/": shared.RoleAdmin,
+
+	"GET /api/v1/organizations/:organization/export/":                                         shared.RoleOwner,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/export/":                   shared.RoleAdmin,
+	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/export/": shared.RoleAdmin,
 }
 
 // accessLevelFor is a strict lookup - every route from e.Routes() must be

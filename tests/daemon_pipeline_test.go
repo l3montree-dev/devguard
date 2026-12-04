@@ -75,7 +75,7 @@ func TestDaemonPipelineEndToEnd(t *testing.T) {
 			err = f.DB.Create(&artifact).Error
 			assert.NoError(t, err)
 
-			err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/test-package@1.0.0")
+			err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/test-package@1.0.0")
 			assert.NoError(t, err)
 
 			// Run the daemon pipeline for this specific asset
@@ -272,7 +272,7 @@ func TestDaemonPipelineRiskCalculation(t *testing.T) {
 			err = f.DB.Create(&artifact).Error
 			assert.NoError(t, err)
 
-			err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/risk-test-package@1.0.0")
+			err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/risk-test-package@1.0.0")
 			assert.NoError(t, err)
 
 			err = f.App.AssetRepository.Save(context.Background(), nil, &asset)
