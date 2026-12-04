@@ -649,12 +649,12 @@ func runVEXRuleIDMigration(pool *pgxpool.Pool) error {
 		}
 		if len(duplicateIDs) > 0 {
 			// the ids are passed as one array parameter, IN ? would bind one parameter per id
-			if err := tx.Exec(`DELETE FROM vex_rules WHERE id = ANY(?)`, pq.Array(duplicateIDs)).Error; err != nil {
+			if err := tx.Exec(`DELETE FROM asset_cel_vex_rules WHERE id = ANY(?)`, pq.Array(duplicateIDs)).Error; err != nil {
 				return fmt.Errorf("failed to delete duplicate vex rules: %w", err)
 			}
 		}
 		if err := tx.Exec(`
-			UPDATE vex_rules r SET id = m.new_id
+			UPDATE asset_cel_vex_rules r SET id = m.new_id
 			FROM _vex_rule_id_mappings m
 			WHERE r.id = m.old_id
 		`).Error; err != nil {

@@ -109,17 +109,17 @@ func (r *vexRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsPa
 			vex_rule_recommendations.total_votes,
 			vex_rule_recommendations.confidence,
 			vex_rule_recommendations.dependency_vuln_signature,
-			COALESCE(vex_rules.title, upstream_vex_rules.title) AS title,
-			COALESCE(vex_rules.justification, upstream_vex_rules.justification) AS justification,
-			COALESCE(vex_rules.mechanical_justification, upstream_vex_rules.mechanical_justification) AS mechanical_justification,
-			COALESCE(vex_rules.event_type, upstream_vex_rules.event_type) AS event_type,
-			COALESCE(vex_rules.cve_scope, upstream_vex_rules.cve_scope) AS cve_scope,
-			COALESCE(vex_rules.vex_source, upstream_vex_rules.vex_source) AS vex_source`).
-		Joins("LEFT JOIN vex_rules ON vex_rules.id = vex_rule_recommendations.vex_rule_id").
+			COALESCE(asset_cel_vex_rules.title, upstream_vex_rules.title) AS title,
+			COALESCE(asset_cel_vex_rules.justification, upstream_vex_rules.justification) AS justification,
+			COALESCE(asset_cel_vex_rules.mechanical_justification, upstream_vex_rules.mechanical_justification) AS mechanical_justification,
+			COALESCE(asset_cel_vex_rules.event_type, upstream_vex_rules.event_type) AS event_type,
+			COALESCE(asset_cel_vex_rules.cve_scope, upstream_vex_rules.cve_scope) AS cve_scope,
+			COALESCE(asset_cel_vex_rules.vex_source, upstream_vex_rules.vex_source) AS vex_source`).
+		Joins("LEFT JOIN asset_cel_vex_rules ON asset_cel_vex_rules.id = vex_rule_recommendations.vex_rule_id").
 		Joins("LEFT JOIN upstream_vex_rules ON upstream_vex_rules.id = vex_rule_recommendations.upstream_vex_rule_id").
 		Where("vex_rule_recommendations.dependency_vuln_id = ANY (?)", pq.Array(dependencyVulnIDs))
 
-	byRule := db.Table("vex_rules").
+	byRule := db.Table("asset_cel_vex_rules").
 		Select(`'00000000-0000-0000-0000-000000000000'::uuid AS dependency_vuln_id,
 			id AS vex_rule_id,
 			NULL::text AS upstream_vex_rule_id,

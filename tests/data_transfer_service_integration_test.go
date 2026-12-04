@@ -284,7 +284,8 @@ var dataTransferExportedTables = []string{
 	"sbom_merkle_edges",
 	"sbom_merkle_nodes",
 	"sboms",
-	"vex_rules",
+	"asset_cel_vex_rules",
+	"asset_path_pattern_vex_rules",
 	"vuln_events",
 }
 
@@ -308,6 +309,9 @@ var dataTransferNotExportedTables = []string{
 	"cves",
 	"cwes",
 	"dependency_proxy_secrets",
+	"exchange_cel_vex_rules",
+	"exchange_path_pattern_vex_rules",
+	"exploitability_exchange_rules",
 	"exploits",
 	"github_app_installations",
 	"gitlab_integrations",

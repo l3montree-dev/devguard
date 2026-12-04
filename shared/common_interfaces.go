@@ -597,8 +597,8 @@ type ExploitabilityExchangeClient interface {
 	Enabled() bool
 	Register(ctx context.Context) error
 	SubmitVEXStatements(ctx context.Context, submission schemas.VEXSubmission) error
-	FetchRecommendations(ctx context.Context) ([]schemas.VEXRecommendation, error)
-	QueryDatasets(ctx context.Context, query schemas.DatasetQuery) ([]schemas.PathPatternVEXStatement, error)
+	QueryRecommendations(ctx context.Context, query schemas.Query) (schemas.RecommendationPage, error)
+	QueryDatasets(ctx context.Context, query schemas.DatasetQuery) (schemas.DatasetStatementPage, error)
 }
 
 type CVERelationshipService interface {

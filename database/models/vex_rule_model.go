@@ -43,7 +43,7 @@ type VEXRule struct {
 }
 
 func (VEXRule) TableName() string {
-	return "vex_rules"
+	return "asset_cel_vex_rules"
 }
 
 func CalculateVEXRuleID(assetID uuid.UUID, upstreamVEXRuleID string) string {

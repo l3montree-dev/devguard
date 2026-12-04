@@ -64,7 +64,7 @@ func (r *externalReferenceRepository) FindByAssetIDWithVexRuleCountPaged(ctx con
 	var total int64
 
 	query := r.GetDB(ctx, tx).Table("external_references").
-		Joins("LEFT JOIN vex_rules ON vex_rules.vex_source = external_references.url AND vex_rules.asset_id = external_references.asset_id").
+		Joins("LEFT JOIN asset_cel_vex_rules ON asset_cel_vex_rules.vex_source = external_references.url AND asset_cel_vex_rules.asset_id = external_references.asset_id").
 		Where("external_references.asset_id = ?", assetID).
 		Where("external_references.type != ?", dtos.ExternalReferenceTypeUnknown)
 
@@ -86,7 +86,7 @@ func (r *externalReferenceRepository) FindByAssetIDWithVexRuleCountPaged(ctx con
 		return shared.Paged[dtos.ExternalReference]{}, err
 	}
 
-	query = query.Select("external_references.*, COUNT(vex_rules.id) AS vex_rule_count")
+	query = query.Select("external_references.*, COUNT(asset_cel_vex_rules.id) AS vex_rule_count")
 
 	// Apply sorting
 	if len(sortQuery) > 0 {
