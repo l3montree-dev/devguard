@@ -865,6 +865,9 @@ type AccessControl interface {
 	RevokeAllRolesInAsset(ctx context.Context, asset string) error
 	RevokeAllRolesOfTeam(ctx context.Context, team string) error
 
+	TransferUser(ctx context.Context, from, to string) error
+	RevokeAllRolesOfUser(ctx context.Context, user string) error
+
 	InheritProjectRole(ctx context.Context, roleWhichGetsPermissions, roleWhichProvidesPermissions Role, project string) error
 	InheritAssetRole(ctx context.Context, roleWhichGetsPermissions, roleWhichProvidesPermissions Role, asset string) error
 

@@ -263,10 +263,11 @@ func (controller *OrgController) AcceptInvitation(ctx shared.Context) error {
 
 	// get the rbac from the context
 	rbac := controller.rbacProvider.GetDomainRBAC((invitation.OrganizationID).String())
-	// grant the user the role of member
-	err = rbac.GrantRole(reqCtx, session, "member")
+
+	// grant the user the role of member through the transfer of invitation
+	err = rbac.TransferUser(reqCtx, invitation.ID.String(), ownerID)
 	if err != nil {
-		return echo.NewHTTPError(500, "could not grant role").WithInternal(err)
+		return echo.NewHTTPError(500, "could not transfer role").WithInternal(err)
 	}
 	shared.InvalidateMembersCache(invitation.OrganizationID)
 
@@ -327,6 +328,12 @@ func (controller *OrgController) InviteMember(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not save invitation").WithInternal(err)
 	}
+
+	err = shared.GetRBAC(ctx).GrantRole(ctx.Request().Context(), shared.NewSession(model.ID.String(), shared.SessionActorUser, nil, false), shared.RoleMember)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not grant role to invitation").WithInternal(err)
+	}
+	shared.InvalidateMembersCache(organization.ID)
 
 	return ctx.JSON(200, model) // for now return the model - later on we should send an email
 }
@@ -657,6 +664,12 @@ func (controller *OrgController) RevokeInvitation(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not parse invitation ID").WithInternal(err)
 	}
+
+	err = shared.GetRBAC(ctx).RevokeAllRolesOfUser(reqCtx, invitationID.String())
+	if err != nil {
+		return echo.NewHTTPError(500, "could not revoke roles of user").WithInternal(err)
+	}
+	shared.InvalidateMembersCache(shared.GetOrg(ctx).ID)
 
 	err = controller.invitationRepository.Delete(reqCtx, nil, invitationID)
 	if err != nil {

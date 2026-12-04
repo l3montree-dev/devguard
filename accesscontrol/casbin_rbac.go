@@ -21,6 +21,7 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -633,6 +634,30 @@ func (c *casbinRBAC) RevokeAllRolesInProject(ctx context.Context, project string
 func (c *casbinRBAC) RevokeAllRolesInAsset(ctx context.Context, asset string) error {
 	// add "|" delimiter to match asset id exactly and catch all roles
 	return c.revokeAllRolesForPrefix(ctx, "asset::"+asset+"|")
+}
+
+func (c *casbinRBAC) TransferUser(ctx context.Context, from, to string) error {
+	_, err := withLock(func() (struct{}, error) {
+		entries, err := c.enforcer.GetFilteredNamedGroupingPolicy("g", 0, "user::"+from, "", "domain::"+c.domain)
+		if err != nil || len(entries) == 0 {
+			return struct{}{}, err
+		}
+		newEntries := utils.Map(entries, func(entry []string) []string {
+			newEntry := slices.Clone(entry)
+			newEntry[0] = "user::" + to
+			return newEntry
+		})
+		if _, err := c.enforcer.AddGroupingPoliciesExCtx(ctx, newEntries); err != nil {
+			return struct{}{}, err
+		}
+		_, err = c.enforcer.RemoveGroupingPoliciesCtx(ctx, entries)
+		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) RevokeAllRolesOfUser(ctx context.Context, user string) error {
+	return c.revokeAllRolesForPrefix(ctx, "user::"+user)
 }
 
 func (c *casbinRBAC) InheritRole(ctx context.Context, roleWhichGetsPermissions, roleWhichProvidesPermissions shared.Role) error {

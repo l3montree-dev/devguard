@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/google/uuid"
@@ -139,6 +140,14 @@ func FetchMembersOfProject(ctx shared.Context) ([]dtos.User, error) {
 			Role: string(role),
 		}
 	})
+
+	for _, id := range members {
+		if slices.ContainsFunc(users, func(u dtos.User) bool { return u.ID == id }) {
+			continue
+		}
+		role, _ := rbac.GetProjectRole(id, project.ID.String())
+		users = append(users, dtos.User{ID: id, Role: string(role), Pending: true})
+	}
 
 	return users, nil
 }

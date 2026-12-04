@@ -20,5 +20,6 @@ type User struct {
 	AvatarURL *string `json:"avatarUrl"`
 	Email     string  `json:"-"`
 
-	Role string `json:"role"`
+	Role    string `json:"role"`
+	Pending bool   `json:"pending"`
 }

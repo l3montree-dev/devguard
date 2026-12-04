@@ -22,6 +22,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/mocks"
@@ -286,6 +287,57 @@ func TestOrgInviteWorkflow(t *testing.T) {
 			err := f.App.OrgController.AcceptInvitation(ctx)
 			require.Error(t, err)
 			assert.Equal(t, 404, err.(*echo.HTTPError).Code)
+		})
+
+		t.Run("roles of a pending invitation are transferred on accept", func(t *testing.T) {
+			ctx := context.Background()
+			rbac := f.App.RBACProvider.GetDomainRBAC(org.ID.String())
+			invitation := f.InviteMember(t, e, org, userAID, "pending@example.com")
+			invitationID := invitation.ID.String()
+			team := uuid.NewString()
+			project := uuid.NewString()
+
+			orgMembers, err := rbac.GetAllMembersOfOrganization()
+			require.NoError(t, err)
+			assert.Contains(t, orgMembers, invitationID)
+
+			require.NoError(t, rbac.AddUserToTeam(ctx, invitationID, team))
+			require.NoError(t, rbac.GrantRoleInProject(ctx, shared.NewSession(invitationID, shared.SessionActorUser, nil, false), shared.RoleAdmin, project))
+
+			f.AcceptInvitation(t, e, invitation.Code, "pending-user-id", "pending@example.com")
+
+			teamMembers, err := rbac.GetTeamMembers(team)
+			require.NoError(t, err)
+			assert.Equal(t, []string{"pending-user-id"}, teamMembers)
+			role, err := rbac.GetProjectRole("pending-user-id", project)
+			require.NoError(t, err)
+			assert.Equal(t, shared.RoleAdmin, role)
+			orgMembers, err = rbac.GetAllMembersOfOrganization()
+			require.NoError(t, err)
+			assert.Contains(t, orgMembers, "pending-user-id")
+			assert.NotContains(t, orgMembers, invitationID)
+		})
+
+		t.Run("revoking an invitation removes its roles", func(t *testing.T) {
+			rbac := f.App.RBACProvider.GetDomainRBAC(org.ID.String())
+			invitation := f.InviteMember(t, e, org, userAID, "revoked@example.com")
+			invitationID := invitation.ID.String()
+			team := uuid.NewString()
+			require.NoError(t, rbac.AddUserToTeam(context.Background(), invitationID, team))
+
+			req := httptest.NewRequest("DELETE", "/", nil)
+			ctx := e.NewContext(req, httptest.NewRecorder())
+			ctx.SetParamNames("ID")
+			ctx.SetParamValues(invitationID)
+			shared.SetOrg(ctx, org)
+			shared.SetRBAC(ctx, rbac)
+
+			require.NoError(t, f.App.OrgController.RevokeInvitation(ctx))
+
+			assert.Empty(t, rbac.GetAllRoles(invitationID))
+			teamMembers, err := rbac.GetTeamMembers(team)
+			require.NoError(t, err)
+			assert.Empty(t, teamMembers)
 		})
 
 		t.Run("org still exists after all operations", func(t *testing.T) {

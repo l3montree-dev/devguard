@@ -2868,6 +2868,63 @@ func (_c *AccessControl_RevokeAllRolesOfTeam_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// RevokeAllRolesOfUser provides a mock function for the type AccessControl
+func (_mock *AccessControl) RevokeAllRolesOfUser(ctx context.Context, user string) error {
+	ret := _mock.Called(ctx, user)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RevokeAllRolesOfUser")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, user)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RevokeAllRolesOfUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RevokeAllRolesOfUser'
+type AccessControl_RevokeAllRolesOfUser_Call struct {
+	*mock.Call
+}
+
+// RevokeAllRolesOfUser is a helper method to define mock.On call
+//   - ctx context.Context
+//   - user string
+func (_e *AccessControl_Expecter) RevokeAllRolesOfUser(ctx any, user any) *AccessControl_RevokeAllRolesOfUser_Call {
+	return &AccessControl_RevokeAllRolesOfUser_Call{Call: _e.mock.On("RevokeAllRolesOfUser", ctx, user)}
+}
+
+func (_c *AccessControl_RevokeAllRolesOfUser_Call) Run(run func(ctx context.Context, user string)) *AccessControl_RevokeAllRolesOfUser_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RevokeAllRolesOfUser_Call) Return(err error) *AccessControl_RevokeAllRolesOfUser_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RevokeAllRolesOfUser_Call) RunAndReturn(run func(ctx context.Context, user string) error) *AccessControl_RevokeAllRolesOfUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RevokeRole provides a mock function for the type AccessControl
 func (_mock *AccessControl) RevokeRole(ctx context.Context, session shared.AuthSession, role shared.Role) error {
 	ret := _mock.Called(ctx, session, role)
@@ -3203,6 +3260,69 @@ func (_c *AccessControl_RevokeTeamRoleInProject_Call) Return(err error) *AccessC
 }
 
 func (_c *AccessControl_RevokeTeamRoleInProject_Call) RunAndReturn(run func(ctx context.Context, team string, role shared.Role, project string) error) *AccessControl_RevokeTeamRoleInProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// TransferUser provides a mock function for the type AccessControl
+func (_mock *AccessControl) TransferUser(ctx context.Context, from string, to string) error {
+	ret := _mock.Called(ctx, from, to)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TransferUser")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, from, to)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_TransferUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TransferUser'
+type AccessControl_TransferUser_Call struct {
+	*mock.Call
+}
+
+// TransferUser is a helper method to define mock.On call
+//   - ctx context.Context
+//   - from string
+//   - to string
+func (_e *AccessControl_Expecter) TransferUser(ctx any, from any, to any) *AccessControl_TransferUser_Call {
+	return &AccessControl_TransferUser_Call{Call: _e.mock.On("TransferUser", ctx, from, to)}
+}
+
+func (_c *AccessControl_TransferUser_Call) Run(run func(ctx context.Context, from string, to string)) *AccessControl_TransferUser_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_TransferUser_Call) Return(err error) *AccessControl_TransferUser_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_TransferUser_Call) RunAndReturn(run func(ctx context.Context, from string, to string) error) *AccessControl_TransferUser_Call {
 	_c.Call.Return(run)
 	return _c
 }
