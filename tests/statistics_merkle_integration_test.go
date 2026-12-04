@@ -87,59 +87,6 @@ func TestStatisticsQueriesAgainstMerkleSBOMs(t *testing.T) {
 		Published: &published,
 	}).Error)
 
-	t.Run("GetMostUsedComponentsInOrg counts a component once per asset even when several SBOMs report it", func(t *testing.T) {
-		components, err := statsRepo.GetMostUsedComponentsInOrg(ctx, nil, org.ID, 100)
-		require.NoError(t, err)
-
-		var found *int
-		for _, c := range components {
-			if c.PackageURL == "pkg:npm/shared@1.0.0" {
-				v := c.TotalAmountInOrg
-				found = &v
-			}
-		}
-		require.NotNil(t, found, "shared component must appear")
-		assert.Equal(t, 1, *found, "one asset reporting a component via two artifacts must count once")
-	})
-
-	t.Run("GetMostUsedComponentsInOrg surfaces transitive components", func(t *testing.T) {
-		components, err := statsRepo.GetMostUsedComponentsInOrg(ctx, nil, org.ID, 100)
-		require.NoError(t, err)
-
-		purls := make([]string, 0, len(components))
-		for _, c := range components {
-			purls = append(purls, c.PackageURL)
-		}
-		assert.Contains(t, purls, "pkg:npm/transitive@1.0.0")
-		assert.Contains(t, purls, "pkg:golang/deep-transitive@1.0.0", "a component nested several levels deep must still be reachable")
-	})
-
-	t.Run("GetEcosystemDistributionInOrg extracts the ecosystem from the purl", func(t *testing.T) {
-		distribution, err := statsRepo.GetEcosystemDistributionInOrg(ctx, nil, org.ID)
-		require.NoError(t, err)
-
-		ecosystems := make(map[string]int)
-		for _, e := range distribution {
-			ecosystems[e.Ecosystem] = e.TotalCount
-		}
-		assert.Contains(t, ecosystems, "npm")
-		assert.Contains(t, ecosystems, "golang")
-		assert.Positive(t, ecosystems["npm"])
-		assert.Positive(t, ecosystems["golang"])
-	})
-
-	t.Run("FindMaliciousPackagesInOrg matches a malicious transitive component", func(t *testing.T) {
-		packages, err := statsRepo.FindMaliciousPackagesInOrg(ctx, nil, org.ID)
-		require.NoError(t, err)
-
-		require.Len(t, packages, 1)
-		assert.Equal(t, "MAL-0001", packages[0].MaliciousPackageID)
-		assert.Equal(t, "pkg:npm/transitive@1.0.0", packages[0].Component)
-		assert.Equal(t, project.Name, packages[0].ProjectName)
-		assert.Equal(t, asset.Name, packages[0].AssetName)
-		assert.Equal(t, assetVersion.Name, packages[0].AssetVersionName)
-	})
-
 	t.Run("FindMaliciousPackagesAcrossInstance matches the same component instance-wide", func(t *testing.T) {
 		packages, err := statsRepo.FindMaliciousPackagesAcrossInstance(ctx, nil)
 		require.NoError(t, err)
@@ -169,12 +116,6 @@ func TestStatisticsQueriesAgainstMerkleSBOMs(t *testing.T) {
 		assert.Positive(t, found.relative)
 	})
 
-	t.Run("GetAverageAgeOfDependenciesAcrossOrg averages the published date of reachable components", func(t *testing.T) {
-		age, err := statsRepo.GetAverageAgeOfDependenciesAcrossOrg(ctx, nil, org.ID)
-		require.NoError(t, err)
-		assert.Greater(t, age, 40*time.Hour)
-		assert.Less(t, age, 56*time.Hour)
-	})
 }
 
 type dtoComponentOccurrence struct {

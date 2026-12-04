@@ -1,0 +1,369 @@
+// Copyright (C) 2026 l3montree GmbH
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+package tests
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/database/repositories"
+	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/datatypes"
+)
+
+// These tests cover the queries of the label dashboard: which artifacts carry the selected labels
+// and the statistics computed over them. Everything is counted per artifact.
+
+func TestLabelStatisticsQueries(t *testing.T) {
+	db, _, terminate := InitDatabaseContainer("../initdb.sql")
+	defer terminate()
+	ctx := context.Background()
+
+	// -- structure ---------------------------------------------------------
+	// org
+	// ├── group (project)        asset A with the artifacts image and binary
+	// │   └── sub group           asset B with the artifact service
+	// └── other group             asset C with the artifact worker
+	org, group, assetA, versionA := CreateOrgProjectAndAssetAssetVersion(db)
+
+	subGroup := models.Project{Name: "Sub Group", Slug: "sub-group", OrganizationID: org.ID, ParentID: &group.ID}
+	require.NoError(t, db.Create(&subGroup).Error)
+	otherGroup := models.Project{Name: "Other Group", Slug: "other-group", OrganizationID: org.ID}
+	require.NoError(t, db.Create(&otherGroup).Error)
+
+	createAsset := func(project models.Project, slug string) (models.Asset, models.AssetVersion) {
+		asset := models.Asset{Name: slug, Slug: slug, ProjectID: project.ID}
+		require.NoError(t, db.Create(&asset).Error)
+		version := models.AssetVersion{Name: "main", Slug: "main", AssetID: asset.ID, DefaultBranch: true, Type: "branch"}
+		require.NoError(t, db.Create(&version).Error)
+		return asset, version
+	}
+	assetB, versionB := createAsset(subGroup, "asset-b")
+	assetC, versionC := createAsset(otherGroup, "asset-c")
+
+	createArtifact := func(name string, asset models.Asset, version models.AssetVersion) models.Artifact {
+		artifact := models.Artifact{ArtifactName: name, AssetVersionID: version.ID, AssetID: asset.ID}
+		require.NoError(t, db.Create(&artifact).Error)
+		return artifact
+	}
+	image := createArtifact("image", assetA, versionA)
+	binary := createArtifact("binary", assetA, versionA)
+	service := createArtifact("service", assetB, versionB)
+	worker := createArtifact("worker", assetC, versionC)
+
+	// -- labels ------------------------------------------------------------
+	createLabel := func(text string, projectID, assetID *uuid.UUID) models.Label {
+		label := models.Label{Label: text, BackgroundColor: "#000000", OrganizationID: org.ID, ProjectID: projectID, AssetID: assetID}
+		require.NoError(t, db.Create(&label).Error)
+		return label
+	}
+	prod := createLabel("prod", nil, nil)
+	team := createLabel("team", &group.ID, nil)
+	createLabel("sub", &subGroup.ID, nil)
+	createLabel("asset-a", &group.ID, &assetA.ID)
+	prodOfAssetA := models.Label{Label: "prod", BackgroundColor: "#ffffff", OrganizationID: org.ID, ProjectID: &group.ID, AssetID: &assetA.ID}
+	require.NoError(t, db.Create(&prodOfAssetA).Error)
+	// the contact of the group also counts for the assets of its sub group
+	createLabel("contact=ops@example.com", &group.ID, nil)
+
+	labelRepo := repositories.NewLabelRepository(db)
+	attach := func(artifact models.Artifact, labels ...models.Label) {
+		ids := make([]uuid.UUID, 0, len(labels))
+		for _, l := range labels {
+			ids = append(ids, l.ID)
+		}
+		require.NoError(t, labelRepo.CreateLabelAttachmentBatch(ctx, nil, ids, artifact.ID))
+	}
+	attach(image, prod, team)
+	attach(binary, prod)
+	attach(service, prod, team)
+	attach(worker, prod)
+
+	// -- vulns -------------------------------------------------------------
+	for _, cve := range []models.CVE{
+		{CVE: "CVE-2026-80001", CVSS: 9.5, DatePublished: time.Now(), DateLastModified: time.Now(), CISAExploitAdd: new(datatypes.Date(time.Now()))},
+		{CVE: "CVE-2026-80002", CVSS: 5.0, DatePublished: time.Now(), DateLastModified: time.Now()},
+		{CVE: "CVE-2026-80003", CVSS: 7.5, DatePublished: time.Now(), DateLastModified: time.Now()},
+	} {
+		require.NoError(t, db.Create(&cve).Error)
+	}
+
+	createVuln := func(cveID, purl string, state dtos.VulnState, risk float64, componentFixed, directFixed *string) uuid.UUID {
+		vuln := models.DependencyVuln{
+			Vulnerability: models.Vulnerability{
+				AssetVersionID: versionA.ID,
+				AssetID:        assetA.ID,
+				State:          state,
+			},
+			AssetVersionName:             versionA.Name,
+			CVEID:                        cveID,
+			ComponentPurl:                purl,
+			RiskAssessment:               &risk,
+			VulnerabilityPath:            []string{purl},
+			ComponentFixedVersion:        componentFixed,
+			DirectDependencyFixedVersion: directFixed,
+		}
+		require.NoError(t, db.Create(&vuln).Error)
+		return vuln.ID
+	}
+	// critical and known exploited, found in image and binary, fixable by updating the direct dependency
+	critical := createVuln("CVE-2026-80001", "pkg:npm/kev@1.0.0", dtos.VulnStateOpen, 9, new("1.0.1"), new("2.0.0"))
+	// medium, only in image, a fixed version exists but no direct dependency update
+	medium := createVuln("CVE-2026-80002", "pkg:npm/medium@1.0.0", dtos.VulnStateOpen, 5, new("1.2.0"), nil)
+	// high, only in image, fixed four days after it was found
+	high := createVuln("CVE-2026-80003", "pkg:npm/high@1.0.0", dtos.VulnStateFixed, 7.5, nil, nil)
+
+	link := func(vulnID uuid.UUID, artifacts ...models.Artifact) {
+		for _, artifact := range artifacts {
+			require.NoError(t, db.Exec("INSERT INTO artifact_dependency_vulns (artifact_id, dependency_vuln_id) VALUES (?, ?)", artifact.ID, vulnID).Error)
+		}
+	}
+	// a fixed vuln is not linked to the artifact anymore
+	link(critical, image, binary)
+	link(medium, image)
+
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	day := func(i int) time.Time { return today.AddDate(0, 0, i-10) }
+	event := func(vulnID uuid.UUID, eventType dtos.VulnEventType, onDay int, artifactID *uuid.UUID) {
+		require.NoError(t, db.Create(&models.VulnEvent{
+			CreatedAt:        day(onDay).Add(12 * time.Hour),
+			Type:             eventType,
+			DependencyVulnID: new(vulnID),
+			ArtifactID:       artifactID,
+			UserID:           "system",
+		}).Error)
+	}
+	event(critical, dtos.EventTypeDetected, 0, nil)
+	event(critical, dtos.EventTypeDetectedInArtifact, 0, &image.ID)
+	event(critical, dtos.EventTypeDetectedInArtifact, 0, &binary.ID)
+	event(medium, dtos.EventTypeDetected, 0, nil)
+	event(medium, dtos.EventTypeDetectedInArtifact, 0, &image.ID)
+	event(high, dtos.EventTypeDetected, 0, nil)
+	event(high, dtos.EventTypeDetectedInArtifact, 0, &image.ID)
+	event(high, dtos.EventTypeFixed, 4, nil)
+	event(high, dtos.EventTypeFixedInArtifact, 4, &image.ID)
+
+	riskHistoryRepo := repositories.NewArtifactRiskHistoryRepository(db)
+	require.NoError(t, riskHistoryRepo.RecalculateForAsset(ctx, nil, assetA.ID))
+
+	// -- sbom of the image -------------------------------------------------
+	// image -> pkg:npm/direct -> pkg:golang/deep, deep is a malicious package
+	sbomRepo := repositories.NewSBOMRepository(db)
+	require.NoError(t, sbomRepo.SaveTree(ctx, nil, sbomFor(t, db, versionA, "image", "sbom:lock.json"), tree(map[string][]string{
+		"root-ref":             {"pkg:npm/direct@1.0.0"},
+		"pkg:npm/direct@1.0.0": {"pkg:golang/deep@1.0.0"},
+	})))
+
+	published := time.Now().Add(-48 * time.Hour)
+	require.NoError(t, db.Create(&models.ComponentProject{ProjectKey: "github.com/example/direct", ScoreCardScore: new(6.0)}).Error)
+	require.NoError(t, db.Save(&models.Component{ID: "pkg:npm/direct@1.0.0", Published: &published, ComponentProjectKey: new("github.com/example/direct")}).Error)
+
+	maliciousPkg := models.MaliciousPackage{ID: "MAL-0002", Summary: "evil package", Published: time.Now(), Modified: time.Now()}
+	require.NoError(t, db.Create(&maliciousPkg).Error)
+	require.NoError(t, db.Create(&models.MaliciousAffectedComponent{
+		ID:                 "MAL-0002-deep",
+		MaliciousPackageID: maliciousPkg.ID,
+		PurlWithoutVersion: "pkg:golang/deep@1.0.0",
+		Ecosystem:          "golang",
+	}).Error)
+
+	artifactRepo := repositories.NewArtifactRepository(db)
+	statsRepo := repositories.NewStatisticsRepository(db)
+
+	t.Run("GetArtifactIDsByLabels only returns artifacts which have all labels", func(t *testing.T) {
+		find := func(projectID *uuid.UUID, labels ...string) []uuid.UUID {
+			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, projectID, labels)
+			require.NoError(t, err)
+			return ids
+		}
+
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID, worker.ID}, find(nil, "prod"))
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, service.ID}, find(nil, "prod", "team"))
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID, worker.ID}, find(nil, "prod", "prod"), "a duplicate label must not hide every artifact")
+		assert.Empty(t, find(nil, "unknown"))
+		assert.Empty(t, find(nil, "prod", "unknown"))
+	})
+
+	t.Run("GetArtifactIDsByLabels with a project includes its sub projects", func(t *testing.T) {
+		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, []string{"prod"})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID}, ids, "the worker of the other group must not show up")
+
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &subGroup.ID, []string{"prod"})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{service.ID}, ids, "the parent group must not show up in the sub group")
+	})
+
+	t.Run("ListUniqueLabels lists the labels which can be attached in the scope", func(t *testing.T) {
+		toTexts := func(labels []models.Label) []string {
+			texts := make([]string, 0, len(labels))
+			for _, l := range labels {
+				texts = append(texts, l.Label)
+			}
+			return texts
+		}
+
+		labels, err := labelRepo.ListUniqueLabels(ctx, nil, org.ID, nil)
+		require.NoError(t, err)
+		texts := toTexts(labels)
+		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts)
+
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID)
+		require.NoError(t, err)
+		texts = toTexts(labels)
+		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the sub group and the assets are included")
+
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &subGroup.ID)
+		require.NoError(t, err)
+		texts = toTexts(labels)
+		assert.Equal(t, []string{"contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the parent group are included, the ones of its assets are not")
+
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID)
+		require.NoError(t, err)
+		for _, l := range labels {
+			if l.Label == "prod" {
+				assert.Equal(t, "#000000", l.BackgroundColor, "the color of the org label wins over the one of the asset")
+			}
+		}
+	})
+
+	t.Run("ListThroughHierarchy includes the labels of all parent projects", func(t *testing.T) {
+		labels, err := labelRepo.ListThroughHierarchy(ctx, nil, &org.ID, &subGroup.ID, &assetB.ID)
+		require.NoError(t, err)
+		texts := make([]string, 0, len(labels))
+		for _, l := range labels {
+			texts = append(texts, l.Label)
+		}
+		assert.ElementsMatch(t, []string{"prod", "team", "sub", "contact=ops@example.com"}, texts)
+	})
+
+	t.Run("GetArtifactStatistics counts the open vulns per artifact", func(t *testing.T) {
+		rows, err := statsRepo.GetArtifactStatistics(ctx, nil, []uuid.UUID{image.ID, binary.ID, service.ID, worker.ID})
+		require.NoError(t, err)
+		require.Len(t, rows, 4)
+		byName := map[string]dtos.ArtifactStatistics{}
+		for _, row := range rows {
+			byName[row.ArtifactName] = row
+		}
+
+		imageRow := byName["image"]
+		assert.Equal(t, 2, imageRow.OpenVulns, "the fixed vuln does not count")
+		assert.Equal(t, 1, imageRow.KnownExploitedVulns)
+		assert.Equal(t, 2, imageRow.Fixable)
+		assert.Equal(t, 1, imageRow.QuickFixable)
+		assert.Equal(t, 1, imageRow.OpenVulnDistribution.Critical)
+		assert.Equal(t, 1, imageRow.OpenVulnDistribution.Medium)
+		assert.Equal(t, 1, imageRow.OpenVulnDistribution.CriticalCVSS)
+		assert.Equal(t, 1, imageRow.OpenVulnDistribution.MediumCVSS)
+		assert.NotNil(t, imageRow.LastSbomAt)
+
+		binaryRow := byName["binary"]
+		assert.Equal(t, 1, binaryRow.OpenVulns, "the shared vuln is counted in every artifact")
+		assert.Equal(t, 1, binaryRow.KnownExploitedVulns)
+		assert.Nil(t, binaryRow.LastSbomAt)
+
+		require.NotNil(t, imageRow.Contact, "the contact is defined on the group of the asset")
+		assert.Equal(t, "contact=ops@example.com", *imageRow.Contact)
+		require.NotNil(t, byName["service"].Contact, "the contact of the parent group counts for the sub group")
+		assert.Equal(t, "contact=ops@example.com", *byName["service"].Contact)
+		assert.Nil(t, byName["worker"].Contact)
+		assert.Equal(t, 0, byName["worker"].OpenVulns)
+	})
+
+	t.Run("GetKnownExploitedVulnsForArtifacts lists a vuln once per artifact", func(t *testing.T) {
+		vulns, err := statsRepo.GetKnownExploitedVulnsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID})
+		require.NoError(t, err)
+		require.Len(t, vulns, 2)
+		for _, vuln := range vulns {
+			assert.Equal(t, critical, vuln.ID)
+			assert.Equal(t, "CVE-2026-80001", vuln.CVEID)
+			assert.Equal(t, assetA.Slug, vuln.AssetSlug)
+			assert.Equal(t, versionA.Slug, vuln.AssetVersionSlug)
+		}
+		assert.ElementsMatch(t, []string{"image", "binary"}, []string{vulns[0].ArtifactName, vulns[1].ArtifactName})
+	})
+
+	t.Run("GetDependencyInsightsForArtifacts walks the sbom once for all insights", func(t *testing.T) {
+		// called twice, the temporary table must be gone after the first call
+		for range 2 {
+			averages, ecosystems, malicious, err := statsRepo.GetDependencyInsightsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID})
+			require.NoError(t, err)
+
+			assert.Equal(t, 2, averages.AmountOfDependencies)
+			assert.Equal(t, 1, averages.AmountOfDependenciesWithAge)
+			assert.Equal(t, 1, averages.AmountOfDependenciesWithScorecard)
+			assert.InDelta(t, 6.0, averages.AverageScorecardScore, 0.0001)
+			assert.InDelta(t, (48 * time.Hour).Seconds(), averages.AverageAgeSeconds, time.Hour.Seconds())
+
+			ecosystemNames := make([]string, 0, len(ecosystems))
+			for _, e := range ecosystems {
+				ecosystemNames = append(ecosystemNames, e.Ecosystem)
+			}
+			assert.ElementsMatch(t, []string{"npm", "golang"}, ecosystemNames)
+
+			require.Len(t, malicious, 1)
+			assert.Equal(t, "pkg:golang/deep@1.0.0", malicious[0].Component)
+			assert.Equal(t, "MAL-0002", malicious[0].MaliciousPackageID)
+		}
+	})
+
+	t.Run("GetVulnFlowForArtifacts counts opened and closed vulns per artifact", func(t *testing.T) {
+		opened, closed, averages, err := riskHistoryRepo.GetVulnFlowForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, day(-2), today)
+		require.NoError(t, err)
+
+		assert.Equal(t, 2, opened.Critical, "the critical vuln was opened in image and binary")
+		assert.Equal(t, 1, opened.High)
+		assert.Equal(t, 1, opened.Medium)
+		assert.Equal(t, 1, closed.High)
+		assert.Equal(t, 0, closed.Critical)
+		assert.InDelta(t, (4 * 24 * time.Hour).Seconds(), averages.RiskAvgHigh, 1)
+
+		// a time range after the events contains nothing
+		opened, closed, _, err = riskHistoryRepo.GetVulnFlowForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, day(6), today)
+		require.NoError(t, err)
+		assert.Equal(t, dtos.VulnSeverityDistribution{}, opened)
+		assert.Equal(t, dtos.VulnSeverityDistribution{}, closed)
+	})
+
+	t.Run("GetRiskHistoryForArtifacts is a single series counted per artifact", func(t *testing.T) {
+		history, err := riskHistoryRepo.GetRiskHistoryForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, day(-2), today)
+		require.NoError(t, err)
+		require.Len(t, history, 13)
+
+		at := func(i int) dtos.OrgRiskHistory {
+			row := history[i+2]
+			require.True(t, day(i).Equal(row.Day.UTC()), "day %d: got %s", i, row.Day)
+			return row
+		}
+
+		assert.Equal(t, 0, at(-1).Critical)
+
+		d0 := at(0)
+		assert.Equal(t, 2, d0.Critical, "the critical vuln counts in image and binary")
+		assert.Equal(t, 1, d0.CVEPurlCritical, "the same cve in the same package counts once")
+		assert.Equal(t, 1, d0.High)
+		assert.Equal(t, 1, d0.Medium)
+
+		d4 := at(4)
+		assert.Equal(t, 0, d4.High, "the high vuln was fixed on day 4")
+		assert.Equal(t, 2, d4.Critical)
+	})
+}

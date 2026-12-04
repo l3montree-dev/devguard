@@ -3,7 +3,6 @@ package repositories
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -128,410 +127,186 @@ func (r *statisticsRepository) CVESWithKnownExploitsInAssetVersion(ctx context.C
 	return cves, nil
 }
 
-// queries the amount of open vulnerabilities in each severity class (count each component_purl + cve_id once -> take the highest risk score)
-func (r *statisticsRepository) VulnClassificationByOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) (dtos.VulnSeverityDistribution, error) {
-	distribution := dtos.VulnSeverityDistribution{}
+const artifactSbomWalkCTE = `
+WITH RECURSIVE walk AS (
+	SELECT s.artifact_id, e.direct_dependency_subtree_hash AS node_hash
+	FROM sboms s
+	JOIN sbom_merkle_edges e ON e.subtree_hash = s.root_subtree_hash
+	WHERE s.artifact_id = ANY (?)
+	UNION
+	SELECT w.artifact_id, e.direct_dependency_subtree_hash
+	FROM walk w
+	JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
+)`
+
+func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) ([]dtos.ArtifactStatistics, error) {
+	artifacts := []dtos.ArtifactStatistics{}
 	err := r.GetDB(ctx, tx).Raw(`
-	SELECT 
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 0 AND sub.risk_assessment < 4) AS low_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 4 AND sub.risk_assessment < 7) AS medium_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 7 AND sub.risk_assessment < 9) AS high_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 9 AND sub.risk_assessment <= 10) AS critical_risk,
-		COUNT(*) FILTER (WHERE sub.cvss >= 0 AND sub.cvss < 4) AS low_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 4 AND sub.cvss < 7) AS medium_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 7 AND sub.cvss < 9) AS high_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 9 AND sub.cvss <= 10) AS critical_cvss
-	FROM (
-		SELECT DISTINCT ON (dv.component_purl, dv.cve_id)
-			dv.risk_assessment, cves.cvss
-		FROM dependency_vulns dv
-		JOIN cves ON cves.cve = dv.cve_id
-		JOIN assets a ON dv.asset_id = a.id
-		JOIN projects p ON a.project_id = p.id
-		WHERE p.organization_id = ?
+	WITH RECURSIVE project_chain AS ( -- every project of the artifacts together with all of its ancestors (itself included at depth 0)
+		SELECT p.id AS project_id, p.id AS ancestor_id, p.parent_id, 0 AS depth
+		FROM projects p
+		WHERE p.id IN (SELECT a.project_id FROM artifacts art JOIN assets a ON a.id = art.asset_id WHERE art.id = ANY (@artifactIDs))
+		UNION
+		SELECT pc.project_id, p.id, p.parent_id, pc.depth + 1
+		FROM project_chain pc
+		JOIN projects p ON p.id = pc.parent_id
+	), vulns AS (
+		SELECT adv.artifact_id,
+			COUNT(*) AS open_vulns,
+			COUNT(*) FILTER (WHERE c.cisa_exploit_add IS NOT NULL OR c.euvd_exploit_add IS NOT NULL) AS known_exploited_vulns,
+			COUNT(*) FILTER (WHERE coalesce(dv.component_fixed_version, '') <> '') AS fixable,
+			COUNT(*) FILTER (WHERE coalesce(dv.component_fixed_version, '') <> '' AND coalesce(dv.direct_dependency_fixed_version, '') <> '') AS quick_fixable,
+			COUNT(*) FILTER (WHERE dv.risk_assessment >= 0 AND dv.risk_assessment < 4) AS low_risk,
+			COUNT(*) FILTER (WHERE dv.risk_assessment >= 4 AND dv.risk_assessment < 7) AS medium_risk,
+			COUNT(*) FILTER (WHERE dv.risk_assessment >= 7 AND dv.risk_assessment < 9) AS high_risk,
+			COUNT(*) FILTER (WHERE dv.risk_assessment >= 9 AND dv.risk_assessment <= 10) AS critical_risk,
+			COUNT(*) FILTER (WHERE c.cvss >= 0 AND c.cvss < 4) AS low_cvss,
+			COUNT(*) FILTER (WHERE c.cvss >= 4 AND c.cvss < 7) AS medium_cvss,
+			COUNT(*) FILTER (WHERE c.cvss >= 7 AND c.cvss < 9) AS high_cvss,
+			COUNT(*) FILTER (WHERE c.cvss >= 9 AND c.cvss <= 10) AS critical_cvss
+		FROM artifact_dependency_vulns adv
+		JOIN dependency_vulns dv ON dv.id = adv.dependency_vuln_id
+		LEFT JOIN cves c ON c.cve = dv.cve_id
+		WHERE adv.artifact_id = ANY (@artifactIDs)
 		AND dv.state = 'open'
-		ORDER BY dv.component_purl, dv.cve_id, dv.risk_assessment DESC
-	) sub;`, orgID).Find(&distribution).Error
-	if err != nil {
-		return distribution, err
-	}
-	return distribution, nil
-}
-
-func (r *statisticsRepository) GetOrgStructureDistribution(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) (dtos.OrgStructureDistribution, error) {
-	structure := dtos.OrgStructureDistribution{}
-	err := r.GetDB(ctx, tx).Raw(`
-			SELECT 
-				COUNT(DISTINCT(p.id)) as num_projects, 
-				COUNT(DISTINCT(a.id)) as num_assets, 
-				COUNT(DISTINCT(art.id)) as num_artifacts 
-			FROM 
-				projects p 
-			LEFT JOIN 
-				assets a ON p.id = a.project_id
-			LEFT JOIN 
-				artifacts art ON art.asset_id = a.id
-			WHERE 
-				p.organization_id = ?;`, orgID).Find(&structure).Error
-	return structure, err
-}
-
-func (r *statisticsRepository) GetMostVulnerableProjectsInOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, limit int) ([]dtos.ProjectVulnDistribution, error) {
-	projects := []dtos.ProjectVulnDistribution{}
-	err := r.GetDB(ctx, tx).Raw(`
-	SELECT sub.pslug, sub.pname,
-		COUNT(*) as total,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 0 AND sub.risk_assessment < 4) AS low_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 4 AND sub.risk_assessment < 7) AS medium_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 7 AND sub.risk_assessment < 9) AS high_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 9 AND sub.risk_assessment <= 10) AS critical_risk,
-		COUNT(*) FILTER (WHERE sub.cvss >= 0 AND sub.cvss < 4) AS low_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 4 AND sub.cvss < 7) AS medium_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 7 AND sub.cvss < 9) AS high_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 9 AND sub.cvss <= 10) AS critical_cvss
-	FROM (
-		SELECT DISTINCT ON (dv.component_purl, dv.cve_id, p.id)
-			dv.risk_assessment, cves.cvss, p.id as pid, p.name as pname, p.slug as pslug
-		FROM dependency_vulns dv
-		JOIN cves ON cves.cve = dv.cve_id
-		JOIN assets a ON dv.asset_id = a.id
-		JOIN projects p ON a.project_id = p.id
-		WHERE p.organization_id = ?
-		AND dv.state = 'open'
-		ORDER BY p.id, dv.component_purl, dv.cve_id, dv.risk_assessment DESC
-	) sub
-	GROUP BY sub.pid, sub.pslug,sub.pname
-	ORDER BY total DESC
-	LIMIT ?;`, orgID, limit).Find(&projects).Error
-	return projects, err
-}
-
-func (r *statisticsRepository) GetMostVulnerableAssetsInOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, limit int) ([]dtos.AssetVulnDistribution, error) {
-	assets := []dtos.AssetVulnDistribution{}
-	err := r.GetDB(ctx, tx).Raw(`
+		GROUP BY adv.artifact_id
+	), sbom_updates AS ( -- an artifact can have one sbom per source
+		SELECT artifact_id, MAX(updated_at) AS last_sbom_at
+		FROM sboms
+		WHERE artifact_id = ANY (@artifactIDs)
+		GROUP BY artifact_id
+	)
 	SELECT
-		sub.project_slug,
-		sub.asset_slug,
-		sub.asset_name,
-		COUNT(*) as total,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 0 AND sub.risk_assessment < 4) AS low_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 4 AND sub.risk_assessment < 7) AS medium_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 7 AND sub.risk_assessment < 9) AS high_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 9 AND sub.risk_assessment <= 10) AS critical_risk,
-		COUNT(*) FILTER (WHERE sub.cvss >= 0 AND sub.cvss < 4) AS low_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 4 AND sub.cvss < 7) AS medium_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 7 AND sub.cvss < 9) AS high_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 9 AND sub.cvss <= 10) AS critical_cvss
-	FROM (
-		SELECT DISTINCT ON (dv.component_purl, dv.cve_id, a.id)
-			dv.risk_assessment,
-		    cves.cvss,
-		    a.id as aid,
-		    a.name as asset_name,
-			p.slug AS project_slug,
-			a.slug AS asset_slug
-		FROM dependency_vulns dv
-		JOIN cves ON cves.cve = dv.cve_id
-		JOIN assets a ON dv.asset_id = a.id
-		JOIN projects p ON a.project_id = p.id
-		WHERE p.organization_id = ?
-		AND dv.state = 'open'
-		ORDER BY a.id, dv.component_purl, dv.cve_id, dv.risk_assessment DESC
-	) sub
-	GROUP BY sub.aid, sub.project_slug, sub.asset_slug, sub.asset_name
-	ORDER BY total DESC
-	LIMIT ?;`, orgID, limit).Find(&assets).Error
-	return assets, err
-}
-
-func (r *statisticsRepository) GetMostVulnerableArtifactsInOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, limit int) ([]dtos.ArtifactVulnDistribution, error) {
-	artifacts := []dtos.ArtifactVulnDistribution{}
-	err := r.GetDB(ctx, tx).Raw(`
-	SELECT
-		sub.artifact_name AS name,
-		sub.project_slug,
-		sub.asset_slug,
-		sub.version_name AS asset_version_name,
-		COUNT(*) AS total,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 0 AND sub.risk_assessment < 4) AS low_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 4 AND sub.risk_assessment < 7) AS medium_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 7 AND sub.risk_assessment < 9) AS high_risk,
-		COUNT(*) FILTER (WHERE sub.risk_assessment >= 9 AND sub.risk_assessment <= 10) AS critical_risk,
-		COUNT(*) FILTER (WHERE sub.cvss >= 0 AND sub.cvss < 4) AS low_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 4 AND sub.cvss < 7) AS medium_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 7 AND sub.cvss < 9) AS high_cvss,
-		COUNT(*) FILTER (WHERE sub.cvss >= 9 AND sub.cvss <= 10) AS critical_cvss
-	FROM (
-		SELECT DISTINCT ON (ar.id, dv.component_purl, dv.cve_id)
-			dv.risk_assessment, cves.cvss,
-			ar.artifact_name AS artifact_name,
-			dv.asset_version_name AS version_name,
-			p.slug AS project_slug,
-			a.slug AS asset_slug
-		FROM dependency_vulns dv
-		JOIN cves ON cves.cve = dv.cve_id
-		JOIN assets a ON dv.asset_id = a.id
-		JOIN projects p ON a.project_id = p.id
-		JOIN artifact_dependency_vulns adv ON adv.dependency_vuln_id = dv.id
-		JOIN artifacts ar ON ar.id = adv.artifact_id
-		WHERE p.organization_id = ?
-		AND dv.state = 'open'
-		ORDER BY ar.id, dv.component_purl, dv.cve_id, dv.risk_assessment DESC
-	) sub
-	GROUP BY sub.artifact_name, sub.version_name, sub.project_slug, sub.asset_slug
-	ORDER BY total DESC
-	LIMIT ?;`, orgID, limit).Find(&artifacts).Error
+		p.id AS project_id,
+		a.id AS asset_id,
+		art.asset_version_id,
+		art.artifact_name,
+		av.name AS asset_version_name,
+		a.name AS asset_name,
+		a.slug AS asset_slug,
+		p.slug AS project_slug,
+		su.last_sbom_at,
+		( -- the contact which applies: the asset wins over its project, a project over its parents and those over the org
+			SELECT l.label FROM labels l
+			LEFT JOIN project_chain pc ON pc.project_id = p.id AND pc.ancestor_id = l.project_id AND l.asset_id IS NULL
+			WHERE l.organization_id = p.organization_id
+			AND l.label LIKE 'contact=%'
+			AND (
+				l.asset_id = a.id -- defined on the asset
+				OR pc.ancestor_id IS NOT NULL -- on the project or a parent project
+				OR (l.asset_id IS NULL AND l.project_id IS NULL) -- on the org
+			)
+			ORDER BY (l.asset_id IS NOT NULL) DESC, pc.depth ASC NULLS LAST, l.created_at DESC
+			LIMIT 1
+		) AS contact,
+		COALESCE(v.open_vulns, 0) AS open_vulns,
+		COALESCE(v.known_exploited_vulns, 0) AS known_exploited_vulns,
+		COALESCE(v.fixable, 0) AS fixable,
+		COALESCE(v.quick_fixable, 0) AS quick_fixable,
+		COALESCE(v.low_risk, 0) AS low_risk,
+		COALESCE(v.medium_risk, 0) AS medium_risk,
+		COALESCE(v.high_risk, 0) AS high_risk,
+		COALESCE(v.critical_risk, 0) AS critical_risk,
+		COALESCE(v.low_cvss, 0) AS low_cvss,
+		COALESCE(v.medium_cvss, 0) AS medium_cvss,
+		COALESCE(v.high_cvss, 0) AS high_cvss,
+		COALESCE(v.critical_cvss, 0) AS critical_cvss
+	FROM artifacts art
+	JOIN asset_versions av ON av.id = art.asset_version_id
+	JOIN assets a ON a.id = art.asset_id
+	JOIN projects p ON p.id = a.project_id
+	LEFT JOIN vulns v ON v.artifact_id = art.id
+	LEFT JOIN sbom_updates su ON su.artifact_id = art.id
+	WHERE art.id = ANY (@artifactIDs)
+	ORDER BY open_vulns DESC, art.artifact_name ASC;`, map[string]any{"artifactIDs": pq.Array(artifactIDs)}).Find(&artifacts).Error
 	return artifacts, err
 }
 
-func (r *statisticsRepository) GetMostUsedComponentsInOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, limit int) ([]dtos.ComponentOccurrenceAcrossOrg, error) {
-	components := []dtos.ComponentOccurrenceAcrossOrg{}
-	err := r.GetDB(ctx, tx).Raw(`
-	WITH RECURSIVE walk AS (
-		SELECT s.asset_id, e.direct_dependency_subtree_hash AS node_hash
-		FROM sboms s
-		JOIN sbom_merkle_edges e ON e.subtree_hash = s.root_subtree_hash
-		JOIN assets b ON b.id = s.asset_id
-		JOIN projects c ON b.project_id = c.id
-		WHERE c.organization_id = ?
-		UNION
-		SELECT w.asset_id, e.direct_dependency_subtree_hash
-		FROM walk w
-		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
-	)
-	SELECT n.component_id as purl,
-	COUNT(DISTINCT (w.asset_id)) AS total_amount
-	FROM walk w
-	JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
-	WHERE n.component_id LIKE 'pkg:%' 	--filter out ids that are not purls, e.g. a file path
-	GROUP BY n.component_id
-	ORDER BY total_amount DESC, n.component_id ASC
-	LIMIT ?;`, orgID, limit).Find(&components).Error
-	return components, err
-}
-
-func (r *statisticsRepository) GetMostCommonCVEsInOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, limit int) ([]dtos.CVEOccurrence, error) {
-	topCVEs := []dtos.CVEOccurrence{}
-	err := r.GetDB(ctx, tx).Raw(`
-	SELECT a.cve_id, 
-	MAX(cves.cvss) as cvss,
-	COUNT(DISTINCT (a.asset_id)) AS total_amount
-	FROM dependency_vulns a
-	JOIN cves ON cves.cve = a.cve_id
-	JOIN assets b ON a.asset_id = b.id
-	JOIN projects c ON b.project_id = c.id
-	WHERE c.organization_id = ?
-	GROUP BY a.cve_id
-	ORDER BY total_amount DESC, cvss DESC
-	LIMIT ?;`, orgID, limit).Find(&topCVEs).Error
-	return topCVEs, err
-}
-
-// calculate the average amount of remediation events per week since the org was created (or 1 if younger than 1 week)
-func (r *statisticsRepository) GetWeeklyAveragePerVulnEventType(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) ([]dtos.VulnEventAverage, error) {
-	averageByType := []dtos.VulnEventAverage{}
-	err := r.GetDB(ctx, tx).Raw(`
-	WITH org_weeks AS ( -- calculate the created at of the org once at the start
-		SELECT GREATEST(EXTRACT(EPOCH FROM (NOW() - created_at)) / 604800, 1) AS weeks -- calculate all weeks since creation (or 1 if less than 1 week)
-		FROM organizations
-		WHERE id = ?
-	)
-	SELECT ve.type,
-		COUNT(*)::float / ow.weeks AS average
-	FROM org_weeks ow
-	CROSS JOIN organizations org
-	JOIN projects p ON p.organization_id = org.id
-	JOIN assets a ON a.project_id = p.id
-	JOIN dependency_vulns dv ON dv.asset_id = a.id
-	JOIN vuln_events ve ON ve.dependency_vuln_id = dv.id OR ve.asset_signature = dv.asset_signature
-	WHERE org.id = ?
-	AND ve.type = ANY (?)
-	GROUP BY ve.type, ow.weeks;`, orgID, orgID, pq.Array(remediationEvents)).Find(&averageByType).Error
-	return averageByType, err
-}
-
-func (r *statisticsRepository) GetAverageAmountOfOpenCodeRisksForProjectsInOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) (float32, error) {
-	var average float32
+func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) ([]dtos.KnownExploitedVuln, error) {
+	vulns := []dtos.KnownExploitedVuln{}
 	err := r.GetDB(ctx, tx).Raw(`
 	SELECT
-		COALESCE(AVG(count), 0)
-	FROM
-		(
-			SELECT
-				c.id,
-				COUNT(b.id)
-			FROM
-				assets a
-			LEFT JOIN
-				first_party_vulnerabilities b ON a.id = b.asset_id
-			LEFT JOIN
-				projects c ON a.project_id = c.id
-			WHERE
-				c.organization_id = ?
-			GROUP BY c.id
-		);`, orgID).Find(&average).Error
-	return average, err
+		dv.id,
+		p.slug AS project_slug,
+		a.slug AS asset_slug,
+		av.slug AS asset_version_slug,
+		dv.cve_id,
+		COALESCE(c.cvss, 0) AS cvss,
+		COALESCE(dv.risk_assessment, 0) AS risk,
+		dv.component_purl,
+		art.artifact_name,
+		a.name AS asset_name
+	FROM artifact_dependency_vulns adv
+	JOIN dependency_vulns dv ON dv.id = adv.dependency_vuln_id
+	JOIN cves c ON c.cve = dv.cve_id
+	JOIN artifacts art ON art.id = adv.artifact_id
+	JOIN asset_versions av ON av.id = art.asset_version_id
+	JOIN assets a ON a.id = art.asset_id
+	JOIN projects p ON p.id = a.project_id
+	WHERE adv.artifact_id = ANY (?)
+	AND dv.state = 'open'
+	AND (c.cisa_exploit_add IS NOT NULL OR c.euvd_exploit_add IS NOT NULL)
+	ORDER BY risk DESC, dv.cve_id ASC;`, pq.Array(artifactIDs)).Find(&vulns).Error
+	return vulns, err
 }
 
-// returns the relative and absolute amount of components per ecosystem inside an org
-func (r *statisticsRepository) GetEcosystemDistributionInOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) ([]dtos.EcosystemUsage, error) {
-	distribution := []dtos.EcosystemUsage{}
-	err := r.GetDB(ctx, tx).Raw(`
-	WITH RECURSIVE walk AS (
-		SELECT s.asset_id, e.direct_dependency_subtree_hash AS node_hash
-		FROM sboms s
-		JOIN sbom_merkle_edges e ON e.subtree_hash = s.root_subtree_hash
-		JOIN assets a ON a.id = s.asset_id
-		JOIN projects p ON a.project_id = p.id
-		WHERE p.organization_id = ?
-		UNION
-		SELECT w.asset_id, e.direct_dependency_subtree_hash
-		FROM walk w
-		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
-	)
-	SELECT ecosystem, COUNT(*) as absolute, COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () as percentage
-	FROM (
-		SELECT split_part(split_part(n.component_id, ':', 2), '/', 1) AS ecosystem 	-- extract the ecosystem from the pURL
-		FROM walk w
-		JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
-		WHERE n.component_id LIKE 'pkg:%'	-- pre filter only for valid purls
-	) sub
-	WHERE ecosystem ~ '^[a-z][a-z0-9+-\.]+$' 	-- lastly filter out any invalid ecosystems (using the official regex)
-	GROUP BY ecosystem
-	ORDER BY count(*) DESC;`, orgID).Find(&distribution).Error
-	return distribution, err
-}
-
-func (r *statisticsRepository) FindMaliciousPackagesInOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) ([]dtos.MaliciousPackageInOrg, error) {
+func (r *statisticsRepository) GetDependencyInsightsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, []dtos.MaliciousPackageInOrg, error) {
+	averages := dtos.DependencyAverages{}
+	ecosystems := []dtos.EcosystemUsage{}
 	packages := []dtos.MaliciousPackageInOrg{}
-	err := r.GetDB(ctx, tx).Raw(`
-	WITH RECURSIVE walk AS (
-		SELECT s.asset_id, ar.asset_version_id, e.direct_dependency_subtree_hash AS node_hash
-		FROM sboms s
-		JOIN artifacts ar ON ar.id = s.artifact_id
-		JOIN sbom_merkle_edges e ON e.subtree_hash = s.root_subtree_hash
-		JOIN assets c ON c.id = s.asset_id
-		JOIN projects d ON c.project_id = d.id
-		WHERE d.organization_id = ?
-		UNION
-		SELECT w.asset_id, w.asset_version_id, e.direct_dependency_subtree_hash
-		FROM walk w
-		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
-	)
-	SELECT DISTINCT
-		a.malicious_package_id,
-		n.component_id as component,
-		d.name as project_name,
-		c.name as asset_name,
-		av.name AS asset_version_name
-	FROM
-		malicious_affected_components a
-	JOIN
-		sbom_merkle_nodes n ON n.component_id = a.purl
-	JOIN
-		walk w ON w.node_hash = n.node_hash
-	JOIN
-		asset_versions av ON av.id = w.asset_version_id
-	JOIN
-		assets c ON w.asset_id = c.id
-	JOIN
-		projects d ON c.project_id = d.id
-	WHERE
-		d.organization_id = ?`, orgID, orgID).Find(&packages).Error
 
-	return packages, err
-}
+	err := r.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`CREATE TEMP TABLE artifact_dependencies ON COMMIT DROP AS`+artifactSbomWalkCTE+`
+		SELECT artifact_id, node_hash FROM walk;`, pq.Array(artifactIDs)).Error; err != nil {
+			return err
+		}
 
-func (r *statisticsRepository) GetAverageAgeOfDependenciesAcrossOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) (time.Duration, error) {
-	var seconds float64
-	err := r.GetDB(ctx, tx).Raw(`
-	WITH RECURSIVE walk AS (
-		SELECT s.asset_id, e.direct_dependency_subtree_hash AS node_hash
-		FROM sboms s
-		JOIN sbom_merkle_edges e ON e.subtree_hash = s.root_subtree_hash
-		JOIN assets a ON a.id = s.asset_id
-		JOIN projects p ON a.project_id = p.id
-		WHERE p.organization_id = ?
-		UNION
-		SELECT w.asset_id, e.direct_dependency_subtree_hash
-		FROM walk w
-		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
-	)
-	SELECT COALESCE(EXTRACT(EPOCH FROM AVG(NOW() - published)), 0)
-	FROM components JOIN (
-		SELECT DISTINCT n.component_id
-		FROM walk w
-		JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash) as dep
-	ON dep.component_id = components.id;`, orgID).Find(&seconds).Error
-	// the query yields seconds; time.Duration counts nanoseconds, so scaling is
-	// required - without it 48h was reported as 172.8µs
-	return time.Duration(seconds * float64(time.Second)), err
-}
+		if err := tx.Raw(`
+		SELECT
+			COALESCE(EXTRACT(EPOCH FROM AVG(NOW() - c.published)), 0) AS average_age_seconds,
+			COALESCE(AVG(cp.score_card_score), 0) AS average_scorecard_score,
+			COUNT(*) AS num_dependencies,
+			COUNT(c.published) AS num_dependencies_with_age,
+			COUNT(cp.score_card_score) AS num_dependencies_with_scorecard
+		FROM (
+			SELECT DISTINCT n.component_id
+			FROM artifact_dependencies w
+			JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash) AS dep
+		LEFT JOIN components c ON c.id = dep.component_id
+		LEFT JOIN component_projects cp ON cp.project_key = c.project_key;`).Scan(&averages).Error; err != nil {
+			return err
+		}
 
-// calculate the average time between the time the vuln was created and the first remediation event
-// also count all the not handled vulns
-func (r *statisticsRepository) GetAverageRemediationTimesAcrossOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) (dtos.AverageRemediationTimes, error) {
-	averages := dtos.AverageRemediationTimes{}
-	err := r.GetDB(ctx, tx).Raw(`
-	SELECT
-		-- remediated averages
-		COALESCE(EXTRACT(EPOCH FROM AVG(sub.created_at - dv.created_at) FILTER (WHERE sub.created_at IS NOT NULL AND dv.risk_assessment >= 0 AND dv.risk_assessment < 4)), 0) AS low_risk_remediated,
-		COALESCE(EXTRACT(EPOCH FROM AVG(sub.created_at - dv.created_at) FILTER (WHERE sub.created_at IS NOT NULL AND dv.risk_assessment >= 4 AND dv.risk_assessment < 7)), 0) AS medium_risk_remediated,
-		COALESCE(EXTRACT(EPOCH FROM AVG(sub.created_at - dv.created_at) FILTER (WHERE sub.created_at IS NOT NULL AND dv.risk_assessment >= 7 AND dv.risk_assessment < 9)), 0) AS high_risk_remediated,
-		COALESCE(EXTRACT(EPOCH FROM AVG(sub.created_at - dv.created_at) FILTER (WHERE sub.created_at IS NOT NULL AND dv.risk_assessment >= 9 AND dv.risk_assessment <= 10)), 0) AS critical_risk_remediated,
-		COALESCE(EXTRACT(EPOCH FROM AVG(sub.created_at - dv.created_at) FILTER (WHERE sub.created_at IS NOT NULL AND dv.cvss >= 0 AND dv.cvss < 4)), 0) AS low_cvss_remediated,
-		COALESCE(EXTRACT(EPOCH FROM AVG(sub.created_at - dv.created_at) FILTER (WHERE sub.created_at IS NOT NULL AND dv.cvss >= 4 AND dv.cvss < 7)), 0) AS medium_cvss_remediated,
-		COALESCE(EXTRACT(EPOCH FROM AVG(sub.created_at - dv.created_at) FILTER (WHERE sub.created_at IS NOT NULL AND dv.cvss >= 7 AND dv.cvss < 9)), 0) AS high_cvss_remediated,
-		COALESCE(EXTRACT(EPOCH FROM AVG(sub.created_at - dv.created_at) FILTER (WHERE sub.created_at IS NOT NULL AND dv.cvss >= 9 AND dv.cvss <= 10)), 0) AS critical_cvss_remediated,
-		-- non-remediated averages
-		COALESCE(EXTRACT(EPOCH FROM AVG(now() - dv.created_at) FILTER (WHERE sub.created_at IS NULL AND dv.risk_assessment >= 0 AND dv.risk_assessment < 4)), 0) AS low_risk_open,
-		COALESCE(EXTRACT(EPOCH FROM AVG(now() - dv.created_at) FILTER (WHERE sub.created_at IS NULL AND dv.risk_assessment >= 4 AND dv.risk_assessment < 7)), 0) AS medium_risk_open,
-		COALESCE(EXTRACT(EPOCH FROM AVG(now() - dv.created_at) FILTER (WHERE sub.created_at IS NULL AND dv.risk_assessment >= 7 AND dv.risk_assessment < 9)), 0) AS high_risk_open,
-		COALESCE(EXTRACT(EPOCH FROM AVG(now() - dv.created_at) FILTER (WHERE sub.created_at IS NULL AND dv.risk_assessment >= 9 AND dv.risk_assessment <= 10)), 0) AS critical_risk_open,
-		COALESCE(EXTRACT(EPOCH FROM AVG(now() - dv.created_at) FILTER (WHERE sub.created_at IS NULL AND dv.cvss >= 0 AND dv.cvss < 4)), 0) AS low_cvss_open,
-		COALESCE(EXTRACT(EPOCH FROM AVG(now() - dv.created_at) FILTER (WHERE sub.created_at IS NULL AND dv.cvss >= 4 AND dv.cvss < 7)), 0) AS medium_cvss_open,
-		COALESCE(EXTRACT(EPOCH FROM AVG(now() - dv.created_at) FILTER (WHERE sub.created_at IS NULL AND dv.cvss >= 7 AND dv.cvss < 9)), 0) AS high_cvss_open,
-		COALESCE(EXTRACT(EPOCH FROM AVG(now() - dv.created_at) FILTER (WHERE sub.created_at IS NULL AND dv.cvss >= 9 AND dv.cvss <= 10)), 0) AS critical_cvss_open
-	FROM (
-		SELECT DISTINCT ON (dv.cve_id, dv.component_purl)			--deduplicate based on cve_id and purl
-			dv.id, dv.asset_signature, dv.created_at, dv.risk_assessment, cves.cvss
-		FROM dependency_vulns dv
-		JOIN assets a ON dv.asset_id = a.id
-		JOIN projects p ON a.project_id = p.id
-		LEFT JOIN cves ON cves.cve = dv.cve_id
-		WHERE p.organization_id = ?
-		ORDER BY dv.cve_id, dv.component_purl, dv.created_at ASC   	--ORDER for deterministic distinct
-	) dv
-	LEFT JOIN LATERAL (
-		SELECT created_at
-		FROM vuln_events ve
-		WHERE (ve.dependency_vuln_id = dv.id OR ve.asset_signature = dv.asset_signature)
-		AND ve.type = ANY (?)
-		ORDER BY created_at ASC			--only get the earliest remediation event
-		LIMIT 1
-	) sub ON TRUE;`, orgID, pq.Array(remediationEvents)).Find(&averages).Error
-	return averages, err
-}
+		if err := tx.Raw(`
+		SELECT ecosystem, COUNT(*) as absolute, COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () as percentage
+		FROM (
+			SELECT split_part(split_part(n.component_id, ':', 2), '/', 1) AS ecosystem 	-- extract the ecosystem from the pURL
+			FROM artifact_dependencies w
+			JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
+			WHERE n.component_id LIKE 'pkg:%'	-- pre filter only for valid purls
+		) sub
+		WHERE ecosystem ~ '^[a-z][a-z0-9+-\.]+$' 	-- lastly filter out any invalid ecosystems (using the official regex)
+		GROUP BY ecosystem
+		ORDER BY count(*) DESC;`).Find(&ecosystems).Error; err != nil {
+			return err
+		}
 
-// calculate the distribution of how dependency vulns are handled inside an org
-// to achieve this, the query uses the latest (remediation) event per vuln
-func (r *statisticsRepository) GetRemediationTypeDistributionAcrossOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) ([]dtos.RemediationTypeDistributionRow, error) {
-	rows := []dtos.RemediationTypeDistributionRow{}
-	err := r.GetDB(ctx, tx).Raw(`
-	SELECT ve_filtered.type, 
-	COUNT(*) * 100.0 / SUM(COUNT(*)) OVER() AS percentage
-	FROM projects p
-	JOIN assets a ON a.project_id = p.id
-	JOIN dependency_vulns dv ON dv.asset_id = a.id
-	JOIN LATERAL( 						-- lateral join the latest vuln event to each dependency vuln present in the org
-		SELECT ve.type FROM vuln_events ve 
-		WHERE ve.type = ANY (?)
-		AND (ve.dependency_vuln_id = dv.id OR ve.asset_signature = dv.asset_signature)
-		ORDER BY ve.created_at DESC  	-- order by created_at + limit 1 to only get the latest
-		LIMIT 1) as ve_filtered ON TRUE
-	WHERE p.organization_id = ?
-	GROUP BY ve_filtered.type;`, pq.Array(remediationEvents), orgID).Find(&rows).Error
-	return rows, err
+		return tx.Raw(`
+		SELECT DISTINCT
+			m.malicious_package_id,
+			n.component_id AS component,
+			p.name AS project_name,
+			a.name AS asset_name,
+			av.name AS asset_version_name
+		FROM malicious_affected_components m
+		JOIN sbom_merkle_nodes n ON n.component_id = m.purl
+		JOIN artifact_dependencies w ON w.node_hash = n.node_hash
+		JOIN artifacts art ON art.id = w.artifact_id
+		JOIN asset_versions av ON av.id = art.asset_version_id
+		JOIN assets a ON a.id = art.asset_id
+		JOIN projects p ON p.id = a.project_id;`).Find(&packages).Error
+	})
+	return averages, ecosystems, packages, err
 }
 
 func (r *statisticsRepository) GetInstanceUsageStatistics(ctx context.Context, tx *gorm.DB) (dtos.InstanceUsageStatistics, error) {

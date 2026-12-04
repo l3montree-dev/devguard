@@ -196,13 +196,13 @@ func (c *componentRepository) FindByIDs(ctx context.Context, tx *gorm.DB, ids []
 	return components, err
 }
 
-func (c *componentRepository) SearchComponentOccurrencesByProject(ctx context.Context, tx *gorm.DB, projectIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[models.ComponentOccurrence], error) {
+func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[models.ComponentOccurrence], error) {
 	occurrences := []models.ComponentOccurrence{}
 	search = strings.TrimSpace(search)
 
 	db := c.GetDB(ctx, tx)
 
-	args := []any{pq.Array(projectIDs)}
+	args := []any{pq.Array(artifactIDs)}
 
 	// omit the LIKE if we have no search string
 	searchFilter := ""
@@ -211,7 +211,7 @@ func (c *componentRepository) SearchComponentOccurrencesByProject(ctx context.Co
 		args = append(args, "%"+search+"%")
 	}
 
-	// Walk every SBOM of the projects in scope, carrying only hashes. Stepping to
+	// Walk every SBOM of the artifacts in scope, carrying only hashes. Stepping to
 	// the child hash rather than the parent's is what reaches leaves: a leaf has
 	// no outgoing edge, so it never appears as a subtree_hash. It also drops the
 	// root, which is the artifact rather than one of its dependencies.
@@ -225,8 +225,7 @@ func (c *componentRepository) SearchComponentOccurrencesByProject(ctx context.Co
 			FROM sboms s
 			JOIN artifacts ar ON ar.id = s.artifact_id
 			JOIN asset_versions av ON av.id = ar.asset_version_id
-			JOIN assets a ON a.id = s.asset_id
-			WHERE a.project_id = ANY (?)
+			WHERE s.artifact_id = ANY (?)
 		), roots AS (
 			SELECT DISTINCT root_subtree_hash FROM project_sboms
 		), walk AS (

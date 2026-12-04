@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -92,23 +91,88 @@ func (c *StatisticsController) GetArtifactRiskHistory(ctx shared.Context) error 
 }
 
 func (c *StatisticsController) getArtifactRiskHistory(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID, start, end string) ([]models.ArtifactRiskHistory, error) {
-
-	if start == "" || end == "" {
-		return nil, fmt.Errorf("start and end query parameters are required")
+	beginTime, endTime, err := parseDateRange(start, end)
+	if err != nil {
+		return nil, err
 	}
 
-	// parse the dates
+	return c.statisticsService.GetArtifactRiskHistory(ctx, artifactID, assetVersionID, beginTime, endTime)
+}
+
+func parseDateRange(start, end string) (time.Time, time.Time, error) {
+	if start == "" || end == "" {
+		return time.Time{}, time.Time{}, fmt.Errorf("start and end query parameters are required")
+	}
+
 	beginTime, err := time.Parse(time.DateOnly, start)
 	if err != nil {
-		return nil, errors.Wrap(err, "error parsing begin date")
+		return time.Time{}, time.Time{}, errors.Wrap(err, "error parsing begin date")
 	}
 
 	endTime, err := time.Parse(time.DateOnly, end)
 	if err != nil {
-		return nil, errors.Wrap(err, "error parsing end date")
+		return time.Time{}, time.Time{}, errors.Wrap(err, "error parsing end date")
 	}
 
-	return c.statisticsService.GetArtifactRiskHistory(ctx, artifactID, assetVersionID, beginTime, endTime)
+	return beginTime, endTime, nil
+}
+
+// @Summary Get statistics of all artifacts with the given labels in an organization
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param start query string true "Start date (YYYY-MM-DD)"
+// @Param end query string true "End date (YYYY-MM-DD)"
+// @Success 200 {object} dtos.LabelStatistics
+// @Router /organizations/{organization}/stats/label-statistics/ [get]
+func (c *StatisticsController) GetOrgLabelStatistics(ctx shared.Context) error {
+	return c.getLabelStatistics(ctx, nil)
+}
+
+// @Summary Get statistics of all artifacts with the given labels in a project
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param start query string true "Start date (YYYY-MM-DD)"
+// @Param end query string true "End date (YYYY-MM-DD)"
+// @Success 200 {object} dtos.LabelStatistics
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/ [get]
+func (c *StatisticsController) GetProjectLabelStatistics(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return c.getLabelStatistics(ctx, &project.ID)
+}
+
+func (c *StatisticsController) getLabelStatistics(ctx shared.Context, projectID *uuid.UUID) error {
+	org := shared.GetOrg(ctx)
+
+	labels := []string{}
+	for _, label := range ctx.QueryParams()["labels"] {
+		if label != "" {
+			labels = append(labels, label)
+		}
+	}
+	if len(labels) == 0 {
+		return echo.NewHTTPError(400, "at least one label is required")
+	}
+
+	start, end, err := parseDateRange(ctx.QueryParam("start"), ctx.QueryParam("end"))
+	if err != nil {
+		return echo.NewHTTPError(400, fmt.Sprintf("invalid time range: %s", err.Error())).WithInternal(err)
+	}
+
+	statistics, err := c.statisticsService.GetLabelStatistics(ctx.Request().Context(), org.ID, projectID, labels, start, end)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not calculate label statistics").WithInternal(err)
+	}
+
+	return ctx.JSON(200, statistics)
 }
 
 // @Summary Get risk history for an asset across all asset versions
@@ -212,54 +276,4 @@ func (c *StatisticsController) GetComponentRisk(ctx shared.Context) error {
 	}
 
 	return ctx.JSON(200, results)
-}
-
-// @Summary Get organization statistics overview
-// @Description Returns aggregated security statistics for an organization, including vulnerability distribution, top vulnerable projects/assets/artifacts, most used components, common CVEs, risk history, remediation metrics, and ecosystem usage. All queries are executed in parallel.
-// @Tags Organizations
-// @Produce json
-// @Param organization path string true "Organization slug"
-// @Param orgComponentsLimit query int false "Max number of top vulnerable projects/assets/artifacts to return (default: 5)"
-// @Param topCVEsLimit query int false "Max number of top CVEs to return (default: 5)"
-// @Param topComponentsLimit query int false "Max number of top components to return (default: 5)"
-// @Param topEcosystemsLimit query int false "Max number of top ecosystems to return (default: 5)"
-// @Param forceRefresh query bool false "Bypass the 15 minute statistics cache"
-// @Success 200 {object} dtos.OrgOverview
-// @Router /organizations/{organization}/stats/vuln-statistics/ [get]
-func (c *StatisticsController) GetOrgStatistics(ctx shared.Context) error {
-	org := shared.GetOrg(ctx)
-
-	orgComponentsLimit, topCVEsLimit, topComponentsLimit, _ := evaluateOrgStatisticsParams(ctx)
-
-	forceRefresh, _ := strconv.ParseBool(ctx.QueryParam("forceRefresh")) // nolint
-
-	orgStatistics, err := c.statisticsService.GetOrgStatistics(ctx.Request().Context(), org.ID, orgComponentsLimit, topCVEsLimit, topComponentsLimit, forceRefresh)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not calculate organization statistics").WithInternal(err)
-	}
-
-	return ctx.JSON(200, orgStatistics)
-}
-
-func evaluateOrgStatisticsParams(ctx shared.Context) (orgComponentsLimit, topCVEsLimit, topComponentsLimit, topEcosystemsLimit int) {
-	// currently we use the same default value for all query params, if we want to specify the default for each param we can do that with a map
-	defaultValue := 5
-	queryParams := []string{"orgComponentsLimit", "topCVEsLimit", "topComponentsLimit", "topEcosystemsLimit"}
-	queryValues := []int{}
-	for _, paramName := range queryParams {
-		if ctx.QueryParam(paramName) != "" {
-			limit, err := strconv.Atoi(ctx.QueryParam(paramName))
-			if err == nil {
-				queryValues = append(queryValues, limit)
-			} else {
-				slog.Warn("invalid value for query param detected, using default value", "param", paramName)
-				queryValues = append(queryValues, defaultValue)
-			}
-		} else {
-			// use default value
-			queryValues = append(queryValues, defaultValue)
-		}
-
-	}
-	return queryValues[0], queryValues[1], queryValues[2], queryValues[3]
 }

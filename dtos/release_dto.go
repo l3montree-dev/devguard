@@ -48,6 +48,7 @@ type Artifact struct {
 	AssetVersionID   uuid.UUID `json:"assetVersionId"`
 	AssetVersionName string    `json:"assetVersionName"`
 	AssetID          uuid.UUID `json:"assetId"`
+	Labels           []Label   `json:"labels"`
 }
 
 type CandidatesResponse struct {

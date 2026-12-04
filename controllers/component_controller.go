@@ -19,16 +19,16 @@ type ComponentController struct {
 	componentRepository    shared.ComponentRepository
 	assetVersionRepository shared.AssetVersionRepository
 	licenseRiskRepository  shared.LicenseRiskRepository
-	projectRepository      shared.ProjectRepository
+	artifactRepository     shared.ArtifactRepository
 	assetVersionService    shared.AssetVersionService
 }
 
-func NewComponentController(componentRepository shared.ComponentRepository, assetVersionRepository shared.AssetVersionRepository, licenseOverwriteRepository shared.LicenseRiskRepository, projectRepository shared.ProjectRepository, assetVersionService shared.AssetVersionService) *ComponentController {
+func NewComponentController(componentRepository shared.ComponentRepository, assetVersionRepository shared.AssetVersionRepository, licenseOverwriteRepository shared.LicenseRiskRepository, artifactRepository shared.ArtifactRepository, assetVersionService shared.AssetVersionService) *ComponentController {
 	return &ComponentController{
 		componentRepository:    componentRepository,
 		assetVersionRepository: assetVersionRepository,
 		licenseRiskRepository:  licenseOverwriteRepository,
-		projectRepository:      projectRepository,
+		artifactRepository:     artifactRepository,
 		assetVersionService:    assetVersionService,
 	}
 }
@@ -228,37 +228,15 @@ func (componentController *ComponentController) ListPaged(ctx shared.Context) er
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Search term"
+// @Param labels query []string true "Label texts, only artifacts which have all of them are searched" collectionFormat(multi)
 // @Success 200 {object} shared.Paged[dtos.ComponentOccurrence]
 // @Router /organizations/{organization}/projects/{projectSlug}/components [get]
 func (componentController *ComponentController) SearchComponentOccurrences(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-
-	// get all child projects as well
-	projects, err := componentController.projectRepository.RecursivelyGetChildProjects(ctx.Request().Context(), nil, project.ID)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not fetch child projects").WithInternal(err)
-	}
-
-	projectIDs := []uuid.UUID{
-		project.ID,
-	}
-	for _, p := range projects {
-		projectIDs = append(projectIDs, p.ID)
-	}
-
-	pagedResp, err := componentController.componentRepository.SearchComponentOccurrencesByProject(
-		ctx.Request().Context(), nil,
-		projectIDs,
-		shared.GetPageInfo(ctx),
-		ctx.QueryParam("search"),
-	)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not search components").WithInternal(err)
-	}
-
-	return ctx.JSON(200, pagedResp.Map(func(occurrence models.ComponentOccurrence) any {
-		return transformer.ComponentOccurrenceToDTO(occurrence)
-	}))
+	return componentController.searchComponentOccurrences(ctx, &project.ID)
 }
 
 // @Summary Search component occurrences within an organization
@@ -270,27 +248,44 @@ func (componentController *ComponentController) SearchComponentOccurrences(ctx s
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "Search term"
+// @Param labels query []string true "Label texts, only artifacts which have all of them are searched" collectionFormat(multi)
 // @Success 200 {object} shared.Paged[dtos.ComponentOccurrence]
 // @Router /organizations/{organization}/components [get]
 func (componentController *ComponentController) SearchComponentOccurrencesByOrganization(ctx shared.Context) error {
-	organization := shared.GetOrg(ctx)
+	return componentController.searchComponentOccurrences(ctx, nil)
+}
 
-	// get all child projects as well
-	projects, err := componentController.projectRepository.GetByOrgID(ctx.Request().Context(), nil, organization.ID)
+// searches the artifacts which have all given labels for components matching the search term
+func (componentController *ComponentController) searchComponentOccurrences(ctx shared.Context, projectID *uuid.UUID) error {
+	org := shared.GetOrg(ctx)
+	pageInfo := shared.GetPageInfo(ctx)
+
+	search := strings.TrimSpace(ctx.QueryParam("search"))
+
+	// the labels are passed as repeated param (labels=a&labels=b)
+	labels := []string{}
+	for _, label := range ctx.QueryParams()["labels"] {
+		if label != "" {
+			labels = append(labels, label)
+		}
+	}
+	if len(labels) == 0 {
+		return echo.NewHTTPError(400, "at least one label is required")
+	}
+
+	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, org.ID, projectID, labels)
 	if err != nil {
-		return echo.NewHTTPError(500, "could not fetch child projects").WithInternal(err)
+		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
+	}
+	if len(artifactIDs) == 0 {
+		return ctx.JSON(200, shared.NewPaged(pageInfo, 0, []dtos.ComponentOccurrence{}))
 	}
 
-	projectIDs := []uuid.UUID{}
-	for _, p := range projects {
-		projectIDs = append(projectIDs, p.ID)
-	}
-
-	pagedResp, err := componentController.componentRepository.SearchComponentOccurrencesByProject(
+	pagedResp, err := componentController.componentRepository.SearchComponentOccurrencesByArtifacts(
 		ctx.Request().Context(), nil,
-		projectIDs,
-		shared.GetPageInfo(ctx),
-		ctx.QueryParam("search"),
+		artifactIDs,
+		pageInfo,
+		search,
 	)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not search components").WithInternal(err)
@@ -299,5 +294,4 @@ func (componentController *ComponentController) SearchComponentOccurrencesByOrga
 	return ctx.JSON(200, pagedResp.Map(func(occurrence models.ComponentOccurrence) any {
 		return transformer.ComponentOccurrenceToDTO(occurrence)
 	}))
-
 }
