@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/package-url/packageurl-go"
@@ -267,4 +268,41 @@ func TestVulnInPackageToDependencyVulns(t *testing.T) {
 		assert.Contains(t, pathStr, dep2Purl)
 		assert.Contains(t, pathStr, vulnPurl)
 	})
+}
+
+func TestDependencyVulnToDTOZerosRiskForFixedAndFalsePositiveStates(t *testing.T) {
+	for _, state := range []dtos.VulnState{
+		dtos.VulnStateOpen,
+		dtos.VulnStateAccepted,
+		dtos.VulnStateFixed,
+		dtos.VulnStateFalsePositive,
+	} {
+		t.Run(string(state), func(t *testing.T) {
+			risk := 3.6
+			vuln := models.DependencyVuln{
+				Vulnerability:  models.Vulnerability{State: state},
+				RiskAssessment: &risk,
+				CVE: &models.CVE{Risk: dtos.RiskMetrics{
+					BaseScore:                            7.5,
+					WithEnvironment:                      6.4,
+					WithThreatIntelligence:               8.1,
+					WithEnvironmentAndThreatIntelligence: 9.2,
+				}},
+			}
+
+			dto := transformer.DependencyVulnToDTO(vuln)
+			detailed := transformer.DependencyVulnToDetailedDTO(vuln).DependencyVuln
+			for _, converted := range []dtos.DependencyVuln{dto, detailed} {
+				require.NotNil(t, converted.RiskAssessment)
+				if state == dtos.VulnStateFixed || state == dtos.VulnStateFalsePositive {
+					assert.Zero(t, *converted.RiskAssessment)
+					assert.Equal(t, dtos.RiskMetrics{}, converted.CVE.Risk)
+				} else {
+					assert.Equal(t, 3.6, *converted.RiskAssessment)
+					assert.Equal(t, 7.5, converted.CVE.Risk.BaseScore)
+					assert.Equal(t, 6.4, converted.CVE.Risk.WithEnvironment)
+				}
+			}
+		})
+	}
 }
