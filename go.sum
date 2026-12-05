@@ -890,8 +890,8 @@ github.com/ktrysmt/go-bitbucket v0.6.4 h1:C8dUGp0qkwncKtAnozHCbbqhptefzEd1I0sfnu
 github.com/ktrysmt/go-bitbucket v0.6.4/go.mod h1:9u0v3hsd2rqCHRIpbir1oP7F58uo5dq19sBYvuMoyQ4=
 github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0SNc=
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
-github.com/l3montree-dev/devguard-central-vex-exchange v0.0.0-20261204134812-a3a1779cdb8b h1:9GNl8ywcbV+V7ikNXdeQubTcIAd8Wud3nkyo8Gtcu4s=
-github.com/l3montree-dev/devguard-central-vex-exchange v0.0.0-20261204134812-a3a1779cdb8b/go.mod h1:wJJhAHWxpa2H0W2os4lfTMhBRpJCxzupUKhz2tPfeO0=
+github.com/l3montree-dev/devguard-central-vex-exchange v0.0.0-20261205093146-46bae2114d26 h1:cSgY7FUKmZKpjdaQBCsEwJUuMLoRFgvqN1G4hBtMst0=
+github.com/l3montree-dev/devguard-central-vex-exchange v0.0.0-20261205093146-46bae2114d26/go.mod h1:wJJhAHWxpa2H0W2os4lfTMhBRpJCxzupUKhz2tPfeO0=
 github.com/labstack/echo/v4 v4.16.2 h1:WFPVqfogOZGH4dTr1UCIB1sqjFIQ/k7vIk5ByL6oWjY=
 github.com/labstack/echo/v4 v4.16.2/go.mod h1:V/EQaTVHYJH92QhbQe7kFQ4mjgcjxLQQUQtAN87zZdw=
 github.com/labstack/gommon v0.5.0 h1:6VSQ2NOzsnEJ5W6+84E0RbcaDDmgB6NIAzWCczTEe6c=

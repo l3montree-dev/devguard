@@ -41,7 +41,7 @@ require (
 	github.com/knqyf263/go-apk-version v0.0.0-20200609155635-041fdbb8563f
 	github.com/knqyf263/go-deb-version v0.0.0-20241115132648-6f4aee6ccd23
 	github.com/knqyf263/go-rpm-version v0.0.0-20260811110310-1815e1f1b790
-	github.com/l3montree-dev/devguard-central-vex-exchange v0.0.0-20261204134812-a3a1779cdb8b
+	github.com/l3montree-dev/devguard-central-vex-exchange v0.0.0-20261205093146-46bae2114d26
 	github.com/labstack/echo/v4 v4.16.2
 	github.com/lib/pq v1.12.3
 	github.com/lmittmann/tint v1.2.1

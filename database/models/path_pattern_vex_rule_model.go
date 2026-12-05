@@ -53,22 +53,11 @@ func (AssetPathPatternVEXRule) TableName() string {
 	return "asset_path_pattern_vex_rules"
 }
 
-type ExchangeVEXRuleSourceType string
-
-const (
-	// applied directly, unless its confidence is below the threshold of the asset
-	ExchangeVEXRuleSourceTypeDataset ExchangeVEXRuleSourceType = "dataset"
-	// only suggested, accepting it copies it into the asset rules
-	ExchangeVEXRuleSourceTypeRecommendation ExchangeVEXRuleSourceType = "recommendation"
-)
-
-// The confidence of a recommendation is the result of the vote, the one of a dataset statement comes from its producer, e.g. a
-// reachability analysis. A dataset statement without confidence is authoritative.
+// Applied directly when the confidence reaches the threshold of the asset, otherwise only suggested. The confidence
+// comes from the producer of the dataset, e.g. a reachability analysis, or from the vote in the dataset crowdsourced.
+// A statement without confidence is authoritative. The dataset column is always set.
 type ExchangePathPatternVEXRule struct {
-	ID         string                    `json:"id" gorm:"primaryKey"`
-	SourceType ExchangeVEXRuleSourceType `json:"sourceType" gorm:"type:text;not null"`
-	// the dataset, or exchange for a recommendation
-	Source string `json:"source" gorm:"type:text;not null"`
+	ID string `json:"id" gorm:"primaryKey"`
 
 	schemas.PurlIndex
 	schemas.PathPatternVEXStatement
@@ -80,12 +69,12 @@ func (ExchangePathPatternVEXRule) TableName() string {
 	return "exchange_path_pattern_vex_rules"
 }
 
-// ExchangeCELVEXRule is a crowdsourced recommendation that cannot be expressed as a path pattern.
+// applied like ExchangePathPatternVEXRule
 type ExchangeCELVEXRule struct {
-	ID string `json:"id" gorm:"primaryKey"`
+	ID      string `json:"id" gorm:"primaryKey"`
+	Dataset string `json:"dataset" gorm:"type:text;not null"`
 	// set when the expression only applies to one vulnerability, so the rule is only evaluated for it
 	Vulnerability *string `json:"vulnerability" gorm:"type:text"`
-	Confidence    float64 `json:"confidence" gorm:"not null"`
 
 	schemas.CELVEXStatement
 
