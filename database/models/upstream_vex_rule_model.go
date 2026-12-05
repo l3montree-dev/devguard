@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard-central-vex-exchange/normalize"
+	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/utils"
 )
 

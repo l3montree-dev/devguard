@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS public.asset_path_pattern_vex_rules (
     action_statement TEXT,
     dataset TEXT,
     timestamp TIMESTAMPTZ,
+    confidence REAL,
     import_time TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -41,12 +42,13 @@ CREATE TABLE IF NOT EXISTS public.asset_path_pattern_vex_rules (
 CREATE INDEX IF NOT EXISTS idx_asset_path_pattern_vex_rules_asset_id ON public.asset_path_pattern_vex_rules (asset_id);
 CREATE INDEX IF NOT EXISTS idx_asset_path_pattern_vex_rules_lookup ON public.asset_path_pattern_vex_rules (vulnerability, purl_without_version);
 
--- the data fetched from the exploitability exchange, replaced on every sync
+-- the data fetched from the exploitability exchange, replaced on every sync. The confidence of a recommendation is
+-- the result of the vote, the one of a dataset statement comes from its producer, e.g. a reachability analysis. A
+-- dataset statement without confidence is authoritative.
 CREATE TABLE IF NOT EXISTS public.exchange_path_pattern_vex_rules (
     id TEXT PRIMARY KEY,
     source_type TEXT NOT NULL,
     source TEXT NOT NULL,
-    confidence_score DOUBLE PRECISION,
     ecosystem TEXT NOT NULL DEFAULT '',
     purl_without_version TEXT NOT NULL DEFAULT '',
     version TEXT NOT NULL DEFAULT '',
@@ -58,6 +60,7 @@ CREATE TABLE IF NOT EXISTS public.exchange_path_pattern_vex_rules (
     action_statement TEXT,
     dataset TEXT,
     timestamp TIMESTAMPTZ,
+    confidence REAL,
     import_time TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -67,8 +70,8 @@ CREATE INDEX IF NOT EXISTS idx_exchange_path_pattern_vex_rules_lookup ON public.
 
 CREATE TABLE IF NOT EXISTS public.exchange_cel_vex_rules (
     id TEXT PRIMARY KEY,
-    cve_scope TEXT,
-    confidence_score DOUBLE PRECISION NOT NULL,
+    vulnerability TEXT,
+    confidence REAL NOT NULL,
     cel_expression TEXT NOT NULL,
     status TEXT NOT NULL,
     justification TEXT,
@@ -78,4 +81,7 @@ CREATE TABLE IF NOT EXISTS public.exchange_cel_vex_rules (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_exchange_cel_vex_rules_cve_scope ON public.exchange_cel_vex_rules (cve_scope);
+CREATE INDEX IF NOT EXISTS idx_exchange_cel_vex_rules_vulnerability ON public.exchange_cel_vex_rules (vulnerability);
+
+-- exchange data with a confidence below the threshold is only suggested
+ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS exchange_confidence_threshold REAL NOT NULL DEFAULT 1.0;

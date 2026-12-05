@@ -597,8 +597,18 @@ type ExploitabilityExchangeClient interface {
 	Enabled() bool
 	Register(ctx context.Context) error
 	SubmitVEXStatements(ctx context.Context, submission schemas.VEXSubmission) error
-	QueryRecommendations(ctx context.Context, query schemas.Query) (schemas.RecommendationPage, error)
-	QueryDatasets(ctx context.Context, query schemas.DatasetQuery) (schemas.DatasetStatementPage, error)
+	ListDatasets(ctx context.Context) ([]string, error)
+	DownloadArtifact(ctx context.Context, path string, etag string) (ExploitabilityExchangeArtifact, error)
+}
+
+var ErrExploitabilityExchangeArtifactNotFound = errors.New("artifact not found on the exploitability exchange server")
+
+// the signature is already verified
+type ExploitabilityExchangeArtifact struct {
+	Archive []byte
+	ETag    string
+	// the archive did not change since the etag the download was requested with, Archive is empty
+	NotModified bool
 }
 
 type CVERelationshipService interface {

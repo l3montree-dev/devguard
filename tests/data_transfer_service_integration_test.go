@@ -311,7 +311,6 @@ var dataTransferNotExportedTables = []string{
 	"dependency_proxy_secrets",
 	"exchange_cel_vex_rules",
 	"exchange_path_pattern_vex_rules",
-	"exploitability_exchange_rules",
 	"exploits",
 	"github_app_installations",
 	"gitlab_integrations",

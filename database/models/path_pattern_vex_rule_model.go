@@ -56,20 +56,19 @@ func (AssetPathPatternVEXRule) TableName() string {
 type ExchangeVEXRuleSourceType string
 
 const (
-	// applied directly
+	// applied directly, unless its confidence is below the threshold of the asset
 	ExchangeVEXRuleSourceTypeDataset ExchangeVEXRuleSourceType = "dataset"
-	// only suggested, a user has to accept it, which copies it into the asset rules
+	// only suggested, accepting it copies it into the asset rules
 	ExchangeVEXRuleSourceTypeRecommendation ExchangeVEXRuleSourceType = "recommendation"
 )
 
-// ExchangePathPatternVEXRule is fetched from the exchange and replaced on every sync.
+// The confidence of a recommendation is the result of the vote, the one of a dataset statement comes from its producer, e.g. a
+// reachability analysis. A dataset statement without confidence is authoritative.
 type ExchangePathPatternVEXRule struct {
 	ID         string                    `json:"id" gorm:"primaryKey"`
 	SourceType ExchangeVEXRuleSourceType `json:"sourceType" gorm:"type:text;not null"`
 	// the dataset, or exchange for a recommendation
 	Source string `json:"source" gorm:"type:text;not null"`
-	// only recommendations have one
-	ConfidenceScore *float64 `json:"confidenceScore"`
 
 	schemas.PurlIndex
 	schemas.PathPatternVEXStatement
@@ -83,9 +82,10 @@ func (ExchangePathPatternVEXRule) TableName() string {
 
 // ExchangeCELVEXRule is a crowdsourced recommendation that cannot be expressed as a path pattern.
 type ExchangeCELVEXRule struct {
-	ID              string  `json:"id" gorm:"primaryKey"`
-	CVEScope        *string `json:"cveScope" gorm:"type:text"`
-	ConfidenceScore float64 `json:"confidenceScore" gorm:"not null"`
+	ID string `json:"id" gorm:"primaryKey"`
+	// set when the expression only applies to one vulnerability, so the rule is only evaluated for it
+	Vulnerability *string `json:"vulnerability" gorm:"type:text"`
+	Confidence    float64 `json:"confidence" gorm:"not null"`
 
 	schemas.CELVEXStatement
 

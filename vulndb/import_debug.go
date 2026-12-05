@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/artifact"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 )
@@ -106,7 +107,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 	if needsOSV {
 		slog.Info("show-diff: loading osv.gob into staging tables")
 		t := time.Now()
-		osvEntries, err := readAllGobItems[OSVEntry](workingDir + "/osv.gob")
+		osvEntries, err := artifact.ReadAllGobItems[OSVEntry](workingDir + "/osv.gob")
 		if err != nil {
 			slog.Error("show-diff: could not read osv.gob", "err", err)
 			return
@@ -121,7 +122,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 			slog.Error("show-diff: could not insert cve_relationships into staging", "err", err)
 			return
 		}
-		euvdRelationships, err := readAllGobItems[models.CVERelationship](workingDir + "/euvd_relationships.gob")
+		euvdRelationships, err := artifact.ReadAllGobItems[models.CVERelationship](workingDir + "/euvd_relationships.gob")
 		if err != nil {
 			slog.Error("show-diff: could not read euvd_relationships.gob", "err", err)
 			return
@@ -130,7 +131,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 			slog.Error("show-diff: could not insert euvd cve_relationships into staging", "err", err)
 			return
 		}
-		csafAdvisories, err := readAllGobItems[models.CVE](workingDir + "/csaf_advisories.gob")
+		csafAdvisories, err := artifact.ReadAllGobItems[models.CVE](workingDir + "/csaf_advisories.gob")
 		if err != nil {
 			slog.Error("show-diff: could not read csaf_advisories.gob", "err", err)
 			return
@@ -172,7 +173,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 		// compares apples-to-apples. The normal insertEPSSBulk/insertCISAKEVBulk
 		// functions target the live cves table — unusable here.
 		var epssData map[string]dtos.EPSS
-		if err := readGobFile(workingDir+"/epss.gob", &epssData); err != nil {
+		if err := artifact.ReadGob(workingDir+"/epss.gob", &epssData); err != nil {
 			slog.Error("show-diff: could not read epss.gob", "err", err)
 			return
 		}
@@ -182,7 +183,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 		}
 
 		var kevEntries []KEVEntry
-		if err := readGobFile(workingDir+"/cisakev.gob", &kevEntries); err != nil {
+		if err := artifact.ReadGob(workingDir+"/cisakev.gob", &kevEntries); err != nil {
 			slog.Error("show-diff: could not read cisakev.gob", "err", err)
 			return
 		}
@@ -196,7 +197,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 	if needsExploits {
 		slog.Info("show-diff: loading exploits.gob into staging tables")
 		t := time.Now()
-		gobExploits, err := readAllGobItems[GobExploit](workingDir + "/exploits.gob")
+		gobExploits, err := artifact.ReadAllGobItems[GobExploit](workingDir + "/exploits.gob")
 		if err != nil {
 			slog.Error("show-diff: could not read exploits.gob", "err", err)
 			return

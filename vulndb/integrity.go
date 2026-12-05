@@ -16,122 +16,20 @@
 package vulndb
 
 import (
-	"bytes"
 	"context"
-	"crypto"
-	"crypto/ecdsa"
-	"crypto/x509"
 	_ "embed"
-	"encoding/base64"
-	"encoding/pem"
 	"fmt"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/sigstore/sigstore/pkg/signature"
-	"github.com/sigstore/sigstore/pkg/signature/options"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/artifact"
 )
 
 //go:embed cosign.pub
 var cosignPubKey []byte
 
-func verifySignature(ctx context.Context, sigFile string, blobFile string) error {
-	// PEM-Block dekodieren
-	block, _ := pem.Decode(cosignPubKey)
-	if block == nil {
-		return fmt.Errorf("could not decode pem block")
-	}
-
-	// Parse the public key
-	pubKey, err := x509.ParsePKIXPublicKey(block.Bytes)
-	if err != nil {
-		return fmt.Errorf("could not parse public key: %w", err)
-	}
-
-	// ECDSA-key generation
-	ecdsaPubKey, ok := pubKey.(*ecdsa.PublicKey)
-	if !ok {
-		return fmt.Errorf("failed to parse public key")
-	}
-
-	// Load the signature file
-	sigFileData, err := os.ReadFile(sigFile)
-	if err != nil {
-		return fmt.Errorf("could not read signature file: %w", err)
-	}
-
-	// decode base64 signature
-	base64Sig := string(sigFileData)
-	sig, err := base64.StdEncoding.DecodeString(base64Sig)
-	if err != nil {
-		return fmt.Errorf("could not decode base64 signature: %w", err)
-	}
-
-	// load the block using a reader
-	file, err := os.Open(blobFile)
-	if err != nil {
-		return fmt.Errorf("could not read blob file: %w", err)
-	}
-
-	// setup verifier
-	verifier, err := signature.LoadECDSAVerifier(ecdsaPubKey, crypto.SHA256)
-	if err != nil {
-		return fmt.Errorf("could not load verifier: %w", err)
-	}
-
-	// Verify the signature
-	err = verifier.VerifySignature(bytes.NewReader(sig), file, options.WithContext(ctx))
-	if err != nil {
-		return fmt.Errorf("could not verify signature: %w", err)
-	}
-
-	return nil
-}
-
-type TableIntegrityInformation struct {
-	TableName  string `json:"table_name"`
-	Checksum   []byte `json:"checksum"`
-	TotalCount int    `json:"total_count"`
-}
-
-type IntegrityInformation struct {
-	TableIntegrity   []TableIntegrityInformation `json:"table_integrity"`
-	ImportTimestamp  time.Time                   `json:"import_timestamp"`
-	ArtifactChecksum string                      `json:"artifact_checksum,omitempty"`
-}
-
-// returns a string slice with failing tables
-// if nil, then all tables are valid
-func ValidateIntegrityInformation(workingDir string, groundTruth IntegrityInformation, localIntegrityInformation []TableIntegrityInformation) ([]string, bool) {
-	failingTables := make([]string, 0)
-	for _, tableIntegrity := range localIntegrityInformation {
-		found := false
-		for _, tableGroundTruth := range groundTruth.TableIntegrity {
-			if tableGroundTruth.TableName == tableIntegrity.TableName {
-				found = true
-				if !tableIntegrity.isEqual(tableGroundTruth) {
-					slog.Error("invalid checksum when importing", "table", tableIntegrity.TableName, "expectedCount", tableGroundTruth.TotalCount, "actualCount", tableIntegrity.TotalCount, "expectedChecksum", fmt.Sprintf("%x", tableGroundTruth.Checksum), "actualChecksum", fmt.Sprintf("%x", tableIntegrity.Checksum))
-					failingTables = append(failingTables, tableIntegrity.TableName)
-				} else {
-					break
-				}
-			}
-		}
-		if !found {
-			slog.Error("unexpected table found when importing", "table", tableIntegrity.TableName, "count", tableIntegrity.TotalCount, "checksum", fmt.Sprintf("%x", tableIntegrity.Checksum))
-			failingTables = append(failingTables, tableIntegrity.TableName)
-		}
-	}
-	if len(failingTables) > 0 {
-		return failingTables, false
-	}
-
-	return nil, true
-}
-
-func CalculateTotalIntegrityInformation(ctx context.Context, tx pgx.Tx) ([]TableIntegrityInformation, error) {
+func CalculateTotalIntegrityInformation(ctx context.Context, tx pgx.Tx) ([]artifact.TableIntegrity, error) {
 	const query = `
 		WITH
 		cves_integrity AS (
@@ -214,9 +112,9 @@ func CalculateTotalIntegrityInformation(ctx context.Context, tx pgx.Tx) ([]Table
 	}
 	defer rows.Close()
 
-	results := make([]TableIntegrityInformation, 0, 7)
+	results := make([]artifact.TableIntegrity, 0, 7)
 	for rows.Next() {
-		var r TableIntegrityInformation
+		var r artifact.TableIntegrity
 		if err := rows.Scan(&r.TableName, &r.TotalCount, &r.Checksum); err != nil {
 			return nil, fmt.Errorf("could not scan integrity row: %w", err)
 		}
@@ -231,8 +129,4 @@ func CalculateTotalIntegrityInformation(ctx context.Context, tx pgx.Tx) ([]Table
 	}
 
 	return results, nil
-}
-
-func (integrity TableIntegrityInformation) isEqual(compareInformation TableIntegrityInformation) bool {
-	return integrity.TotalCount == compareInformation.TotalCount && bytes.Equal(integrity.Checksum, compareInformation.Checksum)
 }
