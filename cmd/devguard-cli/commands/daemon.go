@@ -299,6 +299,24 @@ func triggerDaemon(selectedDaemons []string) error {
 				slog.Info("asset pipeline run completed", "duration", time.Since(start))
 			}
 
+			if emptyOrContains(selectedDaemons, listeners.DaemonExploitabilityExchangeSubmit) {
+				start = time.Now()
+				if err := runner.RunExploitabilityExchangeSubmitDaemon(context.Background()); err != nil {
+					slog.Error("could not submit VEX rules to the exploitability exchange server", "err", err)
+				} else {
+					slog.Info("VEX rules submitted to the exploitability exchange server", "duration", time.Since(start))
+				}
+			}
+
+			if emptyOrContains(selectedDaemons, listeners.DaemonExploitabilityExchangeFetch) {
+				start = time.Now()
+				if err := runner.RunExploitabilityExchangeFetchDaemon(context.Background()); err != nil {
+					slog.Error("could not fetch recommendations from the exploitability exchange server", "err", err)
+				} else {
+					slog.Info("recommendations fetched from the exploitability exchange server", "duration", time.Since(start))
+				}
+			}
+
 			if emptyOrContains(selectedDaemons, listeners.DaemonVEXRuleRecommendations) {
 				start = time.Now()
 				if err := runner.RunVEXRuleRecommendationDaemon(context.Background()); err != nil {

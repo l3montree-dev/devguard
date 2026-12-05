@@ -29,6 +29,7 @@ import (
 	toto "github.com/in-toto/in-toto-golang/in_toto"
 	"pault.ag/go/debian/control"
 
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/dtos/sarif"
@@ -50,6 +51,8 @@ type DaemonRunner interface {
 	UpdateVulnDB(ctx context.Context) error
 	UpdateOpenSourceInsightInformation(ctx context.Context) error
 	RunVEXRuleRecommendationDaemon(ctx context.Context) error
+	RunExploitabilityExchangeSubmitDaemon(ctx context.Context) error
+	RunExploitabilityExchangeFetchDaemon(ctx context.Context) error
 	CollectSBOMGarbage(ctx context.Context) error
 	CollectExternalEntityGarbage(ctx context.Context) error
 	ScanAllAssets(ctx context.Context) error
@@ -590,8 +593,22 @@ type ConfigRepository interface {
 	GetDB(ctx context.Context, tx DB) DB
 }
 
-type GitHubVexFetcher interface {
-	FetchVexFromGitHub(ctx context.Context, targetURL string, targetBranch string) (vexRules []models.UpstreamVEXRule, err error)
+type ExploitabilityExchangeClient interface {
+	Enabled() bool
+	Register(ctx context.Context) error
+	SubmitVEXStatements(ctx context.Context, submission schemas.VEXSubmission) error
+	ListDatasets(ctx context.Context) ([]string, error)
+	DownloadArtifact(ctx context.Context, path string, etag string) (ExploitabilityExchangeArtifact, error)
+}
+
+var ErrExploitabilityExchangeArtifactNotFound = errors.New("artifact not found on the exploitability exchange server")
+
+// the signature is already verified
+type ExploitabilityExchangeArtifact struct {
+	Archive []byte
+	ETag    string
+	// the archive did not change since the etag the download was requested with, Archive is empty
+	NotModified bool
 }
 
 type CVERelationshipService interface {

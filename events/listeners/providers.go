@@ -67,6 +67,7 @@ type DaemonRunner struct {
 	vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
 	trustedEntityRepository         shared.TrustedEntityRepository
 	upstreamVEXRuleRepository       shared.UpstreamVEXRuleRepository
+	exploitabilityExchangeClient    shared.ExploitabilityExchangeClient
 	externalReferenceRepository     shared.ExternalReferenceRepository
 	sbomRepository                  shared.SBOMRepository
 	externalEntityProviderService   shared.ExternalEntityProviderService
@@ -128,6 +129,7 @@ func NewDaemonRunner(
 	upstreamVEXRuleRepository shared.UpstreamVEXRuleRepository,
 	externalEntityProviderService shared.ExternalEntityProviderService,
 	firstPartyVulnService shared.FirstPartyVulnService,
+	exploitabilityExchangeClient shared.ExploitabilityExchangeClient,
 	pool *pgxpool.Pool,
 ) *DaemonRunner {
 	return &DaemonRunner{
@@ -162,6 +164,7 @@ func NewDaemonRunner(
 		upstreamVEXRuleRepository:       upstreamVEXRuleRepository,
 		externalEntityProviderService:   externalEntityProviderService,
 		firstPartyVulnService:           firstPartyVulnService,
+		exploitabilityExchangeClient:    exploitabilityExchangeClient,
 		pgxpool:                         pool,
 	}
 }

@@ -73,7 +73,6 @@ var liveTableSpecs = func() []syncSpec {
 	malPkgAllCols := []string{"id", "content_hash", "summary", "details", "published", "modified"}
 	malCompInsertCols := []string{"id", "malicious_package_id", "purl", "ecosystem", "version", "semver_introduced", "semver_fixed", "version_introduced", "version_fixed"}
 	malCompInsertExprs := []string{"id", "malicious_package_id", "purl", "ecosystem", "version::text", "semver_introduced", "semver_fixed", "version_introduced", "version_fixed"}
-	upstreamVEXRuleAllCols := []string{"id", "vex_source", "title", "justification", "mechanical_justification", "event_type", "cel_expression", "cve_scope"}
 	return []syncSpec{
 		{
 			live: "cves", stage: "cves_stage", keyCols: []string{"id"},
@@ -112,13 +111,6 @@ var liveTableSpecs = func() []syncSpec {
 			live: "malicious_affected_components", stage: "mal_comps_stage",
 			keyCols:    []string{"id"},
 			insertCols: malCompInsertCols, insertSelectExprs: malCompInsertExprs,
-		},
-		{
-			// No contentHashCol: the id is already a hash of vex_source+cel_expression,
-			// so a content change always produces a new id (insert/delete only).
-			live: "upstream_vex_rules", stage: "upstream_vex_rules_stage",
-			keyCols:    []string{"id"},
-			insertCols: upstreamVEXRuleAllCols, insertSelectExprs: upstreamVEXRuleAllCols,
 		},
 	}
 }()
@@ -897,17 +889,6 @@ func CreateStagingTables(ctx context.Context, tx pgx.Tx) error {
 			semver_fixed         bytea,
 			version_introduced   text,
 			version_fixed        text
-		) ON COMMIT DROP;
-
-		CREATE TEMP TABLE IF NOT EXISTS upstream_vex_rules_stage (
-			id                       text,
-			vex_source               text,
-			title                    text,
-			justification            text,
-			mechanical_justification text,
-			event_type               text,
-			cel_expression           text,
-			cve_scope                text
 		) ON COMMIT DROP;`)
 	if err != nil {
 		return fmt.Errorf("could not create staging tables: %w", err)
@@ -926,7 +907,6 @@ func clearStagingTables(ctx context.Context, tx pgx.Tx) error {
 		TRUNCATE TABLE mal_comps_stage;
 		TRUNCATE TABLE epss_stage;
 		TRUNCATE TABLE kev_stage;
-		TRUNCATE TABLE upstream_vex_rules_stage;
 		`)
 	if err != nil {
 		return fmt.Errorf("could not clear staging tables: %w", err)
@@ -950,7 +930,7 @@ func PrepareBulkInsert(ctx context.Context, tx pgx.Tx) error {
 	ALTER TABLE public.dependency_vulns DROP CONSTRAINT IF EXISTS fk_dependency_vulns_cve; 
 	ALTER TABLE public.exploits DROP CONSTRAINT IF EXISTS fk_cves_exploits;
 	ALTER TABLE public.weaknesses DROP CONSTRAINT IF EXISTS fk_cves_weaknesses;
-	ALTER TABLE public.vex_rules DROP CONSTRAINT IF EXISTS fk_vex_rules_cve;
+	ALTER TABLE public.asset_cel_vex_rules DROP CONSTRAINT IF EXISTS fk_vex_rules_cve;
 
 	-- then drop all primary key (and unique) constraints
 	-- do not drop cves_pkey since we still need that index to detect and resolve duplicates

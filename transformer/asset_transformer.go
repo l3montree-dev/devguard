@@ -87,6 +87,7 @@ func AssetModelToDTO(asset models.Asset) dtos.Asset {
 		IsPublic:                     asset.IsPublic,
 		ParanoidMode:                 asset.ParanoidMode,
 		SharesInformation:            asset.SharesInformation,
+		ExchangeConfidenceThreshold:  asset.ExchangeConfidenceThreshold,
 		State:                        string(asset.State),
 		AssetVersionRetentionPolicy:  asset.AssetVersionRetentionPolicy,
 	}
@@ -266,6 +267,11 @@ func ApplyAssetPatchRequestToModel(assetPatch dtos.AssetPatchRequest, asset *mod
 	if assetPatch.ParanoidMode != nil {
 		updated = true
 		asset.ParanoidMode = *assetPatch.ParanoidMode
+	}
+
+	if assetPatch.ExchangeConfidenceThreshold != nil {
+		updated = true
+		asset.ExchangeConfidenceThreshold = *assetPatch.ExchangeConfidenceThreshold
 	}
 
 	if assetPatch.AssetVersionRetentionPolicy != nil {

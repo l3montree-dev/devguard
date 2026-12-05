@@ -127,6 +127,7 @@ type TestApp struct {
 	FixedVersionResolver          shared.FixedVersionResolver
 	DebReleaseTimeService         shared.DebReleaseTimeService
 	ExternalEntityProviderService shared.ExternalEntityProviderService
+	ExploitabilityExchangeClient  shared.ExploitabilityExchangeClient
 }
 
 // TestAppOptions configures the test application

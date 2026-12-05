@@ -138,6 +138,7 @@ type Asset struct {
 	IsPublic                        bool    `json:"isPublic"`
 	ParanoidMode                    bool    `json:"paranoidMode"`
 	SharesInformation               bool    `json:"sharesInformation"`
+	ExchangeConfidenceThreshold     float64 `json:"exchangeConfidenceThreshold"`
 	CentralDependencyVulnManagement bool    `json:"centralDependencyVulnManagement"`
 	State                           string  `json:"state"`
 	AssetVersionRetentionPolicy     string  `json:"assetVersionRetentionPolicy"`
@@ -219,6 +220,8 @@ type AssetPatchRequest struct {
 	ParanoidMode       *bool   `json:"paranoidMode"`
 
 	SharesInformation *bool `json:"sharesInformation"`
+
+	ExchangeConfidenceThreshold *float64 `json:"exchangeConfidenceThreshold" validate:"omitempty,min=0,max=1"`
 
 	// an empty string resets to the default policy
 	AssetVersionRetentionPolicy *string `json:"assetVersionRetentionPolicy" validate:"omitempty,max=4000"`

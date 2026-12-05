@@ -128,6 +128,8 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicSBOMGarbageCollection, "10 * * * *", "could not collect sbom garbage", runner.CollectSBOMGarbage, nil},
 		{events.TopicOpenSourceInsights, "15 * * * *", "could not update open source insight information", runner.UpdateOpenSourceInsightInformation, nil},
 		{events.TopicExternalEntityGarbage, "20 * * * *", "could not collect external entity garbage", runner.CollectExternalEntityGarbage, nil},
+		{events.TopicExploitabilityExchangeSubmit, "45 3 * * *", "could not submit VEX rules to the exploitability exchange server", runner.RunExploitabilityExchangeSubmitDaemon, nil},
+		{events.TopicExploitabilityExchangeFetch, "15 4 * * *", "could not fetch recommendations from the exploitability exchange server", runner.RunExploitabilityExchangeFetchDaemon, nil},
 		{events.TopicSyncComponents, "25 * * * *", "could not sync components", runner.SyncComponents, new(events.TopicEnrichComponents)},
 		{events.TopicEnrichComponents, "", "could not enrich components", runner.EnrichComponents, nil},
 		{events.TopicCollectDebReleaseTimes, "40 */12 * * *", "could not collect debian release times", runner.CollectDebReleaseTimes, nil},
