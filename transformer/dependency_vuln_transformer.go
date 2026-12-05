@@ -57,6 +57,11 @@ func RelationshipToDTO(relation models.CVERelationship) dtos.Relationship {
 	}
 }
 func DependencyVulnToDTO(f models.DependencyVuln) dtos.DependencyVuln {
+	riskAssessment := f.RiskAssessment
+	if f.State == dtos.VulnStateFixed || f.State == dtos.VulnStateFalsePositive {
+		riskAssessment = new(0.0)
+	}
+
 	return dtos.DependencyVuln{
 		ID:                           f.ID,
 		AssetVersionName:             f.AssetVersionName,
@@ -68,7 +73,7 @@ func DependencyVulnToDTO(f models.DependencyVuln) dtos.DependencyVuln {
 		ComponentFixedVersion:        f.ComponentFixedVersion,
 		VulnerabilityPath:            f.VulnerabilityPath,
 		DirectDependencyFixedVersion: f.DirectDependencyFixedVersion,
-		RiskAssessment:               f.RiskAssessment,
+		RiskAssessment:               riskAssessment,
 		LastStateChange:              f.LastStateChange,
 		CreatedAt:                    f.CreatedAt,
 		TicketID:                     f.TicketID,
@@ -83,29 +88,8 @@ func DependencyVulnToDTO(f models.DependencyVuln) dtos.DependencyVuln {
 
 func DependencyVulnToDetailedDTO(dependencyVuln models.DependencyVuln) dtos.DetailedDependencyVuln {
 	return dtos.DetailedDependencyVuln{
-		DependencyVuln: dtos.DependencyVuln{
-			ID:                           dependencyVuln.ID,
-			AssetVersionName:             dependencyVuln.AssetVersionName,
-			AssetID:                      dependencyVuln.AssetID.String(),
-			State:                        dependencyVuln.State,
-			CVE:                          utils.PtrMap(dependencyVuln.CVE, CVEToDTO),
-			CVEID:                        dependencyVuln.CVEID,
-			ComponentPurl:                dependencyVuln.ComponentPurl,
-			ComponentFixedVersion:        dependencyVuln.ComponentFixedVersion,
-			VulnerabilityPath:            dependencyVuln.VulnerabilityPath,
-			DirectDependencyFixedVersion: dependencyVuln.DirectDependencyFixedVersion,
-			RiskAssessment:               dependencyVuln.RiskAssessment,
-			LastStateChange:              dependencyVuln.LastStateChange,
-			CreatedAt:                    dependencyVuln.CreatedAt,
-			TicketID:                     dependencyVuln.TicketID,
-			TicketURL:                    dependencyVuln.TicketURL,
-			ManualTicketCreation:         dependencyVuln.ManualTicketCreation,
-			RiskRecalculatedAt:           dependencyVuln.RiskRecalculatedAt,
-			Artifacts:                    ArtifactsInAssetVersionToDTO(dependencyVuln.Artifacts, dependencyVuln.AssetVersionName),
-			Signature:                    dependencyVuln.Signature,
-			AssetSignature:               dependencyVuln.AssetSignature,
-		},
-		Events: utils.Map(dependencyVuln.Events, ConvertVulnEventToDto),
+		DependencyVuln: DependencyVulnToDTO(dependencyVuln),
+		Events:         utils.Map(dependencyVuln.Events, ConvertVulnEventToDto),
 	}
 }
 

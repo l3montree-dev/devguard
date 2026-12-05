@@ -7,12 +7,27 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/package-url/packageurl-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestDependencyVulnDTOsZeroRiskForResolvedStates(t *testing.T) {
+	for _, state := range []dtos.VulnState{dtos.VulnStateFixed, dtos.VulnStateFalsePositive} {
+		t.Run(string(state), func(t *testing.T) {
+			vuln := models.DependencyVuln{
+				Vulnerability:  models.Vulnerability{State: state},
+				RiskAssessment: new(7.5),
+			}
+
+			assert.Equal(t, new(0.0), transformer.DependencyVulnToDTO(vuln).RiskAssessment)
+			assert.Equal(t, new(0.0), transformer.DependencyVulnToDetailedDTO(vuln).RiskAssessment)
+		})
+	}
+}
 
 // sbomOf builds one SBOM from a parent -> children map, rooted at "root".
 func sbomOf(artifactName string, children map[string][]string) *normalize.MerkleTree {
