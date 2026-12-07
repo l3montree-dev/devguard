@@ -1369,7 +1369,10 @@ func (g *GitlabIntegration) updateDependencyVulnIssue(ctx context.Context, depen
 	}
 	labels := commonint.GetLabels(dependencyVuln, orgSlug, projectSlug, asset.Slug)
 
-	expectedState := commonint.GetExpectedIssueState(asset, dependencyVuln)
+	expectedState, err := commonint.LoadExpectedIssueState(ctx, g.assetVersionRepository, asset, dependencyVuln)
+	if err != nil {
+		return err
+	}
 
 	slog.Info("updating gitlab ticket", "assetID", asset.ID, "vulnID", dependencyVuln.ID, "ticketURL", utils.SafeDereference(dependencyVuln.TicketURL), "expectedState", string(expectedState))
 

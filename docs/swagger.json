@@ -5931,14 +5931,8 @@
                     "confidentialityRequirement": {
                         "$ref": "#/components/schemas/dtos.RequirementLevel"
                     },
-                    "cvssAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "description": {
                         "type": "string"
-                    },
-                    "enableTicketRange": {
-                        "type": "boolean"
                     },
                     "externalBotUserLink": {
                         "type": "string"
@@ -6007,9 +6001,6 @@
                     "repositoryProvider": {
                         "type": "string"
                     },
-                    "riskAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "sharesInformation": {
                         "type": "boolean"
                     },
@@ -6021,6 +6012,9 @@
                     },
                     "state": {
                         "type": "string"
+                    },
+                    "ticketRangeCelExpression": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -6029,9 +6023,7 @@
                     "avatar",
                     "centralDependencyVulnManagement",
                     "confidentialityRequirement",
-                    "cvssAutomaticTicketThreshold",
                     "description",
-                    "enableTicketRange",
                     "externalBotUserLink",
                     "externalEntityId",
                     "externalEntityProviderId",
@@ -6053,11 +6045,11 @@
                     "repositoryId",
                     "repositoryName",
                     "repositoryProvider",
-                    "riskAutomaticTicketThreshold",
                     "sharesInformation",
                     "signingPubKey",
                     "slug",
-                    "state"
+                    "state",
+                    "ticketRangeCelExpression"
                 ],
                 "type": "object"
             },
@@ -6087,15 +6079,9 @@
                     "confidentialityRequirement": {
                         "$ref": "#/components/schemas/dtos.RequirementLevel"
                     },
-                    "cvssAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "description": {
                         "maxLength": 4000,
                         "type": "string"
-                    },
-                    "enableTicketRange": {
-                        "type": "boolean"
                     },
                     "importance": {
                         "type": "integer"
@@ -6139,17 +6125,15 @@
                         ],
                         "type": "string"
                     },
-                    "riskAutomaticTicketThreshold": {
-                        "type": "number"
+                    "ticketRangeCelExpression": {
+                        "type": "string"
                     }
                 },
                 "required": [
                     "availabilityRequirement",
                     "centralDependencyVulnManagement",
                     "confidentialityRequirement",
-                    "cvssAutomaticTicketThreshold",
                     "description",
-                    "enableTicketRange",
                     "importance",
                     "integrityRequirement",
                     "modifiedAttackComplexity",
@@ -6162,7 +6146,7 @@
                     "modifiedUserInteraction",
                     "name",
                     "repositoryProvider",
-                    "riskAutomaticTicketThreshold"
+                    "ticketRangeCelExpression"
                 ],
                 "type": "object"
             },
@@ -6183,14 +6167,8 @@
                     "confidentialityRequirement": {
                         "$ref": "#/components/schemas/dtos.RequirementLevel"
                     },
-                    "cvssAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "description": {
                         "type": "string"
-                    },
-                    "enableTicketRange": {
-                        "type": "boolean"
                     },
                     "externalBotUserLink": {
                         "type": "string"
@@ -6266,9 +6244,6 @@
                     "repositoryProvider": {
                         "type": "string"
                     },
-                    "riskAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "sharesInformation": {
                         "type": "boolean"
                     },
@@ -6280,6 +6255,9 @@
                     },
                     "state": {
                         "type": "string"
+                    },
+                    "ticketRangeCelExpression": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -6288,9 +6266,7 @@
                     "avatar",
                     "centralDependencyVulnManagement",
                     "confidentialityRequirement",
-                    "cvssAutomaticTicketThreshold",
                     "description",
-                    "enableTicketRange",
                     "externalBotUserLink",
                     "externalEntityId",
                     "externalEntityProviderId",
@@ -6313,11 +6289,11 @@
                     "repositoryId",
                     "repositoryName",
                     "repositoryProvider",
-                    "riskAutomaticTicketThreshold",
                     "sharesInformation",
                     "signingPubKey",
                     "slug",
-                    "state"
+                    "state",
+                    "ticketRangeCelExpression"
                 ],
                 "type": "object"
             },
@@ -6338,14 +6314,8 @@
                     "confidentialityRequirement": {
                         "$ref": "#/components/schemas/dtos.RequirementLevel"
                     },
-                    "cvssAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "description": {
                         "type": "string"
-                    },
-                    "enableTicketRange": {
-                        "type": "boolean"
                     },
                     "externalBotUserLink": {
                         "type": "string"
@@ -6421,9 +6391,6 @@
                     "repositoryProvider": {
                         "type": "string"
                     },
-                    "riskAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "sharesInformation": {
                         "type": "boolean"
                     },
@@ -6436,6 +6403,9 @@
                     "state": {
                         "type": "string"
                     },
+                    "ticketRangeCelExpression": {
+                        "type": "string"
+                    },
                     "webhookSecret": {
                         "type": "string"
                     }
@@ -6446,9 +6416,7 @@
                     "avatar",
                     "centralDependencyVulnManagement",
                     "confidentialityRequirement",
-                    "cvssAutomaticTicketThreshold",
                     "description",
-                    "enableTicketRange",
                     "externalBotUserLink",
                     "externalEntityId",
                     "externalEntityProviderId",
@@ -6471,11 +6439,11 @@
                     "repositoryId",
                     "repositoryName",
                     "repositoryProvider",
-                    "riskAutomaticTicketThreshold",
                     "sharesInformation",
                     "signingPubKey",
                     "slug",
                     "state",
+                    "ticketRangeCelExpression",
                     "webhookSecret"
                 ],
                 "type": "object"
@@ -6539,15 +6507,9 @@
                         "additionalProperties": {},
                         "type": "object"
                     },
-                    "cvssAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "description": {
                         "maxLength": 4000,
                         "type": "string"
-                    },
-                    "enableTicketRange": {
-                        "type": "boolean"
                     },
                     "integrityRequirement": {
                         "$ref": "#/components/schemas/dtos.RequirementLevel"
@@ -6602,11 +6564,11 @@
                         ],
                         "type": "string"
                     },
-                    "riskAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "sharesInformation": {
                         "type": "boolean"
+                    },
+                    "ticketRangeCelExpression": {
+                        "type": "string"
                     },
                     "webhookSecret": {
                         "maxLength": 1024,
@@ -6619,9 +6581,7 @@
                     "centralDependencyVulnManagement",
                     "confidentialityRequirement",
                     "configFiles",
-                    "cvssAutomaticTicketThreshold",
                     "description",
-                    "enableTicketRange",
                     "integrityRequirement",
                     "isPublic",
                     "modifiedAttackComplexity",
@@ -6637,8 +6597,8 @@
                     "repositoryId",
                     "repositoryName",
                     "repositoryProvider",
-                    "riskAutomaticTicketThreshold",
                     "sharesInformation",
+                    "ticketRangeCelExpression",
                     "webhookSecret"
                 ],
                 "type": "object"
@@ -12866,9 +12826,6 @@
                     "createdAt": {
                         "type": "string"
                     },
-                    "cvssAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "description": {
                         "type": "string"
                     },
@@ -12953,9 +12910,6 @@
                     "repositoryProvider": {
                         "type": "string"
                     },
-                    "riskAutomaticTicketThreshold": {
-                        "type": "number"
-                    },
                     "shareInformation": {
                         "type": "boolean"
                     },
@@ -12967,6 +12921,9 @@
                     },
                     "state": {
                         "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetState"
+                    },
+                    "ticketRangeCelExpression": {
+                        "type": "string"
                     },
                     "type": {
                         "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetType"
@@ -12985,7 +12942,6 @@
                     "confidentialityRequirement",
                     "configFiles",
                     "createdAt",
-                    "cvssAutomaticTicketThreshold",
                     "description",
                     "externalEntityId",
                     "externalEntityProviderId",
@@ -13011,11 +12967,11 @@
                     "repositoryId",
                     "repositoryName",
                     "repositoryProvider",
-                    "riskAutomaticTicketThreshold",
                     "shareInformation",
                     "signingPubKey",
                     "slug",
                     "state",
+                    "ticketRangeCelExpression",
                     "type",
                     "updatedAt",
                     "webhookSecret"
@@ -13330,6 +13286,7 @@
                         "type": "boolean"
                     },
                     "license": {
+                        "description": "nil until enriched, \"unknown\" if no license could be found",
                         "type": "string"
                     },
                     "project": {
@@ -15051,26 +15008,6 @@
                     1000000000,
                     60000000000,
                     3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
                     1,
                     1000,
                     1000000,
@@ -15090,26 +15027,6 @@
                     "Hour",
                     "minDuration",
                     "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -18445,6 +18362,49 @@
                 "summary": "Delete organization secret",
                 "tags": [
                     "Secrets"
+                ]
+            }
+        },
+        "/organizations/{organization}/export": {
+            "get": {
+                "description": "Exports the organization with all its projects and assets as an archive which can be imported into another DevGuard instance.",
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/x-tar": {
+                                "schema": {
+                                    "type": "file"
+                                }
+                            }
+                        },
+                        "description": "Export archive"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Export organization",
+                "tags": [
+                    "Organizations"
                 ]
             }
         },
@@ -22032,6 +21992,67 @@
                 "summary": "Delete repository secret",
                 "tags": [
                     "Secrets"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/export": {
+            "get": {
+                "description": "Exports the asset as an archive which can be imported into another DevGuard instance.",
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/x-tar": {
+                                "schema": {
+                                    "type": "file"
+                                }
+                            }
+                        },
+                        "description": "Export archive"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Export asset",
+                "tags": [
+                    "Assets"
                 ]
             }
         },
@@ -31132,6 +31153,58 @@
                 "summary": "Delete project secret",
                 "tags": [
                     "Secrets"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/export": {
+            "get": {
+                "description": "Exports the project with all its sub projects and assets as an archive which can be imported into another DevGuard instance.",
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/x-tar": {
+                                "schema": {
+                                    "type": "file"
+                                }
+                            }
+                        },
+                        "description": "Export archive"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Export project",
+                "tags": [
+                    "Projects"
                 ]
             }
         },

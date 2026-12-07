@@ -917,7 +917,10 @@ func (githubIntegration *GithubIntegration) updateDependencyVulnTicket(ctx conte
 
 	_, ticketNumber := githubTicketIDToIDAndNumber(*dependencyVuln.TicketID)
 
-	expectedIssueState := commonint.GetExpectedIssueState(asset, dependencyVuln)
+	expectedIssueState, err := commonint.LoadExpectedIssueState(ctx, githubIntegration.assetVersionRepository, asset, dependencyVuln)
+	if err != nil {
+		return err
+	}
 
 	labels := commonint.GetLabels(dependencyVuln, orgSlug, projectSlug, asset.Slug)
 	issueRequest := &github.IssueRequest{
@@ -929,7 +932,7 @@ func (githubIntegration *GithubIntegration) updateDependencyVulnTicket(ctx conte
 
 	slog.Info("updating github ticket", "assetID", asset.ID, "vulnID", dependencyVuln.ID, "ticketURL", utils.SafeDereference(dependencyVuln.TicketURL), "expectedState", expectedIssueState.ToGithub())
 
-	_, _, err := client.EditIssue(ctx, owner, repo, ticketNumber, issueRequest)
+	_, _, err = client.EditIssue(ctx, owner, repo, ticketNumber, issueRequest)
 	return err
 }
 
