@@ -34,6 +34,7 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/joho/godotenv"
 	"github.com/l3montree-dev/devguard/cmd/devguard-cli/commands"
 	"github.com/l3montree-dev/devguard/shared"
 )
@@ -59,6 +60,7 @@ func init() {
 }
 
 func main() {
+	godotenv.Load() // nolint: errcheck
 	shared.InitLogger()
 	Execute()
 }

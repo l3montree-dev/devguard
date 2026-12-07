@@ -14,8 +14,8 @@
             "args": [
                 "daemon",
                 "trigger",
-                "--daemons",
-                "recommendations"
+                "-d",
+                "vexrules.exploitabilityExchange.submit"
             ],
         },
         {
