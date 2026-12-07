@@ -160,7 +160,7 @@ type AssetCreateRequest struct {
 	Name        string `json:"name" validate:"required,max=256"`
 	Description string `json:"description" validate:"max=4000"`
 
-	TicketRangeCelExpression *string `json:"ticketRangeCelExpression"`
+	TicketRangeCelExpression *string `json:"ticketRangeCelExpression" validate:"omitempty,max=4000"`
 
 	CentralDependencyVulnManagement bool `json:"centralDependencyVulnManagement"`
 
@@ -185,7 +185,7 @@ type AssetPatchRequest struct {
 	Name        *string `json:"name" validate:"omitempty,max=256"`
 	Description *string `json:"description" validate:"omitempty,max=4000"`
 
-	TicketRangeCelExpression *string `json:"ticketRangeCelExpression"`
+	TicketRangeCelExpression *string `json:"ticketRangeCelExpression" validate:"omitempty,max=4000"`
 
 	CentralDependencyVulnManagement *bool `json:"centralDependencyVulnManagement"`
 
