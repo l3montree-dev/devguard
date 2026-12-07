@@ -22,12 +22,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
-	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/crowdsourcevexing"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
+	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/pkg/errors"
 )
@@ -55,7 +55,7 @@ func (runner *DaemonRunner) computeCrowdsourcedVexingDataset(ctx context.Context
 
 	var statements []schemas.VEXStatement
 	for _, winner := range winners {
-		for _, statement := range celrules.PrepareVEXRulesForExploitabilityExchange([]models.VEXRule{winner.rule}).Statements {
+		for _, statement := range transformer.PrepareVEXRulesForExploitabilityExchange([]models.VEXRule{winner.rule}).Statements {
 			statement.Confidence = new(winner.confidence)
 			statements = append(statements, statement)
 		}
