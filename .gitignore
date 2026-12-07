@@ -42,3 +42,4 @@ app_side_encryption_key.key
 .*.sh
 admin-key.pem
 transfer-files/
+instance_admin*
