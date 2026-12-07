@@ -158,7 +158,7 @@ func (comparer *PurlComparer) GetVulns(ctx context.Context, purls []packageurl.P
 
 	vulns := make([]models.VulnInPackage, 0, len(candidates))
 	for _, c := range candidates {
-		vulns = append(vulns, vulnsFromAffectedComponents(c.Purl, c.Components)...)
+		vulns = append(vulns, VulnsFromAffectedComponents(c.Purl, c.Components)...)
 	}
 	return vulns, nil
 }
@@ -442,7 +442,7 @@ func (comparer *PurlComparer) matchAffectedComponents(ctx context.Context, shape
 	return componentsByKey, nil
 }
 
-func vulnsFromAffectedComponents(purl packageurl.PackageURL, affectedComponents []models.AffectedComponent) []models.VulnInPackage {
+func VulnsFromAffectedComponents(purl packageurl.PackageURL, affectedComponents []models.AffectedComponent) []models.VulnInPackage {
 	// Pre-allocate with estimated capacity
 	vulnerabilities := make([]models.VulnInPackage, 0, len(affectedComponents))
 
