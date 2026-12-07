@@ -69,7 +69,7 @@ func TestArtifactNameGeneration(t *testing.T) {
 			viper.Set("artifactName", tc.presetArtifact)
 
 			// run the parser
-			ParseBaseConfig(tc.runningCMD)
+			assert.NoError(t, ParseBaseConfig(tc.runningCMD))
 
 			if RuntimeBaseConfig.ArtifactName != tc.want {
 				t.Fatalf("unexpected artifact name for %s: got %q want %q", tc.name, RuntimeBaseConfig.ArtifactName, tc.want)
@@ -95,31 +95,29 @@ func TestParseBaseConfig(t *testing.T) {
 		viper.Set("ref", "myref")
 		viper.Set("defaultRef", "mydefaultref")
 
-		ParseBaseConfig("")
+		assert.NoError(t, ParseBaseConfig(""))
 		assert.Equal(t, "http://example.com", RuntimeBaseConfig.APIURL)
 		assert.Equal(t, ".", RuntimeBaseConfig.Path)
 		assert.Equal(t, "myref", RuntimeBaseConfig.Ref)
 		assert.Equal(t, "mydefaultref", RuntimeBaseConfig.DefaultBranch)
 	})
 
-	t.Run("should panic if the path is invalid", func(t *testing.T) {
-		assert.Panics(t, func() {
-			viper.Set("path", "/invalid/path")
-			ParseBaseConfig("")
-		}, "Expected panic due to invalid path")
+	t.Run("should return an error if the path is invalid", func(t *testing.T) {
+		viper.Set("path", "/invalid/path")
+		assert.Error(t, ParseBaseConfig(""))
 	})
 
 	t.Run("should sanitize the provided apiURL like adding the protocol", func(t *testing.T) {
 		viper.Set("apiUrl", "example.com/api")
 		viper.Set("path", ".")
-		ParseBaseConfig("")
+		assert.NoError(t, ParseBaseConfig(""))
 		assert.Equal(t, "https://example.com/api", RuntimeBaseConfig.APIURL)
 	})
 
 	t.Run("should remove a trailing slash from the apiURL", func(t *testing.T) {
 		viper.Set("apiUrl", "https://example.com/api/")
 		viper.Set("path", ".")
-		ParseBaseConfig("")
+		assert.NoError(t, ParseBaseConfig(""))
 		assert.Equal(t, "https://example.com/api", RuntimeBaseConfig.APIURL)
 	})
 
@@ -138,7 +136,7 @@ func TestParseBaseConfig(t *testing.T) {
 
 		utils.GitLister = m
 
-		ParseBaseConfig("")
+		assert.NoError(t, ParseBaseConfig(""))
 
 		assert.Equal(t, "https://example.com/api", RuntimeBaseConfig.APIURL)
 		assert.Equal(t, ".", RuntimeBaseConfig.Path)
@@ -161,7 +159,7 @@ func TestParseBaseConfig(t *testing.T) {
 
 		utils.GitLister = m
 
-		ParseBaseConfig("")
+		assert.NoError(t, ParseBaseConfig(""))
 
 		assert.Equal(t, "https://example.com/api", RuntimeBaseConfig.APIURL)
 		assert.Equal(t, ".", RuntimeBaseConfig.Path)
