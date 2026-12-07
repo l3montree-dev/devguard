@@ -88,6 +88,8 @@ var routeMinLevel = map[string]shared.Role{
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/components/:statementID/": shared.RoleMember,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/events/:eventID/":                             shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/:ruleId/":                                                  shared.RoleAdmin,
+	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/:ruleId/":                                                   shared.RoleAdmin,
+	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/recommendations/:recommendationId/accept/":                   shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/components/:statementID/":                                          shared.RoleMember,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/integrations/webhook/:id/":                                                             shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/members/:userID/":                                                                      shared.RoleAdmin,

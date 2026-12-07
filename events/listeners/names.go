@@ -3,6 +3,7 @@ package listeners
 // Daemon keys - they identify the daemons in the CLI and the admin endpoints.
 // The admin endpoints persist them as config keys for their cooldown - do not rename.
 const (
+	DaemonCrowdsourcedVexing           = "vexrules.crowdsourcedVexing"
 	DaemonVEXRuleRecommendations       = "vexrules.recommendations"
 	DaemonExploitabilityExchangeSubmit = "vexrules.exploitabilityExchange.submit"
 	DaemonExploitabilityExchangeFetch  = "vexrules.exploitabilityExchange.fetch"

@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestSetCVEScopeFromCELExpression(t *testing.T) {
+func TestSetVulnerabilityFromCELExpression(t *testing.T) {
 	tests := []struct {
 		name     string
 		expr     string
@@ -66,9 +66,9 @@ func TestSetCVEScopeFromCELExpression(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rule := UpstreamVEXRule{CELExpression: tt.expr}
-			rule.SetCVEScopeFromCELExpression()
-			got := rule.CVEScope
+			rule := VEXRule{CELExpression: tt.expr}
+			rule.SetVulnerabilityFromCELExpression()
+			got := rule.Vulnerability
 			assert.Equal(t, tt.expr, rule.CELExpression, "the expression must not be changed")
 			if tt.expected == nil {
 				assert.Nil(t, got)

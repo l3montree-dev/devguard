@@ -4462,6 +4462,8 @@ components:
           type: boolean
         projectId:
           type: string
+        recommendationConfidenceThreshold:
+          type: number
         refs:
           items:
             $ref: '#/components/schemas/dtos.AssetVersion'
@@ -4509,6 +4511,7 @@ components:
       - name
       - paranoidMode
       - projectId
+      - recommendationConfidenceThreshold
       - refs
       - repositoryId
       - repositoryName
@@ -4653,6 +4656,8 @@ components:
           type: boolean
         projectId:
           type: string
+        recommendationConfidenceThreshold:
+          type: number
         refs:
           items:
             $ref: '#/components/schemas/dtos.AssetVersion'
@@ -4701,6 +4706,7 @@ components:
       - name
       - paranoidMode
       - projectId
+      - recommendationConfidenceThreshold
       - refs
       - repositoryId
       - repositoryName
@@ -4768,6 +4774,8 @@ components:
           type: boolean
         projectId:
           type: string
+        recommendationConfidenceThreshold:
+          type: number
         refs:
           items:
             $ref: '#/components/schemas/dtos.AssetVersion'
@@ -4818,6 +4826,7 @@ components:
       - name
       - paranoidMode
       - projectId
+      - recommendationConfidenceThreshold
       - refs
       - repositoryId
       - repositoryName
@@ -4903,6 +4912,10 @@ components:
           type: string
         paranoidMode:
           type: boolean
+        recommendationConfidenceThreshold:
+          maximum: 1
+          minimum: 0
+          type: number
         repositoryId:
           maxLength: 256
           type: string
@@ -4943,6 +4956,7 @@ components:
       - modifiedUserInteraction
       - name
       - paranoidMode
+      - recommendationConfidenceThreshold
       - repositoryId
       - repositoryName
       - repositoryProvider
@@ -5790,15 +5804,12 @@ components:
         title:
           maxLength: 256
           type: string
-        wasRecommended:
-          type: boolean
       required:
       - celExpression
       - eventType
       - justification
       - mechanicalJustification
       - title
-      - wasRecommended
       type: object
     dtos.DatabaseInfo:
       properties:
@@ -8920,6 +8931,13 @@ components:
       required:
       - disable_org_creation
       type: object
+    dtos.UpdateVEXRuleRequest:
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+      type: object
     dtos.User:
       properties:
         avatarUrl:
@@ -8952,6 +8970,8 @@ components:
           type: string
         cveId:
           type: string
+        enabled:
+          type: boolean
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
         id:
@@ -8966,8 +8986,14 @@ components:
             type: string
           type: array
           uniqueItems: false
+        recommendedRule:
+          type: boolean
         title:
           description: Rule data
+          type: string
+        type:
+          description: pathPattern or cel, a path pattern rule also carries its cveId
+            and pathPattern
           type: string
         vexSource:
           type: string
@@ -8978,12 +9004,15 @@ components:
       - createdAt
       - createdById
       - cveId
+      - enabled
       - eventType
       - id
       - justification
       - mechanicalJustification
       - pathPattern
+      - recommendedRule
       - title
+      - type
       - vexSource
       type: object
     dtos.VexRuleRecommendation:
@@ -9002,6 +9031,10 @@ components:
           type: string
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
+        id:
+          description: empty for session recommendations, those are no stored recommendations
+            and cannot be accepted
+          type: string
         justification:
           type: string
         mechanicalJustification:
@@ -9030,6 +9063,7 @@ components:
       - confidence
       - dependencyVulnSignature
       - eventType
+      - id
       - justification
       - mechanicalJustification
       - projectSlug
@@ -9567,6 +9601,10 @@ components:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project'
         projectId:
           type: string
+        recommendationConfidenceThreshold:
+          description: recommendations reaching it are applied automatically, a recommendation
+            without confidence always does
+          type: number
         refs:
           items:
             $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetVersion'
@@ -9625,6 +9663,7 @@ components:
       - paranoidMode
       - project
       - projectId
+      - recommendationConfidenceThreshold
       - refs
       - repositoryId
       - repositoryName
@@ -9656,6 +9695,67 @@ components:
       x-enum-varnames:
       - AssetTypeApplication
       - AssetTypeInfrastructure
+    github_com_l3montree-dev_devguard_database_models.AssetVEXRule:
+      properties:
+        asset:
+          $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset'
+        assetId:
+          description: a rule of a VEX document has no asset until it is stored for
+            one
+          type: string
+        celExpression:
+          description: empty for a path pattern rule
+          type: string
+        createdAt:
+          type: string
+        createdById:
+          type: string
+        enabled:
+          description: Rules are disabled when uploaded in ParanoidMode, requiring
+            manual review/enabling.
+          type: boolean
+        eventType:
+          $ref: '#/components/schemas/dtos.VulnEventType'
+        id:
+          type: string
+        justification:
+          type: string
+        mechanicalJustification:
+          $ref: '#/components/schemas/dtos.MechanicalJustificationType'
+        pathPattern:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        recommendedRule:
+          description: copied from a recommendation, deleting it only disables it,
+            the next run would copy it again
+          type: boolean
+        title:
+          type: string
+        vexSource:
+          type: string
+        vulnerability:
+          description: a CEL rule checking a single vulnerability is only evaluated
+            for its vulns
+          type: string
+      required:
+      - asset
+      - assetId
+      - celExpression
+      - createdAt
+      - createdById
+      - enabled
+      - eventType
+      - id
+      - justification
+      - mechanicalJustification
+      - pathPattern
+      - recommendedRule
+      - title
+      - vexSource
+      - vulnerability
+      type: object
     github_com_l3montree-dev_devguard_database_models.AssetVersion:
       properties:
         artifacts:
@@ -9871,6 +9971,7 @@ components:
         isLicenseOverwritten:
           type: boolean
         license:
+          description: nil until enriched, "unknown" if no license could be found
           type: string
         project:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.ComponentProject'
@@ -10687,63 +10788,6 @@ components:
       - updatedAt
       - verified
       type: object
-    github_com_l3montree-dev_devguard_database_models.VEXRule:
-      properties:
-        asset:
-          $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset'
-          description: Relationships
-        assetId:
-          description: Composite key components (for indexing and queries)
-          type: string
-        celExpression:
-          type: string
-        createdAt:
-          type: string
-        createdById:
-          type: string
-        cveScope:
-          description: optional CVE scope for filtering
-          type: string
-        enabled:
-          description: |-
-            Enabled indicates whether this rule should be applied to matching vulnerabilities.
-            When false, the rule exists but does not create events or modify vulnerability state.
-            Rules are disabled when uploaded in ParanoidMode, requiring manual review/enabling.
-          type: boolean
-        eventType:
-          $ref: '#/components/schemas/dtos.VulnEventType'
-        id:
-          description: Single primary key - hash of composite components
-          type: string
-        justification:
-          type: string
-        mechanicalJustification:
-          $ref: '#/components/schemas/dtos.MechanicalJustificationType'
-        recommendedRule:
-          description: this will be set, when the rule was recommended by the crowdsourced
-            vexing algorithm.
-          type: boolean
-        title:
-          description: Rule data
-          type: string
-        vexSource:
-          type: string
-      required:
-      - asset
-      - assetId
-      - celExpression
-      - createdAt
-      - createdById
-      - cveScope
-      - enabled
-      - eventType
-      - id
-      - justification
-      - mechanicalJustification
-      - recommendedRule
-      - title
-      - vexSource
-      type: object
     github_com_l3montree-dev_devguard_database_models.VulnEvent:
       properties:
         artifactId:
@@ -10782,7 +10826,7 @@ components:
         userId:
           type: string
         vexRule:
-          $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.VEXRule'
+          $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetVEXRule'
         vexRuleId:
           type: string
       required:
@@ -11153,6 +11197,16 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
       - 1
       - 1000
       - 1000000
@@ -11197,6 +11251,16 @@ components:
       - Second
       - Minute
       - Hour
+      - minDuration
+      - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
+      - minDuration
+      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -13162,6 +13226,31 @@ paths:
       summary: Delete organization secret
       tags:
       - Secrets
+  /organizations/{organization}/export:
+    get:
+      description: Exports the organization with all its projects and assets as an
+        archive which can be imported into another DevGuard instance.
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/x-tar:
+              schema:
+                type: file
+          description: Export archive
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Export organization
+      tags:
+      - Organizations
   /organizations/{organization}/first-party-vulns:
     get:
       parameters:
@@ -15221,6 +15310,43 @@ paths:
       summary: Delete repository secret
       tags:
       - Secrets
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/export:
+    get:
+      description: Exports the asset as an archive which can be imported into another
+        DevGuard instance.
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/x-tar:
+              schema:
+                type: file
+          description: Export archive
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Export asset
+      tags:
+      - Assets
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/external-references:
     get:
       parameters:
@@ -19940,6 +20066,55 @@ paths:
       summary: Get a VEX rule
       tags:
       - VEXRules
+    patch:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Rule ID
+        in: path
+        name: ruleId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.UpdateVEXRuleRequest'
+              description: Rule data
+              summary: body
+        description: Rule data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.VEXRule'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Enable or disable a VEX rule
+      tags:
+      - VEXRules
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations:
     get:
       parameters:
@@ -20022,6 +20197,58 @@ paths:
       summary: Get a crowdsourced VEX recommendation for a dependency vuln
       tags:
       - CrowdsourcedVexing
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/{recommendationId}/accept:
+    post:
+      description: Copies the dataset rule of the recommendation into the rules of
+        the asset, like the automatic apply does. A rule that exists already is returned
+        unchanged.
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Recommendation ID
+        in: path
+        name: recommendationId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.VEXRule'
+          description: OK
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.VEXRule'
+          description: Created
+        "404":
+          description: Recommendation not found
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Accept a VEX rule recommendation
+      tags:
+      - VEXRules
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/test:
     post:
       parameters:
@@ -20690,6 +20917,37 @@ paths:
       summary: Delete project secret
       tags:
       - Secrets
+  /organizations/{organization}/projects/{projectSlug}/export:
+    get:
+      description: Exports the project with all its sub projects and assets as an
+        archive which can be imported into another DevGuard instance.
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/x-tar:
+              schema:
+                type: file
+          description: Export archive
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Export project
+      tags:
+      - Projects
   /organizations/{organization}/projects/{projectSlug}/external/{providerID}:
     get:
       description: Returns the full tree of projects, sub-projects, assets, asset

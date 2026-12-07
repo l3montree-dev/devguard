@@ -66,7 +66,6 @@ type DaemonRunner struct {
 	vexRuleRepository               shared.VEXRuleRepository
 	vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
 	trustedEntityRepository         shared.TrustedEntityRepository
-	upstreamVEXRuleRepository       shared.UpstreamVEXRuleRepository
 	exploitabilityExchangeClient    shared.ExploitabilityExchangeClient
 	externalReferenceRepository     shared.ExternalReferenceRepository
 	sbomRepository                  shared.SBOMRepository
@@ -126,7 +125,6 @@ func NewDaemonRunner(
 	sbomRepository shared.SBOMRepository,
 	fixedVersionResolver shared.FixedVersionResolver,
 	debReleaseTimeService shared.DebReleaseTimeService,
-	upstreamVEXRuleRepository shared.UpstreamVEXRuleRepository,
 	externalEntityProviderService shared.ExternalEntityProviderService,
 	firstPartyVulnService shared.FirstPartyVulnService,
 	exploitabilityExchangeClient shared.ExploitabilityExchangeClient,
@@ -161,7 +159,6 @@ func NewDaemonRunner(
 		sbomRepository:                  sbomRepository,
 		fixedVersionResolver:            fixedVersionResolver,
 		debReleaseTimeService:           debReleaseTimeService,
-		upstreamVEXRuleRepository:       upstreamVEXRuleRepository,
 		externalEntityProviderService:   externalEntityProviderService,
 		firstPartyVulnService:           firstPartyVulnService,
 		exploitabilityExchangeClient:    exploitabilityExchangeClient,

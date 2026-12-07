@@ -114,11 +114,11 @@ func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRun
 				return fmt.Errorf("failed to run dependency_vuln signature migration (v5): %w", err)
 			}
 
-			// cve_scope was added as a plain column with no backfill - existing
-			// vex_rules/upstream_vex_rules rows need it computed from their
-			// cel_expression, same as SetCVEScopeFromCELExpression now does for new rows.
-			if err := runVEXRuleCVEScopeBackfill(pool); err != nil {
-				return fmt.Errorf("failed to backfill VEX rule cve_scope (v5): %w", err)
+			// the vulnerability column was added with no backfill - existing
+			// rules need it computed from their
+			// cel_expression, same as SetVulnerabilityFromCELExpression now does for new rows.
+			if err := runVEXRuleVulnerabilityBackfill(pool); err != nil {
+				return fmt.Errorf("failed to backfill VEX rule vulnerability (v5): %w", err)
 			}
 		}
 
@@ -534,42 +534,27 @@ func runVulnEventsSecurityAdvisoryConstraintFix(pool *pgxpool.Pool) error {
 	})
 }
 
-// runVEXRuleCVEScopeBackfill computes cve_scope for every existing vex_rules
-// and upstream_vex_rules row from its cel_expression. cve_scope was added as a
-// plain column with no backfill, and SetCVEScopeFromCELExpression only computes it
-// going forward - existing rows are stuck at NULL until this runs.
-func runVEXRuleCVEScopeBackfill(pool *pgxpool.Pool) error {
+// The vulnerability column was added with no backfill, and SetVulnerabilityFromCELExpression only computes it going
+// forward - existing rows are stuck at NULL until this runs.
+func runVEXRuleVulnerabilityBackfill(pool *pgxpool.Pool) error {
 	start := time.Now()
 	defer func() {
-		slog.Info("VEX rule cve_scope backfill completed", "duration", time.Since(start))
+		slog.Info("VEX rule vulnerability backfill completed", "duration", time.Since(start))
 	}()
 	db := database.NewGormDB(pool)
 
 	return db.Transaction(func(tx *gorm.DB) error {
-		var upstreamRules []models.UpstreamVEXRule
-		if err := tx.FindInBatches(&upstreamRules, 2_000, func(_ *gorm.DB, _ int) error {
-			for i := range upstreamRules {
-				upstreamRules[i].SetCVEScopeFromCELExpression()
-				if err := tx.Save(&upstreamRules[i]).Error; err != nil {
-					return fmt.Errorf("failed to save upstream_vex_rules row %s: %w", upstreamRules[i].ID, err)
-				}
-			}
-			return nil
-		}).Error; err != nil {
-			return fmt.Errorf("failed to backfill upstream_vex_rules cve_scope: %w", err)
-		}
-
 		var vexRules []models.VEXRule
 		if err := tx.FindInBatches(&vexRules, 2_000, func(_ *gorm.DB, _ int) error {
 			for i := range vexRules {
-				vexRules[i].SetCVEScopeFromCELExpression()
+				vexRules[i].SetVulnerabilityFromCELExpression()
 				if err := tx.Save(&vexRules[i]).Error; err != nil {
-					return fmt.Errorf("failed to save vex_rules row %s: %w", vexRules[i].ID, err)
+					return fmt.Errorf("failed to save VEX rule %s: %w", vexRules[i].ID, err)
 				}
 			}
 			return nil
 		}).Error; err != nil {
-			return fmt.Errorf("failed to backfill vex_rules cve_scope: %w", err)
+			return fmt.Errorf("failed to backfill the vulnerability of the VEX rules: %w", err)
 		}
 
 		return nil
@@ -636,10 +621,6 @@ func runVEXRuleIDMigration(pool *pgxpool.Pool) error {
 			return fmt.Errorf("failed to store vex rule id mappings: %w", err)
 		}
 
-		// the foreign key has no ON UPDATE CASCADE, so the referencing rows would block the update
-		if err := tx.Exec(`DELETE FROM vex_rule_recommendations WHERE vex_rule_id IS NOT NULL`).Error; err != nil {
-			return fmt.Errorf("failed to delete recommendations of vex rules: %w", err)
-		}
 		if err := tx.Exec(`
 			UPDATE vuln_events e SET vex_rule_id = m.new_id
 			FROM _vex_rule_id_mappings m
@@ -649,12 +630,12 @@ func runVEXRuleIDMigration(pool *pgxpool.Pool) error {
 		}
 		if len(duplicateIDs) > 0 {
 			// the ids are passed as one array parameter, IN ? would bind one parameter per id
-			if err := tx.Exec(`DELETE FROM asset_cel_vex_rules WHERE id = ANY(?)`, pq.Array(duplicateIDs)).Error; err != nil {
+			if err := tx.Exec(`DELETE FROM asset_vex_rules WHERE id = ANY(?)`, pq.Array(duplicateIDs)).Error; err != nil {
 				return fmt.Errorf("failed to delete duplicate vex rules: %w", err)
 			}
 		}
 		if err := tx.Exec(`
-			UPDATE asset_cel_vex_rules r SET id = m.new_id
+			UPDATE asset_vex_rules r SET id = m.new_id
 			FROM _vex_rule_id_mappings m
 			WHERE r.id = m.old_id
 		`).Error; err != nil {

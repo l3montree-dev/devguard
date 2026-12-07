@@ -68,7 +68,7 @@ func TestDaemonPipelineApplyVEXRulesAppliesExistingRuleToExistingVuln(t *testing
 		rule.EventType = dtos.EventTypeAccepted
 		rule.CELExpression = fmt.Sprintf(`vuln.cveId == %q`, cve.CVE)
 		rule.EnsureID()
-		rule.SetCVEScopeFromCELExpression()
+		rule.SetVulnerabilityFromCELExpression()
 		err = f.DB.Create(&rule).Error
 		assert.NoError(t, err)
 
@@ -149,7 +149,7 @@ func TestDaemonPipelineApplyVEXRulesReopensAcceptedVuln(t *testing.T) {
 		rule.EventType = dtos.EventTypeReopened
 		rule.CELExpression = fmt.Sprintf(`vuln.cveId == %q`, cve.CVE)
 		rule.EnsureID()
-		rule.SetCVEScopeFromCELExpression()
+		rule.SetVulnerabilityFromCELExpression()
 		err = f.DB.Create(&rule).Error
 		assert.NoError(t, err)
 

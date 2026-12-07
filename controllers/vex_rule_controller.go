@@ -47,34 +47,35 @@ type vulnMapCacheKey struct {
 var vulnMapCache = expirable.NewLRU[vulnMapCacheKey, []map[string]any](vulnCacheSize, nil, vulnCacheTTL)
 
 type VEXRuleController struct {
-	vexRuleRepository        shared.VEXRuleRepository
-	vulnEventRepository      shared.VulnEventRepository
-	dependencyVulnRepository shared.DependencyVulnRepository
-	broker                   events.Broker
+	vexRuleRepository               shared.VEXRuleRepository
+	vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
+	vulnEventRepository             shared.VulnEventRepository
+	dependencyVulnRepository        shared.DependencyVulnRepository
+	broker                          events.Broker
 }
 
-func NewVEXRuleController(vexRuleRepository shared.VEXRuleRepository, vulnEventRepository shared.VulnEventRepository, dependencyVulnRepository shared.DependencyVulnRepository, broker events.Broker) *VEXRuleController {
+func NewVEXRuleController(vexRuleRepository shared.VEXRuleRepository, vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository, vulnEventRepository shared.VulnEventRepository, dependencyVulnRepository shared.DependencyVulnRepository, broker events.Broker) *VEXRuleController {
 	return &VEXRuleController{
-		vexRuleRepository:        vexRuleRepository,
-		vulnEventRepository:      vulnEventRepository,
-		dependencyVulnRepository: dependencyVulnRepository,
-		broker:                   broker,
+		vexRuleRepository:               vexRuleRepository,
+		vexRuleRecommendationRepository: vexRuleRecommendationRepository,
+		vulnEventRepository:             vulnEventRepository,
+		dependencyVulnRepository:        dependencyVulnRepository,
+		broker:                          broker,
 	}
 }
 
-func (c *VEXRuleController) countMatchingVulns(ctx context.Context, rule models.VEXRule) (int, error) {
-	counts, err := c.vulnEventRepository.CountByVexRuleIDs(ctx, nil, []string{rule.ID})
+func (c *VEXRuleController) countMatchingVulns(ctx context.Context, ruleID string) (int, error) {
+	counts, err := c.vulnEventRepository.CountByVexRuleIDs(ctx, nil, []string{ruleID})
 	if err != nil {
 		return 0, err
 	}
-	return counts[rule.ID], nil
+	return counts[ruleID], nil
 }
 
-func (c *VEXRuleController) countMatchingVulnsForRules(ctx context.Context, rules []models.VEXRule) (map[string]int, error) {
-	if len(rules) == 0 {
+func (c *VEXRuleController) countMatchingVulnsForRules(ctx context.Context, ruleIDs []string) (map[string]int, error) {
+	if len(ruleIDs) == 0 {
 		return make(map[string]int), nil
 	}
-	ruleIDs := utils.Map(rules, func(r models.VEXRule) string { return r.ID })
 	return c.vulnEventRepository.CountByVexRuleIDs(ctx, nil, ruleIDs)
 }
 
@@ -112,7 +113,7 @@ func (c *VEXRuleController) List(ctx shared.Context) error {
 	}
 	span.SetAttributes(attribute.Int("rules.page_size", len(pagedRules.Data)))
 
-	counts, err := c.countMatchingVulnsForRules(reqCtx, pagedRules.Data)
+	counts, err := c.countMatchingVulnsForRules(reqCtx, utils.Map(pagedRules.Data, func(rule models.VEXRule) string { return rule.ID }))
 	if err != nil {
 		span.RecordError(err)
 		ctx.Logger().Error("failed to count matching vulns for rules", "error", err)
@@ -152,7 +153,7 @@ func (c *VEXRuleController) Get(ctx shared.Context) error {
 		return echo.NewHTTPError(403, "rule does not belong to this asset")
 	}
 
-	count, err := c.countMatchingVulns(ctx.Request().Context(), rule)
+	count, err := c.countMatchingVulns(ctx.Request().Context(), rule.ID)
 	if err != nil {
 		ctx.Logger().Error("failed to count matching vulns for rule", "ruleId", rule.ID, "error", err)
 		count = 0
@@ -211,9 +212,9 @@ func (c *VEXRuleController) TestVexRules(ctx shared.Context) error {
 	}
 	response := make(map[string]int)
 
-	var vexRules []models.UpstreamVEXRule
+	var vexRules []models.VEXRule
 	for _, expr := range req.CelExpression {
-		vexRules = append(vexRules, models.UpstreamVEXRule{
+		vexRules = append(vexRules, models.VEXRule{
 			ID:            expr,
 			CELExpression: expr,
 		})
@@ -269,61 +270,107 @@ func (c *VEXRuleController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "invalid request body").WithInternal(err)
 	}
 
-	lookingForVulnState := services.VulnStateForVEXRuleEventType(req.EventType)
-
-	rule := &models.VEXRule{
-		AssetID:        asset.ID,
-		CreatedByID:    session.GetActorName(),
-		Enabled:        true, // Manual rules are always enabled
-		WasRecommended: req.WasRecommended,
-		UpstreamVEXRule: models.UpstreamVEXRule{
-			Title:                   req.Title,
-			VexSource:               "manual",
-			Justification:           req.Justification,
-			MechanicalJustification: req.MechanicalJustification,
-			EventType:               req.EventType,
-			CELExpression:           req.CELExpression,
-		},
+	rule := models.VEXRule{
+		AssetID:                 asset.ID,
+		CreatedByID:             session.GetActorName(),
+		Enabled:                 true, // Manual rules are always enabled
+		Title:                   req.Title,
+		VexSource:               models.AssetVEXRuleSourceManual,
+		Justification:           req.Justification,
+		MechanicalJustification: req.MechanicalJustification,
+		EventType:               req.EventType,
+		CELExpression:           req.CELExpression,
 	}
 
+	rule.SetVulnerabilityFromCELExpression()
+	rule.EnsureID()
+	return c.createAndApply(ctx, transformer.ToPathPatternRule(rule))
+}
+
+// @Summary Accept a VEX rule recommendation
+// @Description Copies the dataset rule of the recommendation into the rules of the asset, like the automatic apply does. A rule that exists already is returned unchanged.
+// @Tags VEXRules
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param recommendationId path string true "Recommendation ID"
+// @Success 201 {object} dtos.VEXRule
+// @Success 200 {object} dtos.VEXRule
+// @Failure 404 "Recommendation not found"
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/{recommendationId}/accept [post]
+func (c *VEXRuleController) AcceptRecommendation(ctx shared.Context) error {
+	asset := shared.GetAsset(ctx)
+	reqCtx := ctx.Request().Context()
+
+	recommendation, err := c.vexRuleRecommendationRepository.FindByIDAndAssetID(reqCtx, nil, ctx.Param("recommendationId"), asset.ID)
+	if err != nil {
+		if shared.IsNotFound(err) {
+			return echo.NewHTTPError(404, "recommendation not found")
+		}
+		return echo.NewHTTPError(500, "failed to fetch the recommendation").WithInternal(err)
+	}
+	rule, ok := transformer.RecommendationToVEXRule(recommendation, shared.GetSession(ctx).GetActorName())
+	if !ok {
+		return echo.NewHTTPError(404, "recommendation not found")
+	}
+
+	// the user may have disabled it, applying it again would undo that
+	existing, err := c.vexRuleRepository.FindByID(reqCtx, nil, rule.ID)
+	if err == nil {
+		count, err := c.countMatchingVulns(reqCtx, existing.ID)
+		if err != nil {
+			ctx.Logger().Error("failed to count matching vulns for rule", "ruleId", existing.ID, "error", err)
+		}
+		return ctx.JSON(200, transformer.VEXRuleToDTOWithCount(existing, count))
+	}
+	if !shared.IsNotFound(err) {
+		return echo.NewHTTPError(500, "failed to fetch the VEX rule").WithInternal(err)
+	}
+	return c.createAndApply(ctx, rule)
+}
+
+func (c *VEXRuleController) createAndApply(ctx shared.Context, rule models.VEXRule) error {
 	reqCtx := ctx.Request().Context()
 	tx := c.vexRuleRepository.Begin(reqCtx)
 	defer tx.Rollback()
 
-	if err := c.vexRuleRepository.Create(reqCtx, tx, rule); err != nil {
+	if err := c.vexRuleRepository.Create(reqCtx, tx, &rule); err != nil {
 		return echo.NewHTTPError(500, "failed to create VEX rule").WithInternal(err)
 	}
-
-	representativeVulns, err := c.dependencyVulnRepository.GetVulnsDistinctBySignature(reqCtx, tx, asset.ID, nil, lookingForVulnState)
-
-	if err != nil {
-		slog.Error("failed to fetch existing vulns for asset", "error", err, "assetID", asset.ID)
-		tx.Rollback()
-	} else {
-		groupEvents, computeErr := services.ComputeGroupVEXRuleEvents(reqCtx, []models.VEXRule{*rule}, representativeVulns)
-		if computeErr != nil {
-			slog.Error("failed to apply VEX rules to vulns", "error", computeErr)
-			tx.Rollback()
-		} else {
-			if _, saveErr := c.dependencyVulnRepository.ApplyGroupEventsAndSave(reqCtx, tx, groupEvents); saveErr != nil {
-				slog.Error("failed to save group VEX rule events", "error", saveErr)
-				tx.Rollback()
-			}
-		}
-	}
+	c.applyRule(reqCtx, tx, rule.AssetID, rule)
 	if err := tx.Commit().Error; err != nil {
 		tx.Rollback()
 		return echo.NewHTTPError(500, "failed to commit VEX rule creation").WithInternal(err)
 	}
 
-	events.NotifyVEXRuleCreated(reqCtx, c.broker, asset.ID)
+	events.NotifyVEXRuleCreated(reqCtx, c.broker, rule.AssetID)
 
-	count, err := c.countMatchingVulns(reqCtx, *rule)
+	count, err := c.countMatchingVulns(reqCtx, rule.ID)
 	if err != nil {
 		ctx.Logger().Error("failed to count matching vulns for rule", "ruleId", rule.ID, "error", err)
 		count = 0
 	}
-	return ctx.JSON(201, transformer.VEXRuleToDTOWithCount(*rule, count))
+	return ctx.JSON(201, transformer.VEXRuleToDTOWithCount(rule, count))
+}
+
+// a failure only leaves the rule unapplied, the asset pipeline applies it again later
+func (c *VEXRuleController) applyRule(ctx context.Context, tx shared.DB, assetID uuid.UUID, rule models.VEXRule) {
+	representativeVulns, err := c.dependencyVulnRepository.GetVulnsDistinctBySignature(ctx, tx, assetID, nil, services.VulnStateForVEXRuleEventType(rule.EventType))
+	if err != nil {
+		slog.Error("failed to fetch existing vulns for asset", "error", err, "assetID", assetID)
+		return
+	}
+	groupEvents, err := services.ComputeGroupVEXRuleEvents(ctx, []models.VEXRule{rule}, representativeVulns, services.ArtifactLoaderOf(c.dependencyVulnRepository, tx))
+	if err != nil {
+		slog.Error("failed to apply VEX rules to vulns", "error", err)
+		return
+	}
+	if _, err := c.dependencyVulnRepository.ApplyGroupEventsAndSave(ctx, tx, groupEvents); err != nil {
+		slog.Error("failed to save group VEX rule events", "error", err)
+	}
 }
 
 // @Summary Delete a VEX rule
@@ -358,7 +405,90 @@ func (c *VEXRuleController) Delete(ctx shared.Context) error {
 	if rule.AssetID != asset.ID {
 		return echo.NewHTTPError(403, "rule does not belong to this asset")
 	}
-	vulns, err := c.dependencyVulnRepository.GetByVexRuleID(reqCtx, tx, ruleID)
+	if err := c.revertRule(reqCtx, tx, ruleID); err != nil {
+		return err
+	}
+
+	// a deleted copy would be copied again by the next run
+	if rule.WasRecommended {
+		err = c.vexRuleRepository.UpdateEnabled(reqCtx, tx, rule.ID, false)
+	} else {
+		err = c.vexRuleRepository.Delete(reqCtx, tx, rule)
+	}
+	if err != nil {
+		return echo.NewHTTPError(500, "failed to delete VEX rule").WithInternal(err)
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return echo.NewHTTPError(500, "failed to commit VEX rule deletion").WithInternal(err)
+	}
+
+	events.NotifyVEXRuleDeleted(reqCtx, c.broker, asset.ID)
+
+	return ctx.NoContent(204)
+}
+
+// @Summary Enable or disable a VEX rule
+// @Tags VEXRules
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param ruleId path string true "Rule ID"
+// @Param body body dtos.UpdateVEXRuleRequest true "Rule data"
+// @Success 200 {object} dtos.VEXRule
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/{ruleId} [patch]
+func (c *VEXRuleController) Update(ctx shared.Context) error {
+	asset := shared.GetAsset(ctx)
+
+	var req dtos.UpdateVEXRuleRequest
+	if err := ctx.Bind(&req); err != nil {
+		return echo.NewHTTPError(400, "invalid request body").WithInternal(err)
+	}
+	if err := dtos.V.Struct(&req); err != nil {
+		return echo.NewHTTPError(400, "invalid request body").WithInternal(err)
+	}
+
+	reqCtx := ctx.Request().Context()
+	tx := c.vexRuleRepository.Begin(reqCtx)
+	defer tx.Rollback()
+
+	rule, err := c.vexRuleRepository.FindByID(reqCtx, tx, ctx.Param("ruleId"))
+	if err != nil {
+		return echo.NewHTTPError(404, "rule not found").WithInternal(err)
+	}
+	if rule.AssetID != asset.ID {
+		return echo.NewHTTPError(403, "rule does not belong to this asset")
+	}
+
+	if rule.Enabled != *req.Enabled {
+		if err := c.vexRuleRepository.UpdateEnabled(reqCtx, tx, rule.ID, *req.Enabled); err != nil {
+			return echo.NewHTTPError(500, "failed to update VEX rule").WithInternal(err)
+		}
+		rule.Enabled = *req.Enabled
+		if rule.Enabled {
+			c.applyRule(reqCtx, tx, asset.ID, rule)
+		} else if err := c.revertRule(reqCtx, tx, rule.ID); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit().Error; err != nil {
+		return echo.NewHTTPError(500, "failed to commit VEX rule update").WithInternal(err)
+	}
+
+	count, err := c.countMatchingVulns(reqCtx, rule.ID)
+	if err != nil {
+		ctx.Logger().Error("failed to count matching vulns for rule", "ruleId", rule.ID, "error", err)
+		count = 0
+	}
+	return ctx.JSON(200, transformer.VEXRuleToDTOWithCount(rule, count))
+}
+
+// every vuln the rule changed goes back to the state before the rule
+func (c *VEXRuleController) revertRule(ctx context.Context, tx shared.DB, ruleID string) error {
+	vulns, err := c.dependencyVulnRepository.GetByVexRuleID(ctx, tx, ruleID)
 	if err != nil {
 		return echo.NewHTTPError(500, "failed to fetch dependency vulns for VEX rule").WithInternal(err)
 	}
@@ -378,7 +508,7 @@ func (c *VEXRuleController) Delete(ctx shared.Context) error {
 					continue // Skip events created by the rule being deleted
 				}
 
-				justification := "VEX rule deleted, reverting to last state"
+				justification := "VEX rule deleted or disabled, reverting to last state"
 				ev.ID = uuid.New()
 				ev.Justification = &justification
 				ev.UserID = "system"
@@ -394,7 +524,7 @@ func (c *VEXRuleController) Delete(ctx shared.Context) error {
 
 		if !found {
 			// this can only happen if the only ever event is detected and the rule is deleted, in which case we default to reopened
-			justification := "VEX rule deleted, no previous state found, defaulting to reopened"
+			justification := "VEX rule deleted or disabled, no previous state found, defaulting to reopened"
 			ev.Justification = &justification
 			ev.UserID = "system"
 			ev.DependencyVulnID = &vuln.ID
@@ -404,20 +534,9 @@ func (c *VEXRuleController) Delete(ctx shared.Context) error {
 			ev.VexRuleID = &deletedRuleID
 		}
 
-		if err := c.dependencyVulnRepository.ApplyAndSave(reqCtx, tx, vuln, &ev); err != nil {
+		if err := c.dependencyVulnRepository.ApplyAndSave(ctx, tx, vuln, &ev); err != nil {
 			return echo.NewHTTPError(500, "failed to update dependency vuln after VEX rule deletion").WithInternal(err)
 		}
 	}
-
-	if err := c.vexRuleRepository.Delete(reqCtx, tx, rule); err != nil {
-		return echo.NewHTTPError(500, "failed to delete VEX rule").WithInternal(err)
-	}
-
-	if err := tx.Commit().Error; err != nil {
-		return echo.NewHTTPError(500, "failed to commit VEX rule deletion").WithInternal(err)
-	}
-
-	events.NotifyVEXRuleDeleted(reqCtx, c.broker, asset.ID)
-
-	return ctx.NoContent(204)
+	return nil
 }

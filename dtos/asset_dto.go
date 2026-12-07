@@ -134,14 +134,14 @@ type Asset struct {
 	ExternalEntityID         *string `json:"externalEntityId,omitempty"`
 	ExternalBotUserLink      *string `json:"externalBotUserLink,omitempty"`
 
-	RepositoryProvider              *string `json:"repositoryProvider,omitempty"`
-	IsPublic                        bool    `json:"isPublic"`
-	ParanoidMode                    bool    `json:"paranoidMode"`
-	SharesInformation               bool    `json:"sharesInformation"`
-	ExchangeConfidenceThreshold     float64 `json:"exchangeConfidenceThreshold"`
-	CentralDependencyVulnManagement bool    `json:"centralDependencyVulnManagement"`
-	State                           string  `json:"state"`
-	AssetVersionRetentionPolicy     string  `json:"assetVersionRetentionPolicy"`
+	RepositoryProvider                *string `json:"repositoryProvider,omitempty"`
+	IsPublic                          bool    `json:"isPublic"`
+	ParanoidMode                      bool    `json:"paranoidMode"`
+	SharesInformation                 bool    `json:"sharesInformation"`
+	RecommendationConfidenceThreshold float64 `json:"recommendationConfidenceThreshold"`
+	CentralDependencyVulnManagement   bool    `json:"centralDependencyVulnManagement"`
+	State                             string  `json:"state"`
+	AssetVersionRetentionPolicy       string  `json:"assetVersionRetentionPolicy"`
 }
 
 type AssetWithSecrets struct {
@@ -221,7 +221,7 @@ type AssetPatchRequest struct {
 
 	SharesInformation *bool `json:"sharesInformation"`
 
-	ExchangeConfidenceThreshold *float64 `json:"exchangeConfidenceThreshold" validate:"omitempty,min=0,max=1"`
+	RecommendationConfidenceThreshold *float64 `json:"recommendationConfidenceThreshold" validate:"omitempty,min=0,max=1"`
 
 	// an empty string resets to the default policy
 	AssetVersionRetentionPolicy *string `json:"assetVersionRetentionPolicy" validate:"omitempty,max=4000"`

@@ -246,6 +246,57 @@ func (_c *DaemonRunner_RunAssetPipeline_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// RunCrowdsourcedVexingDaemon provides a mock function for the type DaemonRunner
+func (_mock *DaemonRunner) RunCrowdsourcedVexingDaemon(ctx context.Context) error {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RunCrowdsourcedVexingDaemon")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) error); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// DaemonRunner_RunCrowdsourcedVexingDaemon_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RunCrowdsourcedVexingDaemon'
+type DaemonRunner_RunCrowdsourcedVexingDaemon_Call struct {
+	*mock.Call
+}
+
+// RunCrowdsourcedVexingDaemon is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *DaemonRunner_Expecter) RunCrowdsourcedVexingDaemon(ctx any) *DaemonRunner_RunCrowdsourcedVexingDaemon_Call {
+	return &DaemonRunner_RunCrowdsourcedVexingDaemon_Call{Call: _e.mock.On("RunCrowdsourcedVexingDaemon", ctx)}
+}
+
+func (_c *DaemonRunner_RunCrowdsourcedVexingDaemon_Call) Run(run func(ctx context.Context)) *DaemonRunner_RunCrowdsourcedVexingDaemon_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *DaemonRunner_RunCrowdsourcedVexingDaemon_Call) Return(err error) *DaemonRunner_RunCrowdsourcedVexingDaemon_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *DaemonRunner_RunCrowdsourcedVexingDaemon_Call) RunAndReturn(run func(ctx context.Context) error) *DaemonRunner_RunCrowdsourcedVexingDaemon_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RunDaemonPipelineForAsset provides a mock function for the type DaemonRunner
 func (_mock *DaemonRunner) RunDaemonPipelineForAsset(ctx context.Context, assetID uuid.UUID) error {
 	ret := _mock.Called(ctx, assetID)
@@ -401,6 +452,57 @@ func (_c *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call) Return(err er
 }
 
 func (_c *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call) RunAndReturn(run func(ctx context.Context) error) *DaemonRunner_RunExploitabilityExchangeSubmitDaemon_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RunVEXRuleRecommendationApplyDaemon provides a mock function for the type DaemonRunner
+func (_mock *DaemonRunner) RunVEXRuleRecommendationApplyDaemon(ctx context.Context) error {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RunVEXRuleRecommendationApplyDaemon")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) error); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RunVEXRuleRecommendationApplyDaemon'
+type DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call struct {
+	*mock.Call
+}
+
+// RunVEXRuleRecommendationApplyDaemon is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *DaemonRunner_Expecter) RunVEXRuleRecommendationApplyDaemon(ctx any) *DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call {
+	return &DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call{Call: _e.mock.On("RunVEXRuleRecommendationApplyDaemon", ctx)}
+}
+
+func (_c *DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call) Run(run func(ctx context.Context)) *DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call) Return(err error) *DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call) RunAndReturn(run func(ctx context.Context) error) *DaemonRunner_RunVEXRuleRecommendationApplyDaemon_Call {
 	_c.Call.Return(run)
 	return _c
 }

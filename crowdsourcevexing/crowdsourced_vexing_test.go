@@ -66,13 +66,11 @@ func makeAsset(id, projectID string) models.Asset {
 // same ID are treated as votes for the same recommendation).
 func makeVexRule(id, assetID, assessment string) models.VEXRule {
 	return models.VEXRule{
-		UpstreamVEXRule: models.UpstreamVEXRule{
-			ID:                      id,
-			CELExpression:           fmt.Sprintf("vuln.cveId == %q", id),
-			MechanicalJustification: dtos.MechanicalJustificationType(assessment),
-			Justification:           "test reasoning",
-		},
-		AssetID: uid(assetID),
+		ID:                      id,
+		CELExpression:           fmt.Sprintf("vuln.cveId == %q", id),
+		MechanicalJustification: dtos.MechanicalJustificationType(assessment),
+		Justification:           "test reasoning",
+		AssetID:                 uid(assetID),
 	}
 }
 

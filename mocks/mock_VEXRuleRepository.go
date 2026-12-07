@@ -233,6 +233,69 @@ func (_c *VEXRuleRepository_Create_Call) RunAndReturn(run func(ctx context.Conte
 	return _c
 }
 
+// CreateIfNotExists provides a mock function for the type VEXRuleRepository
+func (_mock *VEXRuleRepository) CreateIfNotExists(ctx context.Context, tx shared.DB, rules []models.VEXRule) error {
+	ret := _mock.Called(ctx, tx, rules)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateIfNotExists")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.VEXRule) error); ok {
+		r0 = returnFunc(ctx, tx, rules)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// VEXRuleRepository_CreateIfNotExists_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateIfNotExists'
+type VEXRuleRepository_CreateIfNotExists_Call struct {
+	*mock.Call
+}
+
+// CreateIfNotExists is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - rules []models.VEXRule
+func (_e *VEXRuleRepository_Expecter) CreateIfNotExists(ctx any, tx any, rules any) *VEXRuleRepository_CreateIfNotExists_Call {
+	return &VEXRuleRepository_CreateIfNotExists_Call{Call: _e.mock.On("CreateIfNotExists", ctx, tx, rules)}
+}
+
+func (_c *VEXRuleRepository_CreateIfNotExists_Call) Run(run func(ctx context.Context, tx shared.DB, rules []models.VEXRule)) *VEXRuleRepository_CreateIfNotExists_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []models.VEXRule
+		if args[2] != nil {
+			arg2 = args[2].([]models.VEXRule)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRepository_CreateIfNotExists_Call) Return(err error) *VEXRuleRepository_CreateIfNotExists_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *VEXRuleRepository_CreateIfNotExists_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, rules []models.VEXRule) error) *VEXRuleRepository_CreateIfNotExists_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Delete provides a mock function for the type VEXRuleRepository
 func (_mock *VEXRuleRepository) Delete(ctx context.Context, tx shared.DB, rule models.VEXRule) error {
 	ret := _mock.Called(ctx, tx, rule)
@@ -818,6 +881,86 @@ func (_c *VEXRuleRepository_FindByID_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// FindDatasetRuleCandidates provides a mock function for the type VEXRuleRepository
+func (_mock *VEXRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx shared.DB, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error) {
+	ret := _mock.Called(ctx, tx, vulnerabilities, purlsWithoutVersion)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindDatasetRuleCandidates")
+	}
+
+	var r0 []models.DatasetVEXRule
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []string, []string) ([]models.DatasetVEXRule, error)); ok {
+		return returnFunc(ctx, tx, vulnerabilities, purlsWithoutVersion)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []string, []string) []models.DatasetVEXRule); ok {
+		r0 = returnFunc(ctx, tx, vulnerabilities, purlsWithoutVersion)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.DatasetVEXRule)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []string, []string) error); ok {
+		r1 = returnFunc(ctx, tx, vulnerabilities, purlsWithoutVersion)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// VEXRuleRepository_FindDatasetRuleCandidates_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindDatasetRuleCandidates'
+type VEXRuleRepository_FindDatasetRuleCandidates_Call struct {
+	*mock.Call
+}
+
+// FindDatasetRuleCandidates is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - vulnerabilities []string
+//   - purlsWithoutVersion []string
+func (_e *VEXRuleRepository_Expecter) FindDatasetRuleCandidates(ctx any, tx any, vulnerabilities any, purlsWithoutVersion any) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+	return &VEXRuleRepository_FindDatasetRuleCandidates_Call{Call: _e.mock.On("FindDatasetRuleCandidates", ctx, tx, vulnerabilities, purlsWithoutVersion)}
+}
+
+func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) Run(run func(ctx context.Context, tx shared.DB, vulnerabilities []string, purlsWithoutVersion []string)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		var arg3 []string
+		if args[3] != nil {
+			arg3 = args[3].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) Return(datasetVEXRules []models.DatasetVEXRule, err error) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+	_c.Call.Return(datasetVEXRules, err)
+	return _c
+}
+
+func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindOpenVexRulesByAssetIDs provides a mock function for the type VEXRuleRepository
 func (_mock *VEXRuleRepository) FindOpenVexRulesByAssetIDs(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID) ([]models.VEXRule, error) {
 	ret := _mock.Called(ctx, tx, assetIDs)
@@ -1010,6 +1153,75 @@ func (_c *VEXRuleRepository_Update_Call) Return(err error) *VEXRuleRepository_Up
 }
 
 func (_c *VEXRuleRepository_Update_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, rule *models.VEXRule) error) *VEXRuleRepository_Update_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateEnabled provides a mock function for the type VEXRuleRepository
+func (_mock *VEXRuleRepository) UpdateEnabled(ctx context.Context, tx shared.DB, id string, enabled bool) error {
+	ret := _mock.Called(ctx, tx, id, enabled)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateEnabled")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, bool) error); ok {
+		r0 = returnFunc(ctx, tx, id, enabled)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// VEXRuleRepository_UpdateEnabled_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateEnabled'
+type VEXRuleRepository_UpdateEnabled_Call struct {
+	*mock.Call
+}
+
+// UpdateEnabled is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - id string
+//   - enabled bool
+func (_e *VEXRuleRepository_Expecter) UpdateEnabled(ctx any, tx any, id any, enabled any) *VEXRuleRepository_UpdateEnabled_Call {
+	return &VEXRuleRepository_UpdateEnabled_Call{Call: _e.mock.On("UpdateEnabled", ctx, tx, id, enabled)}
+}
+
+func (_c *VEXRuleRepository_UpdateEnabled_Call) Run(run func(ctx context.Context, tx shared.DB, id string, enabled bool)) *VEXRuleRepository_UpdateEnabled_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 bool
+		if args[3] != nil {
+			arg3 = args[3].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRepository_UpdateEnabled_Call) Return(err error) *VEXRuleRepository_UpdateEnabled_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *VEXRuleRepository_UpdateEnabled_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, id string, enabled bool) error) *VEXRuleRepository_UpdateEnabled_Call {
 	_c.Call.Return(run)
 	return _c
 }

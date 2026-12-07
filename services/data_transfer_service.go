@@ -92,10 +92,9 @@ var TablesToSync = map[string]tableProperties{
 	"assets": {importOrder: 2, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, clearedColumns: []string{"external_entity_provider_id", "external_entity_id"}, filters: []scopeFilter{{column: "id", ids: "assetIDs", arrayType: "uuid[]"}}},
 
 	// asset level
-	"external_references":          {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
-	"asset_cel_vex_rules":          {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
-	"asset_path_pattern_vex_rules": {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
-	"asset_versions":               {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
+	"external_references": {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
+	"asset_vex_rules":     {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
+	"asset_versions":      {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
 
 	// labels
 	"labels":                           {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "id", ids: "labelIDs", arrayType: "uuid[]"}}},

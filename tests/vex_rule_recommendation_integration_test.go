@@ -1,0 +1,273 @@
+// Copyright (C) 2026 l3montree GmbH
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+package tests
+
+import (
+	"context"
+	"fmt"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/artifact"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
+	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/shared"
+	"github.com/l3montree-dev/devguard/transformer"
+	"github.com/labstack/echo/v4"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const recommendationTestPurl = "pkg:npm/lib@1.0.0"
+
+func createRecommendationTestVuln(t *testing.T, f *TestFixture, asset models.Asset, assetVersion models.AssetVersion, cveID string, state dtos.VulnState) models.DependencyVuln {
+	t.Helper()
+	require.NoError(t, f.DB.FirstOrCreate(&models.CVE{CVE: cveID, CVSS: 7.5}).Error)
+	artifact := models.Artifact{ArtifactName: "app", AssetVersionID: assetVersion.ID, AssetID: asset.ID}
+	require.NoError(t, f.DB.Where(artifact).FirstOrCreate(&artifact).Error)
+	vuln := models.DependencyVuln{
+		Vulnerability: models.Vulnerability{
+			AssetVersionID:  assetVersion.ID,
+			AssetID:         asset.ID,
+			State:           state,
+			LastStateChange: time.Now().Add(-time.Hour),
+		},
+		AssetVersionName:  assetVersion.Name,
+		CVEID:             cveID,
+		ComponentPurl:     recommendationTestPurl,
+		VulnerabilityPath: []string{recommendationTestPurl},
+		Artifacts:         []models.Artifact{artifact},
+	}
+	require.NoError(t, f.DB.Create(&vuln).Error)
+	return vuln
+}
+
+func createDatasetRule(t *testing.T, f *TestFixture, dataset, cveID string, confidence *float64) models.DatasetVEXRule {
+	t.Helper()
+	statement := schemas.VEXStatement{
+		Vulnerability: new(cveID),
+		PathPattern:   schemas.PathPattern{"*", recommendationTestPurl},
+		Status:        schemas.StatusNotAffected,
+		Justification: new(schemas.JustificationVulnerableCodeNotInExecutePath),
+		Confidence:    confidence,
+	}
+	rules, skipped, err := transformer.DatasetStatementsToRules(dataset, []schemas.VEXStatement{statement})
+	require.NoError(t, err)
+	require.Zero(t, skipped)
+	require.NoError(t, f.DB.Create(&rules[0]).Error)
+	return rules[0]
+}
+
+func assetRulesByKind(t *testing.T, f *TestFixture, assetID uuid.UUID) ([]models.VEXRule, []models.VEXRule) {
+	t.Helper()
+	rules, err := f.App.VexRuleRepository.FindByAssetID(context.Background(), nil, assetID)
+	require.NoError(t, err)
+	var pathPatternRules, celRules []models.VEXRule
+	for _, rule := range rules {
+		if rule.IsPathPattern() {
+			pathPatternRules = append(pathPatternRules, rule)
+		} else {
+			celRules = append(celRules, rule)
+		}
+	}
+	return pathPatternRules, celRules
+}
+
+func TestVEXRuleRecommendationDaemon_RecommendsAndAppliesDatasetRules(t *testing.T) {
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		ctx := context.Background()
+		_, _, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+		authoritative := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-2001", dtos.VulnStateOpen)
+		uncertain := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-2002", dtos.VulnStateOpen)
+		celCovered := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-2003", dtos.VulnStateOpen)
+		rancherRule := createDatasetRule(t, f, "rancher", "CVE-2026-2001", nil)
+		createDatasetRule(t, f, artifact.GlobalCrowdsourcedVexingDataset, "CVE-2026-2002", new(0.5))
+		createDatasetRule(t, f, "rancher", "CVE-2026-2999", nil)
+		datasetCELRules, skipped, err := transformer.DatasetStatementsToRules("rancher", []schemas.VEXStatement{{
+			CELExpression:   new(fmt.Sprintf(`vuln.cveId == "CVE-2026-2003" && vuln.componentPurl == %q`, recommendationTestPurl)),
+			Status:          schemas.StatusAffected,
+			ActionStatement: new("upgrade"),
+		}})
+		require.NoError(t, err)
+		require.Zero(t, skipped)
+		require.NoError(t, f.DB.Create(&datasetCELRules[0]).Error)
+
+		runner := f.CreateDaemonRunner()
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+
+		var recommendations []models.VEXRuleRecommendation
+		require.NoError(t, f.DB.Order("dependency_vuln_id").Find(&recommendations).Error)
+		require.Len(t, recommendations, 3, "a rule for a vulnerability the asset does not have is not recommended")
+
+		paged, err := f.App.VexRuleRecommendationRepository.FindByDependencyVulnIDsAndVexRuleIDsPaged(ctx, nil, []uuid.UUID{authoritative.ID, uncertain.ID}, nil, shared.PageInfo{Page: 1, PageSize: 10}, "", nil, nil)
+		require.NoError(t, err)
+		require.Len(t, paged.Data, 2)
+		dto := transformer.VEXRuleRecommendationToDTO(paged.Data[0])
+		assert.Equal(t, "rancher", dto.Source, "an authoritative recommendation comes first")
+		assert.Equal(t, dtos.VexRuleRecommendationTypeUpstream, dto.Type)
+		assert.Equal(t, dtos.EventTypeFalsePositive, dto.EventType)
+		dto = transformer.VEXRuleRecommendationToDTO(paged.Data[1])
+		assert.Equal(t, artifact.GlobalCrowdsourcedVexingDataset, dto.Source)
+		assert.Equal(t, dtos.VexRuleRecommendationTypeCrowdsourced, dto.Type)
+		assert.InDelta(t, 0.5, dto.Confidence, 1e-6)
+
+		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
+		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
+
+		pathPatternRules, celRules := assetRulesByKind(t, f, asset.ID)
+		require.Len(t, pathPatternRules, 1, "only the recommendation reaching the threshold is copied, once")
+		assert.Equal(t, "rancher", pathPatternRules[0].VexSource)
+		assert.Equal(t, "CVE-2026-2001", *pathPatternRules[0].Vulnerability)
+		assert.True(t, pathPatternRules[0].WasRecommended)
+		require.Len(t, celRules, 1, "a CEL recommendation becomes a CEL rule")
+		assert.Equal(t, "rancher", celRules[0].VexSource)
+		assert.True(t, celRules[0].WasRecommended)
+
+		vuln, err := f.App.DependencyVulnRepository.Read(ctx, nil, authoritative.ID)
+		require.NoError(t, err)
+		assert.Equal(t, dtos.VulnStateFalsePositive, vuln.State)
+		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, uncertain.ID)
+		require.NoError(t, err)
+		assert.Equal(t, dtos.VulnStateOpen, vuln.State, "a recommendation below the threshold is only suggested")
+		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, celCovered.ID)
+		require.NoError(t, err)
+		assert.Equal(t, dtos.VulnStateOpen, vuln.State, "an affected statement does not accept the risk")
+		var comments int64
+		require.NoError(t, f.DB.Model(&models.VulnEvent{}).Where("vex_rule_id = ? AND type = ?", celRules[0].ID, dtos.EventTypeComment).Count(&comments).Error)
+		assert.Equal(t, int64(1), comments, "it comments the vuln")
+
+		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].ID, false))
+		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
+		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
+		require.Len(t, pathPatternRules, 1)
+		assert.False(t, pathPatternRules[0].Enabled, "a disabled copy stays disabled")
+
+		require.NoError(t, f.DB.Delete(&rancherRule).Error)
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
+		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
+		assert.Len(t, pathPatternRules, 1, "a copied rule stays when its dataset withdraws the statement")
+	})
+}
+
+func acceptRecommendation(t *testing.T, f *TestFixture, asset models.Asset, recommendationID string) (*httptest.ResponseRecorder, error) {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	ctx := echo.New().NewContext(httptest.NewRequest("POST", "/", nil), recorder)
+	ctx.SetParamNames("recommendationId")
+	ctx.SetParamValues(recommendationID)
+	shared.SetAsset(ctx, asset)
+	shared.SetSession(ctx, NewUserSession(t, "reviewer"))
+	return recorder, f.App.VEXRuleController.AcceptRecommendation(ctx)
+}
+
+func TestVEXRuleController_AcceptRecommendation(t *testing.T) {
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		ctx := context.Background()
+		_, project, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+		otherAsset := f.CreateAsset(project.ID, "other-asset")
+		vuln := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-4001", dtos.VulnStateOpen)
+		createDatasetRule(t, f, artifact.GlobalCrowdsourcedVexingDataset, "CVE-2026-4001", new(0.5))
+
+		runner := f.CreateDaemonRunner()
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+		recommendation, err := f.App.VexRuleRecommendationRepository.FindByDependencyVulnID(ctx, nil, vuln.ID)
+		require.NoError(t, err)
+		assert.Equal(t, recommendation.ID, transformer.VEXRuleRecommendationToDTO(recommendation).ID)
+
+		_, err = acceptRecommendation(t, f, otherAsset, recommendation.ID)
+		var httpErr *echo.HTTPError
+		require.ErrorAs(t, err, &httpErr)
+		assert.Equal(t, 404, httpErr.Code, "the recommendation of another asset cannot be accepted")
+
+		recorder, err := acceptRecommendation(t, f, asset, recommendation.ID)
+		require.NoError(t, err)
+		require.Equal(t, 201, recorder.Code, recorder.Body.String())
+		pathPatternRules, _ := assetRulesByKind(t, f, asset.ID)
+		require.Len(t, pathPatternRules, 1)
+		assert.Equal(t, artifact.GlobalCrowdsourcedVexingDataset, pathPatternRules[0].VexSource)
+		assert.True(t, pathPatternRules[0].WasRecommended)
+		assert.Equal(t, "reviewer", pathPatternRules[0].CreatedByID)
+		updated, err := f.App.DependencyVulnRepository.Read(ctx, nil, vuln.ID)
+		require.NoError(t, err)
+		assert.Equal(t, dtos.VulnStateFalsePositive, updated.State)
+
+		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].ID, false))
+		recorder, err = acceptRecommendation(t, f, asset, recommendation.ID)
+		require.NoError(t, err)
+		require.Equal(t, 200, recorder.Code, recorder.Body.String())
+		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
+		require.Len(t, pathPatternRules, 1)
+		assert.False(t, pathPatternRules[0].Enabled, "accepting again does not enable a disabled rule")
+
+		require.NoError(t, f.DB.Model(&asset).Update("recommendation_confidence_threshold", 0.4).Error)
+		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
+		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
+		assert.Len(t, pathPatternRules, 1, "the daemon creates the same rule as accepting it")
+	})
+}
+
+func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *testing.T) {
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		ctx := context.Background()
+		voterOrg, voterProject, voterAsset, voterVersion := f.CreateOrgProjectAssetAndVersion()
+		org := f.CreateOrg("recommended-org")
+		project := f.CreateProject(org.ID, "recommended-project")
+		asset := f.CreateAsset(project.ID, "recommended-asset")
+		assetVersion := f.CreateAssetVersion(asset.ID, "main", true)
+		// younger organizations do not vote
+		require.NoError(t, f.DB.Model(&models.Org{}).Where("id IN ?", []any{voterOrg.ID, org.ID}).Update("created_at", time.Now().AddDate(0, -2, 0)).Error)
+		for _, orgID := range []uuid.UUID{voterOrg.ID, org.ID} {
+			require.NoError(t, f.App.RBACProvider.GetDomainRBAC(orgID.String()).GrantRole(ctx, shared.NewSession("owner-"+orgID.String(), shared.SessionActorUser, nil, false), shared.RoleOwner))
+		}
+		require.NoError(t, f.DB.Create(&models.TrustedEntity{OrganizationID: &voterOrg.ID, TrustScore: 0.8}).Error)
+		require.NoError(t, f.DB.Create(&models.TrustedEntity{ProjectID: &voterProject.ID, TrustScore: 0.8}).Error)
+
+		createRecommendationTestVuln(t, f, voterAsset, voterVersion, "CVE-2026-3001", dtos.VulnStateFalsePositive)
+		open := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-3001", dtos.VulnStateOpen)
+		rule := models.VEXRule{AssetID: voterAsset.ID, CreatedByID: "voter", Enabled: true}
+		rule.VexSource = "manual"
+		rule.Title = "not exploitable"
+		rule.Justification = "the parser is never called"
+		rule.MechanicalJustification = dtos.VulnerableCodeNotPresent
+		rule.EventType = dtos.EventTypeFalsePositive
+		rule.CELExpression = fmt.Sprintf(`vuln.cveId == "CVE-2026-3001" && matchesPattern(vuln, ["*", %q])`, recommendationTestPurl)
+		rule.SetVulnerabilityFromCELExpression()
+		rule.EnsureID()
+		rule = transformer.ToPathPatternRule(rule)
+		require.True(t, rule.IsPathPattern())
+		require.NoError(t, f.DB.Create(&rule).Error)
+
+		runner := f.CreateDaemonRunner()
+		require.NoError(t, runner.RunCrowdsourcedVexingDaemon(ctx))
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+
+		var internalRules []models.DatasetVEXRule
+		require.NoError(t, f.DB.Where("dataset = ?", models.CrowdsourcedVexingDataset).Find(&internalRules).Error)
+		require.Len(t, internalRules, 1)
+		assert.True(t, internalRules[0].IsPathPattern(), "a path pattern rule votes as path pattern")
+		assert.Equal(t, "CVE-2026-3001", *internalRules[0].Vulnerability)
+		require.NotNil(t, internalRules[0].Confidence)
+
+		recommendation, err := f.App.VexRuleRecommendationRepository.FindByDependencyVulnID(ctx, nil, open.ID)
+		require.NoError(t, err)
+		require.NotNil(t, recommendation.DatasetVEXRule)
+		assert.Equal(t, models.CrowdsourcedVexingDataset, recommendation.DatasetVEXRule.Dataset)
+	})
+}

@@ -32,15 +32,13 @@ func TestApplyRulesToExistingIdempotent(t *testing.T) {
 	justification := "not_affected"
 
 	rule := models.VEXRule{
-		UpstreamVEXRule: models.UpstreamVEXRule{
-			ID:            "rule-1",
-			CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"}),
-			EventType:     "falsePositive",
-			Justification: justification,
-		},
-		AssetID:     assetID,
-		Enabled:     true,
-		CreatedByID: "user-1",
+		ID:            "rule-1",
+		CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"}),
+		EventType:     "falsePositive",
+		Justification: justification,
+		AssetID:       assetID,
+		Enabled:       true,
+		CreatedByID:   "user-1",
 	}
 
 	vuln := models.DependencyVuln{
@@ -55,14 +53,14 @@ func TestApplyRulesToExistingIdempotent(t *testing.T) {
 
 	// First call — should create 1 event
 	vulns := []models.DependencyVuln{vuln}
-	_, events, err := services.ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, vulns)
+	_, events, err := services.ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, vulns, nil)
 	require.NoError(t, err)
 	assert.Len(t, events, 1, "first call should create exactly 1 event")
 
 	// Second call with the same vulns — should NOT create another event
 	// BUG: the in-memory vuln.Events is never updated, so shouldApplyVexEvent
 	// does not see the event from the first call, and a duplicate is created.
-	_, events, err = services.ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, vulns)
+	_, events, err = services.ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, vulns, nil)
 	require.NoError(t, err)
 
 	// This assertion documents the current (buggy) behavior:

@@ -141,10 +141,14 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 	}
 
 	vexRule := models.VEXRule{
-		UpstreamVEXRule: models.UpstreamVEXRule{VexSource: "test", Title: "Test Rule", Justification: "not_affected", EventType: dtos.EventTypeFalsePositive, CELExpression: "true"},
-		AssetID:         asset.ID,
-		CreatedByID:     "test-user",
-		Enabled:         true,
+		VexSource:     "test",
+		Title:         "Test Rule",
+		Justification: "not_affected",
+		EventType:     dtos.EventTypeFalsePositive,
+		CELExpression: "true",
+		AssetID:       asset.ID,
+		CreatedByID:   "test-user",
+		Enabled:       true,
 	}
 	vexRule.EnsureID()
 	if err := f.DB.Create(&vexRule).Error; err != nil {
@@ -284,8 +288,7 @@ var dataTransferExportedTables = []string{
 	"sbom_merkle_edges",
 	"sbom_merkle_nodes",
 	"sboms",
-	"asset_cel_vex_rules",
-	"asset_path_pattern_vex_rules",
+	"asset_vex_rules",
 	"vuln_events",
 }
 
@@ -309,8 +312,7 @@ var dataTransferNotExportedTables = []string{
 	"cves",
 	"cwes",
 	"dependency_proxy_secrets",
-	"exchange_cel_vex_rules",
-	"exchange_path_pattern_vex_rules",
+	"dataset_vex_rules",
 	"exploits",
 	"github_app_installations",
 	"gitlab_integrations",
@@ -331,7 +333,6 @@ var dataTransferNotExportedTables = []string{
 	"schema_migrations",
 	"supply_chain",
 	"trusted_entities",
-	"upstream_vex_rules",
 	"vex_rule_recommendations",
 	"vuln_state_intervals",
 	"weaknesses",

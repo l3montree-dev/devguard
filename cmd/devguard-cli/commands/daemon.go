@@ -94,7 +94,7 @@ func newTriggerCommand() *cobra.Command {
 		},
 	}
 
-	trigger.Flags().StringArrayP("daemons", "d", []string{listeners.DaemonVulnDB, listeners.DaemonVEXRuleRecommendations, listeners.DaemonFixedVersions}, "List of daemons to trigger")
+	trigger.Flags().StringArrayP("daemons", "d", []string{listeners.DaemonVulnDB, listeners.DaemonCrowdsourcedVexing, listeners.DaemonVEXRuleRecommendations, listeners.DaemonFixedVersions}, "List of daemons to trigger")
 
 	return trigger
 }
@@ -317,6 +317,15 @@ func triggerDaemon(selectedDaemons []string) error {
 				}
 			}
 
+			if emptyOrContains(selectedDaemons, listeners.DaemonCrowdsourcedVexing) {
+				start = time.Now()
+				if err := runner.RunCrowdsourcedVexingDaemon(context.Background()); err != nil {
+					slog.Error("could not run crowdsourced vexing", "err", err)
+				} else {
+					slog.Info("crowdsourced vexing dataset computed", "duration", time.Since(start))
+				}
+			}
+
 			if emptyOrContains(selectedDaemons, listeners.DaemonVEXRuleRecommendations) {
 				start = time.Now()
 				if err := runner.RunVEXRuleRecommendationDaemon(context.Background()); err != nil {
@@ -324,6 +333,13 @@ func triggerDaemon(selectedDaemons []string) error {
 					return
 				}
 				slog.Info("recommendations built and saved for all", "duration", time.Since(start))
+
+				start = time.Now()
+				if err := runner.RunVEXRuleRecommendationApplyDaemon(context.Background()); err != nil {
+					slog.Error("could not apply recommendations", "err", err)
+					return
+				}
+				slog.Info("recommendations applied", "duration", time.Since(start))
 			}
 		}),
 	)

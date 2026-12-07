@@ -34,30 +34,20 @@ import (
 // in the batch (a scoped rule's own vuln.cveId == "..." check would reject
 // every mismatch anyway - this just skips paying for that Eval call at all).
 type CompiledVEXRule struct {
-	Program  cel.Program
-	CVEScope *string
+	Program       cel.Program
+	Vulnerability *string
 }
 
 // CompileVEXRules compiles every rule's CEL expression against the real-match
 // CelEnv. cel.Env is safe for concurrent Compile/Program calls, so rules are
 // compiled in parallel batches.
-func CompileVEXRules(ctx context.Context, rules []models.UpstreamVEXRule) (map[string]CompiledVEXRule, error) {
-	return compileVEXRulesWithEnv(ctx, rules, VEXCelEnv)
-}
-
-// CompileVEXRulesForSoftMatching is CompileVEXRules against SoftMatchCelEnv, for
-// crowdsourced-vexing's soft-match phase over vulns without real artifacts.
-func CompileVEXRulesForSoftMatching(ctx context.Context, rules []models.UpstreamVEXRule) (map[string]CompiledVEXRule, error) {
-	return compileVEXRulesWithEnv(ctx, rules, SoftMatchCelEnv)
-}
-
-func compileVEXRulesWithEnv(ctx context.Context, rules []models.UpstreamVEXRule, env func() (*cel.Env, error)) (map[string]CompiledVEXRule, error) {
-	celEnv, err := env()
+func CompileVEXRules(ctx context.Context, rules []models.VEXRule) (map[string]CompiledVEXRule, error) {
+	celEnv, err := VEXCelEnv()
 	if err != nil {
 		return nil, fmt.Errorf("failed to create CEL environment: %w", err)
 	}
 
-	partials, err := utils.ParallelBatches(rules, func(batch []models.UpstreamVEXRule) (map[string]CompiledVEXRule, error) {
+	partials, err := utils.ParallelBatches(rules, func(batch []models.VEXRule) (map[string]CompiledVEXRule, error) {
 		local := make(map[string]CompiledVEXRule, len(batch))
 		for _, rule := range batch {
 			if rule.CELExpression == "" {
@@ -68,7 +58,7 @@ func compileVEXRulesWithEnv(ctx context.Context, rules []models.UpstreamVEXRule,
 				return nil, err
 			}
 
-			local[rule.ID] = CompiledVEXRule{Program: prg, CVEScope: rule.CVEScope}
+			local[rule.ID] = CompiledVEXRule{Program: prg, Vulnerability: rule.Vulnerability}
 		}
 		return local, nil
 	})
@@ -105,8 +95,8 @@ func EvalCompiledVEXRules(ctx context.Context, compiled map[string]CompiledVEXRu
 	jobs := make([]ruleJob, 0, len(compiled))
 	for ruleID, cr := range compiled {
 		relVuln := vulnMaps
-		if cr.CVEScope != nil {
-			relVuln = cveToVulnMap[*cr.CVEScope]
+		if cr.Vulnerability != nil {
+			relVuln = cveToVulnMap[*cr.Vulnerability]
 		}
 		jobs = append(jobs, ruleJob{id: ruleID, prg: cr.Program, relVuln: relVuln})
 	}
@@ -177,19 +167,23 @@ func PrepareVulnsForEvalMap(ctx context.Context, vulns []models.DependencyVuln) 
 	return prepared, nil
 }
 
-func IdentityOfRule(rule models.UpstreamVEXRule) (string, error) {
-	celEnv, err := VEXCelEnv()
-	if err != nil {
-		return "", fmt.Errorf("failed to create CEL environment: %w", err)
+// equivalent rules have the same identity, a path pattern is normalized already
+func IdentityOfRule(rule models.VEXRule) (string, error) {
+	matcher := rule.Matcher()
+	if !rule.IsPathPattern() {
+		celEnv, err := VEXCelEnv()
+		if err != nil {
+			return "", fmt.Errorf("failed to create CEL environment: %w", err)
+		}
+		if _, issues := celEnv.Compile(rule.CELExpression); issues != nil && issues.Err() != nil {
+			return "", fmt.Errorf("failed to compile CEL expression: %w", issues.Err())
+		}
+		normalized, err := normalize.NormalizeCELExpression(rule.CELExpression)
+		if err != nil {
+			return "", err
+		}
+		matcher = normalized.CELExpression
 	}
-	if _, issues := celEnv.Compile(rule.CELExpression); issues != nil && issues.Err() != nil {
-		return "", fmt.Errorf("failed to compile CEL expression: %w", issues.Err())
-	}
-
-	normalized, err := normalize.NormalizeCELExpression(rule.CELExpression)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256([]byte(string(rule.EventType) + "||" + string(rule.MechanicalJustification) + "||" + normalized.CELExpression))
+	sum := sha256.Sum256([]byte(string(rule.EventType) + "||" + string(rule.MechanicalJustification) + "||" + matcher))
 	return hex.EncodeToString(sum[:]), nil
 }

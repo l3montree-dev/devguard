@@ -1147,71 +1147,6 @@ func (_c *DependencyVulnRepository_GetAllOpenVulnsByAssetVersionID_Call) RunAndR
 	return _c
 }
 
-// GetAllOpenVulnsDistinctBySignature provides a mock function for the type DependencyVulnRepository
-func (_mock *DependencyVulnRepository) GetAllOpenVulnsDistinctBySignature(ctx context.Context, tx *gorm.DB, batchSize int) iter.Seq2[[]models.DependencyVuln, error] {
-	ret := _mock.Called(ctx, tx, batchSize)
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetAllOpenVulnsDistinctBySignature")
-	}
-
-	var r0 iter.Seq2[[]models.DependencyVuln, error]
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, int) iter.Seq2[[]models.DependencyVuln, error]); ok {
-		r0 = returnFunc(ctx, tx, batchSize)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(iter.Seq2[[]models.DependencyVuln, error])
-		}
-	}
-	return r0
-}
-
-// DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAllOpenVulnsDistinctBySignature'
-type DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call struct {
-	*mock.Call
-}
-
-// GetAllOpenVulnsDistinctBySignature is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx *gorm.DB
-//   - batchSize int
-func (_e *DependencyVulnRepository_Expecter) GetAllOpenVulnsDistinctBySignature(ctx any, tx any, batchSize any) *DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call {
-	return &DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call{Call: _e.mock.On("GetAllOpenVulnsDistinctBySignature", ctx, tx, batchSize)}
-}
-
-func (_c *DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call) Run(run func(ctx context.Context, tx *gorm.DB, batchSize int)) *DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 *gorm.DB
-		if args[1] != nil {
-			arg1 = args[1].(*gorm.DB)
-		}
-		var arg2 int
-		if args[2] != nil {
-			arg2 = args[2].(int)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call) Return(seq2 iter.Seq2[[]models.DependencyVuln, error]) *DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call {
-	_c.Call.Return(seq2)
-	return _c
-}
-
-func (_c *DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, batchSize int) iter.Seq2[[]models.DependencyVuln, error]) *DependencyVulnRepository_GetAllOpenVulnsDistinctBySignature_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // GetAllVulnsByArtifact provides a mock function for the type DependencyVulnRepository
 func (_mock *DependencyVulnRepository) GetAllVulnsByArtifact(ctx context.Context, tx shared.DB, artifact models.Artifact) ([]models.DependencyVuln, error) {
 	ret := _mock.Called(ctx, tx, artifact)
@@ -1510,6 +1445,80 @@ func (_c *DependencyVulnRepository_GetAllVulnsForTagsAndDefaultBranchInAsset_Cal
 }
 
 func (_c *DependencyVulnRepository_GetAllVulnsForTagsAndDefaultBranchInAsset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, excludedStates []dtos.VulnState) ([]models.DependencyVuln, error)) *DependencyVulnRepository_GetAllVulnsForTagsAndDefaultBranchInAsset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetArtifactsByVulnIDs provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) GetArtifactsByVulnIDs(ctx context.Context, tx *gorm.DB, vulnIDs []uuid.UUID) (map[uuid.UUID][]models.Artifact, error) {
+	ret := _mock.Called(ctx, tx, vulnIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetArtifactsByVulnIDs")
+	}
+
+	var r0 map[uuid.UUID][]models.Artifact
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []uuid.UUID) (map[uuid.UUID][]models.Artifact, error)); ok {
+		return returnFunc(ctx, tx, vulnIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []uuid.UUID) map[uuid.UUID][]models.Artifact); ok {
+		r0 = returnFunc(ctx, tx, vulnIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID][]models.Artifact)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, vulnIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// DependencyVulnRepository_GetArtifactsByVulnIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetArtifactsByVulnIDs'
+type DependencyVulnRepository_GetArtifactsByVulnIDs_Call struct {
+	*mock.Call
+}
+
+// GetArtifactsByVulnIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx *gorm.DB
+//   - vulnIDs []uuid.UUID
+func (_e *DependencyVulnRepository_Expecter) GetArtifactsByVulnIDs(ctx any, tx any, vulnIDs any) *DependencyVulnRepository_GetArtifactsByVulnIDs_Call {
+	return &DependencyVulnRepository_GetArtifactsByVulnIDs_Call{Call: _e.mock.On("GetArtifactsByVulnIDs", ctx, tx, vulnIDs)}
+}
+
+func (_c *DependencyVulnRepository_GetArtifactsByVulnIDs_Call) Run(run func(ctx context.Context, tx *gorm.DB, vulnIDs []uuid.UUID)) *DependencyVulnRepository_GetArtifactsByVulnIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetArtifactsByVulnIDs_Call) Return(uUIDToArtifacts map[uuid.UUID][]models.Artifact, err error) *DependencyVulnRepository_GetArtifactsByVulnIDs_Call {
+	_c.Call.Return(uUIDToArtifacts, err)
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetArtifactsByVulnIDs_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, vulnIDs []uuid.UUID) (map[uuid.UUID][]models.Artifact, error)) *DependencyVulnRepository_GetArtifactsByVulnIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2671,17 +2680,17 @@ func (_c *DependencyVulnRepository_GetHintsInOrganizationForVuln_Call) RunAndRet
 	return _c
 }
 
-// GetOpenVulnsBySignaturesWithoutEvents provides a mock function for the type DependencyVulnRepository
-func (_mock *DependencyVulnRepository) GetOpenVulnsBySignaturesWithoutEvents(ctx context.Context, tx *gorm.DB, signatures []int64, batchSize int) iter.Seq2[[]models.DependencyVuln, error] {
-	ret := _mock.Called(ctx, tx, signatures, batchSize)
+// GetOpenVulns provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) GetOpenVulns(ctx context.Context, tx *gorm.DB, cveIDs []string, batchSize int) iter.Seq2[[]models.DependencyVuln, error] {
+	ret := _mock.Called(ctx, tx, cveIDs, batchSize)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetOpenVulnsBySignaturesWithoutEvents")
+		panic("no return value specified for GetOpenVulns")
 	}
 
 	var r0 iter.Seq2[[]models.DependencyVuln, error]
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []int64, int) iter.Seq2[[]models.DependencyVuln, error]); ok {
-		r0 = returnFunc(ctx, tx, signatures, batchSize)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []string, int) iter.Seq2[[]models.DependencyVuln, error]); ok {
+		r0 = returnFunc(ctx, tx, cveIDs, batchSize)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(iter.Seq2[[]models.DependencyVuln, error])
@@ -2690,21 +2699,21 @@ func (_mock *DependencyVulnRepository) GetOpenVulnsBySignaturesWithoutEvents(ctx
 	return r0
 }
 
-// DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOpenVulnsBySignaturesWithoutEvents'
-type DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call struct {
+// DependencyVulnRepository_GetOpenVulns_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOpenVulns'
+type DependencyVulnRepository_GetOpenVulns_Call struct {
 	*mock.Call
 }
 
-// GetOpenVulnsBySignaturesWithoutEvents is a helper method to define mock.On call
+// GetOpenVulns is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx *gorm.DB
-//   - signatures []int64
+//   - cveIDs []string
 //   - batchSize int
-func (_e *DependencyVulnRepository_Expecter) GetOpenVulnsBySignaturesWithoutEvents(ctx any, tx any, signatures any, batchSize any) *DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call {
-	return &DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call{Call: _e.mock.On("GetOpenVulnsBySignaturesWithoutEvents", ctx, tx, signatures, batchSize)}
+func (_e *DependencyVulnRepository_Expecter) GetOpenVulns(ctx any, tx any, cveIDs any, batchSize any) *DependencyVulnRepository_GetOpenVulns_Call {
+	return &DependencyVulnRepository_GetOpenVulns_Call{Call: _e.mock.On("GetOpenVulns", ctx, tx, cveIDs, batchSize)}
 }
 
-func (_c *DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call) Run(run func(ctx context.Context, tx *gorm.DB, signatures []int64, batchSize int)) *DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call {
+func (_c *DependencyVulnRepository_GetOpenVulns_Call) Run(run func(ctx context.Context, tx *gorm.DB, cveIDs []string, batchSize int)) *DependencyVulnRepository_GetOpenVulns_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2714,9 +2723,9 @@ func (_c *DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call) R
 		if args[1] != nil {
 			arg1 = args[1].(*gorm.DB)
 		}
-		var arg2 []int64
+		var arg2 []string
 		if args[2] != nil {
-			arg2 = args[2].([]int64)
+			arg2 = args[2].([]string)
 		}
 		var arg3 int
 		if args[3] != nil {
@@ -2732,151 +2741,12 @@ func (_c *DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call) R
 	return _c
 }
 
-func (_c *DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call) Return(seq2 iter.Seq2[[]models.DependencyVuln, error]) *DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call {
+func (_c *DependencyVulnRepository_GetOpenVulns_Call) Return(seq2 iter.Seq2[[]models.DependencyVuln, error]) *DependencyVulnRepository_GetOpenVulns_Call {
 	_c.Call.Return(seq2)
 	return _c
 }
 
-func (_c *DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, signatures []int64, batchSize int) iter.Seq2[[]models.DependencyVuln, error]) *DependencyVulnRepository_GetOpenVulnsBySignaturesWithoutEvents_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// GetOpenVulnsDistinctBySignatureIn provides a mock function for the type DependencyVulnRepository
-func (_mock *DependencyVulnRepository) GetOpenVulnsDistinctBySignatureIn(ctx context.Context, tx *gorm.DB, signatures []int64) ([]models.DependencyVuln, error) {
-	ret := _mock.Called(ctx, tx, signatures)
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetOpenVulnsDistinctBySignatureIn")
-	}
-
-	var r0 []models.DependencyVuln
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []int64) ([]models.DependencyVuln, error)); ok {
-		return returnFunc(ctx, tx, signatures)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []int64) []models.DependencyVuln); ok {
-		r0 = returnFunc(ctx, tx, signatures)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]models.DependencyVuln)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, []int64) error); ok {
-		r1 = returnFunc(ctx, tx, signatures)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOpenVulnsDistinctBySignatureIn'
-type DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call struct {
-	*mock.Call
-}
-
-// GetOpenVulnsDistinctBySignatureIn is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx *gorm.DB
-//   - signatures []int64
-func (_e *DependencyVulnRepository_Expecter) GetOpenVulnsDistinctBySignatureIn(ctx any, tx any, signatures any) *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call {
-	return &DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call{Call: _e.mock.On("GetOpenVulnsDistinctBySignatureIn", ctx, tx, signatures)}
-}
-
-func (_c *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call) Run(run func(ctx context.Context, tx *gorm.DB, signatures []int64)) *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 *gorm.DB
-		if args[1] != nil {
-			arg1 = args[1].(*gorm.DB)
-		}
-		var arg2 []int64
-		if args[2] != nil {
-			arg2 = args[2].([]int64)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call) Return(dependencyVulns []models.DependencyVuln, err error) *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call {
-	_c.Call.Return(dependencyVulns, err)
-	return _c
-}
-
-func (_c *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, signatures []int64) ([]models.DependencyVuln, error)) *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureIn_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation provides a mock function for the type DependencyVulnRepository
-func (_mock *DependencyVulnRepository) GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation(ctx context.Context, tx *gorm.DB, batchSize int) iter.Seq2[[]models.DependencyVuln, error] {
-	ret := _mock.Called(ctx, tx, batchSize)
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation")
-	}
-
-	var r0 iter.Seq2[[]models.DependencyVuln, error]
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, int) iter.Seq2[[]models.DependencyVuln, error]); ok {
-		r0 = returnFunc(ctx, tx, batchSize)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(iter.Seq2[[]models.DependencyVuln, error])
-		}
-	}
-	return r0
-}
-
-// DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation'
-type DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call struct {
-	*mock.Call
-}
-
-// GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx *gorm.DB
-//   - batchSize int
-func (_e *DependencyVulnRepository_Expecter) GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation(ctx any, tx any, batchSize any) *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call {
-	return &DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call{Call: _e.mock.On("GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation", ctx, tx, batchSize)}
-}
-
-func (_c *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call) Run(run func(ctx context.Context, tx *gorm.DB, batchSize int)) *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 *gorm.DB
-		if args[1] != nil {
-			arg1 = args[1].(*gorm.DB)
-		}
-		var arg2 int
-		if args[2] != nil {
-			arg2 = args[2].(int)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call) Return(seq2 iter.Seq2[[]models.DependencyVuln, error]) *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call {
-	_c.Call.Return(seq2)
-	return _c
-}
-
-func (_c *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, batchSize int) iter.Seq2[[]models.DependencyVuln, error]) *DependencyVulnRepository_GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation_Call {
+func (_c *DependencyVulnRepository_GetOpenVulns_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, cveIDs []string, batchSize int) iter.Seq2[[]models.DependencyVuln, error]) *DependencyVulnRepository_GetOpenVulns_Call {
 	_c.Call.Return(run)
 	return _c
 }

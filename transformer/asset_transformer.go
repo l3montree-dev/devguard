@@ -67,29 +67,29 @@ func AssetModelToDTO(asset models.Asset) dtos.Asset {
 		botUserLink = getBotUserLinkForExternalProvider(*asset.ExternalEntityProviderID)
 	}
 	return dtos.Asset{
-		ID:                           asset.ID,
-		Name:                         asset.Name,
-		Avatar:                       asset.Avatar,
-		Slug:                         asset.Slug,
-		Description:                  asset.Description,
-		ProjectID:                    asset.ProjectID,
-		Environmental:                asset.Environmental,
-		RepositoryID:                 asset.RepositoryID,
-		RepositoryName:               asset.RepositoryName,
-		SigningPubKey:                asset.SigningPubKey,
-		CVSSAutomaticTicketThreshold: asset.CVSSAutomaticTicketThreshold,
-		RiskAutomaticTicketThreshold: asset.RiskAutomaticTicketThreshold,
-		AssetVersions:                utils.Map(asset.AssetVersions, AssetVersionModelToDTO),
-		ExternalEntityProviderID:     asset.ExternalEntityProviderID,
-		ExternalEntityID:             asset.ExternalEntityID,
-		ExternalBotUserLink:          botUserLink,
-		RepositoryProvider:           asset.RepositoryProvider,
-		IsPublic:                     asset.IsPublic,
-		ParanoidMode:                 asset.ParanoidMode,
-		SharesInformation:            asset.SharesInformation,
-		ExchangeConfidenceThreshold:  asset.ExchangeConfidenceThreshold,
-		State:                        string(asset.State),
-		AssetVersionRetentionPolicy:  asset.AssetVersionRetentionPolicy,
+		ID:                                asset.ID,
+		Name:                              asset.Name,
+		Avatar:                            asset.Avatar,
+		Slug:                              asset.Slug,
+		Description:                       asset.Description,
+		ProjectID:                         asset.ProjectID,
+		Environmental:                     asset.Environmental,
+		RepositoryID:                      asset.RepositoryID,
+		RepositoryName:                    asset.RepositoryName,
+		SigningPubKey:                     asset.SigningPubKey,
+		CVSSAutomaticTicketThreshold:      asset.CVSSAutomaticTicketThreshold,
+		RiskAutomaticTicketThreshold:      asset.RiskAutomaticTicketThreshold,
+		AssetVersions:                     utils.Map(asset.AssetVersions, AssetVersionModelToDTO),
+		ExternalEntityProviderID:          asset.ExternalEntityProviderID,
+		ExternalEntityID:                  asset.ExternalEntityID,
+		ExternalBotUserLink:               botUserLink,
+		RepositoryProvider:                asset.RepositoryProvider,
+		IsPublic:                          asset.IsPublic,
+		ParanoidMode:                      asset.ParanoidMode,
+		SharesInformation:                 asset.SharesInformation,
+		RecommendationConfidenceThreshold: asset.RecommendationConfidenceThreshold,
+		State:                             string(asset.State),
+		AssetVersionRetentionPolicy:       asset.AssetVersionRetentionPolicy,
 	}
 }
 
@@ -269,9 +269,9 @@ func ApplyAssetPatchRequestToModel(assetPatch dtos.AssetPatchRequest, asset *mod
 		asset.ParanoidMode = *assetPatch.ParanoidMode
 	}
 
-	if assetPatch.ExchangeConfidenceThreshold != nil {
+	if assetPatch.RecommendationConfidenceThreshold != nil {
 		updated = true
-		asset.ExchangeConfidenceThreshold = *assetPatch.ExchangeConfidenceThreshold
+		asset.RecommendationConfidenceThreshold = *assetPatch.RecommendationConfidenceThreshold
 	}
 
 	if assetPatch.AssetVersionRetentionPolicy != nil {

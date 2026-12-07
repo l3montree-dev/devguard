@@ -45,7 +45,9 @@ type NotifyTopic string
 
 // Job topics. They are persisted as river job kinds - do not rename while jobs of the old name may still be queued.
 const (
+	TopicCrowdsourcedVexing           NotifyTopic = "daemon.crowdsourcedVexing"
 	TopicVEXRuleRecommendations       NotifyTopic = "daemon.vexRuleRecommendations"
+	TopicApplyVEXRuleRecommendations  NotifyTopic = "daemon.applyVexRuleRecommendations"
 	TopicExploitabilityExchangeSubmit NotifyTopic = "daemon.exploitabilityExchangeSubmit"
 	TopicExploitabilityExchangeFetch  NotifyTopic = "daemon.exploitabilityExchangeFetch"
 	TopicCleanupOrphanedRecords       NotifyTopic = "daemon.cleanupOrphanedRecords"

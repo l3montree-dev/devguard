@@ -111,7 +111,6 @@ type TestApp struct {
 	VexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
 	TrustedEntityRepository         shared.TrustedEntityRepository
 	ExternalReferenceRepository     shared.ExternalReferenceRepository
-	UpstreamVEXRuleRepository       shared.UpstreamVEXRuleRepository
 	LogRepository                   shared.LogRepository
 
 	// Access Control

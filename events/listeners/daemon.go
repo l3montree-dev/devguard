@@ -123,7 +123,9 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		next    *events.NotifyTopic // notified once the handler succeeded - each step of a chain is retried on its own
 	}{
 		// the hourly daemons are staggered to avoid running all of them at once
-		{events.TopicVEXRuleRecommendations, "0 * * * *", "could not run VEX rule recommendation daemon", runner.RunVEXRuleRecommendationDaemon, nil},
+		{events.TopicCrowdsourcedVexing, "0 * * * *", "could not run crowdsourced vexing", runner.RunCrowdsourcedVexingDaemon, new(events.TopicVEXRuleRecommendations)},
+		{events.TopicVEXRuleRecommendations, "", "could not run VEX rule recommendation daemon", runner.RunVEXRuleRecommendationDaemon, new(events.TopicApplyVEXRuleRecommendations)},
+		{events.TopicApplyVEXRuleRecommendations, "", "could not apply VEX rule recommendations", runner.RunVEXRuleRecommendationApplyDaemon, nil},
 		{events.TopicCleanupOrphanedRecords, "5 * * * *", "could not clean up orphaned records", runner.CleanupOrphanedRecords, nil},
 		{events.TopicSBOMGarbageCollection, "10 * * * *", "could not collect sbom garbage", runner.CollectSBOMGarbage, nil},
 		{events.TopicOpenSourceInsights, "15 * * * *", "could not update open source insight information", runner.UpdateOpenSourceInsightInformation, nil},

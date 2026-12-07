@@ -13,74 +13,66 @@
 -- You should have received a copy of the GNU Affero General Public License
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
--- the rules of an asset are either a path pattern or a CEL expression
-ALTER TABLE IF EXISTS public.vex_rules RENAME TO asset_cel_vex_rules;
-
-CREATE TABLE IF NOT EXISTS public.asset_path_pattern_vex_rules (
-    id TEXT PRIMARY KEY,
-    asset_id UUID NOT NULL REFERENCES public.assets(id) ON DELETE CASCADE,
-    created_by_id TEXT NOT NULL,
-    enabled BOOLEAN NOT NULL DEFAULT TRUE,
-    source TEXT NOT NULL,
-    ecosystem TEXT NOT NULL DEFAULT '',
-    purl_without_version TEXT NOT NULL DEFAULT '',
-    version TEXT NOT NULL DEFAULT '',
-    vulnerability TEXT NOT NULL,
-    path_pattern TEXT NOT NULL,
-    status TEXT NOT NULL,
-    justification TEXT,
-    impact_statement TEXT,
-    action_statement TEXT,
-    dataset TEXT,
-    timestamp TIMESTAMPTZ,
-    confidence REAL,
-    import_time TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+-- the rules of an asset are either a CEL expression or a path pattern, never both. A path pattern rule is looked up by
+-- its vulnerability and the purl of a vuln, a CEL rule cannot be filtered.
+ALTER TABLE IF EXISTS public.vex_rules RENAME TO asset_vex_rules;
+ALTER TABLE public.asset_vex_rules RENAME COLUMN cve_scope TO vulnerability;
+ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS path_pattern TEXT;
+ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS ecosystem TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS purl_without_version TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS version TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.asset_vex_rules ALTER COLUMN cel_expression DROP NOT NULL;
+ALTER TABLE public.asset_vex_rules DROP CONSTRAINT IF EXISTS asset_vex_rules_matcher;
+ALTER TABLE public.asset_vex_rules ADD CONSTRAINT asset_vex_rules_matcher CHECK (
+    (path_pattern IS NULL) = (COALESCE(cel_expression, '') <> '')
+    AND (path_pattern IS NULL OR (vulnerability IS NOT NULL AND purl_without_version <> ''))
 );
+CREATE INDEX IF NOT EXISTS idx_asset_vex_rules_lookup ON public.asset_vex_rules (vulnerability, purl_without_version);
 
-CREATE INDEX IF NOT EXISTS idx_asset_path_pattern_vex_rules_asset_id ON public.asset_path_pattern_vex_rules (asset_id);
-CREATE INDEX IF NOT EXISTS idx_asset_path_pattern_vex_rules_lookup ON public.asset_path_pattern_vex_rules (vulnerability, purl_without_version);
-
--- the datasets fetched from the exploitability exchange. The confidence comes from the producer of a dataset, e.g. a
--- reachability analysis, or from the vote in the dataset crowdsourced. A statement without confidence is authoritative.
-CREATE TABLE IF NOT EXISTS public.exchange_path_pattern_vex_rules (
-    id TEXT PRIMARY KEY,
-    ecosystem TEXT NOT NULL DEFAULT '',
-    purl_without_version TEXT NOT NULL DEFAULT '',
-    version TEXT NOT NULL DEFAULT '',
-    vulnerability TEXT NOT NULL,
-    path_pattern TEXT NOT NULL,
-    status TEXT NOT NULL,
-    justification TEXT,
-    impact_statement TEXT,
-    action_statement TEXT,
-    dataset TEXT NOT NULL,
-    timestamp TIMESTAMPTZ,
-    confidence REAL,
-    import_time TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_exchange_path_pattern_vex_rules_dataset ON public.exchange_path_pattern_vex_rules (dataset);
-CREATE INDEX IF NOT EXISTS idx_exchange_path_pattern_vex_rules_lookup ON public.exchange_path_pattern_vex_rules (vulnerability, purl_without_version);
-
-CREATE TABLE IF NOT EXISTS public.exchange_cel_vex_rules (
+-- the datasets of the exploitability exchange and the crowdsourced vexing dataset of the instance, they are only
+-- recommended. The confidence comes from the producer of a dataset, e.g. a reachability analysis, or from a vote. A
+-- statement without confidence is authoritative. Like the asset rules either a path pattern or a CEL expression.
+CREATE TABLE IF NOT EXISTS public.dataset_vex_rules (
     id TEXT PRIMARY KEY,
     dataset TEXT NOT NULL,
     vulnerability TEXT,
-    confidence REAL,
-    cel_expression TEXT NOT NULL,
+    path_pattern TEXT,
+    cel_expression TEXT,
+    ecosystem TEXT NOT NULL DEFAULT '',
+    purl_without_version TEXT NOT NULL DEFAULT '',
+    version TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL,
     justification TEXT,
     impact_statement TEXT,
     action_statement TEXT,
-    import_time TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    timestamp TIMESTAMPTZ,
+    confidence REAL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT dataset_vex_rules_matcher CHECK (
+        num_nonnulls(path_pattern, cel_expression) = 1
+        AND (path_pattern IS NULL OR (vulnerability IS NOT NULL AND purl_without_version <> ''))
+    )
 );
 
-CREATE INDEX IF NOT EXISTS idx_exchange_cel_vex_rules_dataset ON public.exchange_cel_vex_rules (dataset);
-CREATE INDEX IF NOT EXISTS idx_exchange_cel_vex_rules_vulnerability ON public.exchange_cel_vex_rules (vulnerability);
+CREATE INDEX IF NOT EXISTS idx_dataset_vex_rules_dataset ON public.dataset_vex_rules (dataset);
+CREATE INDEX IF NOT EXISTS idx_dataset_vex_rules_lookup ON public.dataset_vex_rules (vulnerability, purl_without_version);
 
--- exchange data with a confidence below the threshold is only suggested
-ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS exchange_confidence_threshold REAL NOT NULL DEFAULT 1.0;
+-- recommendations come from the dataset rules only, they are recalculated, so the old rows are dropped
+DROP TABLE IF EXISTS public.vex_rule_recommendations;
+CREATE TABLE public.vex_rule_recommendations (
+    id TEXT PRIMARY KEY,
+    asset_id UUID NOT NULL REFERENCES public.assets(id) ON DELETE CASCADE,
+    dependency_vuln_id UUID NOT NULL REFERENCES public.dependency_vulns(id) ON DELETE CASCADE,
+    dependency_vuln_signature BIGINT NOT NULL,
+    dataset_vex_rule_id TEXT NOT NULL REFERENCES public.dataset_vex_rules(id) ON DELETE CASCADE,
+    confidence REAL
+);
+
+CREATE INDEX IF NOT EXISTS idx_vex_rule_recommendations_asset_id ON public.vex_rule_recommendations (asset_id);
+CREATE INDEX IF NOT EXISTS idx_vex_rule_recommendations_dependency_vuln_id ON public.vex_rule_recommendations (dependency_vuln_id);
+
+-- replaced by the dataset tables
+DROP TABLE IF EXISTS public.upstream_vex_rules;
+
+-- dataset rules reaching the threshold are applied automatically by copying them into the asset rules
+ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS recommendation_confidence_threshold REAL NOT NULL DEFAULT 1.0;

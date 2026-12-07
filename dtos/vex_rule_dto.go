@@ -37,6 +37,10 @@ type VEXRule struct {
 	CELExpression           string                      `json:"celExpression"`
 	CreatedByID             string                      `json:"createdById"`
 	CreatedAt               string                      `json:"createdAt"`
+	Enabled                 bool                        `json:"enabled"`
+	RecommendedRule         bool                        `json:"recommendedRule"`
+	// pathPattern or cel, a path pattern rule also carries its cveId and pathPattern
+	Type string `json:"type"`
 
 	// Metrics
 	AppliesToAmountOfDependencyVulns int `json:"appliesToAmountOfDependencyVulns"`
@@ -59,7 +63,9 @@ const (
 )
 
 type VexRuleRecommendation struct {
-	Title                   string                      `json:"title"`
+	// empty for session recommendations, those are no stored recommendations and cannot be accepted
+	ID     string `json:"id,omitempty"`
+	Title                 string                      `json:"title"`
 	CELExpression           string                      `json:"celExpression"`
 	Justification           string                      `json:"justification"`
 	MechanicalJustification MechanicalJustificationType `json:"mechanicalJustification"`
@@ -84,11 +90,14 @@ type TestVEXRulesRequest struct {
 	CelExpression []string      `json:"celExpression" validate:"required,max=100,dive,max=4000"`
 	EventType     VulnEventType `json:"eventType" validate:"required,oneof=accepted falsePositive reopened"`
 }
+type UpdateVEXRuleRequest struct {
+	Enabled *bool `json:"enabled" validate:"required"`
+}
+
 type CreateVEXRuleRequest struct {
 	Title                   string                      `json:"title" validate:"max=256"`
 	Justification           string                      `json:"justification" validate:"required,max=4000"`
 	MechanicalJustification MechanicalJustificationType `json:"mechanicalJustification"`
 	CELExpression           string                      `json:"celExpression" validate:"required,max=4000"`
 	EventType               VulnEventType               `json:"eventType" validate:"required,oneof=accepted falsePositive reopened"`
-	WasRecommended          bool                        `json:"wasRecommended"`
 }
