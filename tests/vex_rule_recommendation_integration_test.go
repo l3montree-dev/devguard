@@ -247,7 +247,7 @@ func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *tes
 		rule.Justification = "the parser is never called"
 		rule.MechanicalJustification = dtos.VulnerableCodeNotPresent
 		rule.EventType = dtos.EventTypeFalsePositive
-		rule.CELExpression = fmt.Sprintf(`vuln.cveId == "CVE-2026-3001" && matchesPattern(vuln, ["*", %q])`, recommendationTestPurl)
+		rule.CELExpression = new(fmt.Sprintf(`vuln.cveId == "CVE-2026-3001" && matchesPattern(vuln, ["*", %q])`, recommendationTestPurl))
 		rule.SetVulnerabilityFromCELExpression()
 		rule.EnsureID()
 		rule = transformer.ToPathPatternRule(rule)

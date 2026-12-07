@@ -14,12 +14,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/database/repositories"
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/shared"
+	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/l3montree-dev/devguard/vulndb/scan"
 	"github.com/lib/pq"
@@ -32,7 +34,7 @@ import (
 
 const (
 	// Increment this when the hash calculation algorithm changes
-	CurrentHashVersion = 13
+	CurrentHashVersion = 14
 	// Config key for tracking hash migration version
 	HashMigrationVersionKey = "hash_migration_version"
 )
@@ -199,6 +201,14 @@ func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRun
 			// assessment of an upstream VEX document gets a new id instead of being ignored by the diff
 			if err := runVEXRuleIDMigration(pool); err != nil {
 				return fmt.Errorf("failed to recalculate vex_rules ids (v11): %w", err)
+			}
+		}
+
+		if currentVersion < 14 {
+			// a CEL rule has to be evaluated against every vuln of its vulnerability, a path pattern rule is looked up
+			// by the purl of a vuln
+			if err := runVEXRulePathPatternMigration(pool); err != nil {
+				return fmt.Errorf("failed to convert CEL vex rules to path patterns (v14): %w", err)
 			}
 		}
 
@@ -640,6 +650,118 @@ func runVEXRuleIDMigration(pool *pgxpool.Pool) error {
 			WHERE r.id = m.old_id
 		`).Error; err != nil {
 			return fmt.Errorf("failed to update vex_rules ids: %w", err)
+		}
+		return nil
+	})
+}
+
+type vexRulePathPatternConversion struct {
+	OldID              string               `gorm:"column:old_id"`
+	NewID              string               `gorm:"column:new_id"`
+	Vulnerability      *string              `gorm:"column:vulnerability"`
+	PathPattern        *schemas.PathPattern `gorm:"column:path_pattern"`
+	Ecosystem          *string              `gorm:"column:ecosystem"`
+	PurlWithoutVersion *string              `gorm:"column:purl_without_version"`
+	Version            *string              `gorm:"column:version"`
+	// the new id is taken by another rule of the asset, the row is deleted instead of converted
+	Duplicate bool `gorm:"column:duplicate"`
+}
+
+// runVEXRulePathPatternMigration converts every asset_vex_rules row with a CEL expression the exchange would store as a
+// path pattern into a path pattern rule. The id changes with the matcher, the references in vuln_events are moved
+// along like in runVEXRuleIDMigration.
+func runVEXRulePathPatternMigration(pool *pgxpool.Pool) error {
+	start := time.Now()
+	defer func() {
+		slog.Info("vex rule path pattern migration completed", "duration", time.Since(start))
+	}()
+	db := database.NewGormDB(pool)
+
+	return db.Transaction(func(tx *gorm.DB) error {
+		keptIDs := make(map[string]struct{})
+		var conversions []vexRulePathPatternConversion
+
+		var vexRules []models.VEXRule
+		if err := tx.Select("id", "asset_id", "cel_expression", "vulnerability", "path_pattern", "vex_source", "title", "justification", "mechanical_justification", "event_type").
+			FindInBatches(&vexRules, 2_000, func(_ *gorm.DB, _ int) error {
+				for _, rule := range vexRules {
+					converted := transformer.ToPathPatternRule(rule)
+					if rule.IsPathPattern() || !converted.IsPathPattern() {
+						keptIDs[rule.ID] = struct{}{}
+						continue
+					}
+					conversions = append(conversions, vexRulePathPatternConversion{
+						OldID:              rule.ID,
+						NewID:              converted.ID,
+						Vulnerability:      converted.Vulnerability,
+						PathPattern:        converted.PathPattern,
+						Ecosystem:          converted.Ecosystem,
+						PurlWithoutVersion: converted.PurlWithoutVersion,
+						Version:            converted.Version,
+					})
+				}
+				return nil
+			}).Error; err != nil {
+			return fmt.Errorf("failed to load vex rules: %w", err)
+		}
+
+		duplicates := 0
+		for i := range conversions {
+			if _, taken := keptIDs[conversions[i].NewID]; taken {
+				conversions[i].Duplicate = true
+				duplicates++
+				continue
+			}
+			keptIDs[conversions[i].NewID] = struct{}{}
+		}
+		slog.Info("converting CEL vex rules to path patterns", "converted", len(conversions), "duplicates", duplicates)
+		if len(conversions) == 0 {
+			return nil
+		}
+
+		if err := tx.Exec(`CREATE TEMP TABLE _vex_rule_path_patterns (
+			old_id TEXT PRIMARY KEY,
+			new_id TEXT NOT NULL,
+			vulnerability TEXT,
+			path_pattern TEXT,
+			ecosystem TEXT,
+			purl_without_version TEXT,
+			version TEXT,
+			duplicate BOOLEAN NOT NULL
+		) ON COMMIT DROP`).Error; err != nil {
+			return fmt.Errorf("failed to create vex rule path pattern table: %w", err)
+		}
+		if err := tx.Table("_vex_rule_path_patterns").CreateInBatches(conversions, 2_000).Error; err != nil {
+			return fmt.Errorf("failed to store vex rule path patterns: %w", err)
+		}
+
+		if err := tx.Exec(`
+			UPDATE vuln_events e SET vex_rule_id = m.new_id
+			FROM _vex_rule_path_patterns m
+			WHERE e.vex_rule_id = m.old_id
+		`).Error; err != nil {
+			return fmt.Errorf("failed to move vuln_events to the path pattern vex rules: %w", err)
+		}
+		if err := tx.Exec(`
+			DELETE FROM asset_vex_rules r
+			USING _vex_rule_path_patterns m
+			WHERE r.id = m.old_id AND m.duplicate
+		`).Error; err != nil {
+			return fmt.Errorf("failed to delete duplicate vex rules: %w", err)
+		}
+		if err := tx.Exec(`
+			UPDATE asset_vex_rules r SET
+				id = m.new_id,
+				cel_expression = NULL,
+				vulnerability = m.vulnerability,
+				path_pattern = m.path_pattern,
+				ecosystem = m.ecosystem,
+				purl_without_version = m.purl_without_version,
+				version = m.version
+			FROM _vex_rule_path_patterns m
+			WHERE r.id = m.old_id AND NOT m.duplicate
+		`).Error; err != nil {
+			return fmt.Errorf("failed to convert vex rules to path patterns: %w", err)
 		}
 		return nil
 	})

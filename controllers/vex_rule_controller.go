@@ -216,7 +216,7 @@ func (c *VEXRuleController) TestVexRules(ctx shared.Context) error {
 	for _, expr := range req.CelExpression {
 		vexRules = append(vexRules, models.VEXRule{
 			ID:            expr,
-			CELExpression: expr,
+			CELExpression: new(expr),
 		})
 		response[expr] = 0
 	}
@@ -237,7 +237,7 @@ func (c *VEXRuleController) TestVexRules(ctx shared.Context) error {
 		for _, matchingRuleIDs := range matches {
 			for _, matchingRuleID := range matchingRuleIDs {
 				if matchingRuleID == rule.ID {
-					response[rule.CELExpression]++
+					response[rule.ID]++
 				}
 			}
 		}
@@ -279,7 +279,7 @@ func (c *VEXRuleController) Create(ctx shared.Context) error {
 		Justification:           req.Justification,
 		MechanicalJustification: req.MechanicalJustification,
 		EventType:               req.EventType,
-		CELExpression:           req.CELExpression,
+		CELExpression:           new(req.CELExpression),
 	}
 
 	rule.SetVulnerabilityFromCELExpression()

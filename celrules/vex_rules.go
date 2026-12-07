@@ -50,10 +50,10 @@ func CompileVEXRules(ctx context.Context, rules []models.VEXRule) (map[string]Co
 	partials, err := utils.ParallelBatches(rules, func(batch []models.VEXRule) (map[string]CompiledVEXRule, error) {
 		local := make(map[string]CompiledVEXRule, len(batch))
 		for _, rule := range batch {
-			if rule.CELExpression == "" {
+			if rule.CELExpression == nil {
 				continue
 			}
-			prg, err := compile(celEnv, rule.CELExpression)
+			prg, err := compile(celEnv, *rule.CELExpression)
 			if err != nil {
 				return nil, err
 			}
@@ -175,10 +175,10 @@ func IdentityOfRule(rule models.VEXRule) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("failed to create CEL environment: %w", err)
 		}
-		if _, issues := celEnv.Compile(rule.CELExpression); issues != nil && issues.Err() != nil {
+		if _, issues := celEnv.Compile(matcher); issues != nil && issues.Err() != nil {
 			return "", fmt.Errorf("failed to compile CEL expression: %w", issues.Err())
 		}
-		normalized, err := normalize.NormalizeCELExpression(rule.CELExpression)
+		normalized, err := normalize.NormalizeCELExpression(matcher)
 		if err != nil {
 			return "", err
 		}

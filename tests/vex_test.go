@@ -33,7 +33,7 @@ func TestApplyRulesToExistingIdempotent(t *testing.T) {
 
 	rule := models.VEXRule{
 		ID:            "rule-1",
-		CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"}),
+		CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"})),
 		EventType:     "falsePositive",
 		Justification: justification,
 		AssetID:       assetID,

@@ -145,7 +145,7 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 		Title:         "Test Rule",
 		Justification: "not_affected",
 		EventType:     dtos.EventTypeFalsePositive,
-		CELExpression: "true",
+		CELExpression: new("true"),
 		AssetID:       asset.ID,
 		CreatedByID:   "test-user",
 		Enabled:       true,

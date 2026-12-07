@@ -38,7 +38,7 @@ func TestDocumentStatementsToRules_OpenVEX(t *testing.T) {
 	assert.Equal(t, "test-openvex.json", rules[0].VexSource)
 	assert.Equal(t, new("CVE-2020-8911"), rules[0].Vulnerability)
 	assert.Equal(t, &schemas.PathPattern{"pkg:golang/github.com/traefik/traefik/v3@*", "*", "pkg:golang/github.com/aws/aws-sdk-go@v1.44.327"}, rules[0].PathPattern)
-	assert.Equal(t, "pkg:golang/github.com/aws/aws-sdk-go", rules[0].PurlWithoutVersion)
+	assert.Equal(t, "pkg:golang/github.com/aws/aws-sdk-go", *rules[0].PurlWithoutVersion)
 	assert.Equal(t, dtos.EventTypeFalsePositive, rules[0].EventType)
 	assert.Equal(t, dtos.MechanicalJustificationType("vulnerable_code_not_present"), rules[0].MechanicalJustification)
 	assert.Equal(t, "Govulncheck determined that the vulnerable code isn't called", rules[0].Justification)

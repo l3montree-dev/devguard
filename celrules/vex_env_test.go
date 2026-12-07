@@ -29,17 +29,17 @@ import (
 )
 
 func TestIdentityOfRule(t *testing.T) {
-	base := models.VEXRule{CELExpression: `vuln.cve == "a" && vuln.severity == "high"`, EventType: dtos.EventTypeAccepted}
+	base := models.VEXRule{CELExpression: new(`vuln.cve == "a" && vuln.severity == "high"`), EventType: dtos.EventTypeAccepted}
 
 	tests := []struct {
 		name      string
 		other     models.VEXRule
 		wantEqual bool
 	}{
-		{"&& operand order swapped", models.VEXRule{CELExpression: `vuln.severity == "high" && vuln.cve == "a"`, EventType: dtos.EventTypeAccepted}, true},
+		{"&& operand order swapped", models.VEXRule{CELExpression: new(`vuln.severity == "high" && vuln.cve == "a"`), EventType: dtos.EventTypeAccepted}, true},
 		{"identical rule", base, true},
-		{"|| instead of &&", models.VEXRule{CELExpression: `vuln.cve == "a" || vuln.severity == "high"`, EventType: dtos.EventTypeAccepted}, false},
-		{"different literal", models.VEXRule{CELExpression: `vuln.cve == "b" && vuln.severity == "high"`, EventType: dtos.EventTypeAccepted}, false},
+		{"|| instead of &&", models.VEXRule{CELExpression: new(`vuln.cve == "a" || vuln.severity == "high"`), EventType: dtos.EventTypeAccepted}, false},
+		{"different literal", models.VEXRule{CELExpression: new(`vuln.cve == "b" && vuln.severity == "high"`), EventType: dtos.EventTypeAccepted}, false},
 		{"different event type", models.VEXRule{CELExpression: base.CELExpression, EventType: dtos.EventTypeFalsePositive}, false},
 	}
 
@@ -60,7 +60,7 @@ func TestIdentityOfRule(t *testing.T) {
 }
 
 func TestIdentityOfRuleInvalidExpression(t *testing.T) {
-	_, err := IdentityOfRule(models.VEXRule{CELExpression: `this is not cel`})
+	_, err := IdentityOfRule(models.VEXRule{CELExpression: new(`this is not cel`)})
 	assert.Error(t, err)
 }
 
@@ -71,7 +71,7 @@ func TestIdentityOfRuleExpressionThatDoesNotTypeCheck(t *testing.T) {
 		`vuln.cveId == "CVE-2025-1" && 1`, // operand is not a bool
 	} {
 		t.Run(expression, func(t *testing.T) {
-			_, err := IdentityOfRule(models.VEXRule{CELExpression: expression})
+			_, err := IdentityOfRule(models.VEXRule{CELExpression: new(expression)})
 			assert.Error(t, err)
 		})
 	}
@@ -97,7 +97,7 @@ func evalRule(t *testing.T, rule models.VEXRule, vuln models.DependencyVuln) boo
 func TestNowFunctionComparesLastStateChangeAge(t *testing.T) {
 	rule := models.VEXRule{
 		ID:            "stale-30-days",
-		CELExpression: `now() - timestamp(vuln.lastStateChange) > duration("720h")`, // 720h == 30 days
+		CELExpression: new(`now() - timestamp(vuln.lastStateChange) > duration("720h")`), // 720h == 30 days
 	}
 	assetID := uuid.New()
 
@@ -125,7 +125,7 @@ func TestNowFunctionComparesLastStateChangeAge(t *testing.T) {
 func TestMatchByCWE(t *testing.T) {
 	rule := models.VEXRule{
 		ID:            "xss",
-		CELExpression: `"CWE-79" in vuln.cve.cwes`,
+		CELExpression: new(`"CWE-79" in vuln.cve.cwes`),
 	}
 
 	vulnWithCWEs := func(cwes *string) models.DependencyVuln {
@@ -147,7 +147,7 @@ func TestMatchByCWE(t *testing.T) {
 func TestMatchesPatternWithEmptyVulnerabilityPath(t *testing.T) {
 	rule := models.VEXRule{
 		ID:            "picomatch",
-		CELExpression: `matchesPattern(vuln, ["ROOT", "*", "pkg:npm/picomatch@*"])`,
+		CELExpression: new(`matchesPattern(vuln, ["ROOT", "*", "pkg:npm/picomatch@*"])`),
 	}
 
 	for _, path := range [][]string{nil, {}} {

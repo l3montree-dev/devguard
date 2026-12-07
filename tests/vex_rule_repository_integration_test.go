@@ -44,7 +44,7 @@ func TestVexRuleRepositoryFindOpenVexRulesByAssetIDs(t *testing.T) {
 			Justification: "test justification",
 			EventType:     eventType,
 		}
-		rule.CELExpression = `vuln.cveId == "CVE-2025-0000" && ` + string(eventType)
+		rule.CELExpression = new(`vuln.cveId == "CVE-2025-0000" && ` + string(eventType))
 		rule.EnsureID()
 		rule.SetVulnerabilityFromCELExpression()
 		require.NoError(t, db.Create(&rule).Error)

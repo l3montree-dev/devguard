@@ -33,6 +33,8 @@ package main
 import (
 	"log/slog"
 	"os"
+	"runtime"
+	"runtime/pprof"
 
 	"github.com/joho/godotenv"
 	"github.com/l3montree-dev/devguard/cmd/devguard-cli/commands"
@@ -40,10 +42,54 @@ import (
 )
 
 func Execute() {
+	stopProfile := maybeStartCPUProfile()
 	err := commands.GetRootCmd().Execute()
+	// os.Exit skips deferred calls, so the profile has to be flushed before it
+	stopProfile()
+	maybeWriteHeapProfile()
 	if err != nil {
 		slog.Error("Error executing command", "err", err)
 		os.Exit(1)
+	}
+}
+
+func maybeStartCPUProfile() func() {
+	path := os.Getenv("CPUPROFILE")
+	if path == "" {
+		return func() {}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		slog.Error("could not create cpu profile", "err", err)
+		return func() {}
+	}
+	if err := pprof.StartCPUProfile(f); err != nil {
+		slog.Error("could not start cpu profile", "err", err)
+		f.Close()
+		return func() {}
+	}
+	return func() {
+		pprof.StopCPUProfile()
+		f.Close()
+	}
+}
+
+// The heap profile records every allocation since the start, so writing it once at the end is enough to see
+// alloc_space. inuse_space only shows what is still live when the command returns.
+func maybeWriteHeapProfile() {
+	path := os.Getenv("MEMPROFILE")
+	if path == "" {
+		return
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		slog.Error("could not create memory profile", "err", err)
+		return
+	}
+	defer f.Close()
+	runtime.GC()
+	if err := pprof.WriteHeapProfile(f); err != nil {
+		slog.Error("could not write memory profile", "err", err)
 	}
 }
 

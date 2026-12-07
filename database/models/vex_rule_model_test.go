@@ -57,19 +57,14 @@ func TestSetVulnerabilityFromCELExpression(t *testing.T) {
 			expr:     `vuln.cveId == "CVE-2025-61725" && `,
 			expected: nil,
 		},
-		{
-			name:     "empty expression",
-			expr:     "",
-			expected: nil,
-		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rule := VEXRule{CELExpression: tt.expr}
+			rule := VEXRule{CELExpression: new(tt.expr)}
 			rule.SetVulnerabilityFromCELExpression()
 			got := rule.Vulnerability
-			assert.Equal(t, tt.expr, rule.CELExpression, "the expression must not be changed")
+			assert.Equal(t, tt.expr, *rule.CELExpression, "the expression must not be changed")
 			if tt.expected == nil {
 				assert.Nil(t, got)
 				return

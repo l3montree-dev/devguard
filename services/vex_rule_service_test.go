@@ -216,7 +216,7 @@ func TestVEXRuleEnabledBasedOnParanoidMode(t *testing.T) {
 				{
 					AssetID:       assetID,
 					VexSource:     "test",
-					CELExpression: celFor("CVE-2024-0001", []string{"pkg:npm/lib@1.0.0"}),
+					CELExpression: new(celFor("CVE-2024-0001", []string{"pkg:npm/lib@1.0.0"})),
 				},
 			}
 
@@ -237,7 +237,7 @@ func TestApplyRulesToExistingVulnsOnlyAppliesEnabledRules(t *testing.T) {
 	// Create an enabled rule
 	enabledRule := models.VEXRule{
 		ID:            "enabled-rule",
-		CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"}),
+		CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"})),
 		EventType:     dtos.EventTypeFalsePositive,
 		Justification: "Not affected",
 		AssetID:       assetID,
@@ -248,7 +248,7 @@ func TestApplyRulesToExistingVulnsOnlyAppliesEnabledRules(t *testing.T) {
 	// Create a disabled rule
 	disabledRule := models.VEXRule{
 		ID:            "disabled-rule",
-		CELExpression: celFor("CVE-2024-5678", []string{"pkg:golang/other-lib@v1.0"}),
+		CELExpression: new(celFor("CVE-2024-5678", []string{"pkg:golang/other-lib@v1.0"})),
 		EventType:     dtos.EventTypeFalsePositive,
 		Justification: "Also not affected",
 		AssetID:       assetID,
@@ -300,7 +300,7 @@ func TestEnablingRuleAppliesItToVulns(t *testing.T) {
 	// Start with a disabled rule
 	rule := models.VEXRule{
 		ID:            "test-rule",
-		CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"}),
+		CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"})),
 		EventType:     dtos.EventTypeFalsePositive,
 		Justification: "Not affected",
 		AssetID:       assetID,
@@ -346,7 +346,7 @@ func TestMatchVEXRulesComponentPurlWithAtSign(t *testing.T) {
 	celRule := models.VEXRule{
 		ID:            "rule-at-sign",
 		EventType:     dtos.EventTypeFalsePositive,
-		CELExpression: celFor("CVE-2024-9999", []string{"pkg:npm/@myorg/myapp@1.0.0", "*", "pkg:npm/@myorg/vulnerable-lib@2.0.0"}),
+		CELExpression: new(celFor("CVE-2024-9999", []string{"pkg:npm/@myorg/myapp@1.0.0", "*", "pkg:npm/@myorg/vulnerable-lib@2.0.0"})),
 	}
 	pathPatternRule := transformer.ToPathPatternRule(celRule)
 	require.True(t, pathPatternRule.IsPathPattern())
@@ -409,7 +409,7 @@ func TestApplyVEXRulesToVulnsReopensWhenComponentFixedVersionIsSet(t *testing.T)
 
 	reopenRule := models.VEXRule{
 		ID:            "reopen-rule",
-		CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"}) + " && vuln.componentFixedVersion != null",
+		CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"}) + " && vuln.componentFixedVersion != null"),
 		EventType:     dtos.EventTypeReopened,
 		Justification: "fixed version is now known",
 		AssetID:       assetID,
@@ -501,7 +501,7 @@ func TestApplyVEXRulesToVulnsStopsOnceTheVulnIsDecided(t *testing.T) {
 	newRule := func(id string, eventType dtos.VulnEventType, justification string) models.VEXRule {
 		return models.VEXRule{
 			ID:            id,
-			CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"}),
+			CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"})),
 			EventType:     eventType,
 			Justification: justification,
 			AssetID:       assetID,
@@ -584,7 +584,7 @@ func TestApplyVEXRulesToVulnsAppliesASingleEventPerVuln(t *testing.T) {
 	newRule := func(id string, eventType dtos.VulnEventType) models.VEXRule {
 		return models.VEXRule{
 			ID:            id,
-			CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"}),
+			CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"})),
 			EventType:     eventType,
 			Justification: "justification of " + id,
 			AssetID:       assetID,

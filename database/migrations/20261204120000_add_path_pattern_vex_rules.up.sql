@@ -18,14 +18,17 @@
 ALTER TABLE IF EXISTS public.vex_rules RENAME TO asset_vex_rules;
 ALTER TABLE public.asset_vex_rules RENAME COLUMN cve_scope TO vulnerability;
 ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS path_pattern TEXT;
-ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS ecosystem TEXT NOT NULL DEFAULT '';
-ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS purl_without_version TEXT NOT NULL DEFAULT '';
-ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS version TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS ecosystem TEXT;
+ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS purl_without_version TEXT;
+ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS version TEXT;
 ALTER TABLE public.asset_vex_rules ALTER COLUMN cel_expression DROP NOT NULL;
 ALTER TABLE public.asset_vex_rules DROP CONSTRAINT IF EXISTS asset_vex_rules_matcher;
+-- a path pattern without purl, which is [*], has no purl index
 ALTER TABLE public.asset_vex_rules ADD CONSTRAINT asset_vex_rules_matcher CHECK (
-    (path_pattern IS NULL) = (COALESCE(cel_expression, '') <> '')
-    AND (path_pattern IS NULL OR (vulnerability IS NOT NULL AND purl_without_version <> ''))
+    num_nonnulls(path_pattern, cel_expression) = 1
+    AND cel_expression <> ''
+    AND (path_pattern IS NULL OR vulnerability IS NOT NULL)
+    AND (path_pattern IS NOT NULL OR num_nonnulls(ecosystem, purl_without_version, version) = 0)
 );
 CREATE INDEX IF NOT EXISTS idx_asset_vex_rules_lookup ON public.asset_vex_rules (vulnerability, purl_without_version);
 

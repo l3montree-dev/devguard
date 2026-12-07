@@ -34,7 +34,7 @@ func VEXRuleToDTOWithCount(rule models.VEXRule, appliesToCount int) dtos.VEXRule
 		Justification:                    rule.Justification,
 		MechanicalJustification:          rule.MechanicalJustification,
 		EventType:                        rule.EventType,
-		CELExpression:                    rule.CELExpression,
+		CELExpression:                    utils.SafeDereference(rule.CELExpression),
 		CreatedByID:                      rule.CreatedByID,
 		CreatedAt:                        rule.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		Enabled:                          rule.Enabled,
@@ -59,7 +59,7 @@ func VEXRuleRecommendationToDTO(rec models.VEXRuleRecommendation) dtos.VexRuleRe
 	if rec.DatasetVEXRule != nil {
 		rule, _ = DatasetVEXRuleToVEXRule(*rec.DatasetVEXRule)
 	}
-	celExpression := rule.CELExpression
+	celExpression := utils.SafeDereference(rule.CELExpression)
 	if rule.IsPathPattern() {
 		celExpression = celrules.ToCELExpression(utils.SafeDereference(rule.Vulnerability), celrules.PathPatternOf(*rule.PathPattern))
 	}
@@ -84,7 +84,7 @@ func VEXRuleRecommendationToDTO(rec models.VEXRuleRecommendation) dtos.VexRuleRe
 func VEXRuleToOriginRecommendationDTO(rule models.VEXRule, originProjectSlug, originAssetSlug string) dtos.VexRuleRecommendation {
 	return dtos.VexRuleRecommendation{
 		Title:                   rule.Title,
-		CELExpression:           rule.CELExpression,
+		CELExpression:           utils.SafeDereference(rule.CELExpression),
 		Justification:           rule.Justification,
 		MechanicalJustification: rule.MechanicalJustification,
 		EventType:               rule.EventType,

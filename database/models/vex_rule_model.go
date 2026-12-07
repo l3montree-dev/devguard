@@ -38,12 +38,14 @@ type VEXRule struct {
 	MechanicalJustification dtos.MechanicalJustificationType `json:"mechanicalJustification" gorm:"type:text;"`
 	EventType               dtos.VulnEventType               `json:"eventType" gorm:"type:text;not null;"`
 
-	// empty for a path pattern rule
-	CELExpression string `json:"celExpression" gorm:"type:text;"`
+	CELExpression *string `json:"celExpression" gorm:"type:text;"`
 	// a CEL rule checking a single vulnerability is only evaluated for its vulns
 	Vulnerability *string              `json:"vulnerability" gorm:"type:text;index"`
 	PathPattern   *schemas.PathPattern `json:"pathPattern" gorm:"type:text"`
-	schemas.PurlIndex
+	// the purl index of schemas.PurlIndex, nil for a CEL rule and for the pattern [*]
+	Ecosystem          *string `gorm:"type:text"`
+	PurlWithoutVersion *string `gorm:"type:text"`
+	Version            *string `gorm:"type:text"`
 
 	CreatedAt time.Time `json:"createdAt" gorm:"not null;default:now();"`
 
@@ -69,7 +71,7 @@ func (r VEXRule) IsPathPattern() bool {
 // what the rule matches, rules of different assets with the same matcher make the same statement
 func (r VEXRule) Matcher() string {
 	if r.PathPattern == nil {
-		return r.CELExpression
+		return utils.SafeDereference(r.CELExpression)
 	}
 	pathPattern, _ := r.PathPattern.Value()
 	return fmt.Sprintf("path_pattern/%s/%s", utils.SafeDereference(r.Vulnerability), pathPattern)
@@ -84,10 +86,21 @@ func (r *VEXRule) EnsureID() {
 
 // a path pattern rule keeps its vulnerability
 func (r *VEXRule) SetVulnerabilityFromCELExpression() {
-	if r.CELExpression == "" {
+	if r.CELExpression == nil {
 		return
 	}
-	r.Vulnerability = normalize.VulnerabilityOfCELExpression(r.CELExpression)
+	r.Vulnerability = normalize.VulnerabilityOfCELExpression(*r.CELExpression)
+}
+
+func (r *VEXRule) SetPurlIndex(pathPattern schemas.PathPattern) {
+	purlIndex, ok := schemas.NewPurlIndex(pathPattern)
+	if !ok {
+		r.Ecosystem, r.PurlWithoutVersion, r.Version = nil, nil, nil
+		return
+	}
+	r.Ecosystem = &purlIndex.Ecosystem
+	r.PurlWithoutVersion = &purlIndex.PurlWithoutVersion
+	r.Version = &purlIndex.Version
 }
 
 // A dataset rule matching a vuln of the asset. Accepting it copies the rule into the asset rules, only those change

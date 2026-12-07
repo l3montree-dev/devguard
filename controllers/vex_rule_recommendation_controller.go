@@ -149,7 +149,7 @@ func (c *VexRuleRecommendationController) RecommendForAsset(ctx shared.Context) 
 	}
 
 	idFunc := func(rule models.VEXRule) string {
-		return rule.CELExpression
+		return utils.SafeDereference(rule.CELExpression)
 	}
 
 	// dedup the session rules by cel expression

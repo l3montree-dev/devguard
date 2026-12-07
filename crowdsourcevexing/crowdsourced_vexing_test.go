@@ -67,7 +67,7 @@ func makeAsset(id, projectID string) models.Asset {
 func makeVexRule(id, assetID, assessment string) models.VEXRule {
 	return models.VEXRule{
 		ID:                      id,
-		CELExpression:           fmt.Sprintf("vuln.cveId == %q", id),
+		CELExpression:           new(fmt.Sprintf("vuln.cveId == %q", id)),
 		MechanicalJustification: dtos.MechanicalJustificationType(assessment),
 		Justification:           "test reasoning",
 		AssetID:                 uid(assetID),
