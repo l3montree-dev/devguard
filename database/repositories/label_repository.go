@@ -23,17 +23,41 @@ func NewLabelRepository(db *gorm.DB) *LabelRepository {
 	}
 }
 
-const ancestorProjectIDsSQL = `WITH RECURSIVE ancestors AS (
-		SELECT id, parent_id FROM projects WHERE id = ?
+const contactPrefix = "contact="
+
+func ancestorProjectsSQL(projectID string) string {
+	return `WITH RECURSIVE ancestors AS (
+		SELECT id, parent_id, 0 AS depth FROM projects WHERE id = ` + projectID + `
 		UNION ALL
-		SELECT p.id, p.parent_id FROM projects p JOIN ancestors a ON p.id = a.parent_id
-	) SELECT id FROM ancestors`
+		SELECT parent.id, parent.parent_id, child.depth + 1 FROM projects parent JOIN ancestors child ON parent.id = child.parent_id
+	) SELECT id, depth FROM ancestors`
+}
+
+var ancestorProjectIDsSQL = `SELECT id FROM (` + ancestorProjectsSQL("?") + `) ancestor_projects`
 
 const descendantProjectIDsSQL = `WITH RECURSIVE descendants AS (
 		SELECT id FROM projects WHERE id = ?
 		UNION ALL
 		SELECT p.id FROM projects p JOIN descendants d ON p.parent_id = d.id
 	) SELECT id FROM descendants`
+
+func assetContactSQL(asset, project string) string {
+	return `SELECT l.label, l.description FROM labels l
+	LEFT JOIN (` + ancestorProjectsSQL(asset+".project_id") + `) pc ON pc.id = l.project_id AND l.asset_id IS NULL
+	WHERE l.organization_id = ` + project + `.organization_id
+	AND l.label LIKE '` + contactPrefix + `%'
+	AND (l.asset_id = ` + asset + `.id OR pc.id IS NOT NULL OR (l.asset_id IS NULL AND l.project_id IS NULL))
+	ORDER BY (l.asset_id IS NOT NULL) DESC, pc.depth ASC NULLS LAST, l.created_at DESC
+	LIMIT 1`
+}
+
+func assetContactsSQL(assetIDs string) string {
+	return `SELECT a.id AS asset_id, ct.label AS contact, ct.description AS contact_description
+	FROM assets a
+	JOIN projects p ON p.id = a.project_id
+	LEFT JOIN LATERAL (` + assetContactSQL("a", "p") + `) ct ON true
+	WHERE a.id IN (` + assetIDs + `)`
+}
 
 func (l *LabelRepository) FindLabelByIDThroughHierarchy(ctx context.Context, tx *gorm.DB, labelID, orgID, projectID, assetID *uuid.UUID) (models.Label, error) {
 	var label models.Label
@@ -63,12 +87,15 @@ func (l *LabelRepository) FindLabelsByIDsThroughHierarchy(ctx context.Context, t
 
 func (l *LabelRepository) ListThroughHierarchy(ctx context.Context, tx *gorm.DB, orgID, projectID, assetID *uuid.UUID) ([]models.Label, error) {
 	var labels []models.Label
-	err := l.GetDB(ctx, tx).Where(`organization_id = ? AND(
-	(project_id IS NULL AND asset_id IS NULL) OR
-	(asset_id IS NULL AND project_id IN (`+ancestorProjectIDsSQL+`)) OR
-	(project_id = ? AND asset_id = ?)
-	)`,
-		orgID, projectID, projectID, assetID).Find(&labels).Error
+	err := l.GetDB(ctx, tx).
+		Joins("LEFT JOIN ("+ancestorProjectsSQL("?")+") ancestors ON ancestors.id = labels.project_id AND labels.asset_id IS NULL", projectID).
+		Where(`labels.organization_id = ? AND (
+	(labels.project_id IS NULL AND labels.asset_id IS NULL) OR
+	ancestors.id IS NOT NULL OR
+	(labels.project_id = ? AND labels.asset_id = ?)
+	)`, orgID, projectID, assetID).
+		Order("labels.asset_id IS NOT NULL DESC, ancestors.depth ASC NULLS LAST, labels.created_at DESC").
+		Find(&labels).Error
 	if err != nil {
 		return []models.Label{}, err
 	}

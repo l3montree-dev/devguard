@@ -412,12 +412,10 @@ var routeMinLevel = map[string]shared.Role{
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/labels/":                                                                          shared.RoleMember,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/labels/":                                                                         shared.RoleAdmin,
 	"PUT /api/v1/organizations/:organization/projects/:projectSlug/labels/:labelID/":                                                                 shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/labels/attach/":                                                                  shared.RoleAdmin,
 	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/:labelID/":                                            shared.RoleAdmin,
 	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/":                                                        shared.RoleMember,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/":                                                       shared.RoleAdmin,
 	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/:labelID/":                                               shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/attach/":                                                shared.RoleAdmin,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/labels/attach/": shared.RoleAdmin,
 
 	"GET /api/v1/organizations/:organization/export/":                                                                                                shared.RoleOwner,

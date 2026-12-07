@@ -544,7 +544,6 @@ components:
           type: string
         fingerprint:
           $ref: '#/components/schemas/cyclonedx.Hash'
-          description: New in 1.7
         issuerName:
           type: string
         notValidAfter:
@@ -1876,6 +1875,7 @@ components:
       - workflows
       type: object
     cyclonedx.Hash:
+      description: New in 1.7
       properties:
         alg:
           $ref: '#/components/schemas/cyclonedx.HashAlgorithm'
@@ -2752,7 +2752,6 @@ components:
           uniqueItems: false
         manufacture:
           $ref: '#/components/schemas/cyclonedx.OrganizationalEntity'
-          description: 'Deprecated: Use Component Manufacturer instead.'
         manufacturer:
           $ref: '#/components/schemas/cyclonedx.OrganizationalEntity'
         properties:
@@ -2806,6 +2805,7 @@ components:
       - phone
       type: object
     cyclonedx.OrganizationalEntity:
+      description: 'Deprecated: Use Component Manufacturer instead.'
       properties:
         address:
           $ref: '#/components/schemas/cyclonedx.PostalAddress'
@@ -3026,7 +3026,6 @@ components:
           type: string
         fingerprint:
           $ref: '#/components/schemas/cyclonedx.Hash'
-          description: New in 1.7
         format:
           type: string
         id:
@@ -4386,6 +4385,8 @@ components:
           type: string
         assetVersionName:
           type: string
+        assetVersionSlug:
+          type: string
         contact:
           type: string
         fixable:
@@ -4407,6 +4408,7 @@ components:
       - assetName
       - assetSlug
       - assetVersionName
+      - assetVersionSlug
       - contact
       - fixable
       - knownExploitedVulns
@@ -5507,6 +5509,10 @@ components:
           type: string
         componentVersion:
           type: string
+        contact:
+          type: string
+        contactDescription:
+          type: string
         dependencyPurl:
           type: string
         organizationId:
@@ -5530,6 +5536,8 @@ components:
       - componentDependencyId
       - componentPurl
       - componentVersion
+      - contact
+      - contactDescription
       - dependencyPurl
       - organizationId
       - organizationName
@@ -5637,10 +5645,6 @@ components:
           type: string
         type:
           $ref: '#/components/schemas/dtos.ExternalReferenceType'
-          enum:
-          - cyclonedx
-          - csaf
-          - openvex
         url:
           maxLength: 2048
           type: string
@@ -5680,10 +5684,6 @@ components:
           type: string
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
-          enum:
-          - accepted
-          - falsePositive
-          - reopened
         justification:
           maxLength: 4000
           type: string
@@ -5755,6 +5755,7 @@ components:
       - waitDuration
       type: object
     dtos.DatabaseSpecifics:
+      description: specific additional information, not standardized
       properties:
         cwe_ids:
           description: array of cwe ids associated with this vulnerability
@@ -5857,6 +5858,10 @@ components:
           type: string
         componentPurl:
           type: string
+        contact:
+          type: string
+        contactDescription:
+          type: string
         cveID:
           type: string
         cvss:
@@ -5876,6 +5881,8 @@ components:
       - assetVersionName
       - assetVersionSlug
       - componentPurl
+      - contact
+      - contactDescription
       - cveID
       - cvss
       - id
@@ -6295,6 +6302,9 @@ components:
       - csaf
       - openvex
       - unknown
+      - cyclonedx
+      - csaf
+      - openvex
       type: string
       x-enum-varnames:
       - ExternalReferenceTypeCycloneDX
@@ -6782,6 +6792,12 @@ components:
           type: integer
         openedVulns:
           $ref: '#/components/schemas/dtos.VulnSeverityDistribution'
+        previousAverageRemediationTimes:
+          $ref: '#/components/schemas/dtos.RemediationTimeAverages'
+        previousClosedVulns:
+          $ref: '#/components/schemas/dtos.VulnSeverityDistribution'
+        previousOpenedVulns:
+          $ref: '#/components/schemas/dtos.VulnSeverityDistribution'
         riskHistory:
           items:
             $ref: '#/components/schemas/dtos.OrgRiskHistory'
@@ -6802,6 +6818,9 @@ components:
       - numDependenciesWithAge
       - numDependenciesWithScorecard
       - openedVulns
+      - previousAverageRemediationTimes
+      - previousClosedVulns
+      - previousOpenedVulns
       - riskHistory
       - structure
       type: object
@@ -6978,6 +6997,12 @@ components:
       - low
       - high
       - X
+      - X
+      - low
+      - high
+      - X
+      - low
+      - high
       type: string
       x-enum-varnames:
       - MACLow
@@ -6990,6 +7015,16 @@ components:
       - local
       - physical
       - X
+      - X
+      - network
+      - adjacent
+      - local
+      - physical
+      - X
+      - network
+      - adjacent
+      - local
+      - physical
       type: string
       x-enum-varnames:
       - MAVNetwork
@@ -7003,6 +7038,14 @@ components:
       - low
       - high
       - X
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
       type: string
       x-enum-varnames:
       - MPRNone
@@ -7011,6 +7054,30 @@ components:
       - MPRNotDefined
     dtos.ModifiedRequirementLevel:
       enum:
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
       - X
       - none
       - low
@@ -7026,6 +7093,12 @@ components:
       - unchanged
       - changed
       - X
+      - X
+      - unchanged
+      - changed
+      - X
+      - unchanged
+      - changed
       type: string
       x-enum-varnames:
       - MSUnchanged
@@ -7033,6 +7106,12 @@ components:
       - MSNotDefined
     dtos.ModifiedUserInteraction:
       enum:
+      - X
+      - none
+      - required
+      - X
+      - none
+      - required
       - X
       - none
       - required
@@ -7055,7 +7134,6 @@ components:
           uniqueItems: false
         database_specific:
           $ref: '#/components/schemas/dtos.DatabaseSpecifics'
-          description: specific additional information, not standardized
         details:
           type: string
         id:
@@ -7847,7 +7925,6 @@ components:
           type: string
         parent:
           $ref: '#/components/schemas/dtos.Project'
-          description: recursive structure
         parentId:
           type: string
         repositoryId:
@@ -7993,7 +8070,6 @@ components:
           type: string
         parent:
           $ref: '#/components/schemas/dtos.Project'
-          description: recursive structure
         parentId:
           type: string
         repositoryId:
@@ -8382,6 +8458,24 @@ components:
       type: object
     dtos.RequirementLevel:
       enum:
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
       - low
       - medium
       - high
@@ -8861,10 +8955,6 @@ components:
           uniqueItems: false
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
-          enum:
-          - accepted
-          - falsePositive
-          - reopened
       required:
       - celExpression
       - eventType
@@ -9091,6 +9181,12 @@ components:
       - detectedInArtifact
       - fixedInArtifact
       - rawRiskAssessmentUpdated
+      - accepted
+      - falsePositive
+      - reopened
+      - accepted
+      - falsePositive
+      - reopened
       type: string
       x-enum-varnames:
       - EventTypeFixed
@@ -9811,9 +9907,6 @@ components:
           type: string
         target_cve_data:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE'
-          description: |-
-            TargetCVEData is populated by GORM nested preload. It is nil when the target
-            CVE does not exist in this database — no DB-level FK constraint is added.
       required:
       - relationship_type
       - source_cve
@@ -10634,7 +10727,6 @@ components:
       properties:
         asset:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset'
-          description: Relationships
         assetId:
           description: Composite key components (for indexing and queries)
           type: string
@@ -11107,24 +11199,6 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
       - 1
       - 1000
       - 1000000
@@ -11137,6 +11211,10 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
       - 1
       - 1000
       - 1000000
@@ -11161,24 +11239,6 @@ components:
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -11191,6 +11251,10 @@ components:
       - Second
       - Minute
       - Hour
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -12807,15 +12871,21 @@ paths:
         name: search
         schema:
           type: string
-      - description: Label texts, only artifacts which have all of them are searched
+      - description: Label texts, only artifacts which have all of them are searched,
+          without labels all artifacts
         in: query
         name: labels
-        required: true
         schema:
           items:
             type: string
           type: array
         style: form
+      - description: 'Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl,
+          artifactName, contact'
+        in: query
+        name: sort
+        schema:
+          type: string
       responses:
         "200":
           content:
@@ -13068,15 +13138,21 @@ paths:
         name: search
         schema:
           type: string
-      - description: Label texts, only artifacts which have all of them are searched
+      - description: Label texts, only artifacts which have all of them are searched,
+          without labels all artifacts
         in: query
         name: labels
-        required: true
         schema:
           items:
             type: string
           type: array
         style: form
+      - description: 'Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName,
+          contact, state'
+        in: query
+        name: sort
+        schema:
+          type: string
       responses:
         "200":
           content:
@@ -19670,16 +19746,10 @@ paths:
           type: string
       requestBody:
         content:
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
-              properties:
-                file:
-                  description: SBOM file
-                  format: binary
-                  type: string
-              required:
-              - file
-              type: object
+              title: file
+              type: file
         description: SBOM file
         required: true
       responses:
@@ -20493,15 +20563,21 @@ paths:
         name: search
         schema:
           type: string
-      - description: Label texts, only artifacts which have all of them are searched
+      - description: Label texts, only artifacts which have all of them are searched,
+          without labels all artifacts
         in: query
         name: labels
-        required: true
         schema:
           items:
             type: string
           type: array
         style: form
+      - description: 'Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl,
+          artifactName, contact'
+        in: query
+        name: sort
+        schema:
+          type: string
       responses:
         "200":
           content:
@@ -20678,15 +20754,21 @@ paths:
         name: search
         schema:
           type: string
-      - description: Label texts, only artifacts which have all of them are searched
+      - description: Label texts, only artifacts which have all of them are searched,
+          without labels all artifacts
         in: query
         name: labels
-        required: true
         schema:
           items:
             type: string
           type: array
         style: form
+      - description: 'Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName,
+          contact, state'
+        in: query
+        name: sort
+        schema:
+          type: string
       responses:
         "200":
           content:

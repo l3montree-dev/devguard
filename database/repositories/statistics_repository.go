@@ -139,18 +139,14 @@ WITH RECURSIVE walk AS (
 	JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
 )`
 
+const maliciousComponentMatchSQL = `m.purl = regexp_replace(n.component_id, '@[^@/?#]*([?#].*)?$', '')
+	AND (m.version = substring(n.component_id FROM '@([^@/?#]*)(?:[?#].*)?$')
+		OR (m.version IS NULL AND m.version_introduced IS NULL AND m.version_fixed IS NULL))`
+
 func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) ([]dtos.ArtifactStatistics, error) {
 	artifacts := []dtos.ArtifactStatistics{}
 	err := r.GetDB(ctx, tx).Raw(`
-	WITH RECURSIVE project_chain AS ( -- every project of the artifacts together with all of its ancestors (itself included at depth 0)
-		SELECT p.id AS project_id, p.id AS ancestor_id, p.parent_id, 0 AS depth
-		FROM projects p
-		WHERE p.id IN (SELECT a.project_id FROM artifacts art JOIN assets a ON a.id = art.asset_id WHERE art.id = ANY (@artifactIDs))
-		UNION
-		SELECT pc.project_id, p.id, p.parent_id, pc.depth + 1
-		FROM project_chain pc
-		JOIN projects p ON p.id = pc.parent_id
-	), vulns AS (
+	WITH vulns AS (
 		SELECT adv.artifact_id,
 			COUNT(*) AS open_vulns,
 			COUNT(*) FILTER (WHERE c.cisa_exploit_add IS NOT NULL OR c.euvd_exploit_add IS NOT NULL) AS known_exploited_vulns,
@@ -170,35 +166,24 @@ func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *go
 		WHERE adv.artifact_id = ANY (@artifactIDs)
 		AND dv.state = 'open'
 		GROUP BY adv.artifact_id
-	), sbom_updates AS ( -- an artifact can have one sbom per source
+	), sbom_updates AS (
 		SELECT artifact_id, MAX(updated_at) AS last_sbom_at
 		FROM sboms
 		WHERE artifact_id = ANY (@artifactIDs)
 		GROUP BY artifact_id
-	)
+	), contacts AS (`+assetContactsSQL("SELECT asset_id FROM artifacts WHERE id = ANY (@artifactIDs)")+`)
 	SELECT
 		p.id AS project_id,
 		a.id AS asset_id,
 		art.asset_version_id,
 		art.artifact_name,
 		av.name AS asset_version_name,
+		av.slug AS asset_version_slug,
 		a.name AS asset_name,
 		a.slug AS asset_slug,
 		p.slug AS project_slug,
 		su.last_sbom_at,
-		( -- the contact which applies: the asset wins over its project, a project over its parents and those over the org
-			SELECT l.label FROM labels l
-			LEFT JOIN project_chain pc ON pc.project_id = p.id AND pc.ancestor_id = l.project_id AND l.asset_id IS NULL
-			WHERE l.organization_id = p.organization_id
-			AND l.label LIKE 'contact=%'
-			AND (
-				l.asset_id = a.id -- defined on the asset
-				OR pc.ancestor_id IS NOT NULL -- on the project or a parent project
-				OR (l.asset_id IS NULL AND l.project_id IS NULL) -- on the org
-			)
-			ORDER BY (l.asset_id IS NOT NULL) DESC, pc.depth ASC NULLS LAST, l.created_at DESC
-			LIMIT 1
-		) AS contact,
+		ct.contact,
 		COALESCE(v.open_vulns, 0) AS open_vulns,
 		COALESCE(v.known_exploited_vulns, 0) AS known_exploited_vulns,
 		COALESCE(v.fixable, 0) AS fixable,
@@ -215,6 +200,7 @@ func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *go
 	JOIN asset_versions av ON av.id = art.asset_version_id
 	JOIN assets a ON a.id = art.asset_id
 	JOIN projects p ON p.id = a.project_id
+	LEFT JOIN contacts ct ON ct.asset_id = a.id
 	LEFT JOIN vulns v ON v.artifact_id = art.id
 	LEFT JOIN sbom_updates su ON su.artifact_id = art.id
 	WHERE art.id = ANY (@artifactIDs)
@@ -280,12 +266,15 @@ func (r *statisticsRepository) GetDependencyInsightsForArtifacts(ctx context.Con
 		if err := tx.Raw(`
 		SELECT ecosystem, COUNT(*) as absolute, COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () as percentage
 		FROM (
-			SELECT split_part(split_part(n.component_id, ':', 2), '/', 1) AS ecosystem 	-- extract the ecosystem from the pURL
-			FROM artifact_dependencies w
-			JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
-			WHERE n.component_id LIKE 'pkg:%'	-- pre filter only for valid purls
+			SELECT split_part(split_part(component_id, ':', 2), '/', 1) AS ecosystem
+			FROM (
+				SELECT DISTINCT n.component_id
+				FROM artifact_dependencies w
+				JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
+				WHERE n.component_id LIKE 'pkg:%'
+			) dep
 		) sub
-		WHERE ecosystem ~ '^[a-z][a-z0-9+-\.]+$' 	-- lastly filter out any invalid ecosystems (using the official regex)
+		WHERE ecosystem ~ '^[a-z][a-z0-9+-\.]+$'
 		GROUP BY ecosystem
 		ORDER BY count(*) DESC;`).Find(&ecosystems).Error; err != nil {
 			return err
@@ -298,9 +287,9 @@ func (r *statisticsRepository) GetDependencyInsightsForArtifacts(ctx context.Con
 			p.name AS project_name,
 			a.name AS asset_name,
 			av.name AS asset_version_name
-		FROM malicious_affected_components m
-		JOIN sbom_merkle_nodes n ON n.component_id = m.purl
-		JOIN artifact_dependencies w ON w.node_hash = n.node_hash
+		FROM artifact_dependencies w
+		JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
+		JOIN malicious_affected_components m ON ` + maliciousComponentMatchSQL + `
 		JOIN artifacts art ON art.id = w.artifact_id
 		JOIN asset_versions av ON av.id = art.asset_version_id
 		JOIN assets a ON a.id = art.asset_id
@@ -386,7 +375,7 @@ func (r *statisticsRepository) FindMaliciousPackagesAcrossInstance(ctx context.C
 		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
 	)
 	SELECT DISTINCT
-		mac.malicious_package_id,
+		m.malicious_package_id,
 		n.component_id as component,
 		o.slug as org_slug,
 		p.slug as project_slug,
@@ -394,11 +383,11 @@ func (r *statisticsRepository) FindMaliciousPackagesAcrossInstance(ctx context.C
 		a.name as asset_name,
 		av.name as asset_version_name
 	FROM
-		malicious_affected_components mac
+		walk w
 	JOIN
-		sbom_merkle_nodes n ON n.component_id = mac.purl
+		sbom_merkle_nodes n ON n.node_hash = w.node_hash
 	JOIN
-		walk w ON w.node_hash = n.node_hash
+		malicious_affected_components m ON ` + maliciousComponentMatchSQL + `
 	JOIN
 		asset_versions av ON av.id = w.asset_version_id
 	JOIN

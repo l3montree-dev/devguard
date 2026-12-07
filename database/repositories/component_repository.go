@@ -196,7 +196,7 @@ func (c *componentRepository) FindByIDs(ctx context.Context, tx *gorm.DB, ids []
 	return components, err
 }
 
-func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[models.ComponentOccurrence], error) {
+func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error) {
 	occurrences := []models.ComponentOccurrence{}
 	search = strings.TrimSpace(search)
 
@@ -257,12 +257,19 @@ func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.
 	}
 	var rows []rowWithCount
 
-	// the window count is free here
+	order := searchOrder(sort, map[string]string{
+		"dependencyPurl": "component_id",
+		"artifactName":   "artifact_name",
+		"contact":        "contact",
+	}, "component_id ASC, asset_version_name ASC, artifact_name ASC, asset_id ASC")
+
 	if err := db.Raw(matches+`
-        , page AS (
-            SELECT *, COUNT(*) OVER () AS total_count
+        , contacts AS (`+assetContactsSQL("SELECT asset_id FROM matches")+`
+        ), page AS (
+            SELECT *, COUNT(*) OVER () AS total_count, ROW_NUMBER() OVER (ORDER BY `+order+`) AS position
             FROM matches
-            ORDER BY component_id ASC, asset_version_name ASC, artifact_name ASC, asset_id ASC
+            LEFT JOIN contacts USING (asset_id)
+            ORDER BY position
             LIMIT NULLIF(?, -1) OFFSET ?
         )
         SELECT
@@ -277,12 +284,14 @@ func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.
             page.component_id AS dependency_id,
             page.artifact_name AS artifact_name,
             page.asset_version_name AS artifact_asset_version_name,
+            page.contact,
+            page.contact_description,
             page.total_count
         FROM page
         JOIN assets ON page.asset_id = assets.id
         JOIN projects ON assets.project_id = projects.id
         JOIN asset_versions ON asset_versions.id = page.asset_version_id
-        ORDER BY dependency_id ASC, asset_version_name ASC, artifact_name ASC, asset_id ASC`,
+        ORDER BY page.position`,
 		append(args, limit, offset)...,
 	).Scan(&rows).Error; err != nil {
 		return shared.Paged[models.ComponentOccurrence]{}, err
@@ -294,7 +303,6 @@ func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.
 			occurrences = append(occurrences, r.ComponentOccurrence)
 		}
 	} else if offset > 0 {
-		// overflow, calculate the count explicitly
 		if err := db.Raw(matches+`SELECT COUNT(*) FROM matches`, args...).Scan(&total).Error; err != nil {
 			return shared.Paged[models.ComponentOccurrence]{}, err
 		}

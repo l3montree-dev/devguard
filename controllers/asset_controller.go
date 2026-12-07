@@ -47,6 +47,7 @@ func NewAssetController(repository shared.AssetRepository, assetVersionRepositor
 		thirdPartyIntegration:           thirdPartyIntegration,
 		broker:                          broker,
 		daemonRunner:                    daemonRunner,
+		dataTransferService:             dataTransferService,
 	}
 }
 

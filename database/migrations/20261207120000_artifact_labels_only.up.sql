@@ -13,7 +13,6 @@
 -- You should have received a copy of the GNU Affero General Public License
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
--- labels can only be attached to artifacts
 DELETE FROM public.projects_assets_artifacts_labels WHERE artifact_id IS NULL;
 
 DROP INDEX IF EXISTS public.projects_labels_unique;

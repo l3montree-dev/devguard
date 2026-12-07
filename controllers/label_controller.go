@@ -303,9 +303,6 @@ func (l *LabelController) AttachLabel(ctx shared.Context) error {
 // @Success 200
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/labels/detach/ [post]
 func (l *LabelController) DetachLabel(ctx shared.Context) error {
-	requestCtx := ctx.Request().Context()
-	tx := l.labelRepository.GetDB(requestCtx, nil)
-
 	parsedLabels, err := parseLabelIDsRequest(ctx)
 	if err != nil {
 		return err
@@ -316,15 +313,13 @@ func (l *LabelController) DetachLabel(ctx shared.Context) error {
 	}
 	artifact := shared.GetArtifact(ctx)
 
-	// only attachments of this artifact are deleted, so labels outside of the hierarchy are a no-op
-	err = l.labelRepository.DeleteLabelAttachmentBatch(requestCtx, tx, parsedLabels, artifact.ID)
+	err = l.labelRepository.DeleteLabelAttachmentBatch(ctx.Request().Context(), nil, parsedLabels, artifact.ID)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not detach labels from artifact").WithInternal(err)
 	}
 	return ctx.NoContent(200)
 }
 
-// parses and validates the label ids of an attach or detach request
 func parseLabelIDsRequest(ctx shared.Context) ([]uuid.UUID, error) {
 	var req dtos.AttachLabelRequest
 	if err := ctx.Bind(&req); err != nil {

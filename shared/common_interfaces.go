@@ -278,7 +278,7 @@ type MaliciousPackageChecker interface {
 type ComponentRepository interface {
 	utils.Repository[string, models.Component, DB]
 	LoadComponentsWithProject(ctx context.Context, tx DB, overwrittenLicenses []models.LicenseRisk, assetVersion models.AssetVersion, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.ComponentDependency], error)
-	SearchComponentOccurrencesByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[models.ComponentOccurrence], error)
+	SearchComponentOccurrencesByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[models.ComponentOccurrence], error)
 	FindByIDs(ctx context.Context, tx DB, ids []string) ([]models.Component, error)
 	FindDueForEnrichment(ctx context.Context, tx DB, afterID string, limit int) ([]models.Component, error)
 	SyncWithSBOMs(ctx context.Context, tx DB) (inserted int64, deleted int64, err error)
@@ -320,7 +320,7 @@ type DependencyVulnRepository interface {
 	GetAllOpenVulnsByAssetVersionID(ctx context.Context, tx DB, artifactID *uuid.UUID, assetVersionID uuid.UUID) ([]models.DependencyVuln, error)
 	GetDependencyVulnsByAssetVersion(ctx context.Context, tx DB, assetVersionID uuid.UUID, artifactID *uuid.UUID) ([]models.DependencyVuln, error)
 	GetByAssetVersionPaged(ctx context.Context, tx DB, assetVersionID uuid.UUID, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.DependencyVuln], map[string]int, error)
-	SearchDependencyVulnsByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.DependencyVulnInArtifact], error)
+	SearchDependencyVulnsByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.DependencyVulnInArtifact], error)
 	GetDependencyVulnsByAssetVersionPagedAndFlat(ctx context.Context, tx DB, assetVersionID uuid.UUID, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.DependencyVuln], error)
 	ListByAssetAndAssetVersionWithoutEvents(ctx context.Context, tx DB, assetVersionID uuid.UUID) ([]models.DependencyVuln, error)
 	GetDependencyVulnsByPurl(ctx context.Context, tx DB, purls []string) ([]models.DependencyVuln, error)
@@ -701,15 +701,10 @@ type DebReleaseTimeService interface {
 
 type StatisticsRepository interface {
 	AverageFixingTimes(ctx context.Context, tx DB, artifactID *uuid.UUID, assetVersionID uuid.UUID) (dtos.RemediationTimeAverages, error)
-
-	// CVSS-based average fixing time methods
-
 	CVESWithKnownExploitsInAssetVersion(ctx context.Context, tx DB, assetVersion models.AssetVersion) ([]models.CVE, error)
 
-	// label dashboard functions, scoped to a set of artifacts
 	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID) ([]dtos.ArtifactStatistics, error)
 	GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID) ([]dtos.KnownExploitedVuln, error)
-	// average age and openssf scorecard score of the dependencies of the artifacts
 	GetDependencyInsightsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID) (averages dtos.DependencyAverages, ecosystems []dtos.EcosystemUsage, maliciousPackages []dtos.MaliciousPackageInOrg, err error)
 
 	// instance dashboard functions
@@ -732,9 +727,7 @@ type ArtifactRiskHistoryRepository interface {
 	GetRiskHistoryWithVersion(ctx context.Context, tx DB, artifactName *string, assetID uuid.UUID, start, end time.Time) ([]models.ArtifactRiskHistoryWithVersion, error)
 	// GetLatestRiskHistory returns the row of today
 	GetLatestRiskHistory(ctx context.Context, tx DB, artifactID *uuid.UUID, assetVersionID uuid.UUID) (*models.ArtifactRiskHistory, error)
-	// the history of all given artifacts as a single row per day
 	GetRiskHistoryForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, start, end time.Time) ([]dtos.OrgRiskHistory, error)
-	// the vulns which got opened and closed in the artifacts between start and end and the average remediation time of the closed ones
 	GetVulnFlowForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, start, end time.Time) (opened, closed dtos.VulnSeverityDistribution, averages dtos.RemediationTimeAverages, err error)
 	// RecalculateForAsset rebuilds the vuln_state_intervals of every dependency vuln of the asset from its vuln events
 	RecalculateForAsset(ctx context.Context, tx DB, assetID uuid.UUID) error
@@ -744,7 +737,6 @@ type StatisticsService interface {
 	RecalculateRiskHistory(ctx context.Context, tx DB, assetID uuid.UUID) error
 	GetArtifactRiskHistory(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID, start time.Time, end time.Time) ([]models.ArtifactRiskHistory, error)
 	GetArtifactRiskHistoryWithVersion(ctx context.Context, artifactName *string, assetID uuid.UUID, start time.Time, end time.Time) ([]models.ArtifactRiskHistoryWithVersion, error)
-	// CVSS-based average fixing time methods
 	GetComponentRisk(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID) (map[string]models.Distribution, error)
 	GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start, end time.Time) (dtos.LabelStatistics, error)
 }

@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,6 +10,7 @@ import (
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
+	"golang.org/x/sync/errgroup"
 )
 
 type statisticsService struct {
@@ -114,97 +114,62 @@ func (s *statisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.U
 		return dtos.LabelStatistics{}, fmt.Errorf("could not get artifacts by labels: %w", err)
 	}
 
+	stats := dtos.LabelStatistics{
+		Artifacts:           []dtos.ArtifactStatistics{},
+		KnownExploitedVulns: []dtos.KnownExploitedVuln{},
+		MaliciousPackages:   []dtos.MaliciousPackageInOrg{},
+		RiskHistory:         []dtos.OrgRiskHistory{},
+		Ecosystems:          []dtos.EcosystemUsage{},
+	}
 	if len(artifactIDs) == 0 {
-		return dtos.LabelStatistics{
-			Artifacts:           []dtos.ArtifactStatistics{},
-			KnownExploitedVulns: []dtos.KnownExploitedVuln{},
-			MaliciousPackages:   []dtos.MaliciousPackageInOrg{},
-			RiskHistory:         []dtos.OrgRiskHistory{},
-			Ecosystems:          []dtos.EcosystemUsage{},
-		}, nil
+		return stats, nil
 	}
 
-	return s.computeArtifactStatistics(ctx, artifactIDs, start, end)
-}
-
-func (s *statisticsService) computeArtifactStatistics(ctx context.Context, artifactIDs []uuid.UUID, start, end time.Time) (dtos.LabelStatistics, error) {
-	res := utils.Concurrently(
-		func() (any, error) { // 0: artifacts
-			results, err := s.statisticsRepository.GetArtifactStatistics(ctx, nil, artifactIDs)
-			if err != nil {
-				return results, fmt.Errorf("could not get artifact statistics: %w", err)
-			}
-			return results, nil
-		},
-		func() (any, error) { // 1: knownExploitedVulns
-			results, err := s.statisticsRepository.GetKnownExploitedVulnsForArtifacts(ctx, nil, artifactIDs)
-			if err != nil {
-				return results, fmt.Errorf("could not get known exploited vulns: %w", err)
-			}
-			return results, nil
-		},
-		func() (any, error) { // 2: vulnFlow
-			opened, closed, averages, err := s.artifactRiskHistoryRepository.GetVulnFlowForArtifacts(ctx, nil, artifactIDs, start, end)
-			if err != nil {
-				return nil, fmt.Errorf("could not get opened and closed vulns: %w", err)
-			}
-			return vulnFlow{opened: opened, closed: closed, averageRemediationTimes: averages}, nil
-		},
-		func() (any, error) { // 3: riskHistory
-			results, err := s.artifactRiskHistoryRepository.GetRiskHistoryForArtifacts(ctx, nil, artifactIDs, start, end)
-			if err != nil {
-				return results, fmt.Errorf("could not get risk history: %w", err)
-			}
-			return results, nil
-		},
-		func() (any, error) { // 4: dependencyInsights
-			averages, ecosystems, maliciousPackages, err := s.statisticsRepository.GetDependencyInsightsForArtifacts(ctx, nil, artifactIDs)
-			if err != nil {
-				return nil, fmt.Errorf("could not get dependency insights: %w", err)
-			}
-			return dependencyInsights{averages: averages, ecosystems: ecosystems, maliciousPackages: maliciousPackages}, nil
-		},
-	)
-
-	if res.HasErrors() {
-		slog.Error("could not get label statistics", "errors", res.Errors())
-		return dtos.LabelStatistics{}, fmt.Errorf("could not get label statistics")
+	var averages dtos.DependencyAverages
+	previousStart, previousEnd := previousRange(start, end)
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() (err error) {
+		stats.Artifacts, err = s.statisticsRepository.GetArtifactStatistics(ctx, nil, artifactIDs)
+		return err
+	})
+	group.Go(func() (err error) {
+		stats.KnownExploitedVulns, err = s.statisticsRepository.GetKnownExploitedVulnsForArtifacts(ctx, nil, artifactIDs)
+		return err
+	})
+	group.Go(func() (err error) {
+		stats.OpenedVulns, stats.ClosedVulns, stats.AverageRemediationTimes, err = s.artifactRiskHistoryRepository.GetVulnFlowForArtifacts(ctx, nil, artifactIDs, start, end)
+		return err
+	})
+	group.Go(func() (err error) {
+		stats.PreviousOpenedVulns, stats.PreviousClosedVulns, stats.PreviousAverageRemediationTimes, err = s.artifactRiskHistoryRepository.GetVulnFlowForArtifacts(ctx, nil, artifactIDs, previousStart, previousEnd)
+		return err
+	})
+	group.Go(func() (err error) {
+		stats.RiskHistory, err = s.artifactRiskHistoryRepository.GetRiskHistoryForArtifacts(ctx, nil, artifactIDs, start, end)
+		return err
+	})
+	group.Go(func() (err error) {
+		averages, stats.Ecosystems, stats.MaliciousPackages, err = s.statisticsRepository.GetDependencyInsightsForArtifacts(ctx, nil, artifactIDs)
+		return err
+	})
+	if err := group.Wait(); err != nil {
+		return dtos.LabelStatistics{}, fmt.Errorf("could not get label statistics: %w", err)
 	}
 
-	artifacts := res.GetValue(0).([]dtos.ArtifactStatistics)
-	flow := res.GetValue(2).(vulnFlow)
-	dependencies := res.GetValue(4).(dependencyInsights)
-
-	return dtos.LabelStatistics{
-		Structure:                         countArtifactStructure(artifacts),
-		Artifacts:                         artifacts,
-		KnownExploitedVulns:               res.GetValue(1).([]dtos.KnownExploitedVuln),
-		MaliciousPackages:                 dependencies.maliciousPackages,
-		OpenedVulns:                       flow.opened,
-		ClosedVulns:                       flow.closed,
-		AverageRemediationTimes:           flow.averageRemediationTimes,
-		RiskHistory:                       res.GetValue(3).([]dtos.OrgRiskHistory),
-		AverageAgeOfDependencies:          dependencies.averages.AverageAgeSeconds,
-		AverageScorecardScore:             dependencies.averages.AverageScorecardScore,
-		AmountOfDependencies:              dependencies.averages.AmountOfDependencies,
-		AmountOfDependenciesWithAge:       dependencies.averages.AmountOfDependenciesWithAge,
-		AmountOfDependenciesWithScorecard: dependencies.averages.AmountOfDependenciesWithScorecard,
-		Ecosystems:                        dependencies.ecosystems,
-	}, nil
+	stats.Structure = countArtifactStructure(stats.Artifacts)
+	stats.AverageAgeOfDependencies = averages.AverageAgeSeconds
+	stats.AverageScorecardScore = averages.AverageScorecardScore
+	stats.AmountOfDependencies = averages.AmountOfDependencies
+	stats.AmountOfDependenciesWithAge = averages.AmountOfDependenciesWithAge
+	stats.AmountOfDependenciesWithScorecard = averages.AmountOfDependenciesWithScorecard
+	return stats, nil
 }
 
-type vulnFlow struct {
-	opened, closed          dtos.VulnSeverityDistribution
-	averageRemediationTimes dtos.RemediationTimeAverages
+func previousRange(start, end time.Time) (time.Time, time.Time) {
+	previousEnd := start.AddDate(0, 0, -1)
+	return previousEnd.Add(-end.Sub(start)), previousEnd
 }
 
-type dependencyInsights struct {
-	averages          dtos.DependencyAverages
-	ecosystems        []dtos.EcosystemUsage
-	maliciousPackages []dtos.MaliciousPackageInOrg
-}
-
-// counts the distinct projects, assets and asset versions the artifacts belong to
 func countArtifactStructure(artifacts []dtos.ArtifactStatistics) dtos.ArtifactStructureDistribution {
 	projects := map[uuid.UUID]struct{}{}
 	assets := map[uuid.UUID]struct{}{}

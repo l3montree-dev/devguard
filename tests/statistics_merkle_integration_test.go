@@ -75,8 +75,9 @@ func TestStatisticsQueriesAgainstMerkleSBOMs(t *testing.T) {
 	require.NoError(t, db.Create(&maliciousPkg).Error)
 	maliciousComponent := models.MaliciousAffectedComponent{
 		MaliciousPackageID: maliciousPkg.ID,
-		PurlWithoutVersion: "pkg:npm/transitive@1.0.0",
+		PurlWithoutVersion: "pkg:npm/transitive",
 		Ecosystem:          "npm",
+		Version:            new("1.0.0"),
 	}
 	require.NoError(t, db.Create(&maliciousComponent).Error)
 

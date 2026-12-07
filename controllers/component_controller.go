@@ -231,7 +231,8 @@ func (componentController *ComponentController) ListPaged(ctx shared.Context) er
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "Search term"
-// @Param labels query []string true "Label texts, only artifacts which have all of them are searched" collectionFormat(multi)
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Param sort query string false "Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl, artifactName, contact"
 // @Success 200 {object} shared.Paged[dtos.ComponentOccurrence]
 // @Router /organizations/{organization}/projects/{projectSlug}/components [get]
 func (componentController *ComponentController) SearchComponentOccurrences(ctx shared.Context) error {
@@ -248,32 +249,20 @@ func (componentController *ComponentController) SearchComponentOccurrences(ctx s
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "Search term"
-// @Param labels query []string true "Label texts, only artifacts which have all of them are searched" collectionFormat(multi)
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Param sort query string false "Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl, artifactName, contact"
 // @Success 200 {object} shared.Paged[dtos.ComponentOccurrence]
 // @Router /organizations/{organization}/components [get]
 func (componentController *ComponentController) SearchComponentOccurrencesByOrganization(ctx shared.Context) error {
 	return componentController.searchComponentOccurrences(ctx, nil)
 }
 
-// searches the artifacts which have all given labels for components matching the search term
 func (componentController *ComponentController) searchComponentOccurrences(ctx shared.Context, projectID *uuid.UUID) error {
 	org := shared.GetOrg(ctx)
 	pageInfo := shared.GetPageInfo(ctx)
-
 	search := strings.TrimSpace(ctx.QueryParam("search"))
 
-	// the labels are passed as repeated param (labels=a&labels=b)
-	labels := []string{}
-	for _, label := range ctx.QueryParams()["labels"] {
-		if label != "" {
-			labels = append(labels, label)
-		}
-	}
-	if len(labels) == 0 {
-		return echo.NewHTTPError(400, "at least one label is required")
-	}
-
-	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, org.ID, projectID, labels)
+	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, org.ID, projectID, shared.GetLabelsQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
 	}
@@ -286,6 +275,7 @@ func (componentController *ComponentController) searchComponentOccurrences(ctx s
 		artifactIDs,
 		pageInfo,
 		search,
+		shared.GetSortQuery(ctx),
 	)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not search components").WithInternal(err)

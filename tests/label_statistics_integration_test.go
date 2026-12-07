@@ -24,6 +24,7 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/database/repositories"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
@@ -181,7 +182,7 @@ func TestLabelStatisticsQueries(t *testing.T) {
 	require.NoError(t, db.Create(&models.MaliciousAffectedComponent{
 		ID:                 "MAL-0002-deep",
 		MaliciousPackageID: maliciousPkg.ID,
-		PurlWithoutVersion: "pkg:golang/deep@1.0.0",
+		PurlWithoutVersion: "pkg:golang/deep",
 		Ecosystem:          "golang",
 	}).Error)
 
@@ -210,6 +211,101 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &subGroup.ID, []string{"prod"})
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{service.ID}, ids, "the parent group must not show up in the sub group")
+	})
+
+	t.Run("GetArtifactIDsByLabels without labels returns every artifact of the scope and nothing outside of it", func(t *testing.T) {
+		otherOrg := models.Org{Name: "Other Org", Slug: "other-org"}
+		require.NoError(t, db.Create(&otherOrg).Error)
+		otherOrgProject := models.Project{Name: "Foreign", Slug: "foreign", OrganizationID: otherOrg.ID}
+		require.NoError(t, db.Create(&otherOrgProject).Error)
+		foreignAsset, foreignVersion := createAsset(otherOrgProject, "foreign-asset")
+		foreign := createArtifact("foreign", foreignAsset, foreignVersion)
+
+		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, nil)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID, worker.ID}, ids, "the artifact of the other org must not show up")
+
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, nil)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID}, ids, "only the group and its sub groups")
+
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &otherOrgProject.ID, nil)
+		require.NoError(t, err)
+		assert.Empty(t, ids, "a project of another org must not leak its artifacts")
+
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, otherOrg.ID, nil, nil)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{foreign.ID}, ids)
+	})
+
+	t.Run("SearchDependencyVulnsByArtifacts returns the contact which applies to the asset", func(t *testing.T) {
+		vulnRepo := repositories.NewDependencyVulnRepository(db)
+		paged, err := vulnRepo.SearchDependencyVulnsByArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, shared.PageInfo{Page: 1, PageSize: 10}, "CVE-2026-80001", nil)
+		require.NoError(t, err)
+		require.Len(t, paged.Data, 2)
+		for _, vuln := range paged.Data {
+			require.NotNil(t, vuln.Contact)
+			assert.Equal(t, "contact=ops@example.com", *vuln.Contact)
+		}
+	})
+
+	t.Run("SearchDependencyVulnsByArtifacts sorts by a known column and ignores unknown ones", func(t *testing.T) {
+		vulnRepo := repositories.NewDependencyVulnRepository(db)
+		artifactNames := func(sort ...shared.SortQuery) []string {
+			paged, err := vulnRepo.SearchDependencyVulnsByArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, shared.PageInfo{Page: 1, PageSize: 10}, "", sort)
+			require.NoError(t, err)
+			names := []string{}
+			for _, vuln := range paged.Data {
+				names = append(names, vuln.ArtifactName)
+			}
+			return names
+		}
+
+		assert.Equal(t, []string{"binary", "image", "image"}, artifactNames(), "by default the highest risk comes first")
+		assert.Equal(t, []string{"image", "image", "binary"}, artifactNames(shared.SortQuery{Field: "artifactName", Operator: "desc"}))
+		assert.Equal(t, []string{"binary", "image", "image"}, artifactNames(shared.SortQuery{Field: "risk_assessment; DROP TABLE cves", Operator: "asc"}), "an unknown column falls back to the default order")
+	})
+
+	t.Run("SearchComponentOccurrencesByArtifacts returns the contact which applies to the asset", func(t *testing.T) {
+		componentRepo := repositories.NewComponentRepository(db)
+		paged, err := componentRepo.SearchComponentOccurrencesByArtifacts(ctx, nil, []uuid.UUID{image.ID}, shared.PageInfo{Page: 1, PageSize: 10}, "pkg:npm/direct", nil)
+		require.NoError(t, err)
+		require.Len(t, paged.Data, 1)
+		require.NotNil(t, paged.Data[0].Contact)
+		assert.Equal(t, "contact=ops@example.com", *paged.Data[0].Contact)
+	})
+
+	t.Run("SearchComponentOccurrencesByArtifacts sorts by a known column", func(t *testing.T) {
+		componentRepo := repositories.NewComponentRepository(db)
+		purls := func(direction string) []string {
+			paged, err := componentRepo.SearchComponentOccurrencesByArtifacts(ctx, nil, []uuid.UUID{image.ID}, shared.PageInfo{Page: 1, PageSize: 10}, "", []shared.SortQuery{{Field: "dependencyPurl", Operator: direction}})
+			require.NoError(t, err)
+			names := []string{}
+			for _, occurrence := range paged.Data {
+				names = append(names, *occurrence.DependencyPurl)
+			}
+			return names
+		}
+
+		assert.Equal(t, []string{"pkg:golang/deep@1.0.0", "pkg:npm/direct@1.0.0"}, purls("asc"))
+		assert.Equal(t, []string{"pkg:npm/direct@1.0.0", "pkg:golang/deep@1.0.0"}, purls("desc"))
+	})
+
+	t.Run("GetArtifactIDsByLabels matches a contact through the contact which applies to the asset", func(t *testing.T) {
+		find := func(labels ...string) []uuid.UUID {
+			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, labels)
+			require.NoError(t, err)
+			return ids
+		}
+
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID}, find("contact=ops@example.com"), "the contact of the group counts for its assets and sub groups")
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, service.ID}, find("contact=ops@example.com", "team"))
+		assert.Empty(t, find("contact=unknown@example.com"))
+
+		override := createLabel("contact=dev@example.com", &subGroup.ID, &assetB.ID)
+		defer db.Delete(&override)
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID}, find("contact=ops@example.com"), "the contact of the asset wins over the one of the group")
+		assert.ElementsMatch(t, []uuid.UUID{service.ID}, find("contact=dev@example.com"))
 	})
 
 	t.Run("ListUniqueLabels lists the labels which can be attached in the scope", func(t *testing.T) {
@@ -302,9 +398,16 @@ func TestLabelStatisticsQueries(t *testing.T) {
 	})
 
 	t.Run("GetDependencyInsightsForArtifacts walks the sbom once for all insights", func(t *testing.T) {
+		// a second artifact with the same dependencies, they still count once
+		imageCopy := sbomFor(t, db, versionA, "image-copy", "sbom:lock.json")
+		require.NoError(t, sbomRepo.SaveTree(ctx, nil, imageCopy, tree(map[string][]string{
+			"root-ref":             {"pkg:npm/direct@1.0.0"},
+			"pkg:npm/direct@1.0.0": {"pkg:golang/deep@1.0.0"},
+		})))
+
 		// called twice, the temporary table must be gone after the first call
 		for range 2 {
-			averages, ecosystems, malicious, err := statsRepo.GetDependencyInsightsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID})
+			averages, ecosystems, malicious, err := statsRepo.GetDependencyInsightsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID, imageCopy.ArtifactID})
 			require.NoError(t, err)
 
 			assert.Equal(t, 2, averages.AmountOfDependencies)
@@ -314,10 +417,13 @@ func TestLabelStatisticsQueries(t *testing.T) {
 			assert.InDelta(t, (48 * time.Hour).Seconds(), averages.AverageAgeSeconds, time.Hour.Seconds())
 
 			ecosystemNames := make([]string, 0, len(ecosystems))
+			ecosystemTotal := 0
 			for _, e := range ecosystems {
 				ecosystemNames = append(ecosystemNames, e.Ecosystem)
+				ecosystemTotal += e.TotalCount
 			}
 			assert.ElementsMatch(t, []string{"npm", "golang"}, ecosystemNames)
+			assert.Equal(t, averages.AmountOfDependencies, ecosystemTotal, "every dependency counts once, even if several artifacts have it")
 
 			require.Len(t, malicious, 1)
 			assert.Equal(t, "pkg:golang/deep@1.0.0", malicious[0].Component)

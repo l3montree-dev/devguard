@@ -184,6 +184,9 @@ type LabelStatistics struct {
 	OpenedVulns                       VulnSeverityDistribution      `json:"openedVulns"`
 	ClosedVulns                       VulnSeverityDistribution      `json:"closedVulns"`
 	AverageRemediationTimes           RemediationTimeAverages       `json:"averageRemediationTimes"`
+	PreviousOpenedVulns               VulnSeverityDistribution      `json:"previousOpenedVulns"`
+	PreviousClosedVulns               VulnSeverityDistribution      `json:"previousClosedVulns"`
+	PreviousAverageRemediationTimes   RemediationTimeAverages       `json:"previousAverageRemediationTimes"`
 	RiskHistory                       []OrgRiskHistory              `json:"riskHistory"`
 	AverageAgeOfDependencies          float64                       `json:"averageAgeOfDependencies"`
 	AverageScorecardScore             float64                       `json:"averageScorecardScore"`
@@ -215,6 +218,7 @@ type ArtifactStatistics struct {
 
 	ArtifactName         string                   `json:"artifactName" gorm:"column:artifact_name"`
 	AssetVersionName     string                   `json:"assetVersionName" gorm:"column:asset_version_name"`
+	AssetVersionSlug     string                   `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
 	AssetName            string                   `json:"assetName" gorm:"column:asset_name"`
 	AssetSlug            string                   `json:"assetSlug" gorm:"column:asset_slug"`
 	ProjectSlug          string                   `json:"projectSlug" gorm:"column:project_slug"`
@@ -227,20 +231,21 @@ type ArtifactStatistics struct {
 	QuickFixable         int                      `json:"quickFixable" gorm:"column:quick_fixable"`
 }
 
-// a dependency vuln found in an artifact, the result of the impact search
 type DependencyVulnInArtifact struct {
-	ID               uuid.UUID `json:"id" gorm:"column:id"`
-	CVEID            string    `json:"cveID" gorm:"column:cve_id"`
-	ComponentPurl    string    `json:"componentPurl" gorm:"column:component_purl"`
-	State            VulnState `json:"state" gorm:"column:state"`
-	Risk             float64   `json:"risk" gorm:"column:risk"`
-	CVSS             float64   `json:"cvss" gorm:"column:cvss"`
-	ArtifactName     string    `json:"artifactName" gorm:"column:artifact_name"`
-	AssetName        string    `json:"assetName" gorm:"column:asset_name"`
-	ProjectSlug      string    `json:"projectSlug" gorm:"column:project_slug"`
-	AssetSlug        string    `json:"assetSlug" gorm:"column:asset_slug"`
-	AssetVersionName string    `json:"assetVersionName" gorm:"column:asset_version_name"`
-	AssetVersionSlug string    `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
+	ID                 uuid.UUID `json:"id" gorm:"column:id"`
+	CVEID              string    `json:"cveID" gorm:"column:cve_id"`
+	ComponentPurl      string    `json:"componentPurl" gorm:"column:component_purl"`
+	State              VulnState `json:"state" gorm:"column:state"`
+	Risk               float64   `json:"risk" gorm:"column:risk"`
+	CVSS               float64   `json:"cvss" gorm:"column:cvss"`
+	ArtifactName       string    `json:"artifactName" gorm:"column:artifact_name"`
+	AssetName          string    `json:"assetName" gorm:"column:asset_name"`
+	ProjectSlug        string    `json:"projectSlug" gorm:"column:project_slug"`
+	AssetSlug          string    `json:"assetSlug" gorm:"column:asset_slug"`
+	AssetVersionName   string    `json:"assetVersionName" gorm:"column:asset_version_name"`
+	AssetVersionSlug   string    `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
+	Contact            *string   `json:"contact" gorm:"column:contact"`
+	ContactDescription *string   `json:"contactDescription" gorm:"column:contact_description"`
 }
 
 type KnownExploitedVuln struct {

@@ -18,6 +18,7 @@ package transformer
 import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/utils"
 )
 
 func LabelToDTO(label models.Label) dtos.Label {
@@ -34,9 +35,5 @@ func LabelToDTO(label models.Label) dtos.Label {
 }
 
 func LabelsToDTO(labels []models.Label) []dtos.Label {
-	result := make([]dtos.Label, len(labels))
-	for i, label := range labels {
-		result[i] = LabelToDTO(label)
-	}
-	return result
+	return utils.Map(labels, LabelToDTO)
 }

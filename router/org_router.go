@@ -87,7 +87,7 @@ func NewOrgRouter(
 	organizationRouter.GET("/", orgController.Read)
 	organizationRouter.GET("/metrics/", orgController.Metrics)
 	organizationRouter.GET("/content-tree/", orgController.ContentTree)
-	organizationRouter.GET("/dependency-vulns/", dependencyVulnController.ListByOrgPaged, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate)) // like the label statistics only for admins
+	organizationRouter.GET("/dependency-vulns/", dependencyVulnController.ListByOrgPaged, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 	organizationRouter.GET("/first-party-vulns/", firstPartyVulnController.ListByOrgPaged)
 	organizationRouter.GET("/components/", componentController.SearchComponentOccurrencesByOrganization, middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 	organizationRouter.GET("/compliance-postures/", compliancePostureController.OrgListPaged)

@@ -387,7 +387,6 @@ SELECT kind,
 	count(*) FILTER (WHERE cvss >= 4 AND cvss < 7) AS medium_cvss,
 	count(*) FILTER (WHERE cvss >= 7 AND cvss < 9) AS high_cvss,
 	count(*) FILTER (WHERE cvss >= 9) AS critical_cvss,
-	-- the averages are only read from the closed row
 	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where risk >= 0 AND risk < 4)), 0) AS risk_avg_low,
 	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where risk >= 4 AND risk < 7)), 0) AS risk_avg_medium,
 	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where risk >= 7 AND risk < 9)), 0) AS risk_avg_high,

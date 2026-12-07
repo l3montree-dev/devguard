@@ -60,7 +60,8 @@ func NewDependencyVulnController(dependencyVulnRepository shared.DependencyVulnR
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "CVE id or an alias of it"
-// @Param labels query []string true "Label texts, only artifacts which have all of them are searched" collectionFormat(multi)
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Param sort query string false "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state"
 // @Success 200 {object} shared.Paged[dtos.DependencyVulnInArtifact]
 // @Router /organizations/{organization}/dependency-vulns/ [get]
 func (controller *DependencyVulnController) ListByOrgPaged(ctx shared.Context) error {
@@ -77,7 +78,8 @@ func (controller *DependencyVulnController) ListByOrgPaged(ctx shared.Context) e
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "CVE id or an alias of it"
-// @Param labels query []string true "Label texts, only artifacts which have all of them are searched" collectionFormat(multi)
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Param sort query string false "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state"
 // @Success 200 {object} shared.Paged[dtos.DependencyVulnInArtifact]
 // @Router /organizations/{organization}/projects/{projectSlug}/dependency-vulns/ [get]
 func (controller *DependencyVulnController) ListByProjectPaged(ctx shared.Context) error {
@@ -85,25 +87,12 @@ func (controller *DependencyVulnController) ListByProjectPaged(ctx shared.Contex
 	return controller.searchDependencyVulns(ctx, &project.ID)
 }
 
-// searches the artifacts which have all given labels for dependency vulns whose cve or one of its aliases matches the search
 func (controller *DependencyVulnController) searchDependencyVulns(ctx shared.Context, projectID *uuid.UUID) error {
 	org := shared.GetOrg(ctx)
 	pageInfo := shared.GetPageInfo(ctx)
-
 	search := strings.TrimSpace(ctx.QueryParam("search"))
 
-	// the labels are passed as repeated param (labels=a&labels=b)
-	labels := []string{}
-	for _, label := range ctx.QueryParams()["labels"] {
-		if label != "" {
-			labels = append(labels, label)
-		}
-	}
-	if len(labels) == 0 {
-		return echo.NewHTTPError(400, "at least one label is required")
-	}
-
-	artifactIDs, err := controller.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, org.ID, projectID, labels)
+	artifactIDs, err := controller.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, org.ID, projectID, shared.GetLabelsQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
 	}
@@ -111,7 +100,7 @@ func (controller *DependencyVulnController) searchDependencyVulns(ctx shared.Con
 		return ctx.JSON(200, shared.NewPaged(pageInfo, 0, []dtos.DependencyVulnInArtifact{}))
 	}
 
-	vulns, err := controller.dependencyVulnRepository.SearchDependencyVulnsByArtifacts(ctx.Request().Context(), nil, artifactIDs, pageInfo, search)
+	vulns, err := controller.dependencyVulnRepository.SearchDependencyVulnsByArtifacts(ctx.Request().Context(), nil, artifactIDs, pageInfo, search, shared.GetSortQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "could not search dependency vulns").WithInternal(err)
 	}

@@ -3341,8 +3341,8 @@ func (_c *DependencyVulnRepository_SaveBatch_Call) RunAndReturn(run func(ctx con
 }
 
 // SearchDependencyVulnsByArtifacts provides a mock function for the type DependencyVulnRepository
-func (_mock *DependencyVulnRepository) SearchDependencyVulnsByArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.DependencyVulnInArtifact], error) {
-	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search)
+func (_mock *DependencyVulnRepository) SearchDependencyVulnsByArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search, sort)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SearchDependencyVulnsByArtifacts")
@@ -3350,16 +3350,16 @@ func (_mock *DependencyVulnRepository) SearchDependencyVulnsByArtifacts(ctx cont
 
 	var r0 shared.Paged[dtos.DependencyVulnInArtifact]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.DependencyVulnInArtifact], error)); ok {
-		return returnFunc(ctx, tx, artifactIDs, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.DependencyVulnInArtifact]); ok {
-		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) shared.Paged[dtos.DependencyVulnInArtifact]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	} else {
 		r0 = ret.Get(0).(shared.Paged[dtos.DependencyVulnInArtifact])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) error); ok {
-		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -3377,11 +3377,12 @@ type DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call struct {
 //   - artifactIDs []uuid.UUID
 //   - pageInfo shared.PageInfo
 //   - search string
-func (_e *DependencyVulnRepository_Expecter) SearchDependencyVulnsByArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
-	return &DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call{Call: _e.mock.On("SearchDependencyVulnsByArtifacts", ctx, tx, artifactIDs, pageInfo, search)}
+//   - sort []shared.SortQuery
+func (_e *DependencyVulnRepository_Expecter) SearchDependencyVulnsByArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any, sort any) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
+	return &DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call{Call: _e.mock.On("SearchDependencyVulnsByArtifacts", ctx, tx, artifactIDs, pageInfo, search, sort)}
 }
 
-func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string)) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
+func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery)) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -3403,12 +3404,17 @@ func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) Run(ru
 		if args[4] != nil {
 			arg4 = args[4].(string)
 		}
+		var arg5 []shared.SortQuery
+		if args[5] != nil {
+			arg5 = args[5].([]shared.SortQuery)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -3419,7 +3425,7 @@ func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) Return
 	return _c
 }
 
-func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.DependencyVulnInArtifact], error)) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
+func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error)) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
 	_c.Call.Return(run)
 	return _c
 }

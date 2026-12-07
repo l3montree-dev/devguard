@@ -151,13 +151,7 @@ func (c *StatisticsController) GetProjectLabelStatistics(ctx shared.Context) err
 
 func (c *StatisticsController) getLabelStatistics(ctx shared.Context, projectID *uuid.UUID) error {
 	org := shared.GetOrg(ctx)
-
-	labels := []string{}
-	for _, label := range ctx.QueryParams()["labels"] {
-		if label != "" {
-			labels = append(labels, label)
-		}
-	}
+	labels := shared.GetLabelsQuery(ctx)
 	if len(labels) == 0 {
 		return echo.NewHTTPError(400, "at least one label is required")
 	}
@@ -190,21 +184,9 @@ func (c *StatisticsController) getLabelStatistics(ctx shared.Context, projectID 
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/risk-history/ [get]
 func (c *StatisticsController) GetAssetRiskHistory(ctx shared.Context) error {
 	artifact := ctx.QueryParam("artifactName")
-	start := ctx.QueryParam("start")
-	end := ctx.QueryParam("end")
-
 	asset := shared.GetAsset(ctx)
 
-	if start == "" || end == "" {
-		return ctx.JSON(400, nil)
-	}
-
-	beginTime, err := time.Parse(time.DateOnly, start)
-	if err != nil {
-		return ctx.JSON(400, nil)
-	}
-
-	endTime, err := time.Parse(time.DateOnly, end)
+	beginTime, endTime, err := parseDateRange(ctx.QueryParam("start"), ctx.QueryParam("end"))
 	if err != nil {
 		return ctx.JSON(400, nil)
 	}
