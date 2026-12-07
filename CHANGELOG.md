@@ -2,6 +2,73 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.20.2] - 2026-12-04
+
+### Added
+
+- **Data transfer between DevGuard instances** — `devguard-cli data-transfer export` writes an org, project or asset including everything below it (sub projects, assets, vulnerabilities, events, SBOM data, labels) into a tar archive, and `devguard-cli data-transfer import` imports it into another instance in a single transaction. Project archives are imported below a target org or project, asset archives below a target project, and the passed `--owner` gets the highest role on the imported entity. Both instances must run the same DevGuard version, the import is rejected if the database schema versions differ
+- **Export endpoints** — `GET .../export/` on organizations, projects and assets streams the same archive. Requires the `manage` scope and the owner or admin role of the entity
+
+### Changed
+
+- **Component enrichment runs in the background** — components are derived from the SBOMs and enriched with license and project information from deps.dev by a background job instead of during the scan. Failed lookups are retried with an exponential backoff (starting at one hour, up to 30 days); packages or versions which deps.dev does not know are marked with the license `unknown` right away. A migration adds the columns for the retry state
+- **License risks survive component cleanup** — the foreign key from license risks to components is dropped, so removing an unreferenced component no longer deletes the license risks attached to it
+- DevGuard fetches the vulnerability database v5.1
+
+### Fixed
+
+- **Vulnerability database integrity check** — the checksum calculation no longer depends on the collation of the database, so the integrity check no longer fails on databases with a non-`C` collation ([#3432](https://github.com/l3montree-dev/devguard/issues/3432))
+- **Organization access denied response** — requesting an organization without access returns the same error format as all other API errors
+- `devguard-cli verify-digests` compares the versioned image tag instead of the rolling tag
+
+---
+
+## [v1.20.1] - 2026-11-27
+
+Thanks to external contributor [@Zayed2006](https://github.com/Zayed2006) for scoping first party vulnerabilities to their asset version! 🎉
+
+### Added
+
+- The personal access token API returns the token's `pubKey`
+
+### Fixed
+
+- **First party vulnerabilities are scoped to their asset version** — findings with a fingerprint got the same id in every asset version (and every asset), so the same finding on different branches collided. The id now includes the asset version. A migration recalculates the ids of existing first party vulnerabilities and their events
+- **OAuth2 error for anonymous users** — users who are not logged in are no longer redirected to the oauth2 error page when visiting a public organization managed by an external entity provider
+- **VEX rule group events** — events which a VEX rule applies to all vulnerabilities with the same asset signature are now loaded with the dependency vulnerabilities, counted in the number of vulnerabilities matched by a VEX rule, and included in the remediation statistics
+
+---
+
+## [v1.20.0] - 2026-11-25
+
+Thanks to external contributors [@Xenira](https://github.com/Xenira) for the Redmine integration and for fixing the integration test sharding, and [@tridev-tej](https://github.com/tridev-tej) for fixing the vulnerable components statistics! 🎉
+
+### Added
+
+- **Redmine integration** — DevGuard can create, update, close and reopen Redmine issues for vulnerabilities, like the existing GitHub, GitLab and Jira integrations. Organizations can configure the tracker, state and priority of the created issues. If an issue was deleted in Redmine, it is recreated on reopen
+- **DevGuard secrets** — organizations, projects and assets can store secrets via `GET/POST/DELETE .../devguard-secrets/`. Secrets are inherited down the hierarchy: an asset secret overrides a project secret, which overrides a secret of a parent project or the organization. Secret values are encrypted and never returned by the API
+- **Multiple npm registries for the dependency proxy** — `registries.npm` is now a list. Each entry can be bound to package scopes (e.g. `@my-company`), and the entry without scopes is used for all other packages
+- **Authenticated upstream registries** — npm and Maven registries of the dependency proxy accept an `auth` block of type `token` or `basic-auth`. Tokens and passwords reference a DevGuard secret (`$MY_SECRET`) instead of being stored in plain text
+- **Scanner version check** — `devguard-scanner` warns if its minor version differs from the DevGuard API version
+- `FUNDING.yml`
+
+### Changed
+
+- **`devguard-scanner` requires `--assetName` when a token is provided** — a scan without a token still runs, but shows a warning box stating that the results were not saved to DevGuard
+- **Readable scanner errors** — API errors are shown with their message in a highlighted box instead of the raw response body, and "not found" and missing scope errors for token requests are explained
+- **npm registry config migration** — existing `npm: <url>` dependency proxy configs are migrated to the new list format. Rules and comments in the config are kept
+- The dependency proxy caches resolved configs for 5 minutes and deduplicates concurrent lookups, so an `npm install` no longer causes a burst of database queries
+- An index on `(signature, id)` of open dependency vulnerabilities speeds up the VEX rule recommendation daemon
+
+### Fixed
+
+- **External entity garbage collection** — only projects and assets of the provider which manages the organization are garbage collected. Previously, provider-created projects and assets in organizations whose members only hold organization level roles were deleted
+- **Vulnerable components statistics** — CVEs without a CVSS score no longer show up as components with `0 0 0 0` vulnerabilities
+- **Integration test sharding** — a quarter of the integration tests was not executed in CI
+- The scanner API version check uses the egress client
+
+---
+
 ## [v1.19.2] - 2026-11-20
 
 Thanks to external contributor [@amalsaidov](https://github.com/amalsaidov) for scoping the project search to the current subgroup! 🎉

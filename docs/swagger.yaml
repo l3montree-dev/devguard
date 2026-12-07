@@ -5005,6 +5005,19 @@ components:
       - projectSlug
       - slug
       type: object
+    dtos.AttachLabelRequest:
+      properties:
+        label:
+          items:
+            maxLength: 256
+            type: string
+          maxItems: 256
+          minItems: 1
+          type: array
+          uniqueItems: false
+      required:
+      - label
+      type: object
     dtos.AverageRemediationTimes:
       properties:
         criticalCVSSOpen:
@@ -6681,6 +6694,22 @@ components:
       - url
       - userEmail
       type: object
+    dtos.LabelRequest:
+      properties:
+        backgroundColor:
+          maxLength: 7
+          type: string
+        description:
+          maxLength: 2000
+          type: string
+        label:
+          maxLength: 256
+          type: string
+      required:
+      - backgroundColor
+      - description
+      - label
+      type: object
     dtos.LicenseRiskArtifact:
       properties:
         artifactName:
@@ -7631,6 +7660,8 @@ components:
           type: string
         lastUsedAt:
           type: string
+        pubKey:
+          type: string
         scopes:
           type: string
       required:
@@ -7640,6 +7671,7 @@ components:
       - fingerprint
       - id
       - lastUsedAt
+      - pubKey
       - scopes
       type: object
     dtos.PATCreateResponse:
@@ -7658,6 +7690,8 @@ components:
           type: string
         lastUsedAt:
           type: string
+        pubKey:
+          type: string
         scopes:
           type: string
       required:
@@ -7668,6 +7702,7 @@ components:
       - fingerprint
       - id
       - lastUsedAt
+      - pubKey
       - scopes
       type: object
     dtos.Package:
@@ -9417,6 +9452,11 @@ components:
           uniqueItems: false
         id:
           type: string
+        labels:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          type: array
+          uniqueItems: false
         licenseRisks:
           items:
             $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.LicenseRisk'
@@ -9431,6 +9471,7 @@ components:
       - createdAt
       - dependencyVulns
       - id
+      - labels
       - licenseRisks
       - vulnAssetId
       type: object
@@ -9463,6 +9504,11 @@ components:
           $ref: '#/components/schemas/dtos.RequirementLevel'
         isPublic:
           type: boolean
+        labels:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          type: array
+          uniqueItems: false
         metadata:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_types.JSONB'
         modifiedAttackComplexity:
@@ -9532,6 +9578,7 @@ components:
       - importance
       - integrityRequirement
       - isPublic
+      - labels
       - metadata
       - modifiedAttackComplexity
       - modifiedAttackVector
@@ -9791,6 +9838,7 @@ components:
         isLicenseOverwritten:
           type: boolean
         license:
+          description: nil until enriched, "unknown" if no license could be found
           type: string
         project:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.ComponentProject'
@@ -10129,6 +10177,52 @@ components:
       - url
       - userEmail
       type: object
+    github_com_l3montree-dev_devguard_database_models.Label:
+      properties:
+        artifacts:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Artifact'
+          type: array
+          uniqueItems: false
+        assetID:
+          type: string
+        assets:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset'
+          type: array
+          uniqueItems: false
+        backgroundColor:
+          type: string
+        createdAt:
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+        label:
+          type: string
+        organizationID:
+          type: string
+        projectID:
+          type: string
+        projects:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project'
+          type: array
+          uniqueItems: false
+      required:
+      - artifacts
+      - assetID
+      - assets
+      - backgroundColor
+      - createdAt
+      - description
+      - id
+      - label
+      - organizationID
+      - projectID
+      - projects
+      type: object
     github_com_l3montree-dev_devguard_database_models.LicenseRisk:
       properties:
         artifacts:
@@ -10408,6 +10502,11 @@ components:
           type: string
         isPublic:
           type: boolean
+        labels:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          type: array
+          uniqueItems: false
         name:
           type: string
         organization:
@@ -10449,6 +10548,7 @@ components:
       - externalEntityProviderParentId
       - id
       - isPublic
+      - labels
       - name
       - organization
       - organizationId
@@ -11005,12 +11105,8 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
       - 1
       - 1000
       - 1000000
@@ -11033,12 +11129,8 @@ components:
       - Second
       - Minute
       - Hour
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
+      - minDuration
+      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -12998,6 +13090,31 @@ paths:
       summary: Delete organization secret
       tags:
       - Secrets
+  /organizations/{organization}/export:
+    get:
+      description: Exports the organization with all its projects and assets as an
+        archive which can be imported into another DevGuard instance.
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/x-tar:
+              schema:
+                type: file
+          description: Export archive
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Export organization
+      tags:
+      - Organizations
   /organizations/{organization}/first-party-vulns:
     get:
       parameters:
@@ -13511,6 +13628,154 @@ paths:
       summary: Revoke an organization invitation
       tags:
       - Organizations
+  /organizations/{organization}/labels/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List labels on organization level
+      tags:
+      - Label
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create label
+      tags:
+      - Label
+  /organizations/{organization}/labels/{labelID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete label
+      tags:
+      - Label
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Update label
+      tags:
+      - Label
   /organizations/{organization}/logs/:
     get:
       parameters:
@@ -14909,6 +15174,43 @@ paths:
       summary: Delete repository secret
       tags:
       - Secrets
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/export:
+    get:
+      description: Exports the asset as an archive which can be imported into another
+        DevGuard instance.
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/x-tar:
+              schema:
+                type: file
+          description: Export archive
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Export asset
+      tags:
+      - Assets
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/external-references:
     get:
       parameters:
@@ -15167,6 +15469,224 @@ paths:
       summary: Auto-setup the GitLab integration for an asset
       tags:
       - Integrations
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List labels on asset level
+      tags:
+      - Label
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create label
+      tags:
+      - Label
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/{labelID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete label
+      tags:
+      - Label
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Update label
+      tags:
+      - Label
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/attach/:
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset version slug
+        in: path
+        name: assetVersionSlug
+        required: true
+        schema:
+          type: string
+      - description: Artifact name
+        in: path
+        name: artifactName
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.AttachLabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Attach label to artifact
+      tags:
+      - Label
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/logs/:
     get:
       parameters:
@@ -16333,6 +16853,64 @@ paths:
       summary: Get an aggregated CSAF VEX for all of the artifact's vulnerabilities
       tags:
       - Artifacts
+  ? /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/labels/attach/
+  : post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset version slug
+        in: path
+        name: assetVersionSlug
+        required: true
+        schema:
+          type: string
+      - description: Artifact name
+        in: path
+        name: artifactName
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.AttachLabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Attach label to artifact
+      tags:
+      - Label
   ? /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/openvex.json/
   : get:
       parameters:
@@ -20102,6 +20680,37 @@ paths:
       summary: Delete project secret
       tags:
       - Secrets
+  /organizations/{organization}/projects/{projectSlug}/export:
+    get:
+      description: Exports the project with all its sub projects and assets as an
+        archive which can be imported into another DevGuard instance.
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/x-tar:
+              schema:
+                type: file
+          description: Export archive
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Export project
+      tags:
+      - Projects
   /organizations/{organization}/projects/{projectSlug}/external/{providerID}:
     get:
       description: Returns the full tree of projects, sub-projects, assets, asset
@@ -20342,6 +20951,218 @@ paths:
       summary: Create webhook integration (project)
       tags:
       - Webhooks
+  /organizations/{organization}/projects/{projectSlug}/labels/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List labels on project level
+      tags:
+      - Label
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create label
+      tags:
+      - Label
+  /organizations/{organization}/projects/{projectSlug}/labels/{labelID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete label
+      tags:
+      - Label
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug (project and asset level)
+        in: path
+        name: projectSlug
+        schema:
+          type: string
+      - description: Asset slug (asset level)
+        in: path
+        name: assetSlug
+        schema:
+          type: string
+      - description: Label ID
+        in: path
+        name: labelID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.LabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Update label
+      tags:
+      - Label
+  /organizations/{organization}/projects/{projectSlug}/labels/attach/:
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset version slug
+        in: path
+        name: assetVersionSlug
+        required: true
+        schema:
+          type: string
+      - description: Artifact name
+        in: path
+        name: artifactName
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.AttachLabelRequest'
+              description: Label data
+              summary: body
+        description: Label data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label'
+                type: array
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Attach label to artifact
+      tags:
+      - Label
   /organizations/{organization}/projects/{projectSlug}/logs/:
     get:
       parameters:

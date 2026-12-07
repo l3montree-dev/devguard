@@ -153,6 +153,9 @@ func (repository *dependencyVulnRepository) GetDependencyVulnsByAssetVersion(ctx
 	if err := q.Find(&dependencyVulns).Error; err != nil {
 		return nil, err
 	}
+	if err := repository.AttachGroupEvents(ctx, tx, dependencyVulns, nil); err != nil {
+		return nil, err
+	}
 	return dependencyVulns, nil
 }
 
@@ -236,6 +239,9 @@ func (repository *dependencyVulnRepository) ListUnfixedByAssetAndAssetVersion(ct
 	if err := q.Find(&dependencyVulns).Error; err != nil {
 		return nil, err
 	}
+	if err := repository.AttachGroupEvents(ctx, tx, dependencyVulns, nil); err != nil {
+		return nil, err
+	}
 	return dependencyVulns, nil
 }
 
@@ -302,13 +308,12 @@ func (repository *dependencyVulnRepository) GetByAssetVersionPaged(ctx context.C
 	// distinct CVEs. A CVE reached through several paths (or listed by several
 	// artifacts via the join below) is more than one row, so COUNT(id) sorted
 	// packages by a number the UI never shows.
-	packageNameQuery := repository.GetDB(ctx, tx).Table("components").
-		Select("SUM(dependency_vulns.risk_assessment) as total_risk, AVG(dependency_vulns.risk_assessment) as avg_risk, MAX(dependency_vulns.risk_assessment) as max_risk, MAX(\"CVE\".cvss) as max_cvss, COUNT(DISTINCT dependency_vulns.cve_id) as dependency_vuln_count, components.id as package_name").
-		Joins("INNER JOIN dependency_vulns ON components.id = dependency_vulns.component_purl AND dependency_vulns.asset_version_id = ?", assetVersionID).
+	packageNameQuery := repository.GetDB(ctx, tx).Table("dependency_vulns").
+		Select("SUM(dependency_vulns.risk_assessment) as total_risk, AVG(dependency_vulns.risk_assessment) as avg_risk, MAX(dependency_vulns.risk_assessment) as max_risk, MAX(\"CVE\".cvss) as max_cvss, COUNT(DISTINCT dependency_vulns.cve_id) as dependency_vuln_count, dependency_vulns.component_purl as package_name").
 		Joins("LEFT JOIN artifact_dependency_vulns ON artifact_dependency_vulns.dependency_vuln_id = dependency_vulns.id").
 		Joins("INNER JOIN cves \"CVE\" ON dependency_vulns.cve_id = \"CVE\".cve").
 		Where("dependency_vulns.asset_version_id = ?", assetVersionID).
-		Group("components.id").Limit(pageInfo.PageSize).Offset((pageInfo.Page - 1) * pageInfo.PageSize)
+		Group("dependency_vulns.component_purl").Limit(pageInfo.PageSize).Offset((pageInfo.Page - 1) * pageInfo.PageSize)
 	// apply the same filters to the packageNameQuery
 	for _, f := range filter {
 		packageNameQuery = f.Where(packageNameQuery)
@@ -430,6 +435,9 @@ func (repository *dependencyVulnRepository) GetDependencyVulnsPaged(ctx context.
 	err = q.Limit(pageInfo.PageSize).Offset((pageInfo.Page - 1) * pageInfo.PageSize).Find(&dependencyVulns).Error
 
 	if err != nil {
+		return shared.Paged[models.DependencyVuln]{}, err
+	}
+	if err := repository.AttachGroupEvents(ctx, tx, dependencyVulns, nil); err != nil {
 		return shared.Paged[models.DependencyVuln]{}, err
 	}
 
@@ -706,10 +714,11 @@ func (repository *dependencyVulnRepository) getAllOpenVulnsDistinctBySignature(c
 			ids = ids.Order("signature ASC, id ASC").Limit(batchSize)
 
 			var vulns = []models.DependencyVuln{}
-			// nosemgrep:sql-use-of-where-in its a subquery not a slice
+			// nosemgrep: sql-use-of-where-in -- ids queried through subquery, WHERE <var> ANY (?) not possible
 			if err := db.Preload("CVE", func(db *gorm.DB) *gorm.DB {
 				return db.Omit("Description", "References")
-			}).Where("id IN (?)", ids).Order("signature ASC").Find(&vulns).Error; err != nil {
+			}).
+				Where("id IN (?)", ids).Order("signature ASC").Find(&vulns).Error; err != nil {
 				yield(nil, err)
 				return
 			}
@@ -812,6 +821,9 @@ func (repository *dependencyVulnRepository) GetAllVulnsByAssetID(ctx context.Con
 	}).Where("asset_id = ?", assetID).Find(&vulns).Error; err != nil {
 		return nil, err
 	}
+	if err := repository.AttachGroupEvents(ctx, tx, vulns, nil); err != nil {
+		return nil, err
+	}
 	return vulns, nil
 }
 
@@ -879,7 +891,13 @@ func (repository *dependencyVulnRepository) GetDependencyVulnByCVEIDAndAssetID(c
 	err := repository.Repository.GetDB(ctx, tx).Preload("Events", func(db *gorm.DB) *gorm.DB {
 		return db.Order("created_at ASC")
 	}).Preload("Artifacts").Preload("CVE").Where("LOWER(cve_id) = LOWER(?) AND asset_id = ?", cveID, assetID).Find(&vuln).Error
-	return vuln, err
+	if err != nil {
+		return nil, err
+	}
+	if err := repository.AttachGroupEvents(ctx, tx, vuln, nil); err != nil {
+		return nil, err
+	}
+	return vuln, nil
 }
 
 func (repository *dependencyVulnRepository) GetDirectDependencyFixedVersionByPackageName(ctx context.Context, tx *gorm.DB, packageName string) (*string, error) {

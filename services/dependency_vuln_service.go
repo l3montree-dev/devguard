@@ -390,8 +390,7 @@ func (s *DependencyVulnService) SyncAllIssues(ctx context.Context, org models.Or
 		return fmt.Errorf("could not get dependencyVulns by asset version: %w", err)
 	}
 	vulnList = utils.Filter(vulnList, func(v models.DependencyVuln) bool {
-		// a closed vuln with a ticket has to be synced as well - its ticket needs to be closed
-		return time.Since(v.UpdatedAt) < ticketSyncWindow && (v.State == dtos.VulnStateOpen || v.TicketID != nil)
+		return v.NeedsTicketSync(ticketSyncWindow)
 	})
 
 	if len(vulnList) == 0 {

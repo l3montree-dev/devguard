@@ -42,7 +42,6 @@ type JiraIntegration struct {
 	aggregatedVulnRepository  shared.VulnRepository
 	dependencyVulnRepository  shared.DependencyVulnRepository
 	firstPartyVulnRepository  shared.FirstPartyVulnRepository
-	componentRepository       shared.ComponentRepository
 	externalUserRepository    shared.ExternalUserRepository
 	vulnEventRepository       shared.VulnEventRepository
 	assetVersionRepository    shared.AssetVersionRepository
@@ -62,7 +61,6 @@ func NewJiraIntegration(jiraIntegrationRepository shared.JiraIntegrationReposito
 	aggregatedVulnRepository shared.VulnRepository,
 	dependencyVulnRepository shared.DependencyVulnRepository,
 	firstPartyVulnRepository shared.FirstPartyVulnRepository,
-	componentRepository shared.ComponentRepository,
 	externalUserRepository shared.ExternalUserRepository,
 	vulnEventRepository shared.VulnEventRepository,
 	assetVersionRepository shared.AssetVersionRepository,
@@ -85,7 +83,6 @@ func NewJiraIntegration(jiraIntegrationRepository shared.JiraIntegrationReposito
 		externalUserRepository:    externalUserRepository,
 		assetRepository:           assetRepository,
 		assetVersionRepository:    assetVersionRepository,
-		componentRepository:       componentRepository,
 		projectRepository:         projectRepository,
 		orgRepository:             orgRepository,
 		frontendURL:               frontendURL,
