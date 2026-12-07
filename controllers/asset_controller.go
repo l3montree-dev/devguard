@@ -278,13 +278,16 @@ func (a *AssetController) Read(ctx shared.Context) error {
 		return err
 	}
 
-	webhooks, err := a.webhookRepository.GetAssetWebhooks(ctx.Request().Context(), nil, shared.GetOrg(ctx).GetID(), shared.GetProject(ctx).GetID(), app.ID)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not fetch webhooks").WithInternal(err)
-	}
-
 	details := transformer.AssetModelToDetailsDTO(app, members)
-	details.Webhooks = utils.Map(webhooks, transformer.ObfuscateWebhookIntegrations)
+
+	allowed, err := shared.GetRBAC(ctx).IsAllowedInAsset(ctx.Request().Context(), &app, shared.GetSession(ctx), shared.ObjectAsset, shared.ActionUpdate)
+	if err == nil && allowed {
+		webhooks, err := a.webhookRepository.GetAssetWebhooks(ctx.Request().Context(), nil, shared.GetOrg(ctx).GetID(), shared.GetProject(ctx).GetID(), app.ID)
+		if err != nil {
+			return echo.NewHTTPError(500, "could not fetch webhooks").WithInternal(err)
+		}
+		details.Webhooks = utils.Map(webhooks, transformer.ObfuscateWebhookIntegrations)
+	}
 
 	return ctx.JSON(200, details)
 }
