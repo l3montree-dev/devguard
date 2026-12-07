@@ -39,6 +39,13 @@ func (runner *DaemonRunner) enqueueStep(step events.NotifyTopic) events.NotifyHa
 	})
 }
 
+// enqueueDaemon enqueues the daemon - bursts of events collapse into a single job
+func (runner *DaemonRunner) enqueueDaemon(daemon events.NotifyTopic) events.NotifyHandler {
+	return job("could not enqueue "+string(daemon), func(ctx context.Context, _ events.EmptyPayload) error {
+		return runner.broker.Notify(ctx, nil, daemon, nil, nil)
+	})
+}
+
 // enqueueCleanup enqueues the orphan cleanup - bursts of deletions collapse into a single job
 func (runner *DaemonRunner) enqueueCleanup() events.NotifyHandler {
 	return job("could not enqueue the orphan cleanup", func(ctx context.Context, _ events.EmptyPayload) error {

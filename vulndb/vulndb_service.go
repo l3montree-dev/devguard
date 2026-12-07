@@ -3,8 +3,10 @@ package vulndb
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"runtime"
 	"slices"
@@ -24,7 +26,9 @@ import (
 	"golang.org/x/sync/errgroup"
 	"oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/content/file"
+	"oras.land/oras-go/v2/errdef"
 	"oras.land/oras-go/v2/registry/remote"
+	"oras.land/oras-go/v2/registry/remote/errcode"
 )
 
 const vulnDBArchiveName = "vulndb.tar.zst"
@@ -94,10 +98,18 @@ func (service *VulnDBService) ExportRC(ctx context.Context) error {
 // exports fresh data and computes the diff — making it self-contained in CI.
 func (service *VulnDBService) ExportRCWithDiff(ctx context.Context, localArchive bool) error {
 	slog.Info("quick-diff: importing previous artifact to establish baseline")
-	if err := service.ImportRC(ctx, shared.ImportOptions{LocalArchive: localArchive}); err != nil {
+	if err := service.ImportRC(ctx, shared.ImportOptions{LocalArchive: localArchive}); isMissingArtifact(err) {
+		slog.Info("quick-diff: no previous artifact found, exporting without diff")
+		return service.exportRC(ctx, false)
+	} else if err != nil {
 		return fmt.Errorf("could not import previous artifact for quick-diff: %w", err)
 	}
 	return service.exportRC(ctx, true)
+}
+
+func isMissingArtifact(err error) bool {
+	var errResp *errcode.ErrorResponse
+	return errors.Is(err, errdef.ErrNotFound) || (errors.As(err, &errResp) && errResp.StatusCode == http.StatusForbidden)
 }
 
 func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) error {

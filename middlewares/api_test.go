@@ -95,9 +95,10 @@ func TestMultiOrganizationMiddleware(t *testing.T) {
 		middleware := chainResourceFetchAndOrgAccess(&mockRBACProvider, &mockOrgService, &mockProjectRepo, &mockAssetRepo)
 
 		// act
-		middleware(func(ctx echo.Context) error {
+		err := middleware(func(ctx echo.Context) error {
 			return ctx.JSON(http.StatusOK, "success")
-		})(ctx) // nolint:errcheck
+		})(ctx)
+		e.HTTPErrorHandler(err, ctx)
 
 		// assert
 		assert.Equal(t, http.StatusNotFound, rec.Code)

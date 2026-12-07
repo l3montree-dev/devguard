@@ -17,7 +17,6 @@ type ArtifactService struct {
 	csafService              shared.CSAFService
 	artifactRepository       shared.ArtifactRepository
 	cveRepository            shared.CveRepository
-	componentRepository      shared.ComponentRepository
 	sbomRepository           shared.SBOMRepository
 	assetVersionRepository   shared.AssetVersionRepository
 	assetVersionService      shared.AssetVersionService
@@ -31,12 +30,11 @@ var _ shared.ArtifactService = (*ArtifactService)(nil) // Ensure ArtifactService
 
 func NewArtifactService(artifactRepository shared.ArtifactRepository,
 	csafService shared.CSAFService,
-	cveRepository shared.CveRepository, componentRepository shared.ComponentRepository, sbomRepository shared.SBOMRepository, assetVersionRepository shared.AssetVersionRepository, assetVersionService shared.AssetVersionService, dependencyVulnService shared.DependencyVulnService, dependencyVulnRepository shared.DependencyVulnRepository, scanService shared.ScanService, broker events.Broker) *ArtifactService {
+	cveRepository shared.CveRepository, sbomRepository shared.SBOMRepository, assetVersionRepository shared.AssetVersionRepository, assetVersionService shared.AssetVersionService, dependencyVulnService shared.DependencyVulnService, dependencyVulnRepository shared.DependencyVulnRepository, scanService shared.ScanService, broker events.Broker) *ArtifactService {
 	return &ArtifactService{
 		csafService:              csafService,
 		artifactRepository:       artifactRepository,
 		cveRepository:            cveRepository,
-		componentRepository:      componentRepository,
 		sbomRepository:           sbomRepository,
 		assetVersionRepository:   assetVersionRepository,
 		assetVersionService:      assetVersionService,
@@ -62,7 +60,7 @@ func (s *ArtifactService) FindOrCreateArtifact(ctx context.Context, tx shared.DB
 
 func (s *ArtifactService) DeleteArtifact(ctx context.Context, assetVersion models.AssetVersion, artifactName string) error {
 	// Execute deletion in a transaction
-	if err := s.componentRepository.GetDB(ctx, nil).Transaction(func(tx *gorm.DB) error {
+	if err := s.sbomRepository.GetDB(ctx, nil).Transaction(func(tx *gorm.DB) error {
 		// Drop this artifact's SBOMs. Only the pointers go: the subtrees stay
 		// for the garbage collector, since other artifacts may share them.
 		if err := s.sbomRepository.DeleteByArtifact(ctx, tx, assetVersion.ID, artifactName); err != nil {

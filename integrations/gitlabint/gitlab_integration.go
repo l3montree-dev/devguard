@@ -108,7 +108,6 @@ type GitlabIntegration struct {
 	projectRepository           shared.ProjectRepository
 	assetRepository             shared.AssetRepository
 	assetVersionRepository      shared.AssetVersionRepository
-	componentRepository         shared.ComponentRepository
 	casbinRBACProvider          shared.RBACProvider
 	licenseRiskRepository       shared.LicenseRiskRepository
 	broker                      events.Broker
@@ -133,7 +132,6 @@ func NewGitlabIntegration(
 	assetRepository shared.AssetRepository,
 	assetVersionRepository shared.AssetVersionRepository,
 	projectRepository shared.ProjectRepository,
-	componentRepository shared.ComponentRepository,
 	firstPartyVulnRepository shared.FirstPartyVulnRepository,
 	gitlabOauth2TokenRepository shared.GitLabOauth2TokenRepository,
 	licenseRiskRepository shared.LicenseRiskRepository,
@@ -159,7 +157,6 @@ func NewGitlabIntegration(
 		externalUserRepository:      externalUserRepository,
 		firstPartyVulnRepository:    firstPartyVulnRepository,
 		projectRepository:           projectRepository,
-		componentRepository:         componentRepository,
 		orgRepository:               orgRepository,
 		casbinRBACProvider:          casbinRBACProvider,
 		clientFactory:               clientFactory,
