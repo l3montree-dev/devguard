@@ -113,15 +113,6 @@ func (s *assetVersionService) StoreSBOM(ctx context.Context, tx shared.DB, artif
 		return fmt.Errorf("FRONTEND_URL environment variable is not set")
 	}
 
-	// component metadata stays in the components table, keyed by purl
-	components := make([]models.Component, 0, len(parsed.Components))
-	for id := range parsed.Components {
-		components = append(components, models.Component{ID: id})
-	}
-	if err := s.componentRepository.CreateBatch(ctx, tx, components); err != nil {
-		return errors.Wrap(err, "could not create components")
-	}
-
 	if err := s.sbomRepository.SaveTree(ctx, tx, models.SBOM{
 		ArtifactID: artifact.ID,
 		AssetID:    artifact.AssetID,

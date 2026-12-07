@@ -258,7 +258,7 @@ func MultiOrganizationMiddlewareRBAC() shared.MiddlewareFunc {
 			if !allowed {
 				// not allowed and not a public organization
 				slog.Error("access denied in multiOrganizationMiddleware", "actor", session.GetActorID(), "actorType", session.GetSessionActorType(), "organization", org.Slug)
-				return ctx.JSON(404, map[string]string{"error": "could not find organization - it does not exist or your token does not have access to it"})
+				return echo.NewHTTPError(404, "could not find organization - it does not exist or your token does not have access to it")
 			}
 
 			// continue to the request
