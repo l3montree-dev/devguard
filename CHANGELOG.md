@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.20.2] - 2026-12-04
+
+### Added
+
+- **Data transfer between DevGuard instances** — `devguard-cli data-transfer export` writes an org, project or asset including everything below it (sub projects, assets, vulnerabilities, events, SBOM data, labels) into a tar archive, and `devguard-cli data-transfer import` imports it into another instance in a single transaction. Project archives are imported below a target org or project, asset archives below a target project, and the passed `--owner` gets the highest role on the imported entity. Both instances must run the same DevGuard version, the import is rejected if the database schema versions differ
+- **Export endpoints** — `GET .../export/` on organizations, projects and assets streams the same archive. Requires the `manage` scope and the owner or admin role of the entity
+
+### Changed
+
+- **Component enrichment runs in the background** — components are derived from the SBOMs and enriched with license and project information from deps.dev by a background job instead of during the scan. Failed lookups are retried with an exponential backoff (starting at one hour, up to 30 days); packages or versions which deps.dev does not know are marked with the license `unknown` right away. A migration adds the columns for the retry state
+- **License risks survive component cleanup** — the foreign key from license risks to components is dropped, so removing an unreferenced component no longer deletes the license risks attached to it
+- DevGuard fetches the vulnerability database v5.1
+
+### Fixed
+
+- **Vulnerability database integrity check** — the checksum calculation no longer depends on the collation of the database, so the integrity check no longer fails on databases with a non-`C` collation ([#3432](https://github.com/l3montree-dev/devguard/issues/3432))
+- **Organization access denied response** — requesting an organization without access returns the same error format as all other API errors
+- `devguard-cli verify-digests` compares the versioned image tag instead of the rolling tag
+
+---
+
 ## [v1.20.1] - 2026-11-27
 
 Thanks to external contributor [@Zayed2006](https://github.com/Zayed2006) for scoping first party vulnerabilities to their asset version! 🎉

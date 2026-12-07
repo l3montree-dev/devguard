@@ -142,7 +142,6 @@ func TestGithubIntegrationHandleEvent(t *testing.T) {
 		req := httptest.NewRequest("POST", "/webhook", bytes.NewBufferString(`{"comment": "test"}`))
 		e := echo.New()
 		ctx := e.NewContext(req, httptest.NewRecorder())
-		componentRepository := mocks.NewComponentRepository(t)
 
 		dependencyVulnRepository := mocks.NewDependencyVulnRepository(t)
 		aggregatedVulnRepository := mocks.NewVulnRepository(t)
@@ -183,7 +182,6 @@ func TestGithubIntegrationHandleEvent(t *testing.T) {
 			dependencyVulnRepository: dependencyVulnRepository,
 			githubClientFactory:      githubClientFactory,
 			frontendURL:              "http://localhost:3000",
-			componentRepository:      componentRepository,
 			aggregatedVulnRepository: aggregatedVulnRepository,
 		}
 
@@ -234,8 +232,6 @@ func TestGithubIntegrationHandleEvent(t *testing.T) {
 		dependencyVulnRepository.On("Read", mock.Anything, mock.Anything, uuid.MustParse("ffffffff-ffff-ffff-ffff-ffffffffffff")).Return(expectDependencyVuln, nil)
 		aggregatedVulnRepository.On("ApplyAndSave", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
-		componentRepository := mocks.NewComponentRepository(t)
-
 		githubClientFactory := func(repoID string) (shared.GithubClientFacade, error) {
 			facade := mocks.NewGithubClientFacade(t)
 
@@ -256,7 +252,6 @@ func TestGithubIntegrationHandleEvent(t *testing.T) {
 			dependencyVulnRepository: dependencyVulnRepository,
 			githubClientFactory:      githubClientFactory,
 			frontendURL:              "http://localhost:3000",
-			componentRepository:      componentRepository,
 			aggregatedVulnRepository: aggregatedVulnRepository,
 		}
 

@@ -128,6 +128,8 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicSBOMGarbageCollection, "10 * * * *", "could not collect sbom garbage", runner.CollectSBOMGarbage, nil},
 		{events.TopicOpenSourceInsights, "15 * * * *", "could not update open source insight information", runner.UpdateOpenSourceInsightInformation, nil},
 		{events.TopicExternalEntityGarbage, "20 * * * *", "could not collect external entity garbage", runner.CollectExternalEntityGarbage, nil},
+		{events.TopicSyncComponents, "25 * * * *", "could not sync components", runner.SyncComponents, new(events.TopicEnrichComponents)},
+		{events.TopicEnrichComponents, "", "could not enrich components", runner.EnrichComponents, nil},
 		{events.TopicCollectDebReleaseTimes, "40 */12 * * *", "could not collect debian release times", runner.CollectDebReleaseTimes, nil},
 		// the sweep only enqueues the due steps of every asset, see assetPipelineSteps
 		{events.TopicAssetPipeline, "*/5 * * * *", "could not sweep asset pipeline", runner.sweepAssetPipeline, nil},
@@ -172,7 +174,9 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		topic   events.NotifyTopic
 		handler events.NotifyHandler
 	}{
-		{events.TopicSBOMCreated, runner.enqueueStep(events.TopicPipelineResolveLicenses)},
+		// components without a license yet are skipped by the license risks, the next pipeline run after their enrichment picks them up
+		{events.TopicSBOMCreated, runner.enqueueStep(events.TopicPipelineFindLicenseRisks)},
+		{events.TopicSBOMCreated, runner.enqueueDaemon(events.TopicSyncComponents)},
 		{events.TopicSBOMCreated, runner.artifactJob("could not handle sbom created event", runner.sendSBOMCreatedEvent)},
 		{events.TopicDependencyVulnsDetected, runner.artifactJob("could not handle dependency vulns detected event", runner.sendDependencyVulnsDetectedEvent)},
 		// the ticket sync is followed by the ticket differences and the stats
@@ -181,6 +185,8 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicVEXRuleCreated, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		{events.TopicVEXRuleDeleted, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		{events.TopicAssetTicketSettingsChanged, runner.enqueueStep(events.TopicPipelineSyncTickets)},
+		// components are not part of an import, the sync derives them from the imported sboms
+		{events.TopicAssetImported, runner.enqueueDaemon(events.TopicSyncComponents)},
 		{events.TopicArtifactDeleted, runner.enqueueCleanup()},
 		{events.TopicAssetVersionDeleted, runner.enqueueCleanup()},
 	}

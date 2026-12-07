@@ -899,6 +899,67 @@ func TestResourceFetchMiddleware(t *testing.T) {
 	})
 }
 
+func TestOrganization404IsIndistinguishable(t *testing.T) {
+	renderNonexistentOrg := func(t *testing.T) *httptest.ResponseRecorder {
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+		ctx.SetParamNames("organization")
+		ctx.SetParamValues("nonexistent-org")
+
+		mockOrgService := mocks.OrgService{}
+		mockRBACProvider := mocks.RBACProvider{}
+		mockProjectRepo := mocks.ProjectRepository{}
+		mockAssetRepo := mocks.AssetRepository{}
+
+		mockOrgService.On("ReadBySlug", mock.Anything, "nonexistent-org").Return(nil, errors.New("record not found"))
+
+		shared.SetSession(ctx, shared.AnonymousSession)
+
+		err := ResourceFetchMiddleware(&mockRBACProvider, &mockOrgService, &mockProjectRepo, &mockAssetRepo)(func(ctx echo.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		assert.Error(t, err)
+		e.HTTPErrorHandler(err, ctx)
+		return rec
+	}
+
+	renderPrivateOrgWithoutAccess := func(t *testing.T) *httptest.ResponseRecorder {
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		ctx := e.NewContext(req, rec)
+
+		org := models.Org{Model: models.Model{ID: uuid.New()}, Slug: "victim-org"}
+		mockAccessControl := mocks.AccessControl{}
+		mockSession := shared.AnonymousSession
+
+		mockAccessControl.On("HasAccess", mock.Anything, mockSession, mock.Anything, mock.Anything).Return(false, nil)
+
+		shared.SetSession(ctx, mockSession)
+		shared.SetOrg(ctx, org)
+		shared.SetRBAC(ctx, &mockAccessControl)
+
+		err := MultiOrganizationMiddlewareRBAC()(func(ctx shared.Context) error {
+			return ctx.JSON(http.StatusOK, "success")
+		})(ctx)
+
+		assert.Error(t, err)
+		e.HTTPErrorHandler(err, ctx)
+		return rec
+	}
+
+	nonexistent := renderNonexistentOrg(t)
+	private := renderPrivateOrgWithoutAccess(t)
+
+	assert.Equal(t, http.StatusNotFound, nonexistent.Code)
+	assert.Equal(t, http.StatusNotFound, private.Code)
+	assert.Equal(t, nonexistent.Body.String(), private.Body.String())
+	assert.Equal(t, nonexistent.Header().Get(echo.HeaderContentLength), private.Header().Get(echo.HeaderContentLength))
+}
+
 // TestAccessControlHierarchy tests that the access control respects the org -> project -> asset hierarchy
 func TestAccessControlHierarchy(t *testing.T) {
 	t.Run("org access allows project access", func(t *testing.T) {

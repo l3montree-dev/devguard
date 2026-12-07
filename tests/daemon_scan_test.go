@@ -50,7 +50,7 @@ func TestScanAllAssetsDetectsVulns(t *testing.T) {
 		err = f.DB.Create(&artifact).Error
 		assert.NoError(t, err)
 
-		err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/vulnerable-package@2.0.0")
+		err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/vulnerable-package@2.0.0")
 		assert.NoError(t, err)
 
 		runner := f.CreateDaemonRunner()
@@ -104,7 +104,7 @@ func TestScanAllAssetsFixesWithdrawnVulns(t *testing.T) {
 		err = f.DB.Create(&artifact).Error
 		assert.NoError(t, err)
 
-		err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/reconcile-package@2.0.0")
+		err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, "pkg:npm/reconcile-package@2.0.0")
 		assert.NoError(t, err)
 
 		runner := f.CreateDaemonRunner()

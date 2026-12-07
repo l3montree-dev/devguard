@@ -74,7 +74,6 @@ type GithubIntegration struct {
 	frontendURL                     string
 	assetRepository                 shared.AssetRepository
 	assetVersionRepository          shared.AssetVersionRepository
-	componentRepository             shared.ComponentRepository
 	licenseRiskRepository           shared.LicenseRiskRepository
 
 	orgRepository         shared.OrganizationRepository
@@ -98,7 +97,6 @@ func NewGithubIntegration(
 	aggregatedVulnRepository shared.VulnRepository,
 	assetRepository shared.AssetRepository,
 	assetVersionRepository shared.AssetVersionRepository,
-	componentRepository shared.ComponentRepository,
 	licenseRiskRepository shared.LicenseRiskRepository,
 	orgRepository shared.OrganizationRepository,
 	projectRepository shared.ProjectRepository,
@@ -120,7 +118,6 @@ func NewGithubIntegration(
 		frontendURL:                     frontendURL,
 		assetRepository:                 assetRepository,
 		assetVersionRepository:          assetVersionRepository,
-		componentRepository:             componentRepository,
 		projectRepository:               projectRepository,
 		orgRepository:                   orgRepository,
 		licenseRiskRepository:           licenseRiskRepository,
