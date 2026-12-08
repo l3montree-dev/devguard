@@ -100,7 +100,17 @@ func ToCELExpression(cveID string, pattern PathPattern) string {
 	return fmt.Sprintf("vuln.cveId == %s && matchesPattern(vuln, [%s])", fmt.Sprintf("%q", cveID), strings.Join(quoted, ", "))
 }
 
-func VexRuleTitle(cveID string, pattern PathPattern) string {
+func VexRuleTitle(cveID string, status schemas.Status, pattern PathPattern) string {
+	assessment := "not exploitable"
+	switch status {
+	case schemas.StatusFixed:
+		assessment = "fixed"
+	case schemas.StatusAffected:
+		assessment = "affected"
+	case schemas.StatusUnderInvestigation:
+		assessment = "under investigation"
+	}
+
 	elems := make([]string, 0, len(pattern))
 	for _, elem := range pattern {
 		if !isWildcard(elem) {
@@ -110,11 +120,11 @@ func VexRuleTitle(cveID string, pattern PathPattern) string {
 
 	switch len(elems) {
 	case 0:
-		return fmt.Sprintf("%s not exploitable", cveID)
+		return fmt.Sprintf("%s %s", cveID, assessment)
 	case 1:
-		return fmt.Sprintf("%s not exploitable in %s", cveID, elems[0])
+		return fmt.Sprintf("%s %s in %s", cveID, assessment, elems[0])
 	default:
-		return fmt.Sprintf("%s not exploitable in %s (inherited from %s)", cveID, elems[0], elems[len(elems)-1])
+		return fmt.Sprintf("%s %s in %s (inherited from %s)", cveID, assessment, elems[0], elems[len(elems)-1])
 	}
 }
 

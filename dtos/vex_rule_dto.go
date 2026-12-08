@@ -91,7 +91,7 @@ type VexRuleRecommendation struct {
 
 type TestVEXRulesRequest struct {
 	CelExpression []string      `json:"celExpression" validate:"required,max=100,dive,max=4000"`
-	EventType     VulnEventType `json:"eventType" validate:"required,oneof=accepted falsePositive reopened"`
+	EventType     VulnEventType `json:"eventType" validate:"required,oneof=accepted falsePositive reopened comment"`
 }
 type UpdateVEXRuleRequest struct {
 	Enabled *bool `json:"enabled" validate:"required"`
@@ -102,7 +102,7 @@ type CreateVEXRuleRequest struct {
 	Justification           string                      `json:"justification" validate:"required,max=4000"`
 	MechanicalJustification MechanicalJustificationType `json:"mechanicalJustification"`
 	CELExpression           string                      `json:"celExpression" validate:"required,max=4000"`
-	EventType               VulnEventType               `json:"eventType" validate:"required,oneof=accepted falsePositive reopened"`
+	EventType               VulnEventType               `json:"eventType" validate:"required,oneof=accepted falsePositive reopened comment"`
 }
 
 type VEXDataset struct {
