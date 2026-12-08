@@ -269,9 +269,9 @@ func ApplyAssetPatchRequestToModel(assetPatch dtos.AssetPatchRequest, asset *mod
 		asset.ParanoidMode = *assetPatch.ParanoidMode
 	}
 
-	if assetPatch.RecommendationConfidenceThreshold != nil {
+	if assetPatch.RecommendationConfidenceThreshold.Set {
 		updated = true
-		asset.RecommendationConfidenceThreshold = *assetPatch.RecommendationConfidenceThreshold
+		asset.RecommendationConfidenceThreshold = assetPatch.RecommendationConfidenceThreshold.Value
 	}
 
 	if assetPatch.AssetVersionRetentionPolicy != nil {

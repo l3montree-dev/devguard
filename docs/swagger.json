@@ -6599,8 +6599,7 @@
                         "type": "boolean"
                     },
                     "recommendationConfidenceThreshold": {
-                        "maximum": 1,
-                        "minimum": 0,
+                        "description": "null turns the automatic apply of recommendations off, a missing field keeps the threshold",
                         "type": "number"
                     },
                     "repositoryId": {
@@ -13106,7 +13105,7 @@
                         "type": "string"
                     },
                     "recommendationConfidenceThreshold": {
-                        "description": "recommendations reaching it are applied automatically, a recommendation without confidence always does",
+                        "description": "recommendations reaching it are applied automatically, a recommendation without confidence always does. Without\na threshold none is applied.",
                         "type": "number"
                     },
                     "refs": {
@@ -15231,16 +15230,6 @@
                     1000000000,
                     60000000000,
                     3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
                     1,
                     1000,
                     1000000,
@@ -15272,16 +15261,6 @@
                     "Second",
                     "Minute",
                     "Hour",
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "minDuration",
-                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",

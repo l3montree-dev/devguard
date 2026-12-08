@@ -34,6 +34,9 @@ func (runner *DaemonRunner) RunVEXRuleRecommendationApplyDaemon(ctx context.Cont
 	}
 	var errs []error
 	for _, asset := range assets {
+		if asset.RecommendationConfidenceThreshold == nil {
+			continue
+		}
 		if err := runner.applyVEXRuleRecommendations(ctx, asset); err != nil {
 			errs = append(errs, errors.Wrapf(err, "failed to apply the recommendations of asset %s", asset.ID))
 		}
@@ -43,7 +46,7 @@ func (runner *DaemonRunner) RunVEXRuleRecommendationApplyDaemon(ctx context.Cont
 
 // An existing rule keeps what the user made of it, e.g. disabled.
 func (runner *DaemonRunner) applyVEXRuleRecommendations(ctx context.Context, asset models.Asset) error {
-	recommendations, err := runner.vexRuleRecommendationRepository.FindAutoApplicable(ctx, nil, asset.ID, asset.RecommendationConfidenceThreshold)
+	recommendations, err := runner.vexRuleRecommendationRepository.FindAutoApplicable(ctx, nil, asset.ID, *asset.RecommendationConfidenceThreshold)
 	if err != nil || len(recommendations) == 0 {
 		return err
 	}
