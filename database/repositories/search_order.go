@@ -3,7 +3,13 @@
 
 package repositories
 
-import "github.com/l3montree-dev/devguard/shared"
+import (
+	"database/sql"
+	"strings"
+
+	"github.com/l3montree-dev/devguard/shared"
+	"gorm.io/gorm"
+)
 
 func searchOrder(sort []shared.SortQuery, columns map[string]string, defaultOrder string) string {
 	for _, s := range sort {
@@ -18,4 +24,28 @@ func searchOrder(sort []shared.SortQuery, columns map[string]string, defaultOrde
 		return column + " " + direction + " NULLS LAST, " + defaultOrder
 	}
 	return defaultOrder
+}
+
+func searchSubquery(db *gorm.DB, query *gorm.DB, search string, columns ...string) *gorm.DB {
+	subquery := db.Table("(?) AS sub", query)
+	if search == "" {
+		return subquery
+	}
+	conditions := make([]string, 0, len(columns))
+	for _, column := range columns {
+		conditions = append(conditions, column+" ILIKE @search")
+	}
+	return subquery.Where(strings.Join(conditions, " OR "), sql.Named("search", "%"+search+"%"))
+}
+
+func findPaged[T any](query *gorm.DB, pageInfo shared.PageInfo, order string) (shared.Paged[T], error) {
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return shared.Paged[T]{}, err
+	}
+	items := []T{}
+	if err := pageInfo.ApplyOnDB(query).Order(order).Find(&items).Error; err != nil {
+		return shared.Paged[T]{}, err
+	}
+	return shared.NewPaged(pageInfo, total, items), nil
 }

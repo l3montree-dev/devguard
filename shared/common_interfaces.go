@@ -703,15 +703,18 @@ type StatisticsRepository interface {
 	AverageFixingTimes(ctx context.Context, tx DB, artifactID *uuid.UUID, assetVersionID uuid.UUID) (dtos.RemediationTimeAverages, error)
 	CVESWithKnownExploitsInAssetVersion(ctx context.Context, tx DB, assetVersion models.AssetVersion) ([]models.CVE, error)
 
-	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID) ([]dtos.ArtifactStatistics, error)
-	GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID) ([]dtos.KnownExploitedVuln, error)
-	GetDependencyInsightsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID) (averages dtos.DependencyAverages, ecosystems []dtos.EcosystemUsage, maliciousPackages []dtos.MaliciousPackageInOrg, err error)
+	GetArtifactSummary(ctx context.Context, tx DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error)
+	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.ArtifactStatistics], error)
+	GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.KnownExploitedVuln], error)
+	GetMaliciousPackagesForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.MaliciousPackageInOrg], error)
+	GetOutdatedArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.OutdatedArtifact], error)
+	GetDependencyInsightsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID) (averages dtos.DependencyAverages, ecosystems []dtos.EcosystemUsage, err error)
 
 	// instance dashboard functions
 	GetInstanceUsageStatistics(ctx context.Context, tx DB) (dtos.InstanceUsageStatistics, error)
 	GetTopCVEsAcrossInstance(ctx context.Context, tx DB, limit int) ([]dtos.CVEOccurrence, error)
 	GetTopComponentsAcrossInstance(ctx context.Context, tx DB, limit int) ([]dtos.ComponentOccurrenceAcrossInstance, error)
-	FindMaliciousPackagesAcrossInstance(ctx context.Context, tx DB) ([]dtos.MaliciousPackage, error)
+	FindMaliciousPackagesAcrossInstance(ctx context.Context, tx DB, pageInfo PageInfo) (Paged[dtos.MaliciousPackage], error)
 	GetAvgOpenCodeRisksAcrossInstance(ctx context.Context, tx DB) (float32, error)
 	GetMostVulnerableProjectsAcrossInstance(ctx context.Context, tx DB, limit int) ([]dtos.ProjectVulnDistribution, error)
 	GetAverageOpenVulnsPerOrgAcrossInstance(ctx context.Context, tx DB) (dtos.OrgVulnAverage, error)
@@ -806,6 +809,7 @@ type AdminService interface {
 	GetOrgsWhereUserIsOwner(ctx context.Context, userID uuid.UUID) ([]models.Org, error)
 	GetInstanceUsageStatistics(ctx context.Context, tx DB, authClient AdminClient) (dtos.InstanceUsageStatistics, error)
 	GetInstanceVulnStatistics(ctx context.Context, topCVEsLimit, topComponentsLimit, topProjectsLimit int) (dtos.InstanceOverview, error)
+	GetInstanceMaliciousPackages(ctx context.Context, pageInfo PageInfo) (Paged[dtos.MaliciousPackage], error)
 }
 
 type AdminRepository interface {

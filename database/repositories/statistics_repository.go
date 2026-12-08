@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -127,25 +128,100 @@ func (r *statisticsRepository) CVESWithKnownExploitsInAssetVersion(ctx context.C
 	return cves, nil
 }
 
-const artifactSbomWalkCTE = `
-WITH RECURSIVE walk AS (
-	SELECT s.artifact_id, e.direct_dependency_subtree_hash AS node_hash
-	FROM sboms s
-	JOIN sbom_merkle_edges e ON e.subtree_hash = s.root_subtree_hash
-	WHERE s.artifact_id = ANY (?)
+const artifactSbomsFilter = "WHERE artifact_id = ANY (?)"
+
+func sbomComponentsCTE(sbomsFilter string) string {
+	return `
+WITH RECURSIVE scoped_sboms AS (
+	SELECT artifact_id, root_subtree_hash FROM sboms ` + sbomsFilter + `
+), dependencies AS (
+	SELECT e.direct_dependency_subtree_hash AS node_hash
+	FROM sbom_merkle_edges e
+	WHERE e.subtree_hash IN (SELECT root_subtree_hash FROM scoped_sboms)
 	UNION
-	SELECT w.artifact_id, e.direct_dependency_subtree_hash
-	FROM walk w
-	JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
+	SELECT e.direct_dependency_subtree_hash
+	FROM dependencies d
+	JOIN sbom_merkle_edges e ON e.subtree_hash = d.node_hash
+), dependency_nodes AS (
+	SELECT n.node_hash, n.component_id
+	FROM dependencies d
+	JOIN sbom_merkle_nodes n ON n.node_hash = d.node_hash
+), purls AS (
+	SELECT DISTINCT component_id FROM dependency_nodes
 )`
+}
 
 const maliciousComponentMatchSQL = `m.purl = regexp_replace(n.component_id, '@[^@/?#]*([?#].*)?$', '')
 	AND (m.version = substring(n.component_id FROM '@([^@/?#]*)(?:[?#].*)?$')
 		OR (m.version IS NULL AND m.version_introduced IS NULL AND m.version_fixed IS NULL))`
 
-func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) ([]dtos.ArtifactStatistics, error) {
-	artifacts := []dtos.ArtifactStatistics{}
+func maliciousPackagesSQL(sbomsFilter string) string {
+	return sbomComponentsCTE(sbomsFilter) + `, malicious AS (
+	SELECT n.component_id, m.malicious_package_id
+	FROM purls n
+	JOIN malicious_affected_components m ON ` + maliciousComponentMatchSQL + `
+), containing AS (
+	SELECT component_id, node_hash AS ancestor_hash
+	FROM dependency_nodes
+	WHERE component_id IN (SELECT component_id FROM malicious)
+	UNION
+	SELECT c.component_id, e.subtree_hash
+	FROM containing c
+	JOIN sbom_merkle_edges e ON e.direct_dependency_subtree_hash = c.ancestor_hash
+)
+SELECT DISTINCT
+	m.malicious_package_id,
+	m.component_id AS component,
+	o.slug AS org_slug,
+	p.slug AS project_slug,
+	p.name AS project_name,
+	a.slug AS asset_slug,
+	a.name AS asset_name,
+	av.name AS asset_version_name
+FROM malicious m
+JOIN containing c ON c.component_id = m.component_id
+JOIN scoped_sboms s ON s.root_subtree_hash = c.ancestor_hash
+JOIN artifacts art ON art.id = s.artifact_id
+JOIN asset_versions av ON av.id = art.asset_version_id
+JOIN assets a ON a.id = art.asset_id
+JOIN projects p ON p.id = a.project_id
+JOIN organizations o ON o.id = p.organization_id`
+}
+
+func (r *statisticsRepository) GetArtifactSummary(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error) {
+	summary := dtos.ArtifactSummary{}
 	err := r.GetDB(ctx, tx).Raw(`
+	WITH scope AS (
+		SELECT art.id, art.asset_id, art.asset_version_id, a.project_id
+		FROM artifacts art
+		JOIN assets a ON a.id = art.asset_id
+		WHERE art.id = ANY (@artifactIDs)
+	), structure AS (
+		SELECT
+			COUNT(DISTINCT project_id) AS num_projects,
+			COUNT(DISTINCT asset_id) AS num_assets,
+			COUNT(DISTINCT asset_version_id) AS num_asset_versions,
+			COUNT(*) AS num_artifacts,
+			COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM sboms s WHERE s.artifact_id = scope.id AND s.updated_at >= @scannedSince)) AS scanned_artifacts
+		FROM scope
+	), contacts AS (
+		SELECT COUNT(contact) AS assets_with_contact
+		FROM (`+assetContactsSQL("SELECT asset_id FROM scope")+`) asset_contacts
+	), vulns AS (
+		SELECT
+			COUNT(*) FILTER (WHERE coalesce(dv.component_fixed_version, '') <> '') AS fixable,
+			COUNT(*) FILTER (WHERE coalesce(dv.component_fixed_version, '') <> '' AND coalesce(dv.direct_dependency_fixed_version, '') <> '') AS quick_fixable
+		FROM artifact_dependency_vulns adv
+		JOIN dependency_vulns dv ON dv.id = adv.dependency_vuln_id
+		WHERE adv.artifact_id = ANY (@artifactIDs)
+		AND dv.state = 'open'
+	)
+	SELECT * FROM structure, contacts, vulns`, map[string]any{"artifactIDs": pq.Array(artifactIDs), "scannedSince": scannedSince}).Scan(&summary).Error
+	return summary, err
+}
+
+func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.ArtifactStatistics], error) {
+	query := r.GetDB(ctx, tx).Raw(`
 	WITH vulns AS (
 		SELECT adv.artifact_id,
 			COUNT(*) AS open_vulns,
@@ -166,24 +242,14 @@ func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *go
 		WHERE adv.artifact_id = ANY (@artifactIDs)
 		AND dv.state = 'open'
 		GROUP BY adv.artifact_id
-	), sbom_updates AS (
-		SELECT artifact_id, MAX(updated_at) AS last_sbom_at
-		FROM sboms
-		WHERE artifact_id = ANY (@artifactIDs)
-		GROUP BY artifact_id
-	), contacts AS (`+assetContactsSQL("SELECT asset_id FROM artifacts WHERE id = ANY (@artifactIDs)")+`)
+	)
 	SELECT
-		p.id AS project_id,
-		a.id AS asset_id,
-		art.asset_version_id,
 		art.artifact_name,
 		av.name AS asset_version_name,
 		av.slug AS asset_version_slug,
 		a.name AS asset_name,
 		a.slug AS asset_slug,
 		p.slug AS project_slug,
-		su.last_sbom_at,
-		ct.contact,
 		COALESCE(v.open_vulns, 0) AS open_vulns,
 		COALESCE(v.known_exploited_vulns, 0) AS known_exploited_vulns,
 		COALESCE(v.fixable, 0) AS fixable,
@@ -200,17 +266,14 @@ func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *go
 	JOIN asset_versions av ON av.id = art.asset_version_id
 	JOIN assets a ON a.id = art.asset_id
 	JOIN projects p ON p.id = a.project_id
-	LEFT JOIN contacts ct ON ct.asset_id = a.id
 	LEFT JOIN vulns v ON v.artifact_id = art.id
-	LEFT JOIN sbom_updates su ON su.artifact_id = art.id
-	WHERE art.id = ANY (@artifactIDs)
-	ORDER BY open_vulns DESC, art.artifact_name ASC;`, map[string]any{"artifactIDs": pq.Array(artifactIDs)}).Find(&artifacts).Error
-	return artifacts, err
+	WHERE art.id = ANY (@artifactIDs)`, map[string]any{"artifactIDs": pq.Array(artifactIDs)})
+
+	return findPaged[dtos.ArtifactStatistics](searchSubquery(r.GetDB(ctx, tx), query, search, "artifact_name", "asset_name"), pageInfo, "open_vulns DESC, artifact_name ASC, asset_name ASC, asset_version_name ASC")
 }
 
-func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) ([]dtos.KnownExploitedVuln, error) {
-	vulns := []dtos.KnownExploitedVuln{}
-	err := r.GetDB(ctx, tx).Raw(`
+func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.KnownExploitedVuln], error) {
+	query := r.GetDB(ctx, tx).Raw(`
 	SELECT
 		dv.id,
 		p.slug AS project_slug,
@@ -231,71 +294,70 @@ func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Co
 	JOIN projects p ON p.id = a.project_id
 	WHERE adv.artifact_id = ANY (?)
 	AND dv.state = 'open'
-	AND (c.cisa_exploit_add IS NOT NULL OR c.euvd_exploit_add IS NOT NULL)
-	ORDER BY risk DESC, dv.cve_id ASC;`, pq.Array(artifactIDs)).Find(&vulns).Error
-	return vulns, err
+	AND (c.cisa_exploit_add IS NOT NULL OR c.euvd_exploit_add IS NOT NULL)`, pq.Array(artifactIDs))
+
+	return findPaged[dtos.KnownExploitedVuln](searchSubquery(r.GetDB(ctx, tx), query, search, "cve_id", "component_purl", "artifact_name"), pageInfo, "risk DESC, cve_id ASC, artifact_name ASC")
 }
 
-func (r *statisticsRepository) GetDependencyInsightsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, []dtos.MaliciousPackageInOrg, error) {
+func (r *statisticsRepository) GetMaliciousPackagesForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.MaliciousPackageInOrg], error) {
+	query := r.GetDB(ctx, tx).Raw(maliciousPackagesSQL(artifactSbomsFilter), pq.Array(artifactIDs))
+
+	return findPaged[dtos.MaliciousPackageInOrg](searchSubquery(r.GetDB(ctx, tx), query, search, "component", "malicious_package_id", "asset_name"), pageInfo, "component ASC, project_name ASC, asset_name ASC, asset_version_name ASC")
+}
+
+func (r *statisticsRepository) GetOutdatedArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.OutdatedArtifact], error) {
+	query := r.GetDB(ctx, tx).Raw(`
+	SELECT
+		art.artifact_name,
+		a.name AS asset_name,
+		p.slug AS project_slug,
+		a.slug AS asset_slug,
+		av.slug AS asset_version_slug,
+		s.last_sbom_at
+	FROM artifacts art
+	JOIN asset_versions av ON av.id = art.asset_version_id
+	JOIN assets a ON a.id = art.asset_id
+	JOIN projects p ON p.id = a.project_id
+	LEFT JOIN (
+		SELECT artifact_id, MAX(updated_at) AS last_sbom_at
+		FROM sboms
+		WHERE artifact_id = ANY (@artifactIDs)
+		GROUP BY artifact_id
+	) s ON s.artifact_id = art.id
+	WHERE art.id = ANY (@artifactIDs)
+	AND (s.last_sbom_at IS NULL OR s.last_sbom_at < NOW() - INTERVAL '30 days')`, map[string]any{"artifactIDs": pq.Array(artifactIDs)})
+
+	return findPaged[dtos.OutdatedArtifact](searchSubquery(r.GetDB(ctx, tx), query, search, "artifact_name", "asset_name"), pageInfo, "last_sbom_at ASC NULLS FIRST, artifact_name ASC, asset_name ASC")
+}
+
+func (r *statisticsRepository) GetDependencyInsightsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, error) {
 	averages := dtos.DependencyAverages{}
 	ecosystems := []dtos.EcosystemUsage{}
-	packages := []dtos.MaliciousPackageInOrg{}
 
-	err := r.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec(`CREATE TEMP TABLE artifact_dependencies ON COMMIT DROP AS`+artifactSbomWalkCTE+`
-		SELECT artifact_id, node_hash FROM walk;`, pq.Array(artifactIDs)).Error; err != nil {
-			return err
-		}
+	if err := r.GetDB(ctx, tx).Raw(sbomComponentsCTE(artifactSbomsFilter)+`
+	SELECT
+		COALESCE(EXTRACT(EPOCH FROM AVG(NOW() - c.published)), 0) AS average_age_seconds,
+		COALESCE(AVG(cp.score_card_score), 0) AS average_scorecard_score,
+		COUNT(*) AS num_dependencies,
+		COUNT(c.published) AS num_dependencies_with_age,
+		COUNT(cp.score_card_score) AS num_dependencies_with_scorecard
+	FROM purls
+	LEFT JOIN components c ON c.id = purls.component_id
+	LEFT JOIN component_projects cp ON cp.project_key = c.project_key`, pq.Array(artifactIDs)).Scan(&averages).Error; err != nil {
+		return averages, ecosystems, err
+	}
 
-		if err := tx.Raw(`
-		SELECT
-			COALESCE(EXTRACT(EPOCH FROM AVG(NOW() - c.published)), 0) AS average_age_seconds,
-			COALESCE(AVG(cp.score_card_score), 0) AS average_scorecard_score,
-			COUNT(*) AS num_dependencies,
-			COUNT(c.published) AS num_dependencies_with_age,
-			COUNT(cp.score_card_score) AS num_dependencies_with_scorecard
-		FROM (
-			SELECT DISTINCT n.component_id
-			FROM artifact_dependencies w
-			JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash) AS dep
-		LEFT JOIN components c ON c.id = dep.component_id
-		LEFT JOIN component_projects cp ON cp.project_key = c.project_key;`).Scan(&averages).Error; err != nil {
-			return err
-		}
-
-		if err := tx.Raw(`
-		SELECT ecosystem, COUNT(*) as absolute, COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () as percentage
-		FROM (
-			SELECT split_part(split_part(component_id, ':', 2), '/', 1) AS ecosystem
-			FROM (
-				SELECT DISTINCT n.component_id
-				FROM artifact_dependencies w
-				JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
-				WHERE n.component_id LIKE 'pkg:%'
-			) dep
-		) sub
-		WHERE ecosystem ~ '^[a-z][a-z0-9+-\.]+$'
-		GROUP BY ecosystem
-		ORDER BY count(*) DESC;`).Find(&ecosystems).Error; err != nil {
-			return err
-		}
-
-		return tx.Raw(`
-		SELECT DISTINCT
-			m.malicious_package_id,
-			n.component_id AS component,
-			p.name AS project_name,
-			a.name AS asset_name,
-			av.name AS asset_version_name
-		FROM artifact_dependencies w
-		JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
-		JOIN malicious_affected_components m ON ` + maliciousComponentMatchSQL + `
-		JOIN artifacts art ON art.id = w.artifact_id
-		JOIN asset_versions av ON av.id = art.asset_version_id
-		JOIN assets a ON a.id = art.asset_id
-		JOIN projects p ON p.id = a.project_id;`).Find(&packages).Error
-	})
-	return averages, ecosystems, packages, err
+	err := r.GetDB(ctx, tx).Raw(sbomComponentsCTE(artifactSbomsFilter)+`
+	SELECT ecosystem, COUNT(*) AS absolute, COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS percentage
+	FROM (
+		SELECT split_part(split_part(component_id, ':', 2), '/', 1) AS ecosystem
+		FROM purls
+		WHERE component_id LIKE 'pkg:%'
+	) purl_ecosystems
+	WHERE ecosystem ~ '^[a-z][a-z0-9+-\.]+$'
+	GROUP BY ecosystem
+	ORDER BY COUNT(*) DESC`, pq.Array(artifactIDs)).Find(&ecosystems).Error
+	return averages, ecosystems, err
 }
 
 func (r *statisticsRepository) GetInstanceUsageStatistics(ctx context.Context, tx *gorm.DB) (dtos.InstanceUsageStatistics, error) {
@@ -331,6 +393,8 @@ func (r *statisticsRepository) GetTopCVEsAcrossInstance(ctx context.Context, tx 
 	COUNT(DISTINCT (a.asset_id)) AS total_amount
 	FROM dependency_vulns a
 	JOIN cves ON cves.cve = a.cve_id
+	JOIN asset_versions av ON av.id = a.asset_version_id
+	WHERE av.default_branch
 	GROUP BY a.cve_id
 	ORDER BY total_amount DESC, cvss DESC
 	LIMIT ?;`, limit).Find(&topCVEs).Error
@@ -340,63 +404,43 @@ func (r *statisticsRepository) GetTopCVEsAcrossInstance(ctx context.Context, tx 
 func (r *statisticsRepository) GetTopComponentsAcrossInstance(ctx context.Context, tx *gorm.DB, limit int) ([]dtos.ComponentOccurrenceAcrossInstance, error) {
 	components := make([]dtos.ComponentOccurrenceAcrossInstance, 0, limit)
 	err := r.GetDB(ctx, tx).Raw(`
-	WITH RECURSIVE walk AS (
-		SELECT s.asset_id, e.direct_dependency_subtree_hash AS node_hash
+	WITH RECURSIVE default_branch_sboms AS (
+		SELECT s.asset_id, s.root_subtree_hash
 		FROM sboms s
-		JOIN sbom_merkle_edges e ON e.subtree_hash = s.root_subtree_hash
+		JOIN artifacts art ON art.id = s.artifact_id
+		JOIN asset_versions av ON av.id = art.asset_version_id
+		WHERE av.default_branch
+	), dependencies AS (
+		SELECT e.subtree_hash AS root_hash, e.direct_dependency_subtree_hash AS node_hash
+		FROM sbom_merkle_edges e
+		WHERE e.subtree_hash IN (SELECT root_subtree_hash FROM default_branch_sboms)
 		UNION
-		SELECT w.asset_id, e.direct_dependency_subtree_hash
-		FROM walk w
-		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
+		SELECT d.root_hash, e.direct_dependency_subtree_hash
+		FROM dependencies d
+		JOIN sbom_merkle_edges e ON e.subtree_hash = d.node_hash
+	), component_roots AS (
+		SELECT n.component_id, array_agg(DISTINCT d.root_hash) AS roots
+		FROM dependencies d
+		JOIN sbom_merkle_nodes n ON n.node_hash = d.node_hash
+		WHERE n.component_id LIKE 'pkg:%'
+		GROUP BY n.component_id
+	), root_sets AS MATERIALIZED (
+		SELECT roots, (SELECT COUNT(DISTINCT asset_id) FROM default_branch_sboms WHERE root_subtree_hash = ANY (roots)) AS total_amount
+		FROM (SELECT DISTINCT roots FROM component_roots) distinct_roots
 	)
-	SELECT n.component_id as purl,
-	COUNT(DISTINCT (w.asset_id)) AS total_amount,
-  	COALESCE(1.0 * COUNT(DISTINCT (w.asset_id)) / NULLIF((SELECT COUNT(*) FROM assets), 0), 0) as relative_amount
-	FROM walk w
-	JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
-	WHERE n.component_id LIKE 'pkg:%'   -- filter out ids that are not purls, e.g. a file path
-	GROUP BY n.component_id
-	ORDER BY total_amount DESC, n.component_id ASC
+	SELECT cr.component_id AS purl,
+		rs.total_amount,
+		COALESCE(1.0 * rs.total_amount / NULLIF((SELECT COUNT(DISTINCT asset_id) FROM default_branch_sboms), 0), 0) AS relative_amount
+	FROM component_roots cr
+	JOIN root_sets rs ON rs.roots = cr.roots
+	ORDER BY rs.total_amount DESC, cr.component_id ASC
 	LIMIT ?;`, limit).Find(&components).Error
 	return components, err
 }
 
-func (r *statisticsRepository) FindMaliciousPackagesAcrossInstance(ctx context.Context, tx *gorm.DB) ([]dtos.MaliciousPackage, error) {
-	packages := []dtos.MaliciousPackage{}
-	err := r.GetDB(ctx, tx).Raw(`
-	WITH RECURSIVE walk AS (
-		SELECT s.asset_id, ar.asset_version_id, e.direct_dependency_subtree_hash AS node_hash
-		FROM sboms s
-		JOIN artifacts ar ON ar.id = s.artifact_id
-		JOIN sbom_merkle_edges e ON e.subtree_hash = s.root_subtree_hash
-		UNION
-		SELECT w.asset_id, w.asset_version_id, e.direct_dependency_subtree_hash
-		FROM walk w
-		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
-	)
-	SELECT DISTINCT
-		m.malicious_package_id,
-		n.component_id as component,
-		o.slug as org_slug,
-		p.slug as project_slug,
-		a.slug as asset_slug,
-		a.name as asset_name,
-		av.name as asset_version_name
-	FROM
-		walk w
-	JOIN
-		sbom_merkle_nodes n ON n.node_hash = w.node_hash
-	JOIN
-		malicious_affected_components m ON ` + maliciousComponentMatchSQL + `
-	JOIN
-		asset_versions av ON av.id = w.asset_version_id
-	JOIN
-		assets a ON w.asset_id = a.id
-	JOIN
-		projects p ON a.project_id = p.id
-	JOIN
-		organizations o ON p.organization_id = o.id;`).Find(&packages).Error
-	return packages, err
+func (r *statisticsRepository) FindMaliciousPackagesAcrossInstance(ctx context.Context, tx *gorm.DB, pageInfo shared.PageInfo) (shared.Paged[dtos.MaliciousPackage], error) {
+	query := r.GetDB(ctx, tx).Raw(maliciousPackagesSQL(""))
+	return findPaged[dtos.MaliciousPackage](r.GetDB(ctx, tx).Table("(?) AS sub", query), pageInfo, "component ASC, org_slug ASC, project_slug ASC, asset_name ASC, asset_version_name ASC")
 }
 
 func (r *statisticsRepository) GetAvgOpenCodeRisksAcrossInstance(ctx context.Context, tx *gorm.DB) (float32, error) {

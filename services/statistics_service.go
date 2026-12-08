@@ -115,11 +115,8 @@ func (s *statisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.U
 	}
 
 	stats := dtos.LabelStatistics{
-		Artifacts:           []dtos.ArtifactStatistics{},
-		KnownExploitedVulns: []dtos.KnownExploitedVuln{},
-		MaliciousPackages:   []dtos.MaliciousPackageInOrg{},
-		RiskHistory:         []dtos.OrgRiskHistory{},
-		Ecosystems:          []dtos.EcosystemUsage{},
+		RiskHistory: []dtos.OrgRiskHistory{},
+		Ecosystems:  []dtos.EcosystemUsage{},
 	}
 	if len(artifactIDs) == 0 {
 		return stats, nil
@@ -129,11 +126,7 @@ func (s *statisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.U
 	previousStart, previousEnd := previousRange(start, end)
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() (err error) {
-		stats.Artifacts, err = s.statisticsRepository.GetArtifactStatistics(ctx, nil, artifactIDs)
-		return err
-	})
-	group.Go(func() (err error) {
-		stats.KnownExploitedVulns, err = s.statisticsRepository.GetKnownExploitedVulnsForArtifacts(ctx, nil, artifactIDs)
+		stats.ArtifactSummary, err = s.statisticsRepository.GetArtifactSummary(ctx, nil, artifactIDs, start)
 		return err
 	})
 	group.Go(func() (err error) {
@@ -149,14 +142,13 @@ func (s *statisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.U
 		return err
 	})
 	group.Go(func() (err error) {
-		averages, stats.Ecosystems, stats.MaliciousPackages, err = s.statisticsRepository.GetDependencyInsightsForArtifacts(ctx, nil, artifactIDs)
+		averages, stats.Ecosystems, err = s.statisticsRepository.GetDependencyInsightsForArtifacts(ctx, nil, artifactIDs)
 		return err
 	})
 	if err := group.Wait(); err != nil {
 		return dtos.LabelStatistics{}, fmt.Errorf("could not get label statistics: %w", err)
 	}
 
-	stats.Structure = countArtifactStructure(stats.Artifacts)
 	stats.AverageAgeOfDependencies = averages.AverageAgeSeconds
 	stats.AverageScorecardScore = averages.AverageScorecardScore
 	stats.AmountOfDependencies = averages.AmountOfDependencies
@@ -168,21 +160,4 @@ func (s *statisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.U
 func previousRange(start, end time.Time) (time.Time, time.Time) {
 	previousEnd := start.AddDate(0, 0, -1)
 	return previousEnd.Add(-end.Sub(start)), previousEnd
-}
-
-func countArtifactStructure(artifacts []dtos.ArtifactStatistics) dtos.ArtifactStructureDistribution {
-	projects := map[uuid.UUID]struct{}{}
-	assets := map[uuid.UUID]struct{}{}
-	assetVersions := map[uuid.UUID]struct{}{}
-	for _, artifact := range artifacts {
-		projects[artifact.ProjectID] = struct{}{}
-		assets[artifact.AssetID] = struct{}{}
-		assetVersions[artifact.AssetVersionID] = struct{}{}
-	}
-	return dtos.ArtifactStructureDistribution{
-		AmountOfProjects:      len(projects),
-		AmountOfAssets:        len(assets),
-		AmountOfAssetVersions: len(assetVersions),
-		AmountOfArtifacts:     len(artifacts),
-	}
 }

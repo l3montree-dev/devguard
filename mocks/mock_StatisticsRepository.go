@@ -6,6 +6,7 @@ package mocks
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
@@ -203,27 +204,25 @@ func (_c *StatisticsRepository_CVESWithKnownExploitsInAssetVersion_Call) RunAndR
 }
 
 // FindMaliciousPackagesAcrossInstance provides a mock function for the type StatisticsRepository
-func (_mock *StatisticsRepository) FindMaliciousPackagesAcrossInstance(ctx context.Context, tx shared.DB) ([]dtos.MaliciousPackage, error) {
-	ret := _mock.Called(ctx, tx)
+func (_mock *StatisticsRepository) FindMaliciousPackagesAcrossInstance(ctx context.Context, tx shared.DB, pageInfo shared.PageInfo) (shared.Paged[dtos.MaliciousPackage], error) {
+	ret := _mock.Called(ctx, tx, pageInfo)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindMaliciousPackagesAcrossInstance")
 	}
 
-	var r0 []dtos.MaliciousPackage
+	var r0 shared.Paged[dtos.MaliciousPackage]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB) ([]dtos.MaliciousPackage, error)); ok {
-		return returnFunc(ctx, tx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, shared.PageInfo) (shared.Paged[dtos.MaliciousPackage], error)); ok {
+		return returnFunc(ctx, tx, pageInfo)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB) []dtos.MaliciousPackage); ok {
-		r0 = returnFunc(ctx, tx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, shared.PageInfo) shared.Paged[dtos.MaliciousPackage]); ok {
+		r0 = returnFunc(ctx, tx, pageInfo)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]dtos.MaliciousPackage)
-		}
+		r0 = ret.Get(0).(shared.Paged[dtos.MaliciousPackage])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB) error); ok {
-		r1 = returnFunc(ctx, tx)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, shared.PageInfo) error); ok {
+		r1 = returnFunc(ctx, tx, pageInfo)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -238,11 +237,12 @@ type StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call struct {
 // FindMaliciousPackagesAcrossInstance is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-func (_e *StatisticsRepository_Expecter) FindMaliciousPackagesAcrossInstance(ctx any, tx any) *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call {
-	return &StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call{Call: _e.mock.On("FindMaliciousPackagesAcrossInstance", ctx, tx)}
+//   - pageInfo shared.PageInfo
+func (_e *StatisticsRepository_Expecter) FindMaliciousPackagesAcrossInstance(ctx any, tx any, pageInfo any) *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call {
+	return &StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call{Call: _e.mock.On("FindMaliciousPackagesAcrossInstance", ctx, tx, pageInfo)}
 }
 
-func (_c *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call) Run(run func(ctx context.Context, tx shared.DB)) *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call {
+func (_c *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call) Run(run func(ctx context.Context, tx shared.DB, pageInfo shared.PageInfo)) *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -252,46 +252,49 @@ func (_c *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call) Run(run
 		if args[1] != nil {
 			arg1 = args[1].(shared.DB)
 		}
+		var arg2 shared.PageInfo
+		if args[2] != nil {
+			arg2 = args[2].(shared.PageInfo)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call) Return(maliciousPackages []dtos.MaliciousPackage, err error) *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call {
-	_c.Call.Return(maliciousPackages, err)
+func (_c *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call) Return(paged shared.Paged[dtos.MaliciousPackage], err error) *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call {
+	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB) ([]dtos.MaliciousPackage, error)) *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call {
+func (_c *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, pageInfo shared.PageInfo) (shared.Paged[dtos.MaliciousPackage], error)) *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetArtifactStatistics provides a mock function for the type StatisticsRepository
-func (_mock *StatisticsRepository) GetArtifactStatistics(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID) ([]dtos.ArtifactStatistics, error) {
-	ret := _mock.Called(ctx, tx, artifactIDs)
+func (_mock *StatisticsRepository) GetArtifactStatistics(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.ArtifactStatistics], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetArtifactStatistics")
 	}
 
-	var r0 []dtos.ArtifactStatistics
+	var r0 shared.Paged[dtos.ArtifactStatistics]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) ([]dtos.ArtifactStatistics, error)); ok {
-		return returnFunc(ctx, tx, artifactIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.ArtifactStatistics], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) []dtos.ArtifactStatistics); ok {
-		r0 = returnFunc(ctx, tx, artifactIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.ArtifactStatistics]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]dtos.ArtifactStatistics)
-		}
+		r0 = ret.Get(0).(shared.Paged[dtos.ArtifactStatistics])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, tx, artifactIDs)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -307,11 +310,13 @@ type StatisticsRepository_GetArtifactStatistics_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - artifactIDs []uuid.UUID
-func (_e *StatisticsRepository_Expecter) GetArtifactStatistics(ctx any, tx any, artifactIDs any) *StatisticsRepository_GetArtifactStatistics_Call {
-	return &StatisticsRepository_GetArtifactStatistics_Call{Call: _e.mock.On("GetArtifactStatistics", ctx, tx, artifactIDs)}
+//   - pageInfo shared.PageInfo
+//   - search string
+func (_e *StatisticsRepository_Expecter) GetArtifactStatistics(ctx any, tx any, artifactIDs any, pageInfo any, search any) *StatisticsRepository_GetArtifactStatistics_Call {
+	return &StatisticsRepository_GetArtifactStatistics_Call{Call: _e.mock.On("GetArtifactStatistics", ctx, tx, artifactIDs, pageInfo, search)}
 }
 
-func (_c *StatisticsRepository_GetArtifactStatistics_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID)) *StatisticsRepository_GetArtifactStatistics_Call {
+func (_c *StatisticsRepository_GetArtifactStatistics_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string)) *StatisticsRepository_GetArtifactStatistics_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -325,21 +330,109 @@ func (_c *StatisticsRepository_GetArtifactStatistics_Call) Run(run func(ctx cont
 		if args[2] != nil {
 			arg2 = args[2].([]uuid.UUID)
 		}
+		var arg3 shared.PageInfo
+		if args[3] != nil {
+			arg3 = args[3].(shared.PageInfo)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
+			arg4,
 		)
 	})
 	return _c
 }
 
-func (_c *StatisticsRepository_GetArtifactStatistics_Call) Return(artifactStatisticss []dtos.ArtifactStatistics, err error) *StatisticsRepository_GetArtifactStatistics_Call {
-	_c.Call.Return(artifactStatisticss, err)
+func (_c *StatisticsRepository_GetArtifactStatistics_Call) Return(paged shared.Paged[dtos.ArtifactStatistics], err error) *StatisticsRepository_GetArtifactStatistics_Call {
+	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *StatisticsRepository_GetArtifactStatistics_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID) ([]dtos.ArtifactStatistics, error)) *StatisticsRepository_GetArtifactStatistics_Call {
+func (_c *StatisticsRepository_GetArtifactStatistics_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.ArtifactStatistics], error)) *StatisticsRepository_GetArtifactStatistics_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetArtifactSummary provides a mock function for the type StatisticsRepository
+func (_mock *StatisticsRepository) GetArtifactSummary(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, scannedSince)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetArtifactSummary")
+	}
+
+	var r0 dtos.ArtifactSummary
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, time.Time) (dtos.ArtifactSummary, error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, scannedSince)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, time.Time) dtos.ArtifactSummary); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, scannedSince)
+	} else {
+		r0 = ret.Get(0).(dtos.ArtifactSummary)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, time.Time) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, scannedSince)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// StatisticsRepository_GetArtifactSummary_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetArtifactSummary'
+type StatisticsRepository_GetArtifactSummary_Call struct {
+	*mock.Call
+}
+
+// GetArtifactSummary is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - artifactIDs []uuid.UUID
+//   - scannedSince time.Time
+func (_e *StatisticsRepository_Expecter) GetArtifactSummary(ctx any, tx any, artifactIDs any, scannedSince any) *StatisticsRepository_GetArtifactSummary_Call {
+	return &StatisticsRepository_GetArtifactSummary_Call{Call: _e.mock.On("GetArtifactSummary", ctx, tx, artifactIDs, scannedSince)}
+}
+
+func (_c *StatisticsRepository_GetArtifactSummary_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, scannedSince time.Time)) *StatisticsRepository_GetArtifactSummary_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *StatisticsRepository_GetArtifactSummary_Call) Return(artifactSummary dtos.ArtifactSummary, err error) *StatisticsRepository_GetArtifactSummary_Call {
+	_c.Call.Return(artifactSummary, err)
+	return _c
+}
+
+func (_c *StatisticsRepository_GetArtifactSummary_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error)) *StatisticsRepository_GetArtifactSummary_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -477,7 +570,7 @@ func (_c *StatisticsRepository_GetAvgOpenCodeRisksAcrossInstance_Call) RunAndRet
 }
 
 // GetDependencyInsightsForArtifacts provides a mock function for the type StatisticsRepository
-func (_mock *StatisticsRepository) GetDependencyInsightsForArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, []dtos.MaliciousPackageInOrg, error) {
+func (_mock *StatisticsRepository) GetDependencyInsightsForArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, error) {
 	ret := _mock.Called(ctx, tx, artifactIDs)
 
 	if len(ret) == 0 {
@@ -486,9 +579,8 @@ func (_mock *StatisticsRepository) GetDependencyInsightsForArtifacts(ctx context
 
 	var r0 dtos.DependencyAverages
 	var r1 []dtos.EcosystemUsage
-	var r2 []dtos.MaliciousPackageInOrg
-	var r3 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, []dtos.MaliciousPackageInOrg, error)); ok {
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, error)); ok {
 		return returnFunc(ctx, tx, artifactIDs)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) dtos.DependencyAverages); ok {
@@ -503,19 +595,12 @@ func (_mock *StatisticsRepository) GetDependencyInsightsForArtifacts(ctx context
 			r1 = ret.Get(1).([]dtos.EcosystemUsage)
 		}
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, shared.DB, []uuid.UUID) []dtos.MaliciousPackageInOrg); ok {
+	if returnFunc, ok := ret.Get(2).(func(context.Context, shared.DB, []uuid.UUID) error); ok {
 		r2 = returnFunc(ctx, tx, artifactIDs)
 	} else {
-		if ret.Get(2) != nil {
-			r2 = ret.Get(2).([]dtos.MaliciousPackageInOrg)
-		}
+		r2 = ret.Error(2)
 	}
-	if returnFunc, ok := ret.Get(3).(func(context.Context, shared.DB, []uuid.UUID) error); ok {
-		r3 = returnFunc(ctx, tx, artifactIDs)
-	} else {
-		r3 = ret.Error(3)
-	}
-	return r0, r1, r2, r3
+	return r0, r1, r2
 }
 
 // StatisticsRepository_GetDependencyInsightsForArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetDependencyInsightsForArtifacts'
@@ -554,12 +639,12 @@ func (_c *StatisticsRepository_GetDependencyInsightsForArtifacts_Call) Run(run f
 	return _c
 }
 
-func (_c *StatisticsRepository_GetDependencyInsightsForArtifacts_Call) Return(averages dtos.DependencyAverages, ecosystems []dtos.EcosystemUsage, maliciousPackages []dtos.MaliciousPackageInOrg, err error) *StatisticsRepository_GetDependencyInsightsForArtifacts_Call {
-	_c.Call.Return(averages, ecosystems, maliciousPackages, err)
+func (_c *StatisticsRepository_GetDependencyInsightsForArtifacts_Call) Return(averages dtos.DependencyAverages, ecosystems []dtos.EcosystemUsage, err error) *StatisticsRepository_GetDependencyInsightsForArtifacts_Call {
+	_c.Call.Return(averages, ecosystems, err)
 	return _c
 }
 
-func (_c *StatisticsRepository_GetDependencyInsightsForArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, []dtos.MaliciousPackageInOrg, error)) *StatisticsRepository_GetDependencyInsightsForArtifacts_Call {
+func (_c *StatisticsRepository_GetDependencyInsightsForArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, error)) *StatisticsRepository_GetDependencyInsightsForArtifacts_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -631,27 +716,25 @@ func (_c *StatisticsRepository_GetInstanceUsageStatistics_Call) RunAndReturn(run
 }
 
 // GetKnownExploitedVulnsForArtifacts provides a mock function for the type StatisticsRepository
-func (_mock *StatisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID) ([]dtos.KnownExploitedVuln, error) {
-	ret := _mock.Called(ctx, tx, artifactIDs)
+func (_mock *StatisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.KnownExploitedVuln], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetKnownExploitedVulnsForArtifacts")
 	}
 
-	var r0 []dtos.KnownExploitedVuln
+	var r0 shared.Paged[dtos.KnownExploitedVuln]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) ([]dtos.KnownExploitedVuln, error)); ok {
-		return returnFunc(ctx, tx, artifactIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.KnownExploitedVuln], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) []dtos.KnownExploitedVuln); ok {
-		r0 = returnFunc(ctx, tx, artifactIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.KnownExploitedVuln]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]dtos.KnownExploitedVuln)
-		}
+		r0 = ret.Get(0).(shared.Paged[dtos.KnownExploitedVuln])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, tx, artifactIDs)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -667,11 +750,13 @@ type StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - artifactIDs []uuid.UUID
-func (_e *StatisticsRepository_Expecter) GetKnownExploitedVulnsForArtifacts(ctx any, tx any, artifactIDs any) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
-	return &StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call{Call: _e.mock.On("GetKnownExploitedVulnsForArtifacts", ctx, tx, artifactIDs)}
+//   - pageInfo shared.PageInfo
+//   - search string
+func (_e *StatisticsRepository_Expecter) GetKnownExploitedVulnsForArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
+	return &StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call{Call: _e.mock.On("GetKnownExploitedVulnsForArtifacts", ctx, tx, artifactIDs, pageInfo, search)}
 }
 
-func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID)) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
+func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string)) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -685,21 +770,115 @@ func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) Run(run 
 		if args[2] != nil {
 			arg2 = args[2].([]uuid.UUID)
 		}
+		var arg3 shared.PageInfo
+		if args[3] != nil {
+			arg3 = args[3].(shared.PageInfo)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
+			arg4,
 		)
 	})
 	return _c
 }
 
-func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) Return(knownExploitedVulns []dtos.KnownExploitedVuln, err error) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
-	_c.Call.Return(knownExploitedVulns, err)
+func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) Return(paged shared.Paged[dtos.KnownExploitedVuln], err error) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
+	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID) ([]dtos.KnownExploitedVuln, error)) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
+func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.KnownExploitedVuln], error)) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetMaliciousPackagesForArtifacts provides a mock function for the type StatisticsRepository
+func (_mock *StatisticsRepository) GetMaliciousPackagesForArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.MaliciousPackageInOrg], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetMaliciousPackagesForArtifacts")
+	}
+
+	var r0 shared.Paged[dtos.MaliciousPackageInOrg]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.MaliciousPackageInOrg], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, pageInfo, search)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.MaliciousPackageInOrg]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
+	} else {
+		r0 = ret.Get(0).(shared.Paged[dtos.MaliciousPackageInOrg])
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// StatisticsRepository_GetMaliciousPackagesForArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetMaliciousPackagesForArtifacts'
+type StatisticsRepository_GetMaliciousPackagesForArtifacts_Call struct {
+	*mock.Call
+}
+
+// GetMaliciousPackagesForArtifacts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - artifactIDs []uuid.UUID
+//   - pageInfo shared.PageInfo
+//   - search string
+func (_e *StatisticsRepository_Expecter) GetMaliciousPackagesForArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any) *StatisticsRepository_GetMaliciousPackagesForArtifacts_Call {
+	return &StatisticsRepository_GetMaliciousPackagesForArtifacts_Call{Call: _e.mock.On("GetMaliciousPackagesForArtifacts", ctx, tx, artifactIDs, pageInfo, search)}
+}
+
+func (_c *StatisticsRepository_GetMaliciousPackagesForArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string)) *StatisticsRepository_GetMaliciousPackagesForArtifacts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 shared.PageInfo
+		if args[3] != nil {
+			arg3 = args[3].(shared.PageInfo)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *StatisticsRepository_GetMaliciousPackagesForArtifacts_Call) Return(paged shared.Paged[dtos.MaliciousPackageInOrg], err error) *StatisticsRepository_GetMaliciousPackagesForArtifacts_Call {
+	_c.Call.Return(paged, err)
+	return _c
+}
+
+func (_c *StatisticsRepository_GetMaliciousPackagesForArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.MaliciousPackageInOrg], error)) *StatisticsRepository_GetMaliciousPackagesForArtifacts_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -774,6 +953,90 @@ func (_c *StatisticsRepository_GetMostVulnerableProjectsAcrossInstance_Call) Ret
 }
 
 func (_c *StatisticsRepository_GetMostVulnerableProjectsAcrossInstance_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, limit int) ([]dtos.ProjectVulnDistribution, error)) *StatisticsRepository_GetMostVulnerableProjectsAcrossInstance_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetOutdatedArtifacts provides a mock function for the type StatisticsRepository
+func (_mock *StatisticsRepository) GetOutdatedArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.OutdatedArtifact], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetOutdatedArtifacts")
+	}
+
+	var r0 shared.Paged[dtos.OutdatedArtifact]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.OutdatedArtifact], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, pageInfo, search)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.OutdatedArtifact]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
+	} else {
+		r0 = ret.Get(0).(shared.Paged[dtos.OutdatedArtifact])
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// StatisticsRepository_GetOutdatedArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOutdatedArtifacts'
+type StatisticsRepository_GetOutdatedArtifacts_Call struct {
+	*mock.Call
+}
+
+// GetOutdatedArtifacts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - artifactIDs []uuid.UUID
+//   - pageInfo shared.PageInfo
+//   - search string
+func (_e *StatisticsRepository_Expecter) GetOutdatedArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any) *StatisticsRepository_GetOutdatedArtifacts_Call {
+	return &StatisticsRepository_GetOutdatedArtifacts_Call{Call: _e.mock.On("GetOutdatedArtifacts", ctx, tx, artifactIDs, pageInfo, search)}
+}
+
+func (_c *StatisticsRepository_GetOutdatedArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string)) *StatisticsRepository_GetOutdatedArtifacts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 shared.PageInfo
+		if args[3] != nil {
+			arg3 = args[3].(shared.PageInfo)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *StatisticsRepository_GetOutdatedArtifacts_Call) Return(paged shared.Paged[dtos.OutdatedArtifact], err error) *StatisticsRepository_GetOutdatedArtifacts_Call {
+	_c.Call.Return(paged, err)
+	return _c
+}
+
+func (_c *StatisticsRepository_GetOutdatedArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.OutdatedArtifact], error)) *StatisticsRepository_GetOutdatedArtifacts_Call {
 	_c.Call.Return(run)
 	return _c
 }

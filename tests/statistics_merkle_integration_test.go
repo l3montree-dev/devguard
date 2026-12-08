@@ -22,6 +22,7 @@ import (
 
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/database/repositories"
+	"github.com/l3montree-dev/devguard/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -89,10 +90,12 @@ func TestStatisticsQueriesAgainstMerkleSBOMs(t *testing.T) {
 	}).Error)
 
 	t.Run("FindMaliciousPackagesAcrossInstance matches the same component instance-wide", func(t *testing.T) {
-		packages, err := statsRepo.FindMaliciousPackagesAcrossInstance(ctx, nil)
+		paged, err := statsRepo.FindMaliciousPackagesAcrossInstance(ctx, nil, shared.PageInfo{Page: 1, PageSize: 10})
 		require.NoError(t, err)
 
+		packages := paged.Data
 		require.Len(t, packages, 1)
+		assert.Equal(t, int64(1), paged.Total)
 		assert.Equal(t, "MAL-0001", packages[0].MaliciousPackageID)
 		assert.Equal(t, "pkg:npm/transitive@1.0.0", packages[0].Component)
 		assert.Equal(t, org.Slug, packages[0].OrgSlug)

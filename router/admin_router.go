@@ -48,6 +48,7 @@ func NewAdminRouter(apiV1Router APIV1Router, adminController *controllers.AdminC
 	adminRouter.GET("/statistics/dependency-proxy-cache/", dependencyProxyController.GetInstanceCacheStats)
 	adminRouter.GET("/statistics/usage/", adminController.GetInstanceUsageStatistics)
 	adminRouter.GET("/statistics/vulnerabilities/", adminController.GetInstanceVulnStatistics)
+	adminRouter.GET("/statistics/malicious-packages/", adminController.GetInstanceMaliciousPackages)
 	adminRouter.PATCH("/settings/", adminController.UpdateInstanceSettings)
 	adminRouter.GET("/settings/", adminController.GetInstanceSettings)
 

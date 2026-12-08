@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,14 +22,16 @@ type StatisticsController struct {
 	statisticsRepository          shared.StatisticsRepository
 	assetVersionRepository        shared.AssetVersionRepository
 	artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository
+	artifactRepository            shared.ArtifactRepository
 }
 
-func NewStatisticsController(statisticsService shared.StatisticsService, statisticsRepository shared.StatisticsRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository) *StatisticsController {
+func NewStatisticsController(statisticsService shared.StatisticsService, statisticsRepository shared.StatisticsRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository, artifactRepository shared.ArtifactRepository) *StatisticsController {
 	return &StatisticsController{
 		statisticsService:             statisticsService,
 		statisticsRepository:          statisticsRepository,
 		assetVersionRepository:        assetVersionRepository,
 		artifactRiskHistoryRepository: artifactRiskHistoryRepository,
+		artifactRepository:            artifactRepository,
 	}
 }
 
@@ -167,6 +170,164 @@ func (c *StatisticsController) getLabelStatistics(ctx shared.Context, projectID 
 	}
 
 	return ctx.JSON(200, statistics)
+}
+
+// @Summary List the artifacts with the given labels in an organization and their open vulnerabilities
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.ArtifactStatistics]
+// @Router /organizations/{organization}/stats/label-statistics/artifacts/ [get]
+func (c *StatisticsController) GetOrgLabelArtifacts(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.statisticsRepository.GetArtifactStatistics)
+}
+
+// @Summary List the artifacts with the given labels in a project and their open vulnerabilities
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.ArtifactStatistics]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/artifacts/ [get]
+func (c *StatisticsController) GetProjectLabelArtifacts(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetArtifactStatistics)
+}
+
+// @Summary List the open known exploited vulnerabilities of the artifacts with the given labels in an organization
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "CVE id, package or artifact name"
+// @Success 200 {object} shared.Paged[dtos.KnownExploitedVuln]
+// @Router /organizations/{organization}/stats/label-statistics/known-exploited-vulns/ [get]
+func (c *StatisticsController) GetOrgLabelKnownExploitedVulns(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.statisticsRepository.GetKnownExploitedVulnsForArtifacts)
+}
+
+// @Summary List the open known exploited vulnerabilities of the artifacts with the given labels in a project
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "CVE id, package or artifact name"
+// @Success 200 {object} shared.Paged[dtos.KnownExploitedVuln]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/ [get]
+func (c *StatisticsController) GetProjectLabelKnownExploitedVulns(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetKnownExploitedVulnsForArtifacts)
+}
+
+// @Summary List the malicious packages in the dependencies of the artifacts with the given labels in an organization
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Package, malicious package id or repository name"
+// @Success 200 {object} shared.Paged[dtos.MaliciousPackageInOrg]
+// @Router /organizations/{organization}/stats/label-statistics/malicious-packages/ [get]
+func (c *StatisticsController) GetOrgLabelMaliciousPackages(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.statisticsRepository.GetMaliciousPackagesForArtifacts)
+}
+
+// @Summary List the malicious packages in the dependencies of the artifacts with the given labels in a project
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Package, malicious package id or repository name"
+// @Success 200 {object} shared.Paged[dtos.MaliciousPackageInOrg]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/malicious-packages/ [get]
+func (c *StatisticsController) GetProjectLabelMaliciousPackages(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetMaliciousPackagesForArtifacts)
+}
+
+// @Summary List the artifacts with the given labels in an organization without an SBOM in the last 30 days
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.OutdatedArtifact]
+// @Router /organizations/{organization}/stats/label-statistics/outdated-artifacts/ [get]
+func (c *StatisticsController) GetOrgLabelOutdatedArtifacts(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.statisticsRepository.GetOutdatedArtifacts)
+}
+
+// @Summary List the artifacts with the given labels in a project without an SBOM in the last 30 days
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.OutdatedArtifact]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/outdated-artifacts/ [get]
+func (c *StatisticsController) GetProjectLabelOutdatedArtifacts(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetOutdatedArtifacts)
+}
+
+func listForLabels[T any](c *StatisticsController, ctx shared.Context, projectID *uuid.UUID, list func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[T], error)) error {
+	labels := shared.GetLabelsQuery(ctx)
+	if len(labels) == 0 {
+		return echo.NewHTTPError(400, "at least one label is required")
+	}
+
+	pageInfo := shared.GetPageInfo(ctx)
+	artifactIDs, err := c.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, labels)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
+	}
+	if len(artifactIDs) == 0 {
+		return ctx.JSON(200, shared.NewPaged(pageInfo, 0, []T{}))
+	}
+
+	paged, err := list(ctx.Request().Context(), nil, artifactIDs, pageInfo, strings.TrimSpace(ctx.QueryParam("search")))
+	if err != nil {
+		return echo.NewHTTPError(500, "could not list label statistics").WithInternal(err)
+	}
+	return ctx.JSON(200, paged)
 }
 
 // @Summary Get risk history for an asset across all asset versions

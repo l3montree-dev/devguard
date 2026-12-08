@@ -177,23 +177,20 @@ type MaliciousPackage struct {
 }
 
 type LabelStatistics struct {
-	Structure                         ArtifactStructureDistribution `json:"structure"`
-	Artifacts                         []ArtifactStatistics          `json:"artifacts"`
-	KnownExploitedVulns               []KnownExploitedVuln          `json:"knownExploitedVulns"`
-	MaliciousPackages                 []MaliciousPackageInOrg       `json:"maliciousPackages"`
-	OpenedVulns                       VulnSeverityDistribution      `json:"openedVulns"`
-	ClosedVulns                       VulnSeverityDistribution      `json:"closedVulns"`
-	AverageRemediationTimes           RemediationTimeAverages       `json:"averageRemediationTimes"`
-	PreviousOpenedVulns               VulnSeverityDistribution      `json:"previousOpenedVulns"`
-	PreviousClosedVulns               VulnSeverityDistribution      `json:"previousClosedVulns"`
-	PreviousAverageRemediationTimes   RemediationTimeAverages       `json:"previousAverageRemediationTimes"`
-	RiskHistory                       []OrgRiskHistory              `json:"riskHistory"`
-	AverageAgeOfDependencies          float64                       `json:"averageAgeOfDependencies"`
-	AverageScorecardScore             float64                       `json:"averageScorecardScore"`
-	AmountOfDependencies              int                           `json:"numDependencies"`
-	AmountOfDependenciesWithAge       int                           `json:"numDependenciesWithAge"`
-	AmountOfDependenciesWithScorecard int                           `json:"numDependenciesWithScorecard"`
-	Ecosystems                        []EcosystemUsage              `json:"ecosystems"`
+	ArtifactSummary
+	OpenedVulns                       VulnSeverityDistribution `json:"openedVulns"`
+	ClosedVulns                       VulnSeverityDistribution `json:"closedVulns"`
+	AverageRemediationTimes           RemediationTimeAverages  `json:"averageRemediationTimes"`
+	PreviousOpenedVulns               VulnSeverityDistribution `json:"previousOpenedVulns"`
+	PreviousClosedVulns               VulnSeverityDistribution `json:"previousClosedVulns"`
+	PreviousAverageRemediationTimes   RemediationTimeAverages  `json:"previousAverageRemediationTimes"`
+	RiskHistory                       []OrgRiskHistory         `json:"riskHistory"`
+	AverageAgeOfDependencies          float64                  `json:"averageAgeOfDependencies"`
+	AverageScorecardScore             float64                  `json:"averageScorecardScore"`
+	AmountOfDependencies              int                      `json:"numDependencies"`
+	AmountOfDependenciesWithAge       int                      `json:"numDependenciesWithAge"`
+	AmountOfDependenciesWithScorecard int                      `json:"numDependenciesWithScorecard"`
+	Ecosystems                        []EcosystemUsage         `json:"ecosystems"`
 }
 
 type DependencyAverages struct {
@@ -211,19 +208,30 @@ type ArtifactStructureDistribution struct {
 	AmountOfArtifacts     int `json:"numArtifacts" gorm:"column:num_artifacts"`
 }
 
-type ArtifactStatistics struct {
-	ProjectID      uuid.UUID `json:"-" gorm:"column:project_id"`
-	AssetID        uuid.UUID `json:"-" gorm:"column:asset_id"`
-	AssetVersionID uuid.UUID `json:"-" gorm:"column:asset_version_id"`
+type ArtifactSummary struct {
+	Structure         ArtifactStructureDistribution `json:"structure" gorm:"embedded"`
+	ScannedArtifacts  int                           `json:"scannedArtifacts" gorm:"column:scanned_artifacts"`
+	AssetsWithContact int                           `json:"assetsWithContact" gorm:"column:assets_with_contact"`
+	Fixable           int                           `json:"fixable" gorm:"column:fixable"`
+	QuickFixable      int                           `json:"quickFixable" gorm:"column:quick_fixable"`
+}
 
+type OutdatedArtifact struct {
+	ArtifactName     string     `json:"artifactName" gorm:"column:artifact_name"`
+	AssetName        string     `json:"assetName" gorm:"column:asset_name"`
+	ProjectSlug      string     `json:"projectSlug" gorm:"column:project_slug"`
+	AssetSlug        string     `json:"assetSlug" gorm:"column:asset_slug"`
+	AssetVersionSlug string     `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
+	LastSbomAt       *time.Time `json:"lastSbomAt" gorm:"column:last_sbom_at"`
+}
+
+type ArtifactStatistics struct {
 	ArtifactName         string                   `json:"artifactName" gorm:"column:artifact_name"`
 	AssetVersionName     string                   `json:"assetVersionName" gorm:"column:asset_version_name"`
 	AssetVersionSlug     string                   `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
 	AssetName            string                   `json:"assetName" gorm:"column:asset_name"`
 	AssetSlug            string                   `json:"assetSlug" gorm:"column:asset_slug"`
 	ProjectSlug          string                   `json:"projectSlug" gorm:"column:project_slug"`
-	LastSbomAt           *time.Time               `json:"lastSbomAt" gorm:"column:last_sbom_at"`
-	Contact              *string                  `json:"contact" gorm:"column:contact"`
 	OpenVulns            int                      `json:"openVulns" gorm:"column:open_vulns"`
 	OpenVulnDistribution VulnSeverityDistribution `json:"openVulnDistribution" gorm:"embedded"`
 	KnownExploitedVulns  int                      `json:"knownExploitedVulns" gorm:"column:known_exploited_vulns"`
@@ -264,7 +272,6 @@ type KnownExploitedVuln struct {
 type InstanceOverview struct {
 	TopCVEs                []CVEOccurrence                     `json:"topCVEs"`
 	TopComponents          []ComponentOccurrenceAcrossInstance `json:"topComponents"`
-	MaliciousPackages      []MaliciousPackage                  `json:"maliciousPackages"`
 	AverageOpenCodeRisks   float32                             `json:"averageOpenCodeRisks"`
 	TopVulnerableProjects  []ProjectVulnDistribution           `json:"topVulnerableProjects"`
 	AverageOpenVulnsPerOrg OrgVulnAverage                      `json:"averageOpenVulnsPerOrg"`

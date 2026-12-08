@@ -351,12 +351,28 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.ElementsMatch(t, []string{"prod", "team", "sub", "contact=ops@example.com"}, texts)
 	})
 
-	t.Run("GetArtifactStatistics counts the open vulns per artifact", func(t *testing.T) {
-		rows, err := statsRepo.GetArtifactStatistics(ctx, nil, []uuid.UUID{image.ID, binary.ID, service.ID, worker.ID})
+	allArtifacts := []uuid.UUID{image.ID, binary.ID, service.ID, worker.ID}
+	firstPage := shared.PageInfo{Page: 1, PageSize: 10}
+
+	t.Run("GetArtifactSummary counts the structure, scans, contacts and fixable vulns", func(t *testing.T) {
+		summary, err := statsRepo.GetArtifactSummary(ctx, nil, allArtifacts, day(-2))
 		require.NoError(t, err)
-		require.Len(t, rows, 4)
+
+		assert.Equal(t, dtos.ArtifactStructureDistribution{AmountOfProjects: 3, AmountOfAssets: 3, AmountOfAssetVersions: 3, AmountOfArtifacts: 4}, summary.Structure)
+		assert.Equal(t, 1, summary.ScannedArtifacts, "only the image has an sbom")
+		assert.Equal(t, 2, summary.AssetsWithContact, "the contact of the group counts for asset a and the asset of the sub group")
+		assert.Equal(t, 3, summary.Fixable, "the critical vuln counts in image and binary")
+		assert.Equal(t, 2, summary.QuickFixable)
+	})
+
+	t.Run("GetArtifactStatistics counts the open vulns per artifact", func(t *testing.T) {
+		page, err := statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, firstPage, "")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 4)
+		assert.Equal(t, int64(4), page.Total)
+		assert.Equal(t, "image", page.Data[0].ArtifactName, "the artifact with the most open vulns comes first")
 		byName := map[string]dtos.ArtifactStatistics{}
-		for _, row := range rows {
+		for _, row := range page.Data {
 			byName[row.ArtifactName] = row
 		}
 
@@ -369,35 +385,67 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Equal(t, 1, imageRow.OpenVulnDistribution.Medium)
 		assert.Equal(t, 1, imageRow.OpenVulnDistribution.CriticalCVSS)
 		assert.Equal(t, 1, imageRow.OpenVulnDistribution.MediumCVSS)
-		assert.NotNil(t, imageRow.LastSbomAt)
 
 		binaryRow := byName["binary"]
 		assert.Equal(t, 1, binaryRow.OpenVulns, "the shared vuln is counted in every artifact")
 		assert.Equal(t, 1, binaryRow.KnownExploitedVulns)
-		assert.Nil(t, binaryRow.LastSbomAt)
 
-		require.NotNil(t, imageRow.Contact, "the contact is defined on the group of the asset")
-		assert.Equal(t, "contact=ops@example.com", *imageRow.Contact)
-		require.NotNil(t, byName["service"].Contact, "the contact of the parent group counts for the sub group")
-		assert.Equal(t, "contact=ops@example.com", *byName["service"].Contact)
-		assert.Nil(t, byName["worker"].Contact)
 		assert.Equal(t, 0, byName["worker"].OpenVulns)
+
+		page, err = statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, shared.PageInfo{Page: 2, PageSize: 3}, "")
+		require.NoError(t, err)
+		assert.Equal(t, int64(4), page.Total)
+		assert.Len(t, page.Data, 1)
 	})
 
 	t.Run("GetKnownExploitedVulnsForArtifacts lists a vuln once per artifact", func(t *testing.T) {
-		vulns, err := statsRepo.GetKnownExploitedVulnsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID})
+		page, err := statsRepo.GetKnownExploitedVulnsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "")
 		require.NoError(t, err)
-		require.Len(t, vulns, 2)
-		for _, vuln := range vulns {
+		require.Len(t, page.Data, 2)
+		for _, vuln := range page.Data {
 			assert.Equal(t, critical, vuln.ID)
 			assert.Equal(t, "CVE-2026-80001", vuln.CVEID)
 			assert.Equal(t, assetA.Slug, vuln.AssetSlug)
 			assert.Equal(t, versionA.Slug, vuln.AssetVersionSlug)
 		}
-		assert.ElementsMatch(t, []string{"image", "binary"}, []string{vulns[0].ArtifactName, vulns[1].ArtifactName})
+		assert.ElementsMatch(t, []string{"image", "binary"}, []string{page.Data[0].ArtifactName, page.Data[1].ArtifactName})
+
+		page, err = statsRepo.GetKnownExploitedVulnsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "bin")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, "binary", page.Data[0].ArtifactName)
 	})
 
-	t.Run("GetDependencyInsightsForArtifacts walks the sbom once for all insights", func(t *testing.T) {
+	t.Run("GetMaliciousPackagesForArtifacts lists the malicious package once per ref", func(t *testing.T) {
+		page, err := statsRepo.GetMaliciousPackagesForArtifacts(ctx, nil, allArtifacts, firstPage, "")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, "pkg:golang/deep@1.0.0", page.Data[0].Component)
+		assert.Equal(t, "MAL-0002", page.Data[0].MaliciousPackageID)
+		assert.Equal(t, assetA.Name, page.Data[0].AssetName)
+		assert.Equal(t, versionA.Name, page.Data[0].AssetVersionName)
+
+		page, err = statsRepo.GetMaliciousPackagesForArtifacts(ctx, nil, []uuid.UUID{binary.ID, worker.ID}, firstPage, "")
+		require.NoError(t, err)
+		assert.Empty(t, page.Data, "only the image has the malicious package")
+	})
+
+	t.Run("GetOutdatedArtifacts lists the artifacts without a recent sbom", func(t *testing.T) {
+		page, err := statsRepo.GetOutdatedArtifacts(ctx, nil, allArtifacts, firstPage, "")
+		require.NoError(t, err)
+		assert.Equal(t, int64(3), page.Total, "the image received an sbom today")
+		for _, artifact := range page.Data {
+			assert.NotEqual(t, "image", artifact.ArtifactName)
+			assert.Nil(t, artifact.LastSbomAt)
+		}
+
+		page, err = statsRepo.GetOutdatedArtifacts(ctx, nil, allArtifacts, firstPage, "work")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, "worker", page.Data[0].ArtifactName)
+	})
+
+	t.Run("GetDependencyInsightsForArtifacts counts every dependency once", func(t *testing.T) {
 		// a second artifact with the same dependencies, they still count once
 		imageCopy := sbomFor(t, db, versionA, "image-copy", "sbom:lock.json")
 		require.NoError(t, sbomRepo.SaveTree(ctx, nil, imageCopy, tree(map[string][]string{
@@ -405,30 +453,23 @@ func TestLabelStatisticsQueries(t *testing.T) {
 			"pkg:npm/direct@1.0.0": {"pkg:golang/deep@1.0.0"},
 		})))
 
-		// called twice, the temporary table must be gone after the first call
-		for range 2 {
-			averages, ecosystems, malicious, err := statsRepo.GetDependencyInsightsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID, imageCopy.ArtifactID})
-			require.NoError(t, err)
+		averages, ecosystems, err := statsRepo.GetDependencyInsightsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID, imageCopy.ArtifactID})
+		require.NoError(t, err)
 
-			assert.Equal(t, 2, averages.AmountOfDependencies)
-			assert.Equal(t, 1, averages.AmountOfDependenciesWithAge)
-			assert.Equal(t, 1, averages.AmountOfDependenciesWithScorecard)
-			assert.InDelta(t, 6.0, averages.AverageScorecardScore, 0.0001)
-			assert.InDelta(t, (48 * time.Hour).Seconds(), averages.AverageAgeSeconds, time.Hour.Seconds())
+		assert.Equal(t, 2, averages.AmountOfDependencies)
+		assert.Equal(t, 1, averages.AmountOfDependenciesWithAge)
+		assert.Equal(t, 1, averages.AmountOfDependenciesWithScorecard)
+		assert.InDelta(t, 6.0, averages.AverageScorecardScore, 0.0001)
+		assert.InDelta(t, (48 * time.Hour).Seconds(), averages.AverageAgeSeconds, time.Hour.Seconds())
 
-			ecosystemNames := make([]string, 0, len(ecosystems))
-			ecosystemTotal := 0
-			for _, e := range ecosystems {
-				ecosystemNames = append(ecosystemNames, e.Ecosystem)
-				ecosystemTotal += e.TotalCount
-			}
-			assert.ElementsMatch(t, []string{"npm", "golang"}, ecosystemNames)
-			assert.Equal(t, averages.AmountOfDependencies, ecosystemTotal, "every dependency counts once, even if several artifacts have it")
-
-			require.Len(t, malicious, 1)
-			assert.Equal(t, "pkg:golang/deep@1.0.0", malicious[0].Component)
-			assert.Equal(t, "MAL-0002", malicious[0].MaliciousPackageID)
+		ecosystemNames := make([]string, 0, len(ecosystems))
+		ecosystemTotal := 0
+		for _, e := range ecosystems {
+			ecosystemNames = append(ecosystemNames, e.Ecosystem)
+			ecosystemTotal += e.TotalCount
 		}
+		assert.ElementsMatch(t, []string{"npm", "golang"}, ecosystemNames)
+		assert.Equal(t, averages.AmountOfDependencies, ecosystemTotal, "every dependency counts once, even if several artifacts have it")
 	})
 
 	t.Run("GetVulnFlowForArtifacts counts opened and closed vulns per artifact", func(t *testing.T) {
