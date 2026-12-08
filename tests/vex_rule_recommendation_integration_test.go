@@ -241,18 +241,22 @@ func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *tes
 
 		createRecommendationTestVuln(t, f, voterAsset, voterVersion, "CVE-2026-3001", dtos.VulnStateFalsePositive)
 		open := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-3001", dtos.VulnStateOpen)
-		rule := models.VEXRule{AssetID: voterAsset.ID, CreatedByID: "voter", Enabled: true}
-		rule.VexSource = "manual"
-		rule.Title = "not exploitable"
-		rule.Justification = "the parser is never called"
-		rule.MechanicalJustification = dtos.VulnerableCodeNotPresent
-		rule.EventType = dtos.EventTypeFalsePositive
-		rule.CELExpression = new(fmt.Sprintf(`vuln.cveId == "CVE-2026-3001" && matchesPattern(vuln, ["*", %q])`, recommendationTestPurl))
-		rule.SetVulnerabilityFromCELExpression()
-		rule.EnsureID()
-		rule = transformer.ToPathPatternRule(rule)
-		require.True(t, rule.IsPathPattern())
-		require.NoError(t, f.DB.Create(&rule).Error)
+		// minVoterThreshold needs two distinct voters
+		secondVoterAsset := f.CreateAsset(voterProject.ID, "second-voter-asset")
+		for _, voterAssetID := range []uuid.UUID{voterAsset.ID, secondVoterAsset.ID} {
+			rule := models.VEXRule{AssetID: voterAssetID, CreatedByID: "voter", Enabled: true}
+			rule.VexSource = "manual"
+			rule.Title = "not exploitable"
+			rule.Justification = "the parser is never called"
+			rule.MechanicalJustification = dtos.VulnerableCodeNotPresent
+			rule.EventType = dtos.EventTypeFalsePositive
+			rule.CELExpression = new(fmt.Sprintf(`vuln.cveId == "CVE-2026-3001" && matchesPattern(vuln, ["*", %q])`, recommendationTestPurl))
+			rule.SetVulnerabilityFromCELExpression()
+			rule.EnsureID()
+			rule = transformer.ToPathPatternRule(rule)
+			require.True(t, rule.IsPathPattern())
+			require.NoError(t, f.DB.Create(&rule).Error)
+		}
 
 		runner := f.CreateDaemonRunner()
 		require.NoError(t, runner.RunCrowdsourcedVexingDaemon(ctx))

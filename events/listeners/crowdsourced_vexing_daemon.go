@@ -58,7 +58,8 @@ func (runner *DaemonRunner) computeCrowdsourcedVexingDataset(ctx context.Context
 	var statements []schemas.VEXStatement
 	for _, winner := range winners {
 		for _, statement := range transformer.PrepareVEXRulesForExploitabilityExchange([]models.VEXRule{winner.rule}).Statements {
-			statement.Confidence = new(winner.confidence)
+			// the votes sum up, the exchange schema rejects a confidence above 1 and the statement would be skipped
+			statement.Confidence = new(min(winner.confidence, 1))
 			statements = append(statements, statement)
 		}
 	}

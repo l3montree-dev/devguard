@@ -351,9 +351,8 @@ func TestSecurity_ReplayProtection(t *testing.T) {
 			rules = append(rules, makeVexRule("rule-a", "replay-asset", testAssessmentPrimary))
 		}
 
-		result, _, _, err := CrowdsourcedVexing(rules, []Organization{org}, []Project{project}, []models.Asset{asset})
-		require.NoError(t, err, "1 deduplicated vote should still meet the current minVoterThreshold")
-		assert.Equal(t, dtos.MechanicalJustificationType(testAssessmentPrimary), result.MechanicalJustification)
+		_, _, _, err := CrowdsourcedVexing(rules, []Organization{org}, []Project{project}, []models.Asset{asset})
+		require.ErrorIs(t, err, ErrNoRecommendation, "5 replayed votes deduplicate to 1, below minVoterThreshold")
 
 		// The important security property: replaying the same org+project 5x must not
 		// out-vote a single distinct voter casting a conflicting assessment once.

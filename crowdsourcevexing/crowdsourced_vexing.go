@@ -17,7 +17,7 @@ import (
 const (
 	//minVoterThreshold        = 4
 	//todo: we need to adjust the minVoterThreshold to 4 again
-	minVoterThreshold        = 1
+	minVoterThreshold        = 2
 	minOrganizationAgeInDays = 15
 	minTrustscore            = 0.01
 	baseDiminishmentFactor   = 0.1
