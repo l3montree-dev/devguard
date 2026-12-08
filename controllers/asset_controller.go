@@ -727,6 +727,9 @@ func (a *AssetController) RemoveMember(c shared.Context) error {
 	if userID == "" {
 		return echo.NewHTTPError(400, "userID is required")
 	}
+	if err := ensureNotManagedViaTeamInAsset(rbac, userID, asset.ID.String()); err != nil {
+		return err
+	}
 	// Log the removal for audit
 	session := shared.GetSession(c)
 	slog.Info("removing member from asset",
@@ -766,6 +769,10 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 	userID := c.Param("userID")
 	if userID == "" {
 		return echo.NewHTTPError(400, "userID is required")
+	}
+
+	if err := ensureNotManagedViaTeamInAsset(rbac, userID, asset.ID.String()); err != nil {
+		return err
 	}
 
 	session := shared.GetSession(c)

@@ -335,6 +335,7 @@ var dataTransferNotExportedTables = []string{
 	"webhook_integrations",
 	"secrets",
 	"redmine_integrations",
+	"teams",
 }
 
 // called from TestRunMigrations to reuse its migrated database instead of starting another container
