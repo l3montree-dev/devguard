@@ -40,15 +40,14 @@ func VEXRuleToDTOWithCount(rule models.VEXRule, appliesToCount int) dtos.VEXRule
 		Enabled:                          rule.Enabled,
 		RecommendedRule:                  rule.WasRecommended,
 		Type:                             "cel",
+		CVEID:                            utils.SafeDereference(rule.Vulnerability),
 		AppliesToAmountOfDependencyVulns: appliesToCount,
 	}
 	if rule.IsPathPattern() {
 		pattern := celrules.PathPatternOf(*rule.PathPattern)
-		cveID := utils.SafeDereference(rule.Vulnerability)
 		dto.Type = "pathPattern"
-		dto.CVEID = cveID
 		dto.PathPattern = pattern
-		dto.CELExpression = celrules.ToCELExpression(cveID, pattern)
+		dto.CELExpression = celrules.ToCELExpression(dto.CVEID, pattern)
 	}
 	return dto
 }

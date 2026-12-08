@@ -392,3 +392,42 @@ func (r *vexRuleRepository) DeleteBatch(ctx context.Context, tx *gorm.DB, rules 
 	}
 	return nil
 }
+
+func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB) ([]dtos.VEXDataset, error) {
+	var datasets []dtos.VEXDataset
+	err := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).
+		Select("dataset AS name, COUNT(*) AS rule_count, MAX(updated_at) AS updated_at").
+		Group("dataset").
+		Order("dataset").
+		Scan(&datasets).Error
+	return datasets, err
+}
+
+func (r *vexRuleRepository) FindDatasetRulesPaged(ctx context.Context, tx *gorm.DB, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[models.DatasetVEXRule], error) {
+	var rules []models.DatasetVEXRule
+	var total int64
+
+	query := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).Where("dataset = ?", dataset)
+	if search != "" {
+		searchPattern := "%" + search + "%"
+		query = query.Where("vulnerability ILIKE ? OR purl_without_version ILIKE ?", searchPattern, searchPattern)
+	}
+	if err := query.Count(&total).Error; err != nil {
+		return shared.Paged[models.DatasetVEXRule]{}, err
+	}
+	if err := pageInfo.ApplyOnDB(query.Order("vulnerability, id")).Find(&rules).Error; err != nil {
+		return shared.Paged[models.DatasetVEXRule]{}, err
+	}
+	return shared.NewPaged(pageInfo, total, rules), nil
+}
+
+func (r *vexRuleRepository) ListSourcesByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error) {
+	var sources []dtos.VEXRuleSource
+	err := r.GetDB(ctx, tx).Model(&models.VEXRule{}).
+		Select("vex_source, was_recommended AS recommended, COUNT(*) AS rule_count, MAX(created_at) AS updated_at").
+		Where("asset_id = ? AND vex_source <> ?", assetID, models.AssetVEXRuleSourceManual).
+		Group("vex_source, was_recommended").
+		Order("vex_source").
+		Scan(&sources).Error
+	return sources, err
+}

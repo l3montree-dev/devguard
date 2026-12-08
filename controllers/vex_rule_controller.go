@@ -540,3 +540,69 @@ func (c *VEXRuleController) revertRule(ctx context.Context, tx shared.DB, ruleID
 	}
 	return nil
 }
+
+// @Summary List VEX datasets
+// @Description Lists the datasets whose rules are recommended to the assets of this instance.
+// @Tags VEXRules
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Success 200 {array} dtos.VEXDataset
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets [get]
+func (c *VEXRuleController) ListDatasets(ctx shared.Context) error {
+	datasets, err := c.vexRuleRepository.ListDatasets(ctx.Request().Context(), nil)
+	if err != nil {
+		return echo.NewHTTPError(500, "failed to list VEX datasets").WithInternal(err)
+	}
+	return ctx.JSON(200, datasets)
+}
+
+// @Summary List the rules of a VEX dataset
+// @Tags VEXRules
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param dataset path string true "Dataset name"
+// @Param page query int false "Page number (default: 1)"
+// @Param pageSize query int false "Page size (default: 10, max: 100)"
+// @Param search query string false "Search term for the vulnerability or purl"
+// @Success 200 {object} object{pageSize=int,page=int,total=int64,data=[]dtos.DatasetVEXRule}
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset} [get]
+func (c *VEXRuleController) ListDatasetRules(ctx shared.Context) error {
+	pagedRules, err := c.vexRuleRepository.FindDatasetRulesPaged(ctx.Request().Context(), nil, ctx.Param("dataset"), shared.GetPageInfo(ctx), ctx.QueryParam("search"))
+	if err != nil {
+		return echo.NewHTTPError(500, "failed to list the rules of the VEX dataset").WithInternal(err)
+	}
+	return ctx.JSON(200, pagedRules.Map(func(rule models.DatasetVEXRule) any {
+		vexRule, _ := transformer.DatasetVEXRuleToVEXRule(rule)
+		return dtos.DatasetVEXRule{
+			VEXRule:    transformer.VEXRuleToDTOWithCount(vexRule, 0),
+			Confidence: rule.Confidence,
+		}
+	}))
+}
+
+// @Summary List the sources of the VEX rules of an asset
+// @Description Groups the rules of the asset by their source, an uploaded VEX document, an upstream URL or, for recommended rules, a dataset. Manual rules are left out.
+// @Tags VEXRules
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Success 200 {array} dtos.VEXRuleSource
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/sources [get]
+func (c *VEXRuleController) ListSources(ctx shared.Context) error {
+	sources, err := c.vexRuleRepository.ListSourcesByAssetID(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID)
+	if err != nil {
+		return echo.NewHTTPError(500, "failed to list the sources of the VEX rules").WithInternal(err)
+	}
+	return ctx.JSON(200, sources)
+}

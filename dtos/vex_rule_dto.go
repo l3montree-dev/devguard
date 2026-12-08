@@ -16,6 +16,8 @@
 package dtos
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 )
 
@@ -39,7 +41,8 @@ type VEXRule struct {
 	CreatedAt               string                      `json:"createdAt"`
 	Enabled                 bool                        `json:"enabled"`
 	RecommendedRule         bool                        `json:"recommendedRule"`
-	// pathPattern or cel, a path pattern rule also carries its cveId and pathPattern
+	// pathPattern or cel, a path pattern rule also carries its pathPattern. The cveId is empty for a CEL rule checking
+	// more than a single vulnerability
 	Type string `json:"type"`
 
 	// Metrics
@@ -64,8 +67,8 @@ const (
 
 type VexRuleRecommendation struct {
 	// empty for session recommendations, those are no stored recommendations and cannot be accepted
-	ID     string `json:"id,omitempty"`
-	Title                 string                      `json:"title"`
+	ID                      string                      `json:"id,omitempty"`
+	Title                   string                      `json:"title"`
 	CELExpression           string                      `json:"celExpression"`
 	Justification           string                      `json:"justification"`
 	MechanicalJustification MechanicalJustificationType `json:"mechanicalJustification"`
@@ -100,4 +103,24 @@ type CreateVEXRuleRequest struct {
 	MechanicalJustification MechanicalJustificationType `json:"mechanicalJustification"`
 	CELExpression           string                      `json:"celExpression" validate:"required,max=4000"`
 	EventType               VulnEventType               `json:"eventType" validate:"required,oneof=accepted falsePositive reopened"`
+}
+
+type VEXDataset struct {
+	Name      string    `json:"name"`
+	RuleCount int64     `json:"ruleCount"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// a dataset rule in the shape of an asset rule, without confidence it is authoritative
+type DatasetVEXRule struct {
+	VEXRule
+	Confidence *float64 `json:"confidence"`
+}
+
+// the rules of an asset coming from one VEX document, upstream URL or, for a recommended rule, dataset
+type VEXRuleSource struct {
+	VexSource   string    `json:"vexSource"`
+	Recommended bool      `json:"recommended"`
+	RuleCount   int64     `json:"ruleCount"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }

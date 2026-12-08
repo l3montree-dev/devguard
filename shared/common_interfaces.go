@@ -410,6 +410,9 @@ type VEXRuleRepository interface {
 	FindByID(ctx context.Context, tx DB, id string) (models.VEXRule, error)
 	FindByAssetAndVexSource(ctx context.Context, tx DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error)
 	FindDatasetRuleCandidates(ctx context.Context, tx DB, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error)
+	ListDatasets(ctx context.Context, tx DB) ([]dtos.VEXDataset, error)
+	ListSourcesByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error)
+	FindDatasetRulesPaged(ctx context.Context, tx DB, dataset string, pageInfo PageInfo, search string) (Paged[models.DatasetVEXRule], error)
 	Create(ctx context.Context, tx DB, rule *models.VEXRule) error
 	Upsert(ctx context.Context, tx DB, rule *models.VEXRule) error
 	UpsertBatch(ctx context.Context, tx DB, rules []models.VEXRule) error

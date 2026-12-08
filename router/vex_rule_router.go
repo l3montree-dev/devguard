@@ -40,6 +40,9 @@ func NewVEXRuleRouter(
 
 	ruleGroup.GET("/recommendations/:dependencyVulnID/", vexRecommendationController.Recommend)
 	ruleGroup.GET("/recommendations/", vexRecommendationController.RecommendForAsset)
+	ruleGroup.GET("/sources/", vexRuleController.ListSources)
+	ruleGroup.GET("/datasets/", vexRuleController.ListDatasets, middlewares.DisallowPublicRequests)
+	ruleGroup.GET("/datasets/:dataset/", vexRuleController.ListDatasetRules, middlewares.DisallowPublicRequests)
 	// Write access - requires asset update permission
 	ruleWriteGroup := ruleGroup.Group("", middlewares.NeededScope([]string{"manage"}))
 	ruleWriteGroup.POST("/", vexRuleController.Create, middlewares.DisallowPublicRequests)           // Create rule
