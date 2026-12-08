@@ -404,7 +404,7 @@ type VEXRuleRepository interface {
 	FindByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	CreateIfNotExists(ctx context.Context, tx DB, rules []models.VEXRule) error
-	UpdateEnabled(ctx context.Context, tx DB, id string, enabled bool) error
+	UpdateEnabled(ctx context.Context, tx DB, assetID uuid.UUID, id string, enabled bool) error
 	FindOpenVexRulesByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRule], error)
 	FindByID(ctx context.Context, tx DB, id string) (models.VEXRule, error)

@@ -1385,16 +1385,16 @@ func (_c *VEXRuleRepository_Update_Call) RunAndReturn(run func(ctx context.Conte
 }
 
 // UpdateEnabled provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) UpdateEnabled(ctx context.Context, tx shared.DB, id string, enabled bool) error {
-	ret := _mock.Called(ctx, tx, id, enabled)
+func (_mock *VEXRuleRepository) UpdateEnabled(ctx context.Context, tx shared.DB, assetID uuid.UUID, id string, enabled bool) error {
+	ret := _mock.Called(ctx, tx, assetID, id, enabled)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateEnabled")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, bool) error); ok {
-		r0 = returnFunc(ctx, tx, id, enabled)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, bool) error); ok {
+		r0 = returnFunc(ctx, tx, assetID, id, enabled)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -1409,13 +1409,14 @@ type VEXRuleRepository_UpdateEnabled_Call struct {
 // UpdateEnabled is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
+//   - assetID uuid.UUID
 //   - id string
 //   - enabled bool
-func (_e *VEXRuleRepository_Expecter) UpdateEnabled(ctx any, tx any, id any, enabled any) *VEXRuleRepository_UpdateEnabled_Call {
-	return &VEXRuleRepository_UpdateEnabled_Call{Call: _e.mock.On("UpdateEnabled", ctx, tx, id, enabled)}
+func (_e *VEXRuleRepository_Expecter) UpdateEnabled(ctx any, tx any, assetID any, id any, enabled any) *VEXRuleRepository_UpdateEnabled_Call {
+	return &VEXRuleRepository_UpdateEnabled_Call{Call: _e.mock.On("UpdateEnabled", ctx, tx, assetID, id, enabled)}
 }
 
-func (_c *VEXRuleRepository_UpdateEnabled_Call) Run(run func(ctx context.Context, tx shared.DB, id string, enabled bool)) *VEXRuleRepository_UpdateEnabled_Call {
+func (_c *VEXRuleRepository_UpdateEnabled_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, id string, enabled bool)) *VEXRuleRepository_UpdateEnabled_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1425,19 +1426,24 @@ func (_c *VEXRuleRepository_UpdateEnabled_Call) Run(run func(ctx context.Context
 		if args[1] != nil {
 			arg1 = args[1].(shared.DB)
 		}
-		var arg2 string
+		var arg2 uuid.UUID
 		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 bool
+		var arg3 string
 		if args[3] != nil {
-			arg3 = args[3].(bool)
+			arg3 = args[3].(string)
+		}
+		var arg4 bool
+		if args[4] != nil {
+			arg4 = args[4].(bool)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -1448,7 +1454,7 @@ func (_c *VEXRuleRepository_UpdateEnabled_Call) Return(err error) *VEXRuleReposi
 	return _c
 }
 
-func (_c *VEXRuleRepository_UpdateEnabled_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, id string, enabled bool) error) *VEXRuleRepository_UpdateEnabled_Call {
+func (_c *VEXRuleRepository_UpdateEnabled_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, id string, enabled bool) error) *VEXRuleRepository_UpdateEnabled_Call {
 	_c.Call.Return(run)
 	return _c
 }

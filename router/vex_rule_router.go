@@ -18,6 +18,7 @@ package router
 import (
 	"github.com/l3montree-dev/devguard/controllers"
 	"github.com/l3montree-dev/devguard/middlewares"
+	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
 )
 
@@ -47,8 +48,8 @@ func NewVEXRuleRouter(
 	ruleWriteGroup := ruleGroup.Group("", middlewares.NeededScope([]string{"manage"}))
 	ruleWriteGroup.POST("/", vexRuleController.Create, middlewares.DisallowPublicRequests)           // Create rule
 	ruleWriteGroup.DELETE("/:ruleId/", vexRuleController.Delete, middlewares.DisallowPublicRequests) // Delete rule by ID
-	ruleWriteGroup.PATCH("/:ruleId/", vexRuleController.Update, middlewares.DisallowPublicRequests)  // Enable or disable rule by ID
-	ruleWriteGroup.POST("/recommendations/:recommendationId/accept/", vexRuleController.AcceptRecommendation, middlewares.DisallowPublicRequests)
+	ruleWriteGroup.PATCH("/:ruleId/", vexRuleController.Update, middlewares.DisallowPublicRequests, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionUpdate)) // Enable or disable rule by ID
+	ruleWriteGroup.POST("/recommendations/:recommendationId/accept/", vexRuleController.AcceptRecommendation, middlewares.DisallowPublicRequests, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionUpdate))
 
 	assetVersionRuleGroup := assetVersionRouter.Group.Group("/vex-rules")
 	assetVersionRuleGroup.GET("/recommendations/", vexRecommendationController.RecommendForAsset)

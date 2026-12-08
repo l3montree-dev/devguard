@@ -225,7 +225,7 @@ type AssetPatchRequest struct {
 	SharesInformation *bool `json:"sharesInformation"`
 
 	// null turns the automatic apply of recommendations off, a missing field keeps the threshold
-	RecommendationConfidenceThreshold Nullable[float64] `json:"recommendationConfidenceThreshold" swaggertype:"number"`
+	RecommendationConfidenceThreshold Nullable[float64] `json:"recommendationConfidenceThreshold,omitzero" swaggertype:"number"`
 
 	// an empty string resets to the default policy
 	AssetVersionRetentionPolicy *string `json:"assetVersionRetentionPolicy" validate:"omitempty,max=4000"`
@@ -244,6 +244,10 @@ type TestAssetVersionRetentionPolicyResponse struct {
 type Nullable[T any] struct {
 	Set   bool
 	Value *T
+}
+
+func (n Nullable[T]) MarshalJSON() ([]byte, error) {
+	return json.Marshal(n.Value)
 }
 
 func (n *Nullable[T]) UnmarshalJSON(data []byte) error {

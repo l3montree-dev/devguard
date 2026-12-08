@@ -238,8 +238,8 @@ func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *g
 	return candidates, nil
 }
 
-func (r *vexRuleRepository) UpdateEnabled(ctx context.Context, tx *gorm.DB, id string, enabled bool) error {
-	return r.GetDB(ctx, tx).Model(&models.VEXRule{}).Where("id = ?", id).Update("enabled", enabled).Error
+func (r *vexRuleRepository) UpdateEnabled(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, id string, enabled bool) error {
+	return r.GetDB(ctx, tx).Model(&models.VEXRule{}).Where("id = ? AND asset_id = ?", id, assetID).Update("enabled", enabled).Error
 }
 
 func (r *vexRuleRepository) CreateIfNotExists(ctx context.Context, tx *gorm.DB, rules []models.VEXRule) error {

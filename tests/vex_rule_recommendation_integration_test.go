@@ -152,7 +152,7 @@ func TestVEXRuleRecommendationDaemon_RecommendsAndAppliesDatasetRules(t *testing
 		require.NoError(t, f.DB.Model(&models.VulnEvent{}).Where("vex_rule_id = ? AND type = ?", celRules[0].ID, dtos.EventTypeComment).Count(&comments).Error)
 		assert.Equal(t, int64(1), comments, "it comments the vuln")
 
-		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].ID, false))
+		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].AssetID, pathPatternRules[0].ID, false))
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
 		require.Len(t, pathPatternRules, 1)
@@ -208,7 +208,7 @@ func TestVEXRuleController_AcceptRecommendation(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, dtos.VulnStateFalsePositive, updated.State)
 
-		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].ID, false))
+		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].AssetID, pathPatternRules[0].ID, false))
 		recorder, err = acceptRecommendation(t, f, asset, recommendation.ID)
 		require.NoError(t, err)
 		require.Equal(t, 200, recorder.Code, recorder.Body.String())

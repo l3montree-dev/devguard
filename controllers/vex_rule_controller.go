@@ -411,7 +411,7 @@ func (c *VEXRuleController) Delete(ctx shared.Context) error {
 
 	// a deleted copy would be copied again by the next run
 	if rule.WasRecommended {
-		err = c.vexRuleRepository.UpdateEnabled(reqCtx, tx, rule.ID, false)
+		err = c.vexRuleRepository.UpdateEnabled(reqCtx, tx, asset.ID, rule.ID, false)
 	} else {
 		err = c.vexRuleRepository.Delete(reqCtx, tx, rule)
 	}
@@ -464,7 +464,7 @@ func (c *VEXRuleController) Update(ctx shared.Context) error {
 	}
 
 	if rule.Enabled != *req.Enabled {
-		if err := c.vexRuleRepository.UpdateEnabled(reqCtx, tx, rule.ID, *req.Enabled); err != nil {
+		if err := c.vexRuleRepository.UpdateEnabled(reqCtx, tx, asset.ID, rule.ID, *req.Enabled); err != nil {
 			return echo.NewHTTPError(500, "failed to update VEX rule").WithInternal(err)
 		}
 		rule.Enabled = *req.Enabled
