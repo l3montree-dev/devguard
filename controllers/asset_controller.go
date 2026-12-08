@@ -586,6 +586,9 @@ func (a *AssetController) UpdateConfigFile(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not update config file").WithInternal(err)
 	}
+	if configID == dtos.DependencyProxyConfigFileID {
+		events.PublishDependencyProxyConfigChanged(ctx.Request().Context(), a.broker, asset.ID)
+	}
 
 	return ctx.String(200, configContent)
 }
