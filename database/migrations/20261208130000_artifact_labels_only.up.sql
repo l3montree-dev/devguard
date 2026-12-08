@@ -24,4 +24,5 @@ ALTER TABLE public.projects_assets_artifacts_labels
     DROP COLUMN IF EXISTS project_id,
     DROP COLUMN IF EXISTS asset_id,
     ALTER COLUMN artifact_id SET NOT NULL,
+    DROP CONSTRAINT IF EXISTS projects_assets_artifacts_labels_pkey,
     ADD PRIMARY KEY (artifact_id, label_id);
