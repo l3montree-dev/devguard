@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/l3montree-dev/devguard/config"
 	"github.com/l3montree-dev/devguard/events"
@@ -13,27 +12,7 @@ import (
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/telemetry"
 	"github.com/l3montree-dev/devguard/utils"
-	"github.com/pkg/errors"
-	"gorm.io/gorm"
 )
-
-func getLastMirrorTime(ctx context.Context, configService shared.ConfigService, key string) (time.Time, error) {
-	var lastMirror struct {
-		Time time.Time `json:"time"`
-	}
-
-	err := configService.GetJSONConfig(ctx, key, &lastMirror)
-
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		slog.Error("could not get last mirror time", "err", err, "key", key)
-		return time.Time{}, err
-	} else if shared.IsNotFound(err) {
-		slog.Info("no last mirror time found. Setting to 0", "key", key)
-		return time.Time{}, nil
-	}
-
-	return lastMirror.Time, nil
-}
 
 // CollectSBOMGarbage removes subtrees no SBOM can reach any more.
 //
