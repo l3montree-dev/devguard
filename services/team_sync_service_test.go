@@ -120,6 +120,7 @@ func TestSyncUser(t *testing.T) {
 		adminClient.EXPECT().GetIdentityWithCredentials(mock.Anything, "user-1").
 			Return(identityWithIDToken(fakeIDToken(t, map[string]any{"groups": []any{"developer"}})), nil)
 		rbac := mocks.NewAccessControl(t)
+		rbac.EXPECT().GetAllMembersOfOrganization().Return([]string{"user-1"}, nil)
 		rbac.EXPECT().AddUserToTeam(mock.Anything, "user-1", team.ID.String()).Return(nil)
 		rbacProvider := mocks.NewRBACProvider(t)
 		rbacProvider.EXPECT().GetDomainRBAC(orgID.String()).Return(rbac)
@@ -134,6 +135,7 @@ func TestSyncUser(t *testing.T) {
 		adminClient.EXPECT().GetIdentityWithCredentials(mock.Anything, "user-1").
 			Return(identityWithIDToken(fakeIDToken(t, map[string]any{"groups": []any{"admin"}})), nil)
 		rbac := mocks.NewAccessControl(t)
+		rbac.EXPECT().GetAllMembersOfOrganization().Return([]string{"user-1"}, nil)
 		rbac.EXPECT().RemoveUserFromTeam(mock.Anything, "user-1", team.ID.String()).Return(nil)
 		rbacProvider := mocks.NewRBACProvider(t)
 		rbacProvider.EXPECT().GetDomainRBAC(orgID.String()).Return(rbac)
@@ -145,8 +147,21 @@ func TestSyncUser(t *testing.T) {
 		teamRepository := mocks.NewTeamRepository(t)
 		teamRepository.EXPECT().GetByOrgID(mock.Anything, mock.Anything, orgID).
 			Return([]models.Team{{Model: models.Model{ID: uuid.New()}, OrganizationID: orgID}}, nil)
+		rbac := mocks.NewAccessControl(t)
+		rbac.EXPECT().GetAllMembersOfOrganization().Return([]string{"user-1"}, nil)
+		rbacProvider := mocks.NewRBACProvider(t)
+		rbacProvider.EXPECT().GetDomainRBAC(orgID.String()).Return(rbac)
 
-		require.NoError(t, NewTeamSyncService(teamRepository, mocks.NewAdminClient(t), mocks.NewRBACProvider(t)).SyncUser(t.Context(), orgID, "user-1"))
+		require.NoError(t, NewTeamSyncService(teamRepository, mocks.NewAdminClient(t), rbacProvider).SyncUser(t.Context(), orgID, "user-1"))
+	})
+
+	t.Run("does nothing when the user is not a member of the organization", func(t *testing.T) {
+		rbac := mocks.NewAccessControl(t)
+		rbac.EXPECT().GetAllMembersOfOrganization().Return([]string{"user-2"}, nil)
+		rbacProvider := mocks.NewRBACProvider(t)
+		rbacProvider.EXPECT().GetDomainRBAC(orgID.String()).Return(rbac)
+
+		require.NoError(t, NewTeamSyncService(mocks.NewTeamRepository(t), mocks.NewAdminClient(t), rbacProvider).SyncUser(t.Context(), orgID, "user-1"))
 	})
 }
 

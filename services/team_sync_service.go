@@ -111,6 +111,15 @@ func (s *TeamSyncService) syncUserInTeam(ctx context.Context, rbac shared.Access
 }
 
 func (s *TeamSyncService) SyncUser(ctx context.Context, orgID uuid.UUID, userID string) error {
+	rbac := s.rbacProvider.GetDomainRBAC(orgID.String())
+	members, err := rbac.GetAllMembersOfOrganization()
+	if err != nil {
+		return fmt.Errorf("failed to get org members: %w", err)
+	}
+	if !utils.Contains(members, userID) {
+		return nil
+	}
+
 	teams, err := s.teamRepository.GetByOrgID(ctx, nil, orgID)
 	if err != nil {
 		return fmt.Errorf("failed to get teams: %w", err)
@@ -126,7 +135,6 @@ func (s *TeamSyncService) SyncUser(ctx context.Context, orgID uuid.UUID, userID 
 		return fmt.Errorf("failed to get id token claims: %w", err)
 	}
 
-	rbac := s.rbacProvider.GetDomainRBAC(orgID.String())
 	for _, team := range ruleTeams {
 		if err := s.syncUserInTeam(ctx, rbac, team, userID, claims); err != nil {
 			return fmt.Errorf("failed to sync user in team: %w", err)
