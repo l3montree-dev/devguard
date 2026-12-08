@@ -209,16 +209,33 @@ func (r *vexRuleRepository) FindByAssetID(ctx context.Context, tx *gorm.DB, asse
 
 // candidates only, the path pattern or the CEL expression still has to match. A path pattern is looked up by its
 // last purl, which is the vulnerable component or a path element.
+//
+// The purls are filtered in go: with both arrays in the query, the generic plan postgres switches to after five
+// executions probes the index for every vulnerability-purl combination, which took 12s per call instead of 30ms.
 func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *gorm.DB, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error) {
 	if len(vulnerabilities) == 0 {
 		return nil, nil
 	}
 	var rules []models.DatasetVEXRule
-	err := r.GetDB(ctx, tx).
-		Where("(path_pattern IS NOT NULL AND vulnerability = ANY (?) AND purl_without_version = ANY (?)) OR (path_pattern IS NULL AND (vulnerability IS NULL OR vulnerability = ANY (?)))",
-			pq.Array(vulnerabilities), pq.Array(purlsWithoutVersion), pq.Array(vulnerabilities)).
-		Find(&rules).Error
-	return rules, err
+	if err := r.GetDB(ctx, tx).
+		Where("vulnerability IS NULL OR vulnerability = ANY (?)", pq.Array(vulnerabilities)).
+		Find(&rules).Error; err != nil {
+		return nil, err
+	}
+	purls := make(map[string]struct{}, len(purlsWithoutVersion))
+	for _, purl := range purlsWithoutVersion {
+		purls[purl] = struct{}{}
+	}
+	candidates := rules[:0]
+	for _, rule := range rules {
+		if rule.PathPattern != nil {
+			if _, ok := purls[rule.PurlWithoutVersion]; !ok {
+				continue
+			}
+		}
+		candidates = append(candidates, rule)
+	}
+	return candidates, nil
 }
 
 func (r *vexRuleRepository) UpdateEnabled(ctx context.Context, tx *gorm.DB, id string, enabled bool) error {
