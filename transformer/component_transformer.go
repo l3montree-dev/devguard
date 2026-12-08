@@ -137,5 +137,7 @@ func ComponentOccurrenceToDTO(m models.ComponentOccurrence) dtos.ComponentOccurr
 		AssetVersionSlug:      m.AssetVersionSlug,
 		ArtifactName:          m.ArtifactName,
 		ArtifactAssetVersion:  m.ArtifactAssetVersion,
+		Contact:               m.Contact,
+		ContactDescription:    m.ContactDescription,
 	}
 }

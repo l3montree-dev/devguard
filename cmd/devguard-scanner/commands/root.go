@@ -258,8 +258,7 @@ func initializeConfig(cmd *cobra.Command) error {
 	// Bind the current command's flags to viper
 	bindFlags(cmd)
 
-	config.ParseBaseConfig(cmd.Use)
-	return nil
+	return config.ParseBaseConfig(cmd.Use)
 }
 
 // Bind each cobra flag to its associated viper configuration (config file and environment variable)

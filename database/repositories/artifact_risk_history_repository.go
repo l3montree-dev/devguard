@@ -122,19 +122,6 @@ const assetChangesSQL = `WITH scoped AS MATERIALIZED (
 	WHERE i.asset_version_id IN (SELECT id FROM public.asset_versions WHERE asset_id = @assetID) AND i.state = 'open'
 )` + changesSQL
 
-// every vuln of every asset version in an organization as a single series
-const orgChangesSQL = `WITH scoped AS MATERIALIZED (
-	SELECT CAST(@orgID AS uuid) AS series_id, i.dependency_vuln_id, i.valid_from, i.valid_to, i.cve_purl_hash, i.risk, i.cvss, i.fixable
-	FROM public.vuln_state_intervals i
-	WHERE i.asset_version_id IN (
-		SELECT av.id
-		FROM public.asset_versions av
-		JOIN public.assets a ON a.id = av.asset_id
-		JOIN public.projects p ON p.id = a.project_id
-		WHERE p.organization_id = @orgID
-	) AND i.state = 'open'
-)` + changesSQL
-
 // riskHistoryChange is a row of the change queries
 type riskHistoryChange struct {
 	SeriesID   uuid.UUID
@@ -365,19 +352,76 @@ func (r *artifactRiskHistoryRepository) GetLatestRiskHistory(ctx context.Context
 	return &history[0], nil
 }
 
-func (r *artifactRiskHistoryRepository) GetRiskHistoryForOrg(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, start, end time.Time) ([]dtos.OrgRiskHistory, error) {
+const artifactsSingleSeriesScopedSQL = `WITH link_artifacts AS MATERIALIZED (
+	SELECT CAST(@seriesID AS uuid) AS series_id, id AS artifact_id FROM public.artifacts WHERE id = ANY(@artifactIDs)
+),` + linkedScopedSQL
+
+func (r *artifactRiskHistoryRepository) GetRiskHistoryForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, start, end time.Time) ([]dtos.OrgRiskHistory, error) {
 	start, end = utcDay(start), utcDay(end)
 
-	changes, err := r.loadChanges(ctx, tx, orgChangesSQL, map[string]any{"orgID": orgID}, start, end)
+	changes, err := r.loadChanges(ctx, tx, artifactsSingleSeriesScopedSQL+changesSQL, map[string]any{"seriesID": uuid.Nil, "artifactIDs": pq.Array(artifactIDs)}, start, end)
 	if err != nil {
 		return nil, err
 	}
 
 	history := []dtos.OrgRiskHistory{}
-	for _, day := range sumUpChanges(changes[orgID], start, end) {
+	for _, day := range sumUpChanges(changes[uuid.Nil], start, end) {
 		history = append(history, dtos.OrgRiskHistory{Day: day.Day, Distribution: dtos.Distribution(day.Distribution)})
 	}
 	return history, nil
+}
+
+func (r *artifactRiskHistoryRepository) GetVulnFlowForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, start, end time.Time) (dtos.VulnSeverityDistribution, dtos.VulnSeverityDistribution, dtos.RemediationTimeAverages, error) {
+	var rows []struct {
+		Kind string
+		dtos.VulnSeverityDistribution
+		dtos.RemediationTimeAverages
+	}
+	err := r.getDB(ctx, tx).Raw(artifactsSingleSeriesScopedSQL+`
+SELECT kind,
+	count(*) FILTER (WHERE risk >= 0 AND risk < 4) AS low_risk,
+	count(*) FILTER (WHERE risk >= 4 AND risk < 7) AS medium_risk,
+	count(*) FILTER (WHERE risk >= 7 AND risk < 9) AS high_risk,
+	count(*) FILTER (WHERE risk >= 9) AS critical_risk,
+	count(*) FILTER (WHERE cvss >= 0 AND cvss < 4) AS low_cvss,
+	count(*) FILTER (WHERE cvss >= 4 AND cvss < 7) AS medium_cvss,
+	count(*) FILTER (WHERE cvss >= 7 AND cvss < 9) AS high_cvss,
+	count(*) FILTER (WHERE cvss >= 9) AS critical_cvss,
+	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where risk >= 0 AND risk < 4)), 0) AS risk_avg_low,
+	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where risk >= 4 AND risk < 7)), 0) AS risk_avg_medium,
+	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where risk >= 7 AND risk < 9)), 0) AS risk_avg_high,
+	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where risk >= 9)), 0) AS risk_avg_critical,
+	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where cvss >= 0 AND cvss < 4)), 0) AS cvss_avg_low,
+	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where cvss >= 4 AND cvss < 7)), 0) AS cvss_avg_medium,
+	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where cvss >= 7 AND cvss < 9)), 0) AS cvss_avg_high,
+	coalesce(extract(epoch from avg(valid_to - valid_from) filter (where cvss >= 9)), 0) AS cvss_avg_critical
+FROM (
+	SELECT 'opened' AS kind, risk, cvss, valid_from, valid_to FROM scoped WHERE valid_from >= @start AND valid_from < @end
+	UNION ALL
+	SELECT 'closed', risk, cvss, valid_from, valid_to FROM scoped WHERE valid_to IS NOT NULL AND valid_to >= @start AND valid_to < @end
+) periods
+GROUP BY kind`, map[string]any{
+		"seriesID":    uuid.Nil,
+		"artifactIDs": pq.Array(artifactIDs),
+		"start":       utcDay(start),
+		"end":         utcDay(end).AddDate(0, 0, 1),
+	}).Scan(&rows).Error
+	if err != nil {
+		return dtos.VulnSeverityDistribution{}, dtos.VulnSeverityDistribution{}, dtos.RemediationTimeAverages{}, err
+	}
+
+	var opened, closed dtos.VulnSeverityDistribution
+	averages := dtos.RemediationTimeAverages{}
+	for _, row := range rows {
+		switch row.Kind {
+		case "opened":
+			opened = row.VulnSeverityDistribution
+		case "closed":
+			closed = row.VulnSeverityDistribution
+			averages = row.RemediationTimeAverages
+		}
+	}
+	return opened, closed, averages, nil
 }
 
 // derives the state periods of the dependency vulns of an asset from their state events, fixed periods are not stored.

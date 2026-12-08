@@ -80,4 +80,6 @@ type ComponentOccurrence struct {
 	ArtifactName          *string `json:"artifactName"`
 	ArtifactAssetVersion  *string `json:"artifactAssetVersion"`
 	AssetVersionSlug      string  `json:"assetVersionSlug"`
+	Contact               *string `json:"contact"`
+	ContactDescription    *string `json:"contactDescription"`
 }

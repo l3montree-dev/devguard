@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.20.3] - 2026-12-07
+
+### Fixed
+
+- **Artifact labels migration on upgraded instances** — the migration creating the label tables had a timestamp older than migrations which were already released in v1.20.0, so instances upgraded from v1.20.0 skipped it. It now runs with a current timestamp. The migration is idempotent, so instances which already have the tables are not affected
+- **Ticket sync for closed vulnerabilities** — closed vulnerabilities with a ticket are selected for the issue sync by their last state change instead of their last update, so tickets of recently closed vulnerabilities are closed reliably. Open vulnerabilities are still synced if they were updated within the sync window
+- **Scanner no longer panics on invalid config** — an invalid `--assetName` or `--path` returns an error instead of a panic. The error for an invalid asset name shows the expected formats (`<organization>/<project>/<asset>` or `<organization>/projects/<project>/assets/<asset>`)
+- **Scanner release binaries report their version** — the binaries attached to GitHub releases reported version `dev`, because the build injected the version into the wrong package. `devguard-scanner version` and the API version check now see the released version
+- `devguard-cli verify-digests` expects the PostgreSQL upstream version 16.16
+
+---
+
+## [v1.20.2] - 2026-12-04
+
+### Added
+
+- **Data transfer between DevGuard instances (preview)** — `devguard-cli data-transfer export` writes an org, project or asset including everything below it (sub projects, assets, vulnerabilities, events, SBOM data, labels) into a tar archive, and `devguard-cli data-transfer import` imports it into another instance in a single transaction. Project archives are imported below a target org or project, asset archives below a target project, and the passed `--owner` gets the highest role on the imported entity. Both instances must run the same DevGuard version, the import is rejected if the database schema versions differ
+- **Export endpoints** — `GET .../export/` on organizations, projects and assets streams the same archive. Requires the `manage` scope and the owner or admin role of the entity
+
+### Changed
+
+- **Component enrichment runs in the background** — components are derived from the SBOMs and enriched with license and project information from deps.dev by a background job instead of during the scan. Failed lookups are retried with an exponential backoff (starting at one hour, up to 30 days); packages or versions which deps.dev does not know are marked with the license `unknown` right away. A migration adds the columns for the retry state
+- **License risks survive component cleanup** — the foreign key from license risks to components is dropped, so removing an unreferenced component no longer deletes the license risks attached to it
+- DevGuard fetches the vulnerability database v5.1
+
+### Fixed
+
+- **Vulnerability database integrity check** — the checksum calculation no longer depends on the collation of the database, so the integrity check no longer fails on databases with a non-`C` collation ([#3432](https://github.com/l3montree-dev/devguard/issues/3432))
+- **Organization access denied response** — requesting an organization without access returns the same error format as all other API errors
+- `devguard-cli verify-digests` compares the versioned image tag instead of the rolling tag
+
+---
+
 ## [v1.20.1] - 2026-11-27
 
 Thanks to external contributor [@Zayed2006](https://github.com/Zayed2006) for scoping first party vulnerabilities to their asset version! 🎉

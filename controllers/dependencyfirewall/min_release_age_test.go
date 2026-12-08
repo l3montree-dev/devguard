@@ -58,6 +58,7 @@ func newMinReleaseAgeController(t *testing.T, minReleaseAge int) (*DependencyPro
 	projectRepository.EXPECT().Read(mock.Anything, mock.Anything, projectID).Return(models.Project{
 		OrganizationID: orgID,
 	}, nil).Maybe()
+	projectRepository.EXPECT().GetAncestors(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 
 	orgRepository := mocks.NewOrganizationRepository(t)
 	orgRepository.EXPECT().Read(mock.Anything, mock.Anything, orgID).Return(models.Org{}, nil).Maybe()
