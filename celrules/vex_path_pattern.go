@@ -18,7 +18,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 
+	"github.com/Masterminds/semver"
 	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/package-url/packageurl-go"
@@ -126,20 +129,59 @@ func elementMatches(patternElem, pathElem string) bool {
 		return true
 	}
 
-	patternPurl, err := packageurl.FromString(patternElem)
-	if err != nil {
+	pattern := parsedElementOf(patternElem)
+	path := parsedElementOf(pathElem)
+	if !pattern.ok || !path.ok {
 		return false
 	}
-	pathPurl, err := packageurl.FromString(pathElem)
-	if err != nil {
+	// same result as PurlVersionMatches, on the parsed elements
+	if pattern.purl.Type != path.purl.Type || pattern.purl.Namespace != path.purl.Namespace || pattern.purl.Name != path.purl.Name {
 		return false
 	}
+	if pattern.purl.Version == "*" {
+		return true
+	}
+	if pattern.constraint == nil || path.version == nil {
+		return false
+	}
+	return pattern.constraint.Check(path.version)
+}
 
-	matches, err := PurlVersionMatches(patternPurl, pathPurl)
-	if err != nil {
-		return false
+type parsedElement struct {
+	purl       packageurl.PackageURL
+	ok         bool
+	constraint *semver.Constraints
+	version    *semver.Version
+}
+
+// The same path elements and patterns are compared again for every vuln and rule, parsing the purls and semver
+// constraints each time dominated matching VEX rules. A sync.Map since the lookups are almost only reads, an LRU's lock
+// cost a third of the matching. Cleared when full to bound it in the long running api.
+var (
+	parsedElements     sync.Map
+	parsedElementCount atomic.Int64
+)
+
+const maxParsedElements = 200_000
+
+func parsedElementOf(s string) *parsedElement {
+	if parsed, ok := parsedElements.Load(s); ok {
+		return parsed.(*parsedElement)
 	}
-	return matches
+	parsed := &parsedElement{}
+	purl, err := packageurl.FromString(s)
+	if err == nil {
+		parsed.purl = purl
+		parsed.ok = true
+		parsed.constraint, _ = semver.NewConstraint(purl.Version)
+		parsed.version, _ = semver.NewVersion(purl.Version)
+	}
+	if parsedElementCount.Add(1) > maxParsedElements {
+		parsedElements.Clear()
+		parsedElementCount.Store(0)
+	}
+	parsedElements.Store(s, parsed)
+	return parsed
 }
 
 // matchPattern checks if the pattern exactly matches the path.

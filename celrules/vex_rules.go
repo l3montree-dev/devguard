@@ -112,11 +112,8 @@ func EvalCompiledVEXRules(ctx context.Context, compiled map[string]CompiledVEXRu
 			for _, vulnMap := range job.relVuln {
 				vulnID := vulnMap["id"].(string)
 				activation["vuln"] = vulnMap
-				result, err := evalBool(job.prg, activation)
-				if err != nil {
-					return nil, fmt.Errorf("rule %s: %w", job.id, err)
-				}
-				if result {
+				// an expression can fail on single vulns, e.g. matchesPurl on a version that is no semver, that is no match
+				if result, err := evalBool(job.prg, activation); err == nil && result {
 					local[vulnID] = append(local[vulnID], job.id)
 				}
 			}

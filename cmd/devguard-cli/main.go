@@ -33,8 +33,11 @@ package main
 import (
 	"log/slog"
 	"os"
+	"os/signal"
 	"runtime"
 	"runtime/pprof"
+	"sync"
+	"syscall"
 
 	"github.com/joho/godotenv"
 	"github.com/l3montree-dev/devguard/cmd/devguard-cli/commands"
@@ -68,10 +71,22 @@ func maybeStartCPUProfile() func() {
 		f.Close()
 		return func() {}
 	}
-	return func() {
-		pprof.StopCPUProfile()
-		f.Close()
+	var once sync.Once
+	stop := func() {
+		once.Do(func() {
+			pprof.StopCPUProfile()
+			f.Close()
+		})
 	}
+	// long-running jobs get interrupted with ctrl-c; without this the profile would never be flushed
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-sigs
+		stop()
+		os.Exit(130)
+	}()
+	return stop
 }
 
 // The heap profile records every allocation since the start, so writing it once at the end is enough to see

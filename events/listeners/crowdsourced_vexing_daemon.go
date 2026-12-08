@@ -17,7 +17,9 @@ package listeners
 
 import (
 	"context"
+	"iter"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -71,20 +73,24 @@ func (runner *DaemonRunner) computeCrowdsourcedVexingDataset(ctx context.Context
 	})
 }
 
-// Only rules scoped to a vulnerability vote and only the vulns of those vulnerabilities are loaded. A recommended
-// rule does not vote, it would echo its dataset.
+// Only the vulns of the rules' vulnerabilities are loaded, unless a CEL rule is not scoped to a vulnerability: it may
+// match any vuln, then all open vulns are loaded. A recommended rule does not vote, it would echo its dataset.
 func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]crowdsourcedVexingWinner, error) {
 	winners := make(map[string]crowdsourcedVexingWinner)
 	var rules []models.VEXRule
-	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ? AND vulnerability IS NOT NULL AND was_recommended = ?", dtos.EventTypeReopened, false).Find(&rules).Error; err != nil {
+	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ? AND was_recommended = ?", dtos.EventTypeReopened, false).Find(&rules).Error; err != nil {
 		return nil, errors.Wrap(err, "failed to fetch the asset rules")
 	}
 	if len(rules) == 0 {
 		return winners, nil
 	}
-	vulnerabilities := make(map[string]struct{}, len(rules))
-	for _, rule := range rules {
-		vulnerabilities[*rule.Vulnerability] = struct{}{}
+	var cveIDs []string
+	if !slices.ContainsFunc(rules, func(rule models.VEXRule) bool { return rule.Vulnerability == nil }) {
+		vulnerabilities := make(map[string]struct{}, len(rules))
+		for _, rule := range rules {
+			vulnerabilities[*rule.Vulnerability] = struct{}{}
+		}
+		cveIDs = utils.Keys(vulnerabilities)
 	}
 
 	crowdsourcedCtx, err := runner.buildCrowdsourcedVexingContext(ctx, nil, rules)
@@ -92,21 +98,17 @@ func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]cr
 		return nil, errors.Wrap(err, "failed to build crowdsourced vexing context")
 	}
 
-	for vulns, err := range runner.dependencyVulnRepository.GetOpenVulns(ctx, nil, utils.Keys(vulnerabilities), 10_000) {
-		if err != nil {
-			return nil, errors.Wrap(err, "failed to fetch the open vulns")
+	electorate := crowdsourcevexing.NewElectorate(crowdsourcedCtx.CrowdSourceVexingOrgs, crowdsourcedCtx.CrowdSourceVexingProj, crowdsourcedCtx.Assets)
+	for batch := range runner.prefetchOpenVulns(ctx, cveIDs) {
+		if batch.err != nil {
+			return nil, errors.Wrap(batch.err, "failed to fetch the open vulns")
 		}
-		matches, err := services.MatchVEXRules(ctx, vulns, rules, services.ArtifactLoaderOf(runner.dependencyVulnRepository, nil))
+		matches, err := services.MatchVEXRules(ctx, batch.vulns, rules, services.ArtifactLoaderOf(runner.dependencyVulnRepository, nil))
 		if err != nil {
 			return nil, errors.Wrap(err, "failed to match the asset rules")
 		}
 		for _, matchingRules := range matches {
-			winner, confidence, _, err := crowdsourcevexing.CrowdsourcedVexing(
-				matchingRules,
-				crowdsourcedCtx.CrowdSourceVexingOrgs,
-				crowdsourcedCtx.CrowdSourceVexingProj,
-				crowdsourcedCtx.Assets,
-			)
+			winner, confidence, _, err := electorate.Vote(matchingRules)
 			if errors.Is(err, crowdsourcevexing.ErrNoRecommendation) {
 				continue
 			}
@@ -120,6 +122,36 @@ func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]cr
 		}
 	}
 	return winners, nil
+}
+
+type openVulnBatch struct {
+	vulns []models.DependencyVuln
+	err   error
+}
+
+// Fetching the vulns takes about as long as matching them, the next batch is loaded while the current one is matched.
+// The batches stop once ctx is done, the caller cancels it when it returns early.
+func (runner *DaemonRunner) prefetchOpenVulns(ctx context.Context, cveIDs []string) iter.Seq[openVulnBatch] {
+	return func(yield func(openVulnBatch) bool) {
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		batches := make(chan openVulnBatch, 1)
+		go func() {
+			defer close(batches)
+			for vulns, err := range runner.dependencyVulnRepository.GetOpenVulns(ctx, nil, cveIDs, 10_000) {
+				select {
+				case batches <- openVulnBatch{vulns: vulns, err: err}:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}()
+		for batch := range batches {
+			if !yield(batch) {
+				return
+			}
+		}
+	}
 }
 
 func (runner *DaemonRunner) buildCrowdsourcedVexingContext(ctx context.Context, tx shared.DB, vexRules []models.VEXRule) (services.CrowdsourcedVexingContext, error) {

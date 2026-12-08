@@ -157,28 +157,47 @@ type Votes struct {
 	Total    int `json:"total"`
 }
 
-func CrowdsourcedVexing(matchingRules []models.VEXRule, organizations []Organization, projects []Project, assets []models.Asset) (models.VEXRule, float64, Votes, error) {
-	var adjustedDiminishmentFactor = baseDiminishmentFactor
+// Electorate holds the voters of many votes. Building it once matters: the assets usually come one per rule and a vote
+// runs per vuln, rebuilding the lookups every time dominated the crowdsourced vexing daemon.
+type Electorate struct {
+	assetMap                   map[uuid.UUID]models.Asset
+	projectMap                 map[uuid.UUID]Project
+	organizationMap            map[uuid.UUID]Organization
+	adjustedDiminishmentFactor float64
+}
+
+func NewElectorate(organizations []Organization, projects []Project, assets []models.Asset) Electorate {
+	electorate := Electorate{
+		assetMap:                   make(map[uuid.UUID]models.Asset, len(assets)),
+		projectMap:                 make(map[uuid.UUID]Project, len(projects)),
+		organizationMap:            make(map[uuid.UUID]Organization, len(organizations)),
+		adjustedDiminishmentFactor: baseDiminishmentFactor,
+	}
 	// If there is only one organization, we don't need a diminishmentfactor and therefore it should be set to 1 (no diminishment, value is worth fully)
 	if len(organizations) < 2 {
-		adjustedDiminishmentFactor = 1
+		electorate.adjustedDiminishmentFactor = 1
 	}
+	for i := range assets {
+		electorate.assetMap[assets[i].ID] = assets[i]
+	}
+	for _, proj := range projects {
+		electorate.projectMap[proj.ID] = proj
+	}
+	for _, org := range organizations {
+		electorate.organizationMap[org.ID] = org
+	}
+	return electorate
+}
+
+func CrowdsourcedVexing(matchingRules []models.VEXRule, organizations []Organization, projects []Project, assets []models.Asset) (models.VEXRule, float64, Votes, error) {
+	return NewElectorate(organizations, projects, assets).Vote(matchingRules)
+}
+
+func (e Electorate) Vote(matchingRules []models.VEXRule) (models.VEXRule, float64, Votes, error) {
+	adjustedDiminishmentFactor := e.adjustedDiminishmentFactor
+	assetMap, projectMap, organizationMap := e.assetMap, e.projectMap, e.organizationMap
 	var votes = make(map[string]*Vote)
 	var validVotesCount = 0
-	var assetMap = make(map[uuid.UUID]models.Asset)
-	for _, asst := range assets {
-		assetMap[asst.ID] = asst
-	}
-
-	var projectMap = make(map[uuid.UUID]Project)
-	for _, proj := range projects {
-		projectMap[proj.ID] = proj
-	}
-
-	var organizationMap = make(map[uuid.UUID]Organization)
-	for _, org := range organizations {
-		organizationMap[org.ID] = org
-	}
 
 	// [Mitigation 8] Initialize user vote tracker for diminishing returns
 	tracker := newUserVoteTracker()
