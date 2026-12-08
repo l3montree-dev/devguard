@@ -633,6 +633,9 @@ func (projectController *ProjectController) UpdateConfigFile(ctx shared.Context)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not update config file").WithInternal(err)
 	}
+	if configID == dtos.DependencyProxyConfigFileID {
+		events.PublishDependencyProxyConfigChanged(ctx.Request().Context(), projectController.broker, project.ID)
+	}
 	return ctx.String(200, configContent)
 }
 
