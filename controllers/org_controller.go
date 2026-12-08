@@ -26,6 +26,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
@@ -47,6 +48,7 @@ type OrgController struct {
 	projectRepository      shared.ProjectRepository
 	assetRepository        shared.AssetRepository
 	dataTransferService    shared.DataTransferService
+	broker                 events.Broker
 }
 
 func isInvitationExpired(invite models.Invitation) bool {
@@ -54,7 +56,7 @@ func isInvitationExpired(invite models.Invitation) bool {
 	return now.After(invite.CreatedAt.Add(expiryDuration))
 }
 
-func NewOrganizationController(repository shared.OrganizationRepository, orgService shared.OrgService, rbacProvider shared.RBACProvider, projectService shared.ProjectService, invitationRepository shared.InvitationRepository, adminService shared.AdminService, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, dataTransferService shared.DataTransferService) *OrgController {
+func NewOrganizationController(repository shared.OrganizationRepository, orgService shared.OrgService, rbacProvider shared.RBACProvider, projectService shared.ProjectService, invitationRepository shared.InvitationRepository, adminService shared.AdminService, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, dataTransferService shared.DataTransferService, broker events.Broker) *OrgController {
 	return &OrgController{
 		organizationRepository: repository,
 		orgService:             orgService,
@@ -65,6 +67,7 @@ func NewOrganizationController(repository shared.OrganizationRepository, orgServ
 		projectRepository:      projectRepository,
 		assetRepository:        assetRepository,
 		dataTransferService:    dataTransferService,
+		broker:                 broker,
 	}
 }
 
@@ -517,6 +520,9 @@ func (controller *OrgController) UpdateConfigFile(ctx shared.Context) error {
 
 	if err := controller.organizationRepository.Update(ctx.Request().Context(), nil, &organization); err != nil {
 		return echo.NewHTTPError(500, "could not save config file").WithInternal(err)
+	}
+	if configID == dtos.DependencyProxyConfigFileID {
+		events.PublishDependencyProxyConfigChanged(ctx.Request().Context(), controller.broker, organization.ID)
 	}
 
 	return ctx.String(200, configContent)

@@ -37,8 +37,9 @@ type Broker interface {
 type PubSubTopic string
 
 const (
-	PolicyChange  PubSubTopic = "policyChange"
-	VulnDBUpdated PubSubTopic = "vulnDBUpdated"
+	PolicyChange                 PubSubTopic = "policyChange"
+	VulnDBUpdated                PubSubTopic = "vulnDBUpdated"
+	DependencyProxyConfigChanged PubSubTopic = "dependencyProxyConfigChanged"
 )
 
 type NotifyTopic string
