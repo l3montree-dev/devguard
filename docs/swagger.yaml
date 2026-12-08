@@ -8877,12 +8877,18 @@ components:
         description:
           maxLength: 2000
           type: string
+        managedByRules:
+          type: boolean
         name:
           maxLength: 256
           type: string
+        rules:
+          type: string
       required:
       - description
+      - managedByRules
       - name
+      - rules
       type: object
     dtos.TeamRoleRequest:
       properties:
@@ -10748,9 +10754,13 @@ components:
           type: string
         id:
           type: string
+        managedByRules:
+          type: boolean
         name:
           type: string
         organizationId:
+          type: string
+        rules:
           type: string
         updatedAt:
           type: string
@@ -10758,8 +10768,10 @@ components:
       - createdAt
       - description
       - id
+      - managedByRules
       - name
       - organizationId
+      - rules
       - updatedAt
       type: object
     github_com_l3montree-dev_devguard_database_models.VEXRule:
@@ -11236,16 +11248,11 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
       - 1
       - 1000
       - 1000000
       - 1000000000
       - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
       - 1
       - 1000
       - 1000000
@@ -11255,6 +11262,9 @@ components:
       - 1
       - 1000
       - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
       type: integer
       x-enum-varnames:
       - minDuration
@@ -11289,16 +11299,11 @@ components:
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
       - Second
       - Minute
-      - Hour
-      - minDuration
-      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -11308,6 +11313,9 @@ components:
       - Nanosecond
       - Microsecond
       - Millisecond
+      - Second
+      - Minute
+      - Hour
     transformer.MinimalTree:
       properties:
         dependencies:

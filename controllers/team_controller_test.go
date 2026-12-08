@@ -53,7 +53,7 @@ func TestTeamControllerCreate(t *testing.T) {
 		})).Return(nil)
 		ctx, rec := newTeamTestContext(http.MethodPost, `{"name":"developer"}`, org, nil)
 
-		require.NoError(t, NewTeamController(repo).Create(ctx))
+		require.NoError(t, NewTeamController(repo, nil).Create(ctx))
 		assert.Equal(t, http.StatusOK, rec.Code)
 	})
 
@@ -62,14 +62,14 @@ func TestTeamControllerCreate(t *testing.T) {
 		repo.On("Create", mock.Anything, mock.Anything, mock.Anything).Return(&pgconn.PgError{Code: "23505"})
 		ctx, _ := newTeamTestContext(http.MethodPost, `{"name":"developer"}`, org, nil)
 
-		assertHTTPStatus(t, NewTeamController(repo).Create(ctx), http.StatusConflict)
+		assertHTTPStatus(t, NewTeamController(repo, nil).Create(ctx), http.StatusConflict)
 	})
 
 	t.Run("returns 400 without a name", func(t *testing.T) {
 		repo := mocks.NewTeamRepository(t)
 		ctx, _ := newTeamTestContext(http.MethodPost, `{"description":"no name"}`, org, nil)
 
-		assertHTTPStatus(t, NewTeamController(repo).Create(ctx), http.StatusBadRequest)
+		assertHTTPStatus(t, NewTeamController(repo, nil).Create(ctx), http.StatusBadRequest)
 	})
 }
 
@@ -82,7 +82,7 @@ func TestTeamControllerReadTeam(t *testing.T) {
 		repo.On("Read", mock.Anything, mock.Anything, teamID).Return(models.Team{Model: models.Model{ID: teamID}, OrganizationID: uuid.New()}, nil)
 		ctx, _ := newTeamTestContext(http.MethodGet, "", org, map[string]string{"teamID": teamID.String()})
 
-		assertHTTPStatus(t, NewTeamController(repo).Read(ctx), http.StatusNotFound)
+		assertHTTPStatus(t, NewTeamController(repo, nil).Read(ctx), http.StatusNotFound)
 	})
 
 	t.Run("returns 404 when the team does not exist", func(t *testing.T) {
@@ -90,14 +90,14 @@ func TestTeamControllerReadTeam(t *testing.T) {
 		repo.On("Read", mock.Anything, mock.Anything, teamID).Return(models.Team{}, gorm.ErrRecordNotFound)
 		ctx, _ := newTeamTestContext(http.MethodGet, "", org, map[string]string{"teamID": teamID.String()})
 
-		assertHTTPStatus(t, NewTeamController(repo).Read(ctx), http.StatusNotFound)
+		assertHTTPStatus(t, NewTeamController(repo, nil).Read(ctx), http.StatusNotFound)
 	})
 
 	t.Run("returns 400 for an invalid id", func(t *testing.T) {
 		repo := mocks.NewTeamRepository(t)
 		ctx, _ := newTeamTestContext(http.MethodGet, "", org, map[string]string{"teamID": "not-a-uuid"})
 
-		assertHTTPStatus(t, NewTeamController(repo).Read(ctx), http.StatusBadRequest)
+		assertHTTPStatus(t, NewTeamController(repo, nil).Read(ctx), http.StatusBadRequest)
 	})
 }
 
@@ -111,7 +111,7 @@ func TestTeamControllerAddMembersRejectsNonOrgMembers(t *testing.T) {
 	ctx, _ := newTeamTestContext(http.MethodPost, `{"ids":["alice","mallory"]}`, org, map[string]string{"teamID": teamID.String()})
 	shared.SetRBAC(ctx, rbac)
 
-	assertHTTPStatus(t, NewTeamController(repo).AddMembers(ctx), http.StatusBadRequest)
+	assertHTTPStatus(t, NewTeamController(repo, nil).AddMembers(ctx), http.StatusBadRequest)
 	rbac.AssertNotCalled(t, "AddUserToTeam", mock.Anything, mock.Anything, mock.Anything)
 }
 
@@ -126,7 +126,7 @@ func TestTeamControllerDeleteRevokesCasbinRoles(t *testing.T) {
 	ctx, rec := newTeamTestContext(http.MethodDelete, "", org, map[string]string{"teamID": teamID.String()})
 	shared.SetRBAC(ctx, rbac)
 
-	require.NoError(t, NewTeamController(repo).Delete(ctx))
+	require.NoError(t, NewTeamController(repo, nil).Delete(ctx))
 	assert.Equal(t, http.StatusOK, rec.Code)
 }
 
@@ -138,7 +138,7 @@ func TestTeamControllerSetRoleInProjectRejectsForeignTeam(t *testing.T) {
 	ctx, _ := newTeamTestContext(http.MethodPut, `{"role":"member"}`, org, map[string]string{"teamID": teamID.String()})
 	shared.SetProject(ctx, models.Project{Model: models.Model{ID: uuid.New()}})
 
-	assertHTTPStatus(t, NewTeamController(repo).SetRoleInProject(ctx), http.StatusNotFound)
+	assertHTTPStatus(t, NewTeamController(repo, nil).SetRoleInProject(ctx), http.StatusNotFound)
 }
 
 func TestTeamControllerSetRoleInProjectRejectsInvalidRole(t *testing.T) {
@@ -148,7 +148,7 @@ func TestTeamControllerSetRoleInProjectRejectsInvalidRole(t *testing.T) {
 	repo.On("Read", mock.Anything, mock.Anything, teamID).Return(models.Team{Model: models.Model{ID: teamID}, OrganizationID: org.ID}, nil)
 	ctx, _ := newTeamTestContext(http.MethodPut, `{"role":"owner"}`, org, map[string]string{"teamID": teamID.String()})
 
-	assertHTTPStatus(t, NewTeamController(repo).SetRoleInProject(ctx), http.StatusBadRequest)
+	assertHTTPStatus(t, NewTeamController(repo, nil).SetRoleInProject(ctx), http.StatusBadRequest)
 }
 
 func TestTeamControllerSetRoleInProjectReplacesExistingRole(t *testing.T) {
@@ -165,7 +165,7 @@ func TestTeamControllerSetRoleInProjectReplacesExistingRole(t *testing.T) {
 	shared.SetRBAC(ctx, rbac)
 	shared.SetProject(ctx, project)
 
-	require.NoError(t, NewTeamController(repo).SetRoleInProject(ctx))
+	require.NoError(t, NewTeamController(repo, nil).SetRoleInProject(ctx))
 	assert.Equal(t, http.StatusOK, rec.Code)
 }
 

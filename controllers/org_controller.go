@@ -49,6 +49,7 @@ type OrgController struct {
 	assetRepository        shared.AssetRepository
 	dataTransferService    shared.DataTransferService
 	broker                 events.Broker
+	teamSyncService        shared.TeamSyncService
 }
 
 func isInvitationExpired(invite models.Invitation) bool {
@@ -56,7 +57,7 @@ func isInvitationExpired(invite models.Invitation) bool {
 	return now.After(invite.CreatedAt.Add(expiryDuration))
 }
 
-func NewOrganizationController(repository shared.OrganizationRepository, orgService shared.OrgService, rbacProvider shared.RBACProvider, projectService shared.ProjectService, invitationRepository shared.InvitationRepository, adminService shared.AdminService, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, dataTransferService shared.DataTransferService, broker events.Broker) *OrgController {
+func NewOrganizationController(repository shared.OrganizationRepository, orgService shared.OrgService, rbacProvider shared.RBACProvider, projectService shared.ProjectService, invitationRepository shared.InvitationRepository, adminService shared.AdminService, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, dataTransferService shared.DataTransferService, broker events.Broker, teamSyncService shared.TeamSyncService) *OrgController {
 	return &OrgController{
 		organizationRepository: repository,
 		orgService:             orgService,
@@ -68,6 +69,7 @@ func NewOrganizationController(repository shared.OrganizationRepository, orgServ
 		assetRepository:        assetRepository,
 		dataTransferService:    dataTransferService,
 		broker:                 broker,
+		teamSyncService:        teamSyncService,
 	}
 }
 
@@ -275,6 +277,10 @@ func (controller *OrgController) AcceptInvitation(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "could not transfer role").WithInternal(err)
 	}
 	shared.InvalidateMembersCache(invitation.OrganizationID)
+
+	if err = controller.teamSyncService.SyncUser(reqCtx, invitation.OrganizationID, ownerID); err != nil {
+		slog.Error("failed to sync user", "userID", ownerID, "err", err)
+	}
 
 	// delete the invitation
 	err = controller.invitationRepository.Delete(reqCtx, nil, invitation.ID)

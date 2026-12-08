@@ -16,8 +16,10 @@
 package dtos
 
 type TeamRequest struct {
-	Name        string `json:"name" validate:"required,max=256"`
-	Description string `json:"description" validate:"max=2000"`
+	Name           string `json:"name" validate:"required,max=256"`
+	Description    string `json:"description" validate:"max=2000"`
+	Rules          string `json:"rules"`
+	ManagedByRules bool   `json:"managedByRules"`
 }
 
 type TeamMemberRequest struct {

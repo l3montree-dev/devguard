@@ -22,6 +22,8 @@ type Team struct {
 	OrganizationID uuid.UUID `json:"organizationId" gorm:"type:uuid;not null"`
 	Name           string    `json:"name" gorm:"not null"`
 	Description    string    `json:"description"`
+	Rules          string    `json:"rules"`
+	ManagedByRules bool      `json:"managedByRules"`
 }
 
 func (t Team) TableName() string {

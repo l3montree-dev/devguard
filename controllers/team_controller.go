@@ -16,9 +16,12 @@
 package controllers
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
@@ -27,12 +30,14 @@ import (
 )
 
 type TeamController struct {
-	teamRepository shared.TeamRepository
+	teamRepository  shared.TeamRepository
+	teamSyncService shared.TeamSyncService
 }
 
-func NewTeamController(teamRepository shared.TeamRepository) *TeamController {
+func NewTeamController(teamRepository shared.TeamRepository, teamSyncService shared.TeamSyncService) *TeamController {
 	return &TeamController{
-		teamRepository: teamRepository,
+		teamRepository:  teamRepository,
+		teamSyncService: teamSyncService,
 	}
 }
 
@@ -41,6 +46,20 @@ func saveTeamError(err error) error {
 		return echo.NewHTTPError(409, "a team with this name already exists").WithInternal(err)
 	}
 	return echo.NewHTTPError(500, "could not save team").WithInternal(err)
+}
+
+func validateTeamRules(rules string) error {
+	if _, err := celrules.ParseTeamRules(rules); err != nil {
+		return echo.NewHTTPError(400, fmt.Sprintf("invalid team rules: %s", err.Error()))
+	}
+	return nil
+}
+
+func ensureNotManagedByRules(team models.Team) error {
+	if team.ManagedByRules {
+		return echo.NewHTTPError(400, "members of this team are managed by rules")
+	}
+	return nil
 }
 
 func bindTeamRequest[T any](ctx shared.Context) (T, error) {
@@ -128,6 +147,7 @@ func (t *TeamController) Create(ctx shared.Context) error {
 		OrganizationID: shared.GetOrg(ctx).ID,
 		Name:           req.Name,
 		Description:    req.Description,
+		ManagedByRules: req.ManagedByRules,
 	}
 	if err := t.teamRepository.Create(ctx.Request().Context(), nil, &team); err != nil {
 		return saveTeamError(err)
@@ -155,11 +175,28 @@ func (t *TeamController) Update(ctx shared.Context) error {
 		return err
 	}
 
+	if !team.ManagedByRules && req.Rules != "" {
+		return echo.NewHTTPError(400, "rules can only be set for teams managed by rules")
+	}
+	if err = validateTeamRules(req.Rules); err != nil {
+		return err
+	}
+
 	team.Name = req.Name
 	team.Description = req.Description
+	team.Rules = req.Rules
 	if err := t.teamRepository.Save(ctx.Request().Context(), nil, &team); err != nil {
 		return saveTeamError(err)
 	}
+
+	if team.ManagedByRules {
+		go func() {
+			if err := t.teamSyncService.SyncTeam(context.Background(), team); err != nil {
+				slog.Error("failed to sync team", "teamID", team.ID, "err", err)
+			}
+		}()
+	}
+
 	return ctx.JSON(200, team)
 }
 
@@ -222,6 +259,9 @@ func (t *TeamController) AddMembers(ctx shared.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := ensureNotManagedByRules(team); err != nil {
+		return err
+	}
 	req, err := bindTeamRequest[dtos.TeamMemberRequest](ctx)
 	if err != nil {
 		return err
@@ -258,6 +298,9 @@ func (t *TeamController) AddMembers(ctx shared.Context) error {
 func (t *TeamController) RemoveMember(ctx shared.Context) error {
 	team, err := t.readTeam(ctx)
 	if err != nil {
+		return err
+	}
+	if err := ensureNotManagedByRules(team); err != nil {
 		return err
 	}
 	userID := ctx.Param("userID")

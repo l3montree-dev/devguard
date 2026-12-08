@@ -98,6 +98,11 @@ type PersonalAccessTokenService interface {
 	CheckForValidTokenByFingerprint(ctx context.Context, fingerprint string) (models.PAT, bool)
 }
 
+type TeamSyncService interface {
+	SyncUser(ctx context.Context, orgID uuid.UUID, userID string) error
+	SyncTeam(ctx context.Context, team models.Team) error
+}
+
 type CSAFService interface {
 	GetVexFromCsafProvider(ctx context.Context, url string) ([]csaf.Advisory, error)
 	GetVexFromCsafAdvisoryURL(ctx context.Context, url string) (csaf.Advisory, error)

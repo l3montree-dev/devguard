@@ -12020,14 +12020,22 @@
                         "maxLength": 2000,
                         "type": "string"
                     },
+                    "managedByRules": {
+                        "type": "boolean"
+                    },
                     "name": {
                         "maxLength": 256,
+                        "type": "string"
+                    },
+                    "rules": {
                         "type": "string"
                     }
                 },
                 "required": [
                     "description",
-                    "name"
+                    "managedByRules",
+                    "name",
+                    "rules"
                 ],
                 "type": "object"
             },
@@ -14517,10 +14525,16 @@
                     "id": {
                         "type": "string"
                     },
+                    "managedByRules": {
+                        "type": "boolean"
+                    },
                     "name": {
                         "type": "string"
                     },
                     "organizationId": {
+                        "type": "string"
+                    },
+                    "rules": {
                         "type": "string"
                     },
                     "updatedAt": {
@@ -14531,8 +14545,10 @@
                     "createdAt",
                     "description",
                     "id",
+                    "managedByRules",
                     "name",
                     "organizationId",
+                    "rules",
                     "updatedAt"
                 ],
                 "type": "object"
@@ -15174,16 +15190,11 @@
                     1000000000,
                     60000000000,
                     3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
                     1,
                     1000,
                     1000000,
                     1000000000,
                     60000000000,
-                    3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
                     1,
                     1000,
                     1000000,
@@ -15192,7 +15203,10 @@
                     3600000000000,
                     1,
                     1000,
-                    1000000
+                    1000000,
+                    1000000000,
+                    60000000000,
+                    3600000000000
                 ],
                 "type": "integer",
                 "x-enum-varnames": [
@@ -15228,16 +15242,11 @@
                     "Second",
                     "Minute",
                     "Hour",
-                    "minDuration",
-                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
                     "Second",
                     "Minute",
-                    "Hour",
-                    "minDuration",
-                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -15246,7 +15255,10 @@
                     "Hour",
                     "Nanosecond",
                     "Microsecond",
-                    "Millisecond"
+                    "Millisecond",
+                    "Second",
+                    "Minute",
+                    "Hour"
                 ]
             },
             "transformer.MinimalTree": {

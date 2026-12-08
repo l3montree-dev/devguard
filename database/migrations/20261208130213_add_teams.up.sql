@@ -20,5 +20,7 @@ CREATE TABLE IF NOT EXISTS public.teams (
     description TEXT DEFAULT '',
     created_at timestamp with time zone,
     updated_at timestamp with time zone,
+    rules text NOT NULL DEFAULT '',
+    managed_by_rules boolean NOT NULL DEFAULT false,
     CONSTRAINT teams_unique_organization_id_name UNIQUE (organization_id, name)
 );
