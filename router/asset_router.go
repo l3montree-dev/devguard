@@ -92,7 +92,6 @@ func NewAssetRouter(
 	assetUpdateAccessControlRequired.POST("/pats/", patController.CreateForAsset)
 	assetUpdateAccessControlRequired.POST("/pipeline-trigger/", assetController.RunDaemonPipeline)
 	assetUpdateAccessControlRequired.POST("/labels/", labelController.Create)
-	assetUpdateAccessControlRequired.POST("/labels/attach/", labelController.AttachLabel)
 	assetUpdateAccessControlRequired.POST("/integrations/webhook/test-and-save/", webhookIntegration.AssetSave)
 	assetUpdateAccessControlRequired.POST("/integrations/webhook/test/", webhookIntegration.AssetTest)
 

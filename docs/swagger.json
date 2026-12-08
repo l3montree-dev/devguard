@@ -763,8 +763,7 @@
                         "type": "string"
                     },
                     "fingerprint": {
-                        "$ref": "#/components/schemas/cyclonedx.Hash",
-                        "description": "New in 1.7"
+                        "$ref": "#/components/schemas/cyclonedx.Hash"
                     },
                     "issuerName": {
                         "type": "string"
@@ -2491,6 +2490,7 @@
                 "type": "object"
             },
             "cyclonedx.Hash": {
+                "description": "New in 1.7",
                 "properties": {
                     "alg": {
                         "$ref": "#/components/schemas/cyclonedx.HashAlgorithm"
@@ -3667,8 +3667,7 @@
                         "uniqueItems": false
                     },
                     "manufacture": {
-                        "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity",
-                        "description": "Deprecated: Use Component Manufacturer instead."
+                        "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity"
                     },
                     "manufacturer": {
                         "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity"
@@ -3744,6 +3743,7 @@
                 "type": "object"
             },
             "cyclonedx.OrganizationalEntity": {
+                "description": "Deprecated: Use Component Manufacturer instead.",
                 "properties": {
                     "address": {
                         "$ref": "#/components/schemas/cyclonedx.PostalAddress"
@@ -4047,8 +4047,7 @@
                         "type": "string"
                     },
                     "fingerprint": {
-                        "$ref": "#/components/schemas/cyclonedx.Hash",
-                        "description": "New in 1.7"
+                        "$ref": "#/components/schemas/cyclonedx.Hash"
                     },
                     "format": {
                         "type": "string"
@@ -5848,6 +5847,13 @@
                     },
                     "id": {
                         "type": "string"
+                    },
+                    "labels": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.Label"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
                     }
                 },
                 "required": [
@@ -5855,62 +5861,82 @@
                     "assetId",
                     "assetVersionId",
                     "assetVersionName",
-                    "id"
+                    "id",
+                    "labels"
                 ],
                 "type": "object"
             },
-            "dtos.ArtifactVulnDistribution": {
+            "dtos.ArtifactStatistics": {
                 "properties": {
+                    "artifactName": {
+                        "type": "string"
+                    },
+                    "assetName": {
+                        "type": "string"
+                    },
                     "assetSlug": {
                         "type": "string"
                     },
                     "assetVersionName": {
                         "type": "string"
                     },
-                    "critical": {
-                        "type": "integer"
-                    },
-                    "criticalCvss": {
-                        "type": "integer"
-                    },
-                    "high": {
-                        "type": "integer"
-                    },
-                    "highCvss": {
-                        "type": "integer"
-                    },
-                    "low": {
-                        "type": "integer"
-                    },
-                    "lowCvss": {
-                        "type": "integer"
-                    },
-                    "medium": {
-                        "type": "integer"
-                    },
-                    "mediumCvss": {
-                        "type": "integer"
-                    },
-                    "name": {
+                    "assetVersionSlug": {
                         "type": "string"
+                    },
+                    "fixable": {
+                        "type": "integer"
+                    },
+                    "knownExploitedVulns": {
+                        "type": "integer"
+                    },
+                    "openVulnDistribution": {
+                        "$ref": "#/components/schemas/dtos.VulnSeverityDistribution"
+                    },
+                    "openVulns": {
+                        "type": "integer"
                     },
                     "projectSlug": {
                         "type": "string"
+                    },
+                    "quickFixable": {
+                        "type": "integer"
                     }
                 },
                 "required": [
+                    "artifactName",
+                    "assetName",
                     "assetSlug",
                     "assetVersionName",
-                    "critical",
-                    "criticalCvss",
-                    "high",
-                    "highCvss",
-                    "low",
-                    "lowCvss",
-                    "medium",
-                    "mediumCvss",
-                    "name",
-                    "projectSlug"
+                    "assetVersionSlug",
+                    "fixable",
+                    "knownExploitedVulns",
+                    "openVulnDistribution",
+                    "openVulns",
+                    "projectSlug",
+                    "quickFixable"
+                ],
+                "type": "object"
+            },
+            "dtos.ArtifactStructureDistribution": {
+                "properties": {
+                    "numArtifacts": {
+                        "type": "integer"
+                    },
+                    "numAssetVersions": {
+                        "type": "integer"
+                    },
+                    "numAssets": {
+                        "type": "integer"
+                    },
+                    "numProjects": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "numArtifacts",
+                    "numAssetVersions",
+                    "numAssets",
+                    "numProjects"
                 ],
                 "type": "object"
             },
@@ -6718,57 +6744,6 @@
                 ],
                 "type": "object"
             },
-            "dtos.AssetVulnDistribution": {
-                "properties": {
-                    "critical": {
-                        "type": "integer"
-                    },
-                    "criticalCvss": {
-                        "type": "integer"
-                    },
-                    "high": {
-                        "type": "integer"
-                    },
-                    "highCvss": {
-                        "type": "integer"
-                    },
-                    "low": {
-                        "type": "integer"
-                    },
-                    "lowCvss": {
-                        "type": "integer"
-                    },
-                    "medium": {
-                        "type": "integer"
-                    },
-                    "mediumCvss": {
-                        "type": "integer"
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "projectSlug": {
-                        "type": "string"
-                    },
-                    "slug": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "critical",
-                    "criticalCvss",
-                    "high",
-                    "highCvss",
-                    "low",
-                    "lowCvss",
-                    "medium",
-                    "mediumCvss",
-                    "name",
-                    "projectSlug",
-                    "slug"
-                ],
-                "type": "object"
-            },
             "dtos.AttachLabelRequest": {
                 "properties": {
                     "label": {
@@ -6784,106 +6759,6 @@
                 },
                 "required": [
                     "label"
-                ],
-                "type": "object"
-            },
-            "dtos.AverageRemediationTimes": {
-                "properties": {
-                    "criticalCVSSOpen": {
-                        "type": "number"
-                    },
-                    "criticalCVSSRemediated": {
-                        "type": "number"
-                    },
-                    "criticalRiskOpen": {
-                        "type": "number"
-                    },
-                    "criticalRiskRemediated": {
-                        "type": "number"
-                    },
-                    "highCVSSOpen": {
-                        "type": "number"
-                    },
-                    "highCVSSRemediated": {
-                        "type": "number"
-                    },
-                    "highRiskOpen": {
-                        "type": "number"
-                    },
-                    "highRiskRemediated": {
-                        "type": "number"
-                    },
-                    "lowCVSSOpen": {
-                        "type": "number"
-                    },
-                    "lowCVSSRemediated": {
-                        "type": "number"
-                    },
-                    "lowRiskOpen": {
-                        "description": "average age of non remediated (open) vulns",
-                        "type": "number"
-                    },
-                    "lowRiskRemediated": {
-                        "description": "average time until vulns are remediated",
-                        "type": "number"
-                    },
-                    "mediumCVSSOpen": {
-                        "type": "number"
-                    },
-                    "mediumCVSSRemediated": {
-                        "type": "number"
-                    },
-                    "mediumRiskOpen": {
-                        "type": "number"
-                    },
-                    "mediumRiskRemediated": {
-                        "type": "number"
-                    }
-                },
-                "required": [
-                    "criticalCVSSOpen",
-                    "criticalCVSSRemediated",
-                    "criticalRiskOpen",
-                    "criticalRiskRemediated",
-                    "highCVSSOpen",
-                    "highCVSSRemediated",
-                    "highRiskOpen",
-                    "highRiskRemediated",
-                    "lowCVSSOpen",
-                    "lowCVSSRemediated",
-                    "lowRiskOpen",
-                    "lowRiskRemediated",
-                    "mediumCVSSOpen",
-                    "mediumCVSSRemediated",
-                    "mediumRiskOpen",
-                    "mediumRiskRemediated"
-                ],
-                "type": "object"
-            },
-            "dtos.AverageVulnEventsPerWeek": {
-                "properties": {
-                    "averageAcceptedEvents": {
-                        "type": "number"
-                    },
-                    "averageDetectedEvents": {
-                        "type": "number"
-                    },
-                    "averageFalsePositiveEvents": {
-                        "type": "number"
-                    },
-                    "averageFixedEvents": {
-                        "type": "number"
-                    },
-                    "averageReopenedEvents": {
-                        "type": "number"
-                    }
-                },
-                "required": [
-                    "averageAcceptedEvents",
-                    "averageDetectedEvents",
-                    "averageFalsePositiveEvents",
-                    "averageFixedEvents",
-                    "averageReopenedEvents"
                 ],
                 "type": "object"
             },
@@ -7538,6 +7413,12 @@
                     "componentVersion": {
                         "type": "string"
                     },
+                    "contact": {
+                        "type": "string"
+                    },
+                    "contactDescription": {
+                        "type": "string"
+                    },
                     "dependencyPurl": {
                         "type": "string"
                     },
@@ -7568,6 +7449,8 @@
                     "componentDependencyId",
                     "componentPurl",
                     "componentVersion",
+                    "contact",
+                    "contactDescription",
                     "dependencyPurl",
                     "organizationId",
                     "organizationName",
@@ -7592,21 +7475,6 @@
                 "required": [
                     "purl",
                     "relativeAmount",
-                    "totalAmount"
-                ],
-                "type": "object"
-            },
-            "dtos.ComponentOccurrenceAcrossOrg": {
-                "properties": {
-                    "purl": {
-                        "type": "string"
-                    },
-                    "totalAmount": {
-                        "type": "integer"
-                    }
-                },
-                "required": [
-                    "purl",
                     "totalAmount"
                 ],
                 "type": "object"
@@ -7720,12 +7588,7 @@
                         "type": "string"
                     },
                     "type": {
-                        "$ref": "#/components/schemas/dtos.ExternalReferenceType",
-                        "enum": [
-                            "cyclonedx",
-                            "csaf",
-                            "openvex"
-                        ]
+                        "$ref": "#/components/schemas/dtos.ExternalReferenceType"
                     },
                     "url": {
                         "maxLength": 2048,
@@ -7778,12 +7641,7 @@
                         "type": "string"
                     },
                     "eventType": {
-                        "$ref": "#/components/schemas/dtos.VulnEventType",
-                        "enum": [
-                            "accepted",
-                            "falsePositive",
-                            "reopened"
-                        ]
+                        "$ref": "#/components/schemas/dtos.VulnEventType"
                     },
                     "justification": {
                         "maxLength": 4000,
@@ -7882,6 +7740,7 @@
                 "type": "object"
             },
             "dtos.DatabaseSpecifics": {
+                "description": "specific additional information, not standardized",
                 "properties": {
                     "cwe_ids": {
                         "description": "array of cwe ids associated with this vulnerability",
@@ -7999,6 +7858,69 @@
                     "ticketId",
                     "ticketUrl",
                     "vulnerabilityPath"
+                ],
+                "type": "object"
+            },
+            "dtos.DependencyVulnInArtifact": {
+                "properties": {
+                    "artifactName": {
+                        "type": "string"
+                    },
+                    "assetName": {
+                        "type": "string"
+                    },
+                    "assetSlug": {
+                        "type": "string"
+                    },
+                    "assetVersionName": {
+                        "type": "string"
+                    },
+                    "assetVersionSlug": {
+                        "type": "string"
+                    },
+                    "componentPurl": {
+                        "type": "string"
+                    },
+                    "contact": {
+                        "type": "string"
+                    },
+                    "contactDescription": {
+                        "type": "string"
+                    },
+                    "cveID": {
+                        "type": "string"
+                    },
+                    "cvss": {
+                        "type": "number"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "projectSlug": {
+                        "type": "string"
+                    },
+                    "risk": {
+                        "type": "number"
+                    },
+                    "state": {
+                        "$ref": "#/components/schemas/dtos.VulnState"
+                    }
+                },
+                "required": [
+                    "artifactName",
+                    "assetName",
+                    "assetSlug",
+                    "assetVersionName",
+                    "assetVersionSlug",
+                    "componentPurl",
+                    "contact",
+                    "contactDescription",
+                    "cveID",
+                    "cvss",
+                    "id",
+                    "projectSlug",
+                    "risk",
+                    "state"
                 ],
                 "type": "object"
             },
@@ -8562,7 +8484,10 @@
                     "cyclonedx",
                     "csaf",
                     "openvex",
-                    "unknown"
+                    "unknown",
+                    "cyclonedx",
+                    "csaf",
+                    "openvex"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -8940,13 +8865,6 @@
                     "averageOpenVulnsPerOrg": {
                         "$ref": "#/components/schemas/dtos.OrgVulnAverage"
                     },
-                    "maliciousPackages": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.MaliciousPackage"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
                     "topCVEs": {
                         "items": {
                             "$ref": "#/components/schemas/dtos.CVEOccurrence"
@@ -8972,7 +8890,6 @@
                 "required": [
                     "averageOpenCodeRisks",
                     "averageOpenVulnsPerOrg",
-                    "maliciousPackages",
                     "topCVEs",
                     "topComponents",
                     "topVulnerableProjects"
@@ -9078,6 +8995,92 @@
                 ],
                 "type": "object"
             },
+            "dtos.KnownExploitedVuln": {
+                "properties": {
+                    "artifactName": {
+                        "type": "string"
+                    },
+                    "assetName": {
+                        "type": "string"
+                    },
+                    "assetSlug": {
+                        "type": "string"
+                    },
+                    "assetVersionSlug": {
+                        "type": "string"
+                    },
+                    "componentPurl": {
+                        "type": "string"
+                    },
+                    "cveID": {
+                        "type": "string"
+                    },
+                    "cvss": {
+                        "type": "number"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "projectSlug": {
+                        "type": "string"
+                    },
+                    "risk": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "artifactName",
+                    "assetName",
+                    "assetSlug",
+                    "assetVersionSlug",
+                    "componentPurl",
+                    "cveID",
+                    "cvss",
+                    "id",
+                    "projectSlug",
+                    "risk"
+                ],
+                "type": "object"
+            },
+            "dtos.Label": {
+                "properties": {
+                    "assetID": {
+                        "type": "string"
+                    },
+                    "backgroundColor": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "organizationID": {
+                        "type": "string"
+                    },
+                    "projectID": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "assetID",
+                    "backgroundColor",
+                    "createdAt",
+                    "description",
+                    "id",
+                    "label",
+                    "organizationID",
+                    "projectID"
+                ],
+                "type": "object"
+            },
             "dtos.LabelRequest": {
                 "properties": {
                     "backgroundColor": {
@@ -9097,6 +9100,93 @@
                     "backgroundColor",
                     "description",
                     "label"
+                ],
+                "type": "object"
+            },
+            "dtos.LabelStatistics": {
+                "properties": {
+                    "assetsWithContact": {
+                        "type": "integer"
+                    },
+                    "averageAgeOfDependencies": {
+                        "type": "number"
+                    },
+                    "averageRemediationTimes": {
+                        "$ref": "#/components/schemas/dtos.RemediationTimeAverages"
+                    },
+                    "averageScorecardScore": {
+                        "type": "number"
+                    },
+                    "closedVulns": {
+                        "$ref": "#/components/schemas/dtos.VulnSeverityDistribution"
+                    },
+                    "ecosystems": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.EcosystemUsage"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "fixable": {
+                        "type": "integer"
+                    },
+                    "numDependencies": {
+                        "type": "integer"
+                    },
+                    "numDependenciesWithAge": {
+                        "type": "integer"
+                    },
+                    "numDependenciesWithScorecard": {
+                        "type": "integer"
+                    },
+                    "openedVulns": {
+                        "$ref": "#/components/schemas/dtos.VulnSeverityDistribution"
+                    },
+                    "previousAverageRemediationTimes": {
+                        "$ref": "#/components/schemas/dtos.RemediationTimeAverages"
+                    },
+                    "previousClosedVulns": {
+                        "$ref": "#/components/schemas/dtos.VulnSeverityDistribution"
+                    },
+                    "previousOpenedVulns": {
+                        "$ref": "#/components/schemas/dtos.VulnSeverityDistribution"
+                    },
+                    "quickFixable": {
+                        "type": "integer"
+                    },
+                    "riskHistory": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.OrgRiskHistory"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "scannedArtifacts": {
+                        "type": "integer"
+                    },
+                    "structure": {
+                        "$ref": "#/components/schemas/dtos.ArtifactStructureDistribution"
+                    }
+                },
+                "required": [
+                    "assetsWithContact",
+                    "averageAgeOfDependencies",
+                    "averageRemediationTimes",
+                    "averageScorecardScore",
+                    "closedVulns",
+                    "ecosystems",
+                    "fixable",
+                    "numDependencies",
+                    "numDependenciesWithAge",
+                    "numDependenciesWithScorecard",
+                    "openedVulns",
+                    "previousAverageRemediationTimes",
+                    "previousClosedVulns",
+                    "previousOpenedVulns",
+                    "quickFixable",
+                    "riskHistory",
+                    "scannedArtifacts",
+                    "structure"
                 ],
                 "type": "object"
             },
@@ -9339,7 +9429,13 @@
                 "enum": [
                     "low",
                     "high",
-                    "X"
+                    "X",
+                    "X",
+                    "low",
+                    "high",
+                    "X",
+                    "low",
+                    "high"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9354,7 +9450,17 @@
                     "adjacent",
                     "local",
                     "physical",
-                    "X"
+                    "X",
+                    "X",
+                    "network",
+                    "adjacent",
+                    "local",
+                    "physical",
+                    "X",
+                    "network",
+                    "adjacent",
+                    "local",
+                    "physical"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9370,7 +9476,15 @@
                     "none",
                     "low",
                     "high",
-                    "X"
+                    "X",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9382,6 +9496,30 @@
             },
             "dtos.ModifiedRequirementLevel": {
                 "enum": [
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
                     "X",
                     "none",
                     "low",
@@ -9399,7 +9537,13 @@
                 "enum": [
                     "unchanged",
                     "changed",
-                    "X"
+                    "X",
+                    "X",
+                    "unchanged",
+                    "changed",
+                    "X",
+                    "unchanged",
+                    "changed"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9410,6 +9554,12 @@
             },
             "dtos.ModifiedUserInteraction": {
                 "enum": [
+                    "X",
+                    "none",
+                    "required",
+                    "X",
+                    "none",
+                    "required",
                     "X",
                     "none",
                     "required"
@@ -9438,8 +9588,7 @@
                         "uniqueItems": false
                     },
                     "database_specific": {
-                        "$ref": "#/components/schemas/dtos.DatabaseSpecifics",
-                        "description": "specific additional information, not standardized"
+                        "$ref": "#/components/schemas/dtos.DatabaseSpecifics"
                     },
                     "details": {
                         "type": "string"
@@ -9856,105 +10005,6 @@
                 ],
                 "type": "object"
             },
-            "dtos.OrgOverview": {
-                "properties": {
-                    "averageAgeOfDependencies": {
-                        "type": "number"
-                    },
-                    "averageOpenCodeRisksPerProject": {
-                        "type": "number"
-                    },
-                    "averageRemediationTimes": {
-                        "$ref": "#/components/schemas/dtos.AverageRemediationTimes"
-                    },
-                    "maliciousPackages": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.MaliciousPackageInOrg"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "orgRiskHistory": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.OrgRiskHistory"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "remediationTypeDistribution": {
-                        "$ref": "#/components/schemas/dtos.RemediationTypeDistribution"
-                    },
-                    "structure": {
-                        "$ref": "#/components/schemas/dtos.OrgStructureDistribution"
-                    },
-                    "topArtifacts": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.ArtifactVulnDistribution"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "topAssets": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.AssetVulnDistribution"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "topCVEs": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.CVEOccurrence"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "topComponents": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.ComponentOccurrenceAcrossOrg"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "topEcosystems": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.EcosystemUsage"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "topProjects": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.ProjectVulnDistribution"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "vulnDistribution": {
-                        "$ref": "#/components/schemas/dtos.VulnSeverityDistribution"
-                    },
-                    "vulnEventAverage": {
-                        "$ref": "#/components/schemas/dtos.AverageVulnEventsPerWeek"
-                    }
-                },
-                "required": [
-                    "averageAgeOfDependencies",
-                    "averageOpenCodeRisksPerProject",
-                    "averageRemediationTimes",
-                    "maliciousPackages",
-                    "orgRiskHistory",
-                    "remediationTypeDistribution",
-                    "structure",
-                    "topArtifacts",
-                    "topAssets",
-                    "topCVEs",
-                    "topComponents",
-                    "topEcosystems",
-                    "topProjects",
-                    "vulnDistribution",
-                    "vulnEventAverage"
-                ],
-                "type": "object"
-            },
             "dtos.OrgPatchRequest": {
                 "properties": {
                     "configFiles": {
@@ -10312,25 +10362,6 @@
                 ],
                 "type": "object"
             },
-            "dtos.OrgStructureDistribution": {
-                "properties": {
-                    "numArtifacts": {
-                        "type": "integer"
-                    },
-                    "numAssets": {
-                        "type": "integer"
-                    },
-                    "numProjects": {
-                        "type": "integer"
-                    }
-                },
-                "required": [
-                    "numArtifacts",
-                    "numAssets",
-                    "numProjects"
-                ],
-                "type": "object"
-            },
             "dtos.OrgVulnAverage": {
                 "properties": {
                     "cvssAvgCritical": {
@@ -10367,6 +10398,37 @@
                     "riskAvgHigh",
                     "riskAvgLow",
                     "riskAvgMedium"
+                ],
+                "type": "object"
+            },
+            "dtos.OutdatedArtifact": {
+                "properties": {
+                    "artifactName": {
+                        "type": "string"
+                    },
+                    "assetName": {
+                        "type": "string"
+                    },
+                    "assetSlug": {
+                        "type": "string"
+                    },
+                    "assetVersionSlug": {
+                        "type": "string"
+                    },
+                    "lastSbomAt": {
+                        "type": "string"
+                    },
+                    "projectSlug": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "artifactName",
+                    "assetName",
+                    "assetSlug",
+                    "assetVersionSlug",
+                    "lastSbomAt",
+                    "projectSlug"
                 ],
                 "type": "object"
             },
@@ -10638,8 +10700,7 @@
                         "type": "string"
                     },
                     "parent": {
-                        "$ref": "#/components/schemas/dtos.Project",
-                        "description": "recursive structure"
+                        "$ref": "#/components/schemas/dtos.Project"
                     },
                     "parentId": {
                         "type": "string"
@@ -10836,8 +10897,7 @@
                         "type": "string"
                     },
                     "parent": {
-                        "$ref": "#/components/schemas/dtos.Project",
-                        "description": "recursive structure"
+                        "$ref": "#/components/schemas/dtos.Project"
                     },
                     "parentId": {
                         "type": "string"
@@ -11375,27 +11435,26 @@
                 ],
                 "type": "object"
             },
-            "dtos.RemediationTypeDistribution": {
-                "properties": {
-                    "acceptedPercentage": {
-                        "type": "number"
-                    },
-                    "falsePositivePercentage": {
-                        "type": "number"
-                    },
-                    "fixedPercentage": {
-                        "type": "number"
-                    }
-                },
-                "required": [
-                    "acceptedPercentage",
-                    "falsePositivePercentage",
-                    "fixedPercentage"
-                ],
-                "type": "object"
-            },
             "dtos.RequirementLevel": {
                 "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
                     "low",
                     "medium",
                     "high"
@@ -12052,12 +12111,7 @@
                         "uniqueItems": false
                     },
                     "eventType": {
-                        "$ref": "#/components/schemas/dtos.VulnEventType",
-                        "enum": [
-                            "accepted",
-                            "falsePositive",
-                            "reopened"
-                        ]
+                        "$ref": "#/components/schemas/dtos.VulnEventType"
                     }
                 },
                 "required": [
@@ -12354,7 +12408,13 @@
                     "detected",
                     "detectedInArtifact",
                     "fixedInArtifact",
-                    "rawRiskAssessmentUpdated"
+                    "rawRiskAssessmentUpdated",
+                    "accepted",
+                    "falsePositive",
+                    "reopened",
+                    "accepted",
+                    "falsePositive",
+                    "reopened"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -12898,13 +12958,6 @@
                     "isPublic": {
                         "type": "boolean"
                     },
-                    "labels": {
-                        "items": {
-                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
                     "metadata": {
                         "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_types.JSONB"
                     },
@@ -13008,7 +13061,6 @@
                     "importance",
                     "integrityRequirement",
                     "isPublic",
-                    "labels",
                     "metadata",
                     "modifiedAttackComplexity",
                     "modifiedAttackVector",
@@ -13321,8 +13373,7 @@
                         "type": "string"
                     },
                     "target_cve_data": {
-                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE",
-                        "description": "TargetCVEData is populated by GORM nested preload. It is nil when the target\nCVE does not exist in this database — no DB-level FK constraint is added."
+                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE"
                     }
                 },
                 "required": [
@@ -13814,13 +13865,6 @@
                     "assetID": {
                         "type": "string"
                     },
-                    "assets": {
-                        "items": {
-                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
                     "backgroundColor": {
                         "type": "string"
                     },
@@ -13841,27 +13885,18 @@
                     },
                     "projectID": {
                         "type": "string"
-                    },
-                    "projects": {
-                        "items": {
-                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
                     }
                 },
                 "required": [
                     "artifacts",
                     "assetID",
-                    "assets",
                     "backgroundColor",
                     "createdAt",
                     "description",
                     "id",
                     "label",
                     "organizationID",
-                    "projectID",
-                    "projects"
+                    "projectID"
                 ],
                 "type": "object"
             },
@@ -14242,13 +14277,6 @@
                     "isPublic": {
                         "type": "boolean"
                     },
-                    "labels": {
-                        "items": {
-                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
                     "name": {
                         "type": "string"
                     },
@@ -14303,7 +14331,6 @@
                     "externalEntityProviderParentId",
                     "id",
                     "isPublic",
-                    "labels",
                     "name",
                     "organization",
                     "organizationId",
@@ -14450,8 +14477,7 @@
             "github_com_l3montree-dev_devguard_database_models.VEXRule": {
                 "properties": {
                     "asset": {
-                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset",
-                        "description": "Relationships"
+                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset"
                     },
                     "assetId": {
                         "description": "Composite key components (for indexing and queries)",
@@ -14668,6 +14694,33 @@
                 "additionalProperties": {},
                 "type": "object"
             },
+            "github_com_l3montree-dev_devguard_shared.Paged-dtos_ArtifactStatistics": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.ArtifactStatistics"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
             "github_com_l3montree-dev_devguard_shared.Paged-dtos_CompliancePostureWithControl": {
                 "properties": {
                     "data": {
@@ -14749,11 +14802,146 @@
                 ],
                 "type": "object"
             },
+            "github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.DependencyVulnInArtifact"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
+            "github_com_l3montree-dev_devguard_shared.Paged-dtos_KnownExploitedVuln": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.KnownExploitedVuln"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
             "github_com_l3montree-dev_devguard_shared.Paged-dtos_Log": {
                 "properties": {
                     "data": {
                         "items": {
                             "$ref": "#/components/schemas/dtos.Log"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
+            "github_com_l3montree-dev_devguard_shared.Paged-dtos_MaliciousPackage": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.MaliciousPackage"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
+            "github_com_l3montree-dev_devguard_shared.Paged-dtos_MaliciousPackageInOrg": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.MaliciousPackageInOrg"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
+            "github_com_l3montree-dev_devguard_shared.Paged-dtos_OutdatedArtifact": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.OutdatedArtifact"
                         },
                         "type": "array",
                         "uniqueItems": false
@@ -15089,7 +15277,6 @@
                     1000000,
                     1000000000,
                     60000000000,
-                    3600000000000,
                     1,
                     1000,
                     1000000,
@@ -15128,7 +15315,6 @@
                     "Millisecond",
                     "Second",
                     "Minute",
-                    "Hour",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -15832,6 +16018,49 @@
                     }
                 ],
                 "summary": "Get instance-wide dependency proxy cache statistics",
+                "tags": [
+                    "Admin"
+                ]
+            }
+        },
+        "/admin/statistics/malicious-packages/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_MaliciousPackage"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "AdminSignedAuth": []
+                    }
+                ],
+                "summary": "Get malicious packages across the instance",
                 "tags": [
                     "Admin"
                 ]
@@ -17859,6 +18088,26 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl, artifactName, contact",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -18269,7 +18518,7 @@
                 ]
             }
         },
-        "/organizations/{organization}/dependency-vulns": {
+        "/organizations/{organization}/dependency-vulns/": {
             "get": {
                 "parameters": [
                     {
@@ -18282,9 +18531,45 @@
                         }
                     },
                     {
-                        "description": "Search term",
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "CVE id or an alias of it",
                         "in": "query",
                         "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state",
+                        "in": "query",
+                        "name": "sort",
                         "schema": {
                             "type": "string"
                         }
@@ -18295,7 +18580,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object"
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact"
                                 }
                             }
                         },
@@ -18313,7 +18598,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "List dependency vulnerabilities by organization",
+                "summary": "Search the dependency vulnerabilities of the labeled artifacts in an organization",
                 "tags": [
                     "Vulnerabilities"
                 ]
@@ -19409,7 +19694,7 @@
                             "application/json": {
                                 "schema": {
                                     "items": {
-                                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                        "$ref": "#/components/schemas/dtos.Label"
                                     },
                                     "type": "array"
                                 }
@@ -19480,7 +19765,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                    "$ref": "#/components/schemas/dtos.Label"
                                 }
                             }
                         },
@@ -19618,7 +19903,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                    "$ref": "#/components/schemas/dtos.Label"
                                 }
                             }
                         },
@@ -22920,7 +23205,7 @@
                             "application/json": {
                                 "schema": {
                                     "items": {
-                                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                        "$ref": "#/components/schemas/dtos.Label"
                                     },
                                     "type": "array"
                                 }
@@ -22991,7 +23276,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                    "$ref": "#/components/schemas/dtos.Label"
                                 }
                             }
                         },
@@ -23010,100 +23295,6 @@
                     }
                 ],
                 "summary": "Create label",
-                "tags": [
-                    "Label"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/attach/": {
-            "post": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset slug",
-                        "in": "path",
-                        "name": "assetSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset version slug",
-                        "in": "path",
-                        "name": "assetVersionSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Artifact name",
-                        "in": "path",
-                        "name": "artifactName",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/dtos.AttachLabelRequest",
-                                "summary": "body",
-                                "description": "Label data"
-                            }
-                        }
-                    },
-                    "description": "Label data",
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "items": {
-                                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
-                                    },
-                                    "type": "array"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Attach label to artifact",
                 "tags": [
                     "Label"
                 ]
@@ -23223,7 +23414,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                    "$ref": "#/components/schemas/dtos.Label"
                                 }
                             }
                         },
@@ -25246,7 +25437,7 @@
                             "application/json": {
                                 "schema": {
                                     "items": {
-                                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                        "$ref": "#/components/schemas/dtos.Label"
                                     },
                                     "type": "array"
                                 }
@@ -25267,6 +25458,90 @@
                     }
                 ],
                 "summary": "Attach label to artifact",
+                "tags": [
+                    "Label"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/artifacts/{artifactName}/labels/detach/": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset version slug",
+                        "in": "path",
+                        "name": "assetVersionSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Artifact name",
+                        "in": "path",
+                        "name": "artifactName",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/dtos.AttachLabelRequest",
+                                "summary": "body",
+                                "description": "Label data"
+                            }
+                        }
+                    },
+                    "description": "Label data",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Detach label from artifact",
                 "tags": [
                     "Label"
                 ]
@@ -29705,19 +29980,10 @@
                 ],
                 "requestBody": {
                     "content": {
-                        "multipart/form-data": {
+                        "application/x-www-form-urlencoded": {
                             "schema": {
-                                "properties": {
-                                    "file": {
-                                        "description": "SBOM file",
-                                        "format": "binary",
-                                        "type": "string"
-                                    }
-                                },
-                                "required": [
-                                    "file"
-                                ],
-                                "type": "object"
+                                "title": "file",
+                                "type": "file"
                             }
                         }
                     },
@@ -31063,6 +31329,50 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Search term",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl, artifactName, contact",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -31320,7 +31630,7 @@
                 ]
             }
         },
-        "/organizations/{organization}/projects/{projectSlug}/dependency-vulns": {
+        "/organizations/{organization}/projects/{projectSlug}/dependency-vulns/": {
             "get": {
                 "parameters": [
                     {
@@ -31342,9 +31652,45 @@
                         }
                     },
                     {
-                        "description": "Search term",
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "CVE id or an alias of it",
                         "in": "query",
                         "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state",
+                        "in": "query",
+                        "name": "sort",
                         "schema": {
                             "type": "string"
                         }
@@ -31355,7 +31701,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object"
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact"
                                 }
                             }
                         },
@@ -31373,7 +31719,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "List dependency vulnerabilities by project",
+                "summary": "Search the dependency vulnerabilities of the labeled artifacts in a project",
                 "tags": [
                     "Vulnerabilities"
                 ]
@@ -32017,7 +32363,7 @@
                             "application/json": {
                                 "schema": {
                                     "items": {
-                                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                        "$ref": "#/components/schemas/dtos.Label"
                                     },
                                     "type": "array"
                                 }
@@ -32088,7 +32434,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                    "$ref": "#/components/schemas/dtos.Label"
                                 }
                             }
                         },
@@ -32107,100 +32453,6 @@
                     }
                 ],
                 "summary": "Create label",
-                "tags": [
-                    "Label"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/labels/attach/": {
-            "post": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset slug",
-                        "in": "path",
-                        "name": "assetSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset version slug",
-                        "in": "path",
-                        "name": "assetVersionSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Artifact name",
-                        "in": "path",
-                        "name": "artifactName",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/dtos.AttachLabelRequest",
-                                "summary": "body",
-                                "description": "Label data"
-                            }
-                        }
-                    },
-                    "description": "Label data",
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "items": {
-                                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
-                                    },
-                                    "type": "array"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Attach label to artifact",
                 "tags": [
                     "Label"
                 ]
@@ -32320,7 +32572,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Label"
+                                    "$ref": "#/components/schemas/dtos.Label"
                                 }
                             }
                         },
@@ -33927,6 +34179,494 @@
                 ]
             }
         },
+        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Start date (YYYY-MM-DD)",
+                        "in": "query",
+                        "name": "start",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "End date (YYYY-MM-DD)",
+                        "in": "query",
+                        "name": "end",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/dtos.LabelStatistics"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get statistics of all artifacts with the given labels in a project",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/artifacts/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Artifact or repository name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_ArtifactStatistics"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the artifacts with the given labels in a project and their open vulnerabilities",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "CVE id, package or artifact name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_KnownExploitedVuln"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the open known exploited vulnerabilities of the artifacts with the given labels in a project",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/malicious-packages/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Package, malicious package id or repository name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_MaliciousPackageInOrg"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the malicious packages in the dependencies of the artifacts with the given labels in a project",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/outdated-artifacts/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Artifact or repository name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_OutdatedArtifact"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the artifacts with the given labels in a project without an SBOM in the last 30 days",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/stats/labels/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/dtos.Label"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the labels of a project and its sub projects, one per text",
+                "tags": [
+                    "Label"
+                ]
+            }
+        },
         "/organizations/{organization}/settings": {
             "get": {
                 "parameters": [
@@ -33969,9 +34709,8 @@
                 ]
             }
         },
-        "/organizations/{organization}/stats/vuln-statistics/": {
+        "/organizations/{organization}/stats/label-statistics/": {
             "get": {
-                "description": "Returns aggregated security statistics for an organization, including vulnerability distribution, top vulnerable projects/assets/artifacts, most used components, common CVEs, risk history, remediation metrics, and ecosystem usage. All queries are executed in parallel.",
                 "parameters": [
                     {
                         "description": "Organization slug",
@@ -33983,43 +34722,34 @@
                         }
                     },
                     {
-                        "description": "Max number of top vulnerable projects/assets/artifacts to return (default: 5)",
+                        "description": "Label texts, an artifact has to have all of them",
                         "in": "query",
-                        "name": "orgComponentsLimit",
+                        "name": "labels",
+                        "required": true,
                         "schema": {
-                            "type": "integer"
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Start date (YYYY-MM-DD)",
+                        "in": "query",
+                        "name": "start",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
                         }
                     },
                     {
-                        "description": "Max number of top CVEs to return (default: 5)",
+                        "description": "End date (YYYY-MM-DD)",
                         "in": "query",
-                        "name": "topCVEsLimit",
+                        "name": "end",
+                        "required": true,
                         "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Max number of top components to return (default: 5)",
-                        "in": "query",
-                        "name": "topComponentsLimit",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Max number of top ecosystems to return (default: 5)",
-                        "in": "query",
-                        "name": "topEcosystemsLimit",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Bypass the 15 minute statistics cache",
-                        "in": "query",
-                        "name": "forceRefresh",
-                        "schema": {
-                            "type": "boolean"
+                            "type": "string"
                         }
                     }
                 ],
@@ -34028,16 +34758,388 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/dtos.OrgOverview"
+                                    "$ref": "#/components/schemas/dtos.LabelStatistics"
                                 }
                             }
                         },
                         "description": "OK"
                     }
                 },
-                "summary": "Get organization statistics overview",
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get statistics of all artifacts with the given labels in an organization",
                 "tags": [
-                    "Organizations"
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/stats/label-statistics/artifacts/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Artifact or repository name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_ArtifactStatistics"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the artifacts with the given labels in an organization and their open vulnerabilities",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/stats/label-statistics/known-exploited-vulns/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "CVE id, package or artifact name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_KnownExploitedVuln"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the open known exploited vulnerabilities of the artifacts with the given labels in an organization",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/stats/label-statistics/malicious-packages/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Package, malicious package id or repository name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_MaliciousPackageInOrg"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the malicious packages in the dependencies of the artifacts with the given labels in an organization",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/stats/label-statistics/outdated-artifacts/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Artifact or repository name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_OutdatedArtifact"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the artifacts with the given labels in an organization without an SBOM in the last 30 days",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/stats/labels/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/dtos.Label"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the labels of an organization, one per text",
+                "tags": [
+                    "Label"
                 ]
             }
         },
