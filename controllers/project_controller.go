@@ -381,25 +381,21 @@ func (projectController *ProjectController) Read(c shared.Context) error {
 }
 
 func (projectController *ProjectController) getWebhooks(c shared.Context) ([]dtos.WebhookIntegration, error) {
+	project := shared.GetProject(c)
+	allowed, err := shared.GetRBAC(c).IsAllowedInProject(c.Request().Context(), &project, shared.GetSession(c), shared.ObjectProject, shared.ActionUpdate, shared.GetActorScope(c))
+	if err != nil || !allowed {
+		return nil, nil
+	}
 
 	orgID := shared.GetOrg(c).GetID()
-	projectID := shared.GetProject(c).GetID()
+	projectID := project.GetID()
 
 	webhooks, err := projectController.webhookRepository.GetProjectWebhooks(c.Request().Context(), nil, orgID, projectID)
 	if err != nil {
 		return nil, fmt.Errorf("could not fetch webhooks: %w", err)
 	}
 
-	return utils.Map(webhooks, func(w models.WebhookIntegration) dtos.WebhookIntegration {
-		return dtos.WebhookIntegration{
-			ID:          w.ID.String(),
-			Name:        *w.Name,
-			Description: *w.Description,
-			URL:         w.URL,
-			SbomEnabled: w.SbomEnabled,
-			VulnEnabled: w.VulnEnabled,
-		}
-	}), nil
+	return utils.Map(webhooks, transformer.ObfuscateWebhookIntegrations), nil
 }
 
 // @Summary List sub-projects and assets

@@ -150,7 +150,8 @@ type AssetWithSecrets struct {
 
 type AssetDetails struct {
 	Asset
-	Members []User `json:"members"`
+	Members  []User               `json:"members"`
+	Webhooks []WebhookIntegration `json:"webhooks"`
 }
 
 type AssetDetailsWithSecrets struct {

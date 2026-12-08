@@ -4674,6 +4674,11 @@ components:
           type: string
         state:
           type: string
+        webhooks:
+          items:
+            $ref: '#/components/schemas/dtos.WebhookIntegration'
+          type: array
+          uniqueItems: false
       required:
       - assetVersionRetentionPolicy
       - availabilityRequirement
@@ -4710,6 +4715,7 @@ components:
       - signingPubKey
       - slug
       - state
+      - webhooks
       type: object
     dtos.AssetDetailsWithSecrets:
       properties:
@@ -9596,6 +9602,11 @@ components:
           type: string
         webhookSecret:
           type: string
+        webhooks:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.WebhookIntegration'
+          type: array
+          uniqueItems: false
       required:
       - assetVersionRetentionPolicy
       - availabilityRequirement
@@ -9637,6 +9648,7 @@ components:
       - type
       - updatedAt
       - webhookSecret
+      - webhooks
       type: object
     github_com_l3montree-dev_devguard_database_models.AssetState:
       enum:
@@ -10808,6 +10820,10 @@ components:
       type: object
     github_com_l3montree-dev_devguard_database_models.WebhookIntegration:
       properties:
+        asset:
+          $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset'
+        assetId:
+          type: string
         createdAt:
           type: string
         description:
@@ -10835,6 +10851,8 @@ components:
         vulnEnabled:
           type: boolean
       required:
+      - asset
+      - assetId
       - createdAt
       - description
       - id
@@ -15530,6 +15548,185 @@ paths:
       summary: Auto-setup the GitLab integration for an asset
       tags:
       - Integrations
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/integrations/webhook/{id}:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Webhook ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Delete webhook integration (asset)
+      tags:
+      - Webhooks
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Webhook ID
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.WebhookUpdateRequest'
+              description: Webhook data
+              summary: body
+        description: Webhook data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.WebhookIntegration'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Update webhook integration (asset)
+      tags:
+      - Webhooks
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/integrations/webhook/test:
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.WebhookTestRequest'
+              description: Test webhook data
+              summary: body
+        description: Test webhook data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  message:
+                    type: string
+                  payloadType:
+                    type: string
+                type: object
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Test webhook integration (asset)
+      tags:
+      - Webhooks
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/integrations/webhook/test-and-save:
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.WebhookCreateRequest'
+              description: Webhook data
+              summary: body
+        description: Webhook data
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dtos.WebhookIntegration'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Create webhook integration (asset)
+      tags:
+      - Webhooks
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/labels/:
     get:
       parameters:
