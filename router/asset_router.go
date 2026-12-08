@@ -43,6 +43,7 @@ func NewAssetRouter(
 	logController *controllers.LogController,
 	labelController *controllers.LabelController,
 	secretController *controllers.SecretController,
+	webhookIntegration *controllers.WebhookController,
 ) AssetRouter {
 	/**
 	Asset scoped router
@@ -91,15 +92,19 @@ func NewAssetRouter(
 	assetUpdateAccessControlRequired.POST("/pats/", patController.CreateForAsset)
 	assetUpdateAccessControlRequired.POST("/pipeline-trigger/", assetController.RunDaemonPipeline)
 	assetUpdateAccessControlRequired.POST("/labels/", labelController.Create)
+	assetUpdateAccessControlRequired.POST("/integrations/webhook/test-and-save/", webhookIntegration.AssetSave)
+	assetUpdateAccessControlRequired.POST("/integrations/webhook/test/", webhookIntegration.AssetTest)
 
 	assetUpdateAccessControlRequired.PUT("/members/:userID/", assetController.ChangeRole)
 	assetUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
+	assetUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.AssetUpdate)
 	assetUpdateAccessControlRequired.PATCH("/", assetController.Update)
 
 	assetUpdateAccessControlRequired.DELETE("/members/:userID/", assetController.RemoveMember)
 	assetUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByAsset)
 	assetUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
 	assetUpdateAccessControlRequired.DELETE("/devguard-secrets/:id/", secretController.AssetDelete)
+	assetUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.AssetDelete)
 
 	return AssetRouter{Group: assetRouter}
 }

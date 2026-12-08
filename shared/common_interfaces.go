@@ -651,10 +651,11 @@ type RedmineIntegrationRepository interface {
 type WebhookIntegrationRepository interface {
 	Save(ctx context.Context, tx DB, model *models.WebhookIntegration) error
 	Read(ctx context.Context, tx DB, id uuid.UUID) (models.WebhookIntegration, error)
-	FindByOrgIDAndProjectID(ctx context.Context, tx DB, orgID uuid.UUID, projectID uuid.UUID) ([]models.WebhookIntegration, error)
+	FindByOrgIDAndProjectIDAndAssetID(ctx context.Context, tx DB, orgID uuid.UUID, projectID uuid.UUID, assetID uuid.UUID) ([]models.WebhookIntegration, error)
 	Delete(ctx context.Context, tx DB, id uuid.UUID) error
 	GetClientByIntegrationID(ctx context.Context, tx DB, integrationID uuid.UUID) (models.WebhookIntegration, error)
 	GetProjectWebhooks(ctx context.Context, tx DB, orgID uuid.UUID, projectID uuid.UUID) ([]models.WebhookIntegration, error)
+	GetAssetWebhooks(ctx context.Context, tx DB, orgID uuid.UUID, projectID uuid.UUID, assetID uuid.UUID) ([]models.WebhookIntegration, error)
 }
 
 type SecretRepository interface {
