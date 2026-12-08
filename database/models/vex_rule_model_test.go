@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestExtractCVEScopeFromCELExpression(t *testing.T) {
+func TestSetVulnerabilityFromCELExpression(t *testing.T) {
 	tests := []struct {
 		name     string
 		expr     string
@@ -28,6 +28,16 @@ func TestExtractCVEScopeFromCELExpression(t *testing.T) {
 			expected: new("CVE-2025-61725"),
 		},
 		{
+			name:     "CVE check AND-ed after matchesPattern",
+			expr:     `matchesPattern(vuln, ["*", "pkg:golang/example/pkg@1.0.0"]) && vuln.cveId == "CVE-2025-61725"`,
+			expected: new("CVE-2025-61725"),
+		},
+		{
+			name:     "CVE check in the middle of a longer && chain",
+			expr:     `vuln.componentPurl == "pkg:npm/a" && (vuln.cveId == "CVE-2025-61725" && matchesPattern(vuln, ["*"]))`,
+			expected: new("CVE-2025-61725"),
+		},
+		{
 			name:     "CVE check OR-ed with another condition is not scoped",
 			expr:     `vuln.cveId == "CVE-2025-61725" || matchesPattern(vuln, ["*", "pkg:golang/example/pkg@1.0.0"])`,
 			expected: nil,
@@ -38,15 +48,23 @@ func TestExtractCVEScopeFromCELExpression(t *testing.T) {
 			expected: nil,
 		},
 		{
-			name:     "empty expression",
-			expr:     "",
+			name:     "CVE check nested in an || is not scoped",
+			expr:     `matchesPattern(vuln, ["*"]) && (vuln.cveId == "CVE-2025-61725" || vuln.cveId == "CVE-2025-1")`,
+			expected: nil,
+		},
+		{
+			name:     "invalid expression is not scoped",
+			expr:     `vuln.cveId == "CVE-2025-61725" && `,
 			expected: nil,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ExtractCVEScopeFromCELExpression(tt.expr)
+			rule := VEXRule{CELExpression: new(tt.expr)}
+			rule.SetVulnerabilityFromCELExpression()
+			got := rule.Vulnerability
+			assert.Equal(t, tt.expr, *rule.CELExpression, "the expression must not be changed")
 			if tt.expected == nil {
 				assert.Nil(t, got)
 				return

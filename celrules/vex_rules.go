@@ -17,15 +17,13 @@ package celrules
 
 import (
 	"context"
+	"fmt"
+
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
-	"sort"
-	"strings"
 
 	"github.com/google/cel-go/cel"
-	celast "github.com/google/cel-go/common/ast"
-	"github.com/google/cel-go/parser"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/normalize"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/utils"
 )
@@ -36,41 +34,31 @@ import (
 // in the batch (a scoped rule's own vuln.cveId == "..." check would reject
 // every mismatch anyway - this just skips paying for that Eval call at all).
 type CompiledVEXRule struct {
-	Program  cel.Program
-	CVEScope *string
+	Program       cel.Program
+	Vulnerability *string
 }
 
 // CompileVEXRules compiles every rule's CEL expression against the real-match
 // CelEnv. cel.Env is safe for concurrent Compile/Program calls, so rules are
 // compiled in parallel batches.
-func CompileVEXRules(ctx context.Context, rules []models.UpstreamVEXRule) (map[string]CompiledVEXRule, error) {
-	return compileVEXRulesWithEnv(ctx, rules, VEXCelEnv)
-}
-
-// CompileVEXRulesForSoftMatching is CompileVEXRules against SoftMatchCelEnv, for
-// crowdsourced-vexing's soft-match phase over vulns without real artifacts.
-func CompileVEXRulesForSoftMatching(ctx context.Context, rules []models.UpstreamVEXRule) (map[string]CompiledVEXRule, error) {
-	return compileVEXRulesWithEnv(ctx, rules, SoftMatchCelEnv)
-}
-
-func compileVEXRulesWithEnv(ctx context.Context, rules []models.UpstreamVEXRule, env func() (*cel.Env, error)) (map[string]CompiledVEXRule, error) {
-	celEnv, err := env()
+func CompileVEXRules(ctx context.Context, rules []models.VEXRule) (map[string]CompiledVEXRule, error) {
+	celEnv, err := VEXCelEnv()
 	if err != nil {
 		return nil, fmt.Errorf("failed to create CEL environment: %w", err)
 	}
 
-	partials, err := utils.ParallelBatches(rules, func(batch []models.UpstreamVEXRule) (map[string]CompiledVEXRule, error) {
+	partials, err := utils.ParallelBatches(rules, func(batch []models.VEXRule) (map[string]CompiledVEXRule, error) {
 		local := make(map[string]CompiledVEXRule, len(batch))
 		for _, rule := range batch {
-			if rule.CELExpression == "" {
+			if rule.CELExpression == nil {
 				continue
 			}
-			prg, err := compile(celEnv, rule.CELExpression)
+			prg, err := compile(celEnv, *rule.CELExpression)
 			if err != nil {
 				return nil, err
 			}
 
-			local[rule.ID] = CompiledVEXRule{Program: prg, CVEScope: rule.CVEScope}
+			local[rule.ID] = CompiledVEXRule{Program: prg, Vulnerability: rule.Vulnerability}
 		}
 		return local, nil
 	})
@@ -107,8 +95,8 @@ func EvalCompiledVEXRules(ctx context.Context, compiled map[string]CompiledVEXRu
 	jobs := make([]ruleJob, 0, len(compiled))
 	for ruleID, cr := range compiled {
 		relVuln := vulnMaps
-		if cr.CVEScope != nil {
-			relVuln = cveToVulnMap[*cr.CVEScope]
+		if cr.Vulnerability != nil {
+			relVuln = cveToVulnMap[*cr.Vulnerability]
 		}
 		jobs = append(jobs, ruleJob{id: ruleID, prg: cr.Program, relVuln: relVuln})
 	}
@@ -124,11 +112,8 @@ func EvalCompiledVEXRules(ctx context.Context, compiled map[string]CompiledVEXRu
 			for _, vulnMap := range job.relVuln {
 				vulnID := vulnMap["id"].(string)
 				activation["vuln"] = vulnMap
-				result, err := evalBool(job.prg, activation)
-				if err != nil {
-					return nil, fmt.Errorf("rule %s: %w", job.id, err)
-				}
-				if result {
+				// an expression can fail on single vulns, e.g. matchesPurl on a version that is no semver, that is no match
+				if result, err := evalBool(job.prg, activation); err == nil && result {
 					local[vulnID] = append(local[vulnID], job.id)
 				}
 			}
@@ -179,57 +164,23 @@ func PrepareVulnsForEvalMap(ctx context.Context, vulns []models.DependencyVuln) 
 	return prepared, nil
 }
 
-func IdentityOfRule(rule models.UpstreamVEXRule) (string, error) {
-	// the identity of a vex rule is inside the cel expression AND the assessment.
-	identity := string(rule.EventType) + "||" + string(rule.MechanicalJustification) + "||"
-
-	// now we need to parse the CEL expression. Since it might contain && and || which semantically do not differ based on the order of the expressions, we need to sort the expressions inside the CEL expression to get a consistent identity for the same rule.
-	// we can do so by parsing the expression into the AST
-	celEnv, err := VEXCelEnv()
-	if err != nil {
-		return "", fmt.Errorf("failed to create CEL environment: %w", err)
-	}
-
-	ast, iss := celEnv.Compile(rule.CELExpression)
-	if iss != nil && iss.Err() != nil {
-		return "", fmt.Errorf("failed to compile CEL expression: %w", iss.Err())
-	}
-
-	info := ast.NativeRep().SourceInfo()
-	canonical := canonicalExprString(ast.NativeRep().Expr(), info)
-
-	sum := sha256.Sum256([]byte(identity + canonical))
-	return hex.EncodeToString(sum[:]), nil
-}
-
-// canonicalExprString renders an expression to source text via cel-go's own
-// unparser, except for && and || calls: since those are commutative, their
-// (recursively flattened) operands are sorted before joining, so operand
-// order doesn't affect the result.
-func canonicalExprString(e celast.Expr, info *celast.SourceInfo) string {
-	if e.Kind() == celast.CallKind {
-		if fn := e.AsCall().FunctionName(); fn == "_&&_" || fn == "_||_" {
-			var operands []string
-			for _, o := range flattenCalls(e, fn) {
-				operands = append(operands, canonicalExprString(o, info))
-			}
-			sort.Strings(operands)
-			return fn + "(" + strings.Join(operands, ",") + ")"
+// equivalent rules have the same identity, a path pattern is normalized already
+func IdentityOfRule(rule models.VEXRule) (string, error) {
+	matcher := rule.Matcher()
+	if !rule.IsPathPattern() {
+		celEnv, err := VEXCelEnv()
+		if err != nil {
+			return "", fmt.Errorf("failed to create CEL environment: %w", err)
 		}
+		if _, issues := celEnv.Compile(matcher); issues != nil && issues.Err() != nil {
+			return "", fmt.Errorf("failed to compile CEL expression: %w", issues.Err())
+		}
+		normalized, err := normalize.NormalizeCELExpression(matcher)
+		if err != nil {
+			return "", err
+		}
+		matcher = normalized.CELExpression
 	}
-	s, _ := parser.Unparse(e, info)
-	return s
-}
-
-// flattenCalls collects the operands of a chain of same-function calls,
-// e.g. a && b && c parses as _&&_(_&&_(a,b),c); this returns [a,b,c].
-func flattenCalls(e celast.Expr, fn string) []celast.Expr {
-	if e.Kind() != celast.CallKind || e.AsCall().FunctionName() != fn {
-		return []celast.Expr{e}
-	}
-	var operands []celast.Expr
-	for _, a := range e.AsCall().Args() {
-		operands = append(operands, flattenCalls(a, fn)...)
-	}
-	return operands
+	sum := sha256.Sum256([]byte(string(rule.EventType) + "||" + string(rule.MechanicalJustification) + "||" + matcher))
+	return hex.EncodeToString(sum[:]), nil
 }

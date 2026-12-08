@@ -374,6 +374,10 @@ func (a *AssetController) Update(ctx shared.Context) error {
 	if err := dtos.V.Struct(patchRequest); err != nil {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
+	// the validator cannot see into a dtos.Nullable
+	if threshold := patchRequest.RecommendationConfidenceThreshold.Value; threshold != nil && (*threshold < 0 || *threshold > 1) {
+		return echo.NewHTTPError(400, "recommendationConfidenceThreshold has to be between 0 and 1")
+	}
 
 	if patchRequest.RepositoryID != nil && strings.HasPrefix(*patchRequest.RepositoryID, "github:") {
 		installation, err := a.githubAppInstallationRepository.Read(reqCtx, nil, githubint.InstallationIDFromRepositoryID(*patchRequest.RepositoryID))

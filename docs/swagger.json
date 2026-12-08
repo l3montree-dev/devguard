@@ -763,7 +763,8 @@
                         "type": "string"
                     },
                     "fingerprint": {
-                        "$ref": "#/components/schemas/cyclonedx.Hash"
+                        "$ref": "#/components/schemas/cyclonedx.Hash",
+                        "description": "New in 1.7"
                     },
                     "issuerName": {
                         "type": "string"
@@ -2490,7 +2491,6 @@
                 "type": "object"
             },
             "cyclonedx.Hash": {
-                "description": "New in 1.7",
                 "properties": {
                     "alg": {
                         "$ref": "#/components/schemas/cyclonedx.HashAlgorithm"
@@ -3667,7 +3667,8 @@
                         "uniqueItems": false
                     },
                     "manufacture": {
-                        "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity"
+                        "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity",
+                        "description": "Deprecated: Use Component Manufacturer instead."
                     },
                     "manufacturer": {
                         "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity"
@@ -3743,7 +3744,6 @@
                 "type": "object"
             },
             "cyclonedx.OrganizationalEntity": {
-                "description": "Deprecated: Use Component Manufacturer instead.",
                 "properties": {
                     "address": {
                         "$ref": "#/components/schemas/cyclonedx.PostalAddress"
@@ -4047,7 +4047,8 @@
                         "type": "string"
                     },
                     "fingerprint": {
-                        "$ref": "#/components/schemas/cyclonedx.Hash"
+                        "$ref": "#/components/schemas/cyclonedx.Hash",
+                        "description": "New in 1.7"
                     },
                     "format": {
                         "type": "string"
@@ -6017,6 +6018,9 @@
                     "projectId": {
                         "type": "string"
                     },
+                    "recommendationConfidenceThreshold": {
+                        "type": "number"
+                    },
                     "refs": {
                         "items": {
                             "$ref": "#/components/schemas/dtos.AssetVersion"
@@ -6075,6 +6079,7 @@
                     "name",
                     "paranoidMode",
                     "projectId",
+                    "recommendationConfidenceThreshold",
                     "refs",
                     "repositoryId",
                     "repositoryName",
@@ -6276,6 +6281,9 @@
                     "projectId": {
                         "type": "string"
                     },
+                    "recommendationConfidenceThreshold": {
+                        "type": "number"
+                    },
                     "refs": {
                         "items": {
                             "$ref": "#/components/schemas/dtos.AssetVersion"
@@ -6342,6 +6350,7 @@
                     "name",
                     "paranoidMode",
                     "projectId",
+                    "recommendationConfidenceThreshold",
                     "refs",
                     "repositoryId",
                     "repositoryName",
@@ -6439,6 +6448,9 @@
                     "projectId": {
                         "type": "string"
                     },
+                    "recommendationConfidenceThreshold": {
+                        "type": "number"
+                    },
                     "refs": {
                         "items": {
                             "$ref": "#/components/schemas/dtos.AssetVersion"
@@ -6501,6 +6513,7 @@
                     "name",
                     "paranoidMode",
                     "projectId",
+                    "recommendationConfidenceThreshold",
                     "refs",
                     "repositoryId",
                     "repositoryName",
@@ -6620,6 +6633,10 @@
                     "paranoidMode": {
                         "type": "boolean"
                     },
+                    "recommendationConfidenceThreshold": {
+                        "description": "null turns the automatic apply of recommendations off, a missing field keeps the threshold",
+                        "type": "number"
+                    },
                     "repositoryId": {
                         "maxLength": 256,
                         "type": "string"
@@ -6668,6 +6685,7 @@
                     "modifiedUserInteraction",
                     "name",
                     "paranoidMode",
+                    "recommendationConfidenceThreshold",
                     "repositoryId",
                     "repositoryName",
                     "repositoryProvider",
@@ -7588,7 +7606,12 @@
                         "type": "string"
                     },
                     "type": {
-                        "$ref": "#/components/schemas/dtos.ExternalReferenceType"
+                        "$ref": "#/components/schemas/dtos.ExternalReferenceType",
+                        "enum": [
+                            "cyclonedx",
+                            "csaf",
+                            "openvex"
+                        ]
                     },
                     "url": {
                         "maxLength": 2048,
@@ -7641,7 +7664,12 @@
                         "type": "string"
                     },
                     "eventType": {
-                        "$ref": "#/components/schemas/dtos.VulnEventType"
+                        "$ref": "#/components/schemas/dtos.VulnEventType",
+                        "enum": [
+                            "accepted",
+                            "falsePositive",
+                            "reopened"
+                        ]
                     },
                     "justification": {
                         "maxLength": 4000,
@@ -7653,9 +7681,6 @@
                     "title": {
                         "maxLength": 256,
                         "type": "string"
-                    },
-                    "wasRecommended": {
-                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -7663,8 +7688,7 @@
                     "eventType",
                     "justification",
                     "mechanicalJustification",
-                    "title",
-                    "wasRecommended"
+                    "title"
                 ],
                 "type": "object"
             },
@@ -7740,7 +7764,6 @@
                 "type": "object"
             },
             "dtos.DatabaseSpecifics": {
-                "description": "specific additional information, not standardized",
                 "properties": {
                     "cwe_ids": {
                         "description": "array of cwe ids associated with this vulnerability",
@@ -7753,6 +7776,90 @@
                 },
                 "required": [
                     "cwe_ids"
+                ],
+                "type": "object"
+            },
+            "dtos.DatasetVEXRule": {
+                "properties": {
+                    "appliesToAmountOfDependencyVulns": {
+                        "description": "Metrics",
+                        "type": "integer"
+                    },
+                    "assetId": {
+                        "description": "Composite key components",
+                        "type": "string"
+                    },
+                    "celExpression": {
+                        "type": "string"
+                    },
+                    "confidence": {
+                        "type": "number"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "createdById": {
+                        "type": "string"
+                    },
+                    "cveId": {
+                        "type": "string"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "eventType": {
+                        "$ref": "#/components/schemas/dtos.VulnEventType"
+                    },
+                    "id": {
+                        "description": "Primary key",
+                        "type": "string"
+                    },
+                    "justification": {
+                        "type": "string"
+                    },
+                    "mechanicalJustification": {
+                        "$ref": "#/components/schemas/dtos.MechanicalJustificationType"
+                    },
+                    "pathPattern": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "recommendedRule": {
+                        "type": "boolean"
+                    },
+                    "title": {
+                        "description": "Rule data",
+                        "type": "string"
+                    },
+                    "type": {
+                        "description": "pathPattern or cel, a path pattern rule also carries its pathPattern. The cveId is empty for a CEL rule checking\nmore than a single vulnerability",
+                        "type": "string"
+                    },
+                    "vexSource": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "appliesToAmountOfDependencyVulns",
+                    "assetId",
+                    "celExpression",
+                    "confidence",
+                    "createdAt",
+                    "createdById",
+                    "cveId",
+                    "enabled",
+                    "eventType",
+                    "id",
+                    "justification",
+                    "mechanicalJustification",
+                    "pathPattern",
+                    "recommendedRule",
+                    "title",
+                    "type",
+                    "vexSource"
                 ],
                 "type": "object"
             },
@@ -8484,10 +8591,7 @@
                     "cyclonedx",
                     "csaf",
                     "openvex",
-                    "unknown",
-                    "cyclonedx",
-                    "csaf",
-                    "openvex"
+                    "unknown"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9429,13 +9533,7 @@
                 "enum": [
                     "low",
                     "high",
-                    "X",
-                    "X",
-                    "low",
-                    "high",
-                    "X",
-                    "low",
-                    "high"
+                    "X"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9450,17 +9548,7 @@
                     "adjacent",
                     "local",
                     "physical",
-                    "X",
-                    "X",
-                    "network",
-                    "adjacent",
-                    "local",
-                    "physical",
-                    "X",
-                    "network",
-                    "adjacent",
-                    "local",
-                    "physical"
+                    "X"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9476,15 +9564,7 @@
                     "none",
                     "low",
                     "high",
-                    "X",
-                    "X",
-                    "none",
-                    "low",
-                    "high",
-                    "X",
-                    "none",
-                    "low",
-                    "high"
+                    "X"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9496,30 +9576,6 @@
             },
             "dtos.ModifiedRequirementLevel": {
                 "enum": [
-                    "X",
-                    "none",
-                    "low",
-                    "high",
-                    "X",
-                    "none",
-                    "low",
-                    "high",
-                    "X",
-                    "none",
-                    "low",
-                    "high",
-                    "X",
-                    "none",
-                    "low",
-                    "high",
-                    "X",
-                    "none",
-                    "low",
-                    "high",
-                    "X",
-                    "none",
-                    "low",
-                    "high",
                     "X",
                     "none",
                     "low",
@@ -9537,13 +9593,7 @@
                 "enum": [
                     "unchanged",
                     "changed",
-                    "X",
-                    "X",
-                    "unchanged",
-                    "changed",
-                    "X",
-                    "unchanged",
-                    "changed"
+                    "X"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9554,12 +9604,6 @@
             },
             "dtos.ModifiedUserInteraction": {
                 "enum": [
-                    "X",
-                    "none",
-                    "required",
-                    "X",
-                    "none",
-                    "required",
                     "X",
                     "none",
                     "required"
@@ -9588,7 +9632,8 @@
                         "uniqueItems": false
                     },
                     "database_specific": {
-                        "$ref": "#/components/schemas/dtos.DatabaseSpecifics"
+                        "$ref": "#/components/schemas/dtos.DatabaseSpecifics",
+                        "description": "specific additional information, not standardized"
                     },
                     "details": {
                         "type": "string"
@@ -10700,7 +10745,8 @@
                         "type": "string"
                     },
                     "parent": {
-                        "$ref": "#/components/schemas/dtos.Project"
+                        "$ref": "#/components/schemas/dtos.Project",
+                        "description": "recursive structure"
                     },
                     "parentId": {
                         "type": "string"
@@ -10897,7 +10943,8 @@
                         "type": "string"
                     },
                     "parent": {
-                        "$ref": "#/components/schemas/dtos.Project"
+                        "$ref": "#/components/schemas/dtos.Project",
+                        "description": "recursive structure"
                     },
                     "parentId": {
                         "type": "string"
@@ -11437,24 +11484,6 @@
             },
             "dtos.RequirementLevel": {
                 "enum": [
-                    "low",
-                    "medium",
-                    "high",
-                    "low",
-                    "medium",
-                    "high",
-                    "low",
-                    "medium",
-                    "high",
-                    "low",
-                    "medium",
-                    "high",
-                    "low",
-                    "medium",
-                    "high",
-                    "low",
-                    "medium",
-                    "high",
                     "low",
                     "medium",
                     "high"
@@ -12111,7 +12140,12 @@
                         "uniqueItems": false
                     },
                     "eventType": {
-                        "$ref": "#/components/schemas/dtos.VulnEventType"
+                        "$ref": "#/components/schemas/dtos.VulnEventType",
+                        "enum": [
+                            "accepted",
+                            "falsePositive",
+                            "reopened"
+                        ]
                     }
                 },
                 "required": [
@@ -12144,6 +12178,17 @@
                 ],
                 "type": "object"
             },
+            "dtos.UpdateVEXRuleRequest": {
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "enabled"
+                ],
+                "type": "object"
+            },
             "dtos.User": {
                 "properties": {
                     "avatarUrl": {
@@ -12164,6 +12209,25 @@
                     "id",
                     "name",
                     "role"
+                ],
+                "type": "object"
+            },
+            "dtos.VEXDataset": {
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "ruleCount": {
+                        "type": "integer"
+                    },
+                    "updatedAt": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name",
+                    "ruleCount",
+                    "updatedAt"
                 ],
                 "type": "object"
             },
@@ -12189,6 +12253,9 @@
                     "cveId": {
                         "type": "string"
                     },
+                    "enabled": {
+                        "type": "boolean"
+                    },
                     "eventType": {
                         "$ref": "#/components/schemas/dtos.VulnEventType"
                     },
@@ -12209,8 +12276,15 @@
                         "type": "array",
                         "uniqueItems": false
                     },
+                    "recommendedRule": {
+                        "type": "boolean"
+                    },
                     "title": {
                         "description": "Rule data",
+                        "type": "string"
+                    },
+                    "type": {
+                        "description": "pathPattern or cel, a path pattern rule also carries its pathPattern. The cveId is empty for a CEL rule checking\nmore than a single vulnerability",
                         "type": "string"
                     },
                     "vexSource": {
@@ -12224,12 +12298,38 @@
                     "createdAt",
                     "createdById",
                     "cveId",
+                    "enabled",
                     "eventType",
                     "id",
                     "justification",
                     "mechanicalJustification",
                     "pathPattern",
+                    "recommendedRule",
                     "title",
+                    "type",
+                    "vexSource"
+                ],
+                "type": "object"
+            },
+            "dtos.VEXRuleSource": {
+                "properties": {
+                    "recommended": {
+                        "type": "boolean"
+                    },
+                    "ruleCount": {
+                        "type": "integer"
+                    },
+                    "updatedAt": {
+                        "type": "string"
+                    },
+                    "vexSource": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "recommended",
+                    "ruleCount",
+                    "updatedAt",
                     "vexSource"
                 ],
                 "type": "object"
@@ -12255,6 +12355,10 @@
                     },
                     "eventType": {
                         "$ref": "#/components/schemas/dtos.VulnEventType"
+                    },
+                    "id": {
+                        "description": "empty for session recommendations, those are no stored recommendations and cannot be accepted",
+                        "type": "string"
                     },
                     "justification": {
                         "type": "string"
@@ -12289,6 +12393,7 @@
                     "confidence",
                     "dependencyVulnSignature",
                     "eventType",
+                    "id",
                     "justification",
                     "mechanicalJustification",
                     "projectSlug",
@@ -12408,13 +12513,7 @@
                     "detected",
                     "detectedInArtifact",
                     "fixedInArtifact",
-                    "rawRiskAssessmentUpdated",
-                    "accepted",
-                    "falsePositive",
-                    "reopened",
-                    "accepted",
-                    "falsePositive",
-                    "reopened"
+                    "rawRiskAssessmentUpdated"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -12997,6 +13096,10 @@
                     "projectId": {
                         "type": "string"
                     },
+                    "recommendationConfidenceThreshold": {
+                        "description": "recommendations reaching it are applied automatically, a recommendation without confidence always does. Without\na threshold none is applied.",
+                        "type": "number"
+                    },
                     "refs": {
                         "items": {
                             "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.AssetVersion"
@@ -13074,6 +13177,7 @@
                     "paranoidMode",
                     "project",
                     "projectId",
+                    "recommendationConfidenceThreshold",
                     "refs",
                     "repositoryId",
                     "repositoryName",
@@ -13373,7 +13477,8 @@
                         "type": "string"
                     },
                     "target_cve_data": {
-                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE"
+                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE",
+                        "description": "TargetCVEData is populated by GORM nested preload. It is nil when the target\nCVE does not exist in this database — no DB-level FK constraint is added."
                     }
                 },
                 "required": [
@@ -14480,7 +14585,7 @@
                         "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Asset"
                     },
                     "assetId": {
-                        "description": "Composite key components (for indexing and queries)",
+                        "description": "a rule of a VEX document has no asset until it is stored for one",
                         "type": "string"
                     },
                     "celExpression": {
@@ -14492,19 +14597,14 @@
                     "createdById": {
                         "type": "string"
                     },
-                    "cveScope": {
-                        "description": "optional CVE scope for filtering",
-                        "type": "string"
-                    },
                     "enabled": {
-                        "description": "Enabled indicates whether this rule should be applied to matching vulnerabilities.\nWhen false, the rule exists but does not create events or modify vulnerability state.\nRules are disabled when uploaded in ParanoidMode, requiring manual review/enabling.",
+                        "description": "Rules are disabled when uploaded in ParanoidMode, requiring manual review/enabling.",
                         "type": "boolean"
                     },
                     "eventType": {
                         "$ref": "#/components/schemas/dtos.VulnEventType"
                     },
                     "id": {
-                        "description": "Single primary key - hash of composite components",
                         "type": "string"
                     },
                     "justification": {
@@ -14513,15 +14613,25 @@
                     "mechanicalJustification": {
                         "$ref": "#/components/schemas/dtos.MechanicalJustificationType"
                     },
+                    "pathPattern": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
                     "recommendedRule": {
-                        "description": "this will be set, when the rule was recommended by the crowdsourced vexing algorithm.",
+                        "description": "copied from a recommendation, deleting it only disables it, the next run would copy it again",
                         "type": "boolean"
                     },
                     "title": {
-                        "description": "Rule data",
                         "type": "string"
                     },
                     "vexSource": {
+                        "type": "string"
+                    },
+                    "vulnerability": {
+                        "description": "a CEL rule checking a single vulnerability is only evaluated for its vulns",
                         "type": "string"
                     }
                 },
@@ -14531,15 +14641,16 @@
                     "celExpression",
                     "createdAt",
                     "createdById",
-                    "cveScope",
                     "enabled",
                     "eventType",
                     "id",
                     "justification",
                     "mechanicalJustification",
+                    "pathPattern",
                     "recommendedRule",
                     "title",
-                    "vexSource"
+                    "vexSource",
+                    "vulnerability"
                 ],
                 "type": "object"
             },
@@ -15256,16 +15367,6 @@
                     1000000000,
                     60000000000,
                     3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
                     1,
                     1000,
                     1000000,
@@ -15277,6 +15378,25 @@
                     1000000,
                     1000000000,
                     60000000000,
+                    3600000000000,
+                    1,
+                    1000,
+                    1000000,
+                    1000000000,
+                    60000000000,
+                    3600000000000,
+                    1,
+                    1000,
+                    1000000,
+                    1000000000,
+                    60000000000,
+                    3600000000000,
+                    1,
+                    1000,
+                    1000000,
+                    1000000000,
+                    60000000000,
+                    3600000000000,
                     1,
                     1000,
                     1000000,
@@ -15294,16 +15414,6 @@
                     "Second",
                     "Minute",
                     "Hour",
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "minDuration",
-                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -15315,6 +15425,25 @@
                     "Millisecond",
                     "Second",
                     "Minute",
+                    "Hour",
+                    "Nanosecond",
+                    "Microsecond",
+                    "Millisecond",
+                    "Second",
+                    "Minute",
+                    "Hour",
+                    "Nanosecond",
+                    "Microsecond",
+                    "Millisecond",
+                    "Second",
+                    "Minute",
+                    "Hour",
+                    "Nanosecond",
+                    "Microsecond",
+                    "Millisecond",
+                    "Second",
+                    "Minute",
+                    "Hour",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -29980,10 +30109,19 @@
                 ],
                 "requestBody": {
                     "content": {
-                        "application/x-www-form-urlencoded": {
+                        "multipart/form-data": {
                             "schema": {
-                                "title": "file",
-                                "type": "file"
+                                "properties": {
+                                    "file": {
+                                        "description": "SBOM file",
+                                        "format": "binary",
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "file"
+                                ],
+                                "type": "object"
                             }
                         }
                     },
@@ -30408,6 +30546,180 @@
                 ]
             }
         },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets": {
+            "get": {
+                "description": "Lists the datasets whose rules are recommended to the assets of this instance.",
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/dtos.VEXDataset"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List VEX datasets",
+                "tags": [
+                    "VEXRules"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Dataset name",
+                        "in": "path",
+                        "name": "dataset",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number (default: 1)",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size (default: 10, max: 100)",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Search term for the vulnerability or purl",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "items": {
+                                                "$ref": "#/components/schemas/dtos.DatasetVEXRule"
+                                            },
+                                            "type": "array"
+                                        },
+                                        "page": {
+                                            "type": "integer"
+                                        },
+                                        "pageSize": {
+                                            "type": "integer"
+                                        },
+                                        "total": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the rules of a VEX dataset",
+                "tags": [
+                    "VEXRules"
+                ]
+            }
+        },
         "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations": {
             "get": {
                 "parameters": [
@@ -30543,6 +30855,153 @@
                 "summary": "Get a crowdsourced VEX recommendation for a dependency vuln",
                 "tags": [
                     "CrowdsourcedVexing"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/{recommendationId}/accept": {
+            "post": {
+                "description": "Copies the dataset rule of the recommendation into the rules of the asset, like the automatic apply does. A rule that exists already is returned unchanged.",
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Recommendation ID",
+                        "in": "path",
+                        "name": "recommendationId",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/dtos.VEXRule"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/dtos.VEXRule"
+                                }
+                            }
+                        },
+                        "description": "Created"
+                    },
+                    "404": {
+                        "description": "Recommendation not found"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Accept a VEX rule recommendation",
+                "tags": [
+                    "VEXRules"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/sources": {
+            "get": {
+                "description": "Groups the rules of the asset by their source, an uploaded VEX document, an upstream URL or, for recommended rules, a dataset. Manual rules are left out.",
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/dtos.VEXRuleSource"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the sources of the VEX rules of an asset",
+                "tags": [
+                    "VEXRules"
                 ]
             }
         },
@@ -30746,6 +31205,86 @@
                     }
                 ],
                 "summary": "Get a VEX rule",
+                "tags": [
+                    "VEXRules"
+                ]
+            },
+            "patch": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Rule ID",
+                        "in": "path",
+                        "name": "ruleId",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/dtos.UpdateVEXRuleRequest",
+                                "summary": "body",
+                                "description": "Rule data"
+                            }
+                        }
+                    },
+                    "description": "Rule data",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/dtos.VEXRule"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Enable or disable a VEX rule",
                 "tags": [
                     "VEXRules"
                 ]
