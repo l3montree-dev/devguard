@@ -251,7 +251,7 @@ func TestIngestVexFromExternalReferences(t *testing.T) {
 			return ref.URL == vexURL && ref.AssetID == asset.ID
 		})).Return(nil)
 
-		vexRuleRepositoryMock.EXPECT().FindByAssetID(mock.Anything, mock.Anything, asset.ID).Return(nil, nil)
+		vexRuleRepositoryMock.EXPECT().FindByAssetIDs(mock.Anything, mock.Anything, []uuid.UUID{asset.ID}).Return(nil, nil)
 		vexRuleRepositoryMock.EXPECT().UpsertBatch(mock.Anything, mock.Anything, mock.MatchedBy(func(rules []models.VEXRule) bool {
 			return len(rules) == 1
 		})).Return(nil)

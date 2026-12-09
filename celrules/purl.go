@@ -30,6 +30,12 @@ func PurlVersionMatches(patternPurl, pathPurl packageurl.PackageURL) (bool, erro
 		return false, nil
 	}
 
+	// * stands for every version, also those that are no semver ranges match, like pre-releases, go pseudo
+	// versions or digests
+	if patternPurl.Version == "*" {
+		return true, nil
+	}
+
 	constraint, err := semver.NewConstraint(patternPurl.Version)
 	if err != nil {
 		return false, fmt.Errorf("invalid pattern version constraint: %w", err)

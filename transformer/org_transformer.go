@@ -152,7 +152,7 @@ func ObfuscateRedmineIntegrations(integration models.RedmineIntegration) dtos.Re
 	}
 }
 
-func obfuscateWebhookIntegrations(integration models.WebhookIntegration) dtos.WebhookIntegration {
+func ObfuscateWebhookIntegrations(integration models.WebhookIntegration) dtos.WebhookIntegration {
 	return dtos.WebhookIntegration{
 		ID:          integration.ID.String(),
 		Name:        *integration.Name,
@@ -210,6 +210,6 @@ func OrgSettingsDTOFromModel(org models.Org, members []dtos.User) dtos.OrgSettin
 			Org:     OrgDTOFromModel(org),
 			Members: members,
 		},
-		Webhooks: utils.Map(org.Webhooks, obfuscateWebhookIntegrations),
+		Webhooks: utils.Map(org.Webhooks, ObfuscateWebhookIntegrations),
 	}
 }

@@ -18,6 +18,7 @@ package services
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
@@ -33,6 +34,16 @@ func newComponentRiskVuln(componentPurl, cveID string, cvss float32, risk float6
 		ComponentPurl:  componentPurl,
 		RiskAssessment: new(risk),
 	}
+}
+
+func TestPreviousRange(t *testing.T) {
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+
+	previousStart, previousEnd := previousRange(start, end)
+
+	assert.Equal(t, time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC), previousStart)
+	assert.Equal(t, time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), previousEnd)
 }
 
 func TestGetComponentRisk(t *testing.T) {

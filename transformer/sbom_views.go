@@ -16,8 +16,9 @@
 package transformer
 
 import (
-	"github.com/l3montree-dev/devguard/normalize"
 	"slices"
+
+	"github.com/l3montree-dev/devguard/normalize"
 
 	"github.com/google/uuid"
 )
