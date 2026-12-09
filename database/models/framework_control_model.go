@@ -43,7 +43,7 @@ func (m FrameworkControl) TableName() string {
 }
 
 func (m FrameworkControl) CalculateHash() string {
-	return utils.HashString(fmt.Sprintf("%s/%s/%s/%s/%s/%s/%s", m.ControlID, m.Title, m.Class, m.Description, m.Importance, m.SecurityLevel, utils.SafeDereference(m.ParentControlID)))
+	return utils.HashString(fmt.Sprintf("%s/%s/%s/%s/%s/%s/%s/%s", m.ControlID, m.Title, m.Class, m.Description, m.Importance, m.SecurityLevel, utils.SafeDereference(m.ParentControlID), m.Additional.String()))
 }
 
 // ScopeFramework is a framework (catalog) activated or uploaded in an org, project or asset.
