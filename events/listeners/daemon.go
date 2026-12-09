@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/l3montree-dev/devguard/config"
 	"github.com/l3montree-dev/devguard/events"
@@ -13,27 +12,7 @@ import (
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/telemetry"
 	"github.com/l3montree-dev/devguard/utils"
-	"github.com/pkg/errors"
-	"gorm.io/gorm"
 )
-
-func getLastMirrorTime(ctx context.Context, configService shared.ConfigService, key string) (time.Time, error) {
-	var lastMirror struct {
-		Time time.Time `json:"time"`
-	}
-
-	err := configService.GetJSONConfig(ctx, key, &lastMirror)
-
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		slog.Error("could not get last mirror time", "err", err, "key", key)
-		return time.Time{}, err
-	} else if shared.IsNotFound(err) {
-		slog.Info("no last mirror time found. Setting to 0", "key", key)
-		return time.Time{}, nil
-	}
-
-	return lastMirror.Time, nil
-}
 
 // CollectSBOMGarbage removes subtrees no SBOM can reach any more.
 //
@@ -123,11 +102,17 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		next    *events.NotifyTopic // notified once the handler succeeded - each step of a chain is retried on its own
 	}{
 		// the hourly daemons are staggered to avoid running all of them at once
-		{events.TopicVEXRuleRecommendations, "0 * * * *", "could not run VEX rule recommendation daemon", runner.RunVEXRuleRecommendationDaemon, nil},
+		{events.TopicCrowdsourcedVexing, "0 * * * *", "could not run crowdsourced vexing", runner.RunCrowdsourcedVexingDaemon, new(events.TopicVEXRuleRecommendations)},
+		{events.TopicVEXRuleRecommendations, "", "could not run VEX rule recommendation daemon", runner.RunVEXRuleRecommendationDaemon, new(events.TopicApplyVEXRuleRecommendations)},
+		{events.TopicApplyVEXRuleRecommendations, "", "could not apply VEX rule recommendations", runner.RunVEXRuleRecommendationApplyDaemon, nil},
 		{events.TopicCleanupOrphanedRecords, "5 * * * *", "could not clean up orphaned records", runner.CleanupOrphanedRecords, nil},
 		{events.TopicSBOMGarbageCollection, "10 * * * *", "could not collect sbom garbage", runner.CollectSBOMGarbage, nil},
 		{events.TopicOpenSourceInsights, "15 * * * *", "could not update open source insight information", runner.UpdateOpenSourceInsightInformation, nil},
 		{events.TopicExternalEntityGarbage, "20 * * * *", "could not collect external entity garbage", runner.CollectExternalEntityGarbage, nil},
+		{events.TopicExploitabilityExchangeSubmit, "45 3 * * *", "could not submit VEX rules to the exploitability exchange server", runner.RunExploitabilityExchangeSubmitDaemon, nil},
+		{events.TopicExploitabilityExchangeFetch, "15 4 * * *", "could not fetch recommendations from the exploitability exchange server", runner.RunExploitabilityExchangeFetchDaemon, nil},
+		{events.TopicSyncComponents, "25 * * * *", "could not sync components", runner.SyncComponents, new(events.TopicEnrichComponents)},
+		{events.TopicEnrichComponents, "", "could not enrich components", runner.EnrichComponents, nil},
 		{events.TopicCollectDebReleaseTimes, "40 */12 * * *", "could not collect debian release times", runner.CollectDebReleaseTimes, nil},
 		// the sweep only enqueues the due steps of every asset, see assetPipelineSteps
 		{events.TopicAssetPipeline, "*/5 * * * *", "could not sweep asset pipeline", runner.sweepAssetPipeline, nil},
@@ -172,7 +157,9 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		topic   events.NotifyTopic
 		handler events.NotifyHandler
 	}{
-		{events.TopicSBOMCreated, runner.enqueueStep(events.TopicPipelineResolveLicenses)},
+		// components without a license yet are skipped by the license risks, the next pipeline run after their enrichment picks them up
+		{events.TopicSBOMCreated, runner.enqueueStep(events.TopicPipelineFindLicenseRisks)},
+		{events.TopicSBOMCreated, runner.enqueueDaemon(events.TopicSyncComponents)},
 		{events.TopicSBOMCreated, runner.artifactJob("could not handle sbom created event", runner.sendSBOMCreatedEvent)},
 		{events.TopicDependencyVulnsDetected, runner.artifactJob("could not handle dependency vulns detected event", runner.sendDependencyVulnsDetectedEvent)},
 		// the ticket sync is followed by the ticket differences and the stats
@@ -181,6 +168,8 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicVEXRuleCreated, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		{events.TopicVEXRuleDeleted, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		{events.TopicAssetTicketSettingsChanged, runner.enqueueStep(events.TopicPipelineSyncTickets)},
+		// components are not part of an import, the sync derives them from the imported sboms
+		{events.TopicAssetImported, runner.enqueueDaemon(events.TopicSyncComponents)},
 		{events.TopicArtifactDeleted, runner.enqueueCleanup()},
 		{events.TopicAssetVersionDeleted, runner.enqueueCleanup()},
 	}

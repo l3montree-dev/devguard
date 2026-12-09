@@ -612,6 +612,86 @@ func (_c *ComponentRepository_FindByIDs_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// FindDueForEnrichment provides a mock function for the type ComponentRepository
+func (_mock *ComponentRepository) FindDueForEnrichment(ctx context.Context, tx shared.DB, afterID string, limit int) ([]models.Component, error) {
+	ret := _mock.Called(ctx, tx, afterID, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindDueForEnrichment")
+	}
+
+	var r0 []models.Component
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, int) ([]models.Component, error)); ok {
+		return returnFunc(ctx, tx, afterID, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, int) []models.Component); ok {
+		r0 = returnFunc(ctx, tx, afterID, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.Component)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, string, int) error); ok {
+		r1 = returnFunc(ctx, tx, afterID, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// ComponentRepository_FindDueForEnrichment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindDueForEnrichment'
+type ComponentRepository_FindDueForEnrichment_Call struct {
+	*mock.Call
+}
+
+// FindDueForEnrichment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - afterID string
+//   - limit int
+func (_e *ComponentRepository_Expecter) FindDueForEnrichment(ctx any, tx any, afterID any, limit any) *ComponentRepository_FindDueForEnrichment_Call {
+	return &ComponentRepository_FindDueForEnrichment_Call{Call: _e.mock.On("FindDueForEnrichment", ctx, tx, afterID, limit)}
+}
+
+func (_c *ComponentRepository_FindDueForEnrichment_Call) Run(run func(ctx context.Context, tx shared.DB, afterID string, limit int)) *ComponentRepository_FindDueForEnrichment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *ComponentRepository_FindDueForEnrichment_Call) Return(components []models.Component, err error) *ComponentRepository_FindDueForEnrichment_Call {
+	_c.Call.Return(components, err)
+	return _c
+}
+
+func (_c *ComponentRepository_FindDueForEnrichment_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, afterID string, limit int) ([]models.Component, error)) *ComponentRepository_FindDueForEnrichment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetDB provides a mock function for the type ComponentRepository
 func (_mock *ComponentRepository) GetDB(ctx context.Context, tx shared.DB) shared.DB {
 	ret := _mock.Called(ctx, tx)
@@ -1110,48 +1190,49 @@ func (_c *ComponentRepository_SaveBatch_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
-// SearchComponentOccurrencesByProject provides a mock function for the type ComponentRepository
-func (_mock *ComponentRepository) SearchComponentOccurrencesByProject(ctx context.Context, tx shared.DB, projectIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[models.ComponentOccurrence], error) {
-	ret := _mock.Called(ctx, tx, projectIDs, pageInfo, search)
+// SearchComponentOccurrencesByArtifacts provides a mock function for the type ComponentRepository
+func (_mock *ComponentRepository) SearchComponentOccurrencesByArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search, sort)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SearchComponentOccurrencesByProject")
+		panic("no return value specified for SearchComponentOccurrencesByArtifacts")
 	}
 
 	var r0 shared.Paged[models.ComponentOccurrence]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[models.ComponentOccurrence], error)); ok {
-		return returnFunc(ctx, tx, projectIDs, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[models.ComponentOccurrence]); ok {
-		r0 = returnFunc(ctx, tx, projectIDs, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) shared.Paged[models.ComponentOccurrence]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	} else {
 		r0 = ret.Get(0).(shared.Paged[models.ComponentOccurrence])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) error); ok {
-		r1 = returnFunc(ctx, tx, projectIDs, pageInfo, search)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// ComponentRepository_SearchComponentOccurrencesByProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchComponentOccurrencesByProject'
-type ComponentRepository_SearchComponentOccurrencesByProject_Call struct {
+// ComponentRepository_SearchComponentOccurrencesByArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchComponentOccurrencesByArtifacts'
+type ComponentRepository_SearchComponentOccurrencesByArtifacts_Call struct {
 	*mock.Call
 }
 
-// SearchComponentOccurrencesByProject is a helper method to define mock.On call
+// SearchComponentOccurrencesByArtifacts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - projectIDs []uuid.UUID
+//   - artifactIDs []uuid.UUID
 //   - pageInfo shared.PageInfo
 //   - search string
-func (_e *ComponentRepository_Expecter) SearchComponentOccurrencesByProject(ctx any, tx any, projectIDs any, pageInfo any, search any) *ComponentRepository_SearchComponentOccurrencesByProject_Call {
-	return &ComponentRepository_SearchComponentOccurrencesByProject_Call{Call: _e.mock.On("SearchComponentOccurrencesByProject", ctx, tx, projectIDs, pageInfo, search)}
+//   - sort []shared.SortQuery
+func (_e *ComponentRepository_Expecter) SearchComponentOccurrencesByArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any, sort any) *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call {
+	return &ComponentRepository_SearchComponentOccurrencesByArtifacts_Call{Call: _e.mock.On("SearchComponentOccurrencesByArtifacts", ctx, tx, artifactIDs, pageInfo, search, sort)}
 }
 
-func (_c *ComponentRepository_SearchComponentOccurrencesByProject_Call) Run(run func(ctx context.Context, tx shared.DB, projectIDs []uuid.UUID, pageInfo shared.PageInfo, search string)) *ComponentRepository_SearchComponentOccurrencesByProject_Call {
+func (_c *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery)) *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1173,23 +1254,100 @@ func (_c *ComponentRepository_SearchComponentOccurrencesByProject_Call) Run(run 
 		if args[4] != nil {
 			arg4 = args[4].(string)
 		}
+		var arg5 []shared.SortQuery
+		if args[5] != nil {
+			arg5 = args[5].([]shared.SortQuery)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
 }
 
-func (_c *ComponentRepository_SearchComponentOccurrencesByProject_Call) Return(paged shared.Paged[models.ComponentOccurrence], err error) *ComponentRepository_SearchComponentOccurrencesByProject_Call {
+func (_c *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call) Return(paged shared.Paged[models.ComponentOccurrence], err error) *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *ComponentRepository_SearchComponentOccurrencesByProject_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, projectIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[models.ComponentOccurrence], error)) *ComponentRepository_SearchComponentOccurrencesByProject_Call {
+func (_c *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error)) *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SyncWithSBOMs provides a mock function for the type ComponentRepository
+func (_mock *ComponentRepository) SyncWithSBOMs(ctx context.Context, tx shared.DB) (int64, int64, error) {
+	ret := _mock.Called(ctx, tx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SyncWithSBOMs")
+	}
+
+	var r0 int64
+	var r1 int64
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB) (int64, int64, error)); ok {
+		return returnFunc(ctx, tx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB) int64); ok {
+		r0 = returnFunc(ctx, tx)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB) int64); ok {
+		r1 = returnFunc(ctx, tx)
+	} else {
+		r1 = ret.Get(1).(int64)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, shared.DB) error); ok {
+		r2 = returnFunc(ctx, tx)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// ComponentRepository_SyncWithSBOMs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SyncWithSBOMs'
+type ComponentRepository_SyncWithSBOMs_Call struct {
+	*mock.Call
+}
+
+// SyncWithSBOMs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+func (_e *ComponentRepository_Expecter) SyncWithSBOMs(ctx any, tx any) *ComponentRepository_SyncWithSBOMs_Call {
+	return &ComponentRepository_SyncWithSBOMs_Call{Call: _e.mock.On("SyncWithSBOMs", ctx, tx)}
+}
+
+func (_c *ComponentRepository_SyncWithSBOMs_Call) Run(run func(ctx context.Context, tx shared.DB)) *ComponentRepository_SyncWithSBOMs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *ComponentRepository_SyncWithSBOMs_Call) Return(inserted int64, deleted int64, err error) *ComponentRepository_SyncWithSBOMs_Call {
+	_c.Call.Return(inserted, deleted, err)
+	return _c
+}
+
+func (_c *ComponentRepository_SyncWithSBOMs_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB) (int64, int64, error)) *ComponentRepository_SyncWithSBOMs_Call {
 	_c.Call.Return(run)
 	return _c
 }

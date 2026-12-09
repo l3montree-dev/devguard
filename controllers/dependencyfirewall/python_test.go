@@ -103,6 +103,7 @@ func newSecretScopedController(t *testing.T) *DependencyProxyController {
 	assetRepository.EXPECT().Read(mock.Anything, mock.Anything, assetID).Return(models.Asset{}, nil)
 	projectRepository := mocks.NewProjectRepository(t)
 	projectRepository.EXPECT().Read(mock.Anything, mock.Anything, mock.Anything).Return(models.Project{}, nil)
+	projectRepository.EXPECT().GetAncestors(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 
 	return &DependencyProxyController{
 		dependencyProxyService: proxyService,
@@ -299,6 +300,7 @@ func TestProxyPyPIPackageMinReleaseAge(t *testing.T) {
 			assetRepository.EXPECT().Read(mock.Anything, mock.Anything, assetID).Return(models.Asset{ConfigFiles: databasetypes.JSONB{"dependency-proxy-configs": "rules:\n  - name: min-release-age\n    action: deny\n    expr: now() - timestamp(pkg.releasedAt) < duration(\"60h\")\n"}}, nil)
 			projectRepository := mocks.NewProjectRepository(t)
 			projectRepository.EXPECT().Read(mock.Anything, mock.Anything, mock.Anything).Return(models.Project{}, nil)
+			projectRepository.EXPECT().GetAncestors(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 			orgRepository := mocks.NewOrganizationRepository(t)
 			orgRepository.EXPECT().Read(mock.Anything, mock.Anything, mock.Anything).Return(models.Org{}, nil)
 			checker := mocks.NewMaliciousPackageChecker(t)

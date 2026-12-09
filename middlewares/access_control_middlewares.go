@@ -161,6 +161,12 @@ func ProjectAccessControl(obj shared.Object, act shared.Action) shared.Middlewar
 				return echo.NewHTTPError(500, "could not determine if the user has access").WithInternal(err)
 			}
 
+			if allowed && !project.IsPublic && session.GetSessionActorType() == shared.SessionActorAsset {
+				if _, err := shared.MaybeGetAsset(ctx); err != nil {
+					allowed = false
+				}
+			}
+
 			// check if the user has the required role
 			if !allowed {
 				slog.Warn("access denied in ProjectAccess", "actor", session.GetActorID(), "actorType", session.GetSessionActorType(), "object", obj, "action", act, "projectSlug", project.Slug)
@@ -190,7 +196,7 @@ func MultiOrganizationMiddlewareRBAC() shared.MiddlewareFunc {
 
 			allowed, err := domainRBAC.HasAccess(ctx.Request().Context(), session, &org, actorScope)
 
-			if err == nil && allowed && org.IsExternalEntity() && session.GetSessionActorType() == shared.SessionActorUser {
+			if err == nil && allowed && org.IsExternalEntity() && session.GetSessionActorType() == shared.SessionActorUser && !session.IsAnonymousSession() {
 				// if the organization is an external entity, we need to make sure, that we check if the token is still valid.
 				// we cache successfull results for 15 minutes. This is important for the ErrOauth2TokenNotValidRedirectionRequired if statement returning 403 if we need the user to reauthorize.
 				providerID := *org.ExternalEntityProviderID
@@ -225,7 +231,7 @@ func MultiOrganizationMiddlewareRBAC() shared.MiddlewareFunc {
 			if !allowed {
 				// not allowed and not a public organization
 				slog.Error("access denied in multiOrganizationMiddleware", "actor", session.GetActorID(), "actorType", session.GetSessionActorType(), "organization", org.Slug)
-				return ctx.JSON(404, map[string]string{"error": "could not find organization - it does not exist or your token does not have access to it"})
+				return echo.NewHTTPError(404, "could not find organization - it does not exist or your token does not have access to it")
 			}
 
 			// continue to the request

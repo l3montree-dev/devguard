@@ -45,9 +45,10 @@ var ServiceModule = fx.Options(
 	fx.Provide(fx.Annotate(NewCompliancePostureService, fx.As(new(shared.CompliancePostureService)))),
 	fx.Provide(fx.Annotate(NewComplianceCatalogService, fx.As(new(shared.ComplianceCatalogService)))),
 	fx.Provide(fx.Annotate(NewComplianceComponentDefinitionService, fx.As(new(shared.ComplianceComponentDefinitionService)))),
-	fx.Provide(fx.Annotate(NewGitHubVexFetcher, fx.As(new(shared.GitHubVexFetcher)))),
+	fx.Provide(fx.Annotate(NewExploitabilityExchangeClient, fx.As(new(shared.ExploitabilityExchangeClient)))),
 	fx.Provide(fx.Annotate(NewLogsService, fx.As(new(shared.LogService)))),
 	fx.Provide(fx.Annotate(NewLogsService, fx.As(new(monitoring.AlertLogService)))),
+	fx.Provide(fx.Annotate(NewDataTransferService, fx.As(new(shared.DataTransferService)))),
 	fx.Provide(func(db shared.DB, broker events.Broker) *scan.PurlComparer {
 		return scan.NewPurlComparer(db, broker, nil) // nil to use default cache size
 	}),

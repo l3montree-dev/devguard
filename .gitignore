@@ -31,6 +31,7 @@ cert.pem
 key.pem
 cache
 instance_admin_pub_key.pem
+instance_admin_priv_key_new.pem
 CLAUDE.md
 .claudeignore
 result
@@ -41,3 +42,5 @@ app_side_encryption_key.key
 *.prof
 .*.sh
 admin-key.pem
+transfer-files/
+instance_admin*

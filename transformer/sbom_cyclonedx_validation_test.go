@@ -2,8 +2,9 @@ package transformer
 
 import (
 	"bytes"
-	"github.com/l3montree-dev/devguard/normalize"
 	"testing"
+
+	"github.com/l3montree-dev/devguard/normalize"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/stretchr/testify/assert"

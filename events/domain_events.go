@@ -21,6 +21,7 @@ const (
 	TopicVEXRuleCreated             NotifyTopic = "vexRule.created"
 	TopicVEXRuleDeleted             NotifyTopic = "vexRule.deleted"
 	TopicAssetTicketSettingsChanged NotifyTopic = "asset.ticketSettingsChanged"
+	TopicAssetImported              NotifyTopic = "asset.imported"
 )
 
 // Payload is implemented by every job payload - a failing job names the context of its payload in the alert
@@ -78,6 +79,28 @@ func notify(ctx context.Context, broker Broker, topic NotifyTopic, payload any) 
 	}
 }
 
+type DependencyProxyConfigChangedPayload struct {
+	ModelID uuid.UUID `json:"modelId"`
+	// secrets are inherited by every project and asset below their owner, the config file is not
+	IncludeDescendants bool `json:"includeDescendants"`
+}
+
+// PublishDependencyProxyConfigChanged - the dependency proxy config file of the org, project or asset changed
+func PublishDependencyProxyConfigChanged(ctx context.Context, broker Broker, modelID uuid.UUID) {
+	publishDependencyProxyConfigChanged(ctx, broker, DependencyProxyConfigChangedPayload{ModelID: modelID})
+}
+
+// PublishDependencyProxySecretsChanged - a secret of the org, project or asset was created or deleted
+func PublishDependencyProxySecretsChanged(ctx context.Context, broker Broker, modelID uuid.UUID) {
+	publishDependencyProxyConfigChanged(ctx, broker, DependencyProxyConfigChangedPayload{ModelID: modelID, IncludeDescendants: true})
+}
+
+func publishDependencyProxyConfigChanged(ctx context.Context, broker Broker, payload DependencyProxyConfigChangedPayload) {
+	if err := broker.Publish(ctx, DependencyProxyConfigChanged, payload); err != nil {
+		slog.Error("could not publish dependency proxy config change", "modelID", payload.ModelID, "err", err)
+	}
+}
+
 // NotifySBOMCreatedWithVulns - an sbom of the artifact was created or changed and scanned, the scan opened the vulns
 func NotifySBOMCreatedWithVulns(ctx context.Context, broker Broker, artifact ArtifactPayload, vulnIDs []uuid.UUID) {
 	notify(ctx, broker, TopicSBOMCreated, artifact)
@@ -128,7 +151,12 @@ func NotifyAssetTicketSettingsChanged(ctx context.Context, broker Broker, assetI
 	notify(ctx, broker, TopicAssetTicketSettingsChanged, AssetPayload{AssetID: assetID})
 }
 
-// NotifyVulnEventCreated - a vuln of the asset received an event. If the event changes the risk, the statistics are recalculated right away
+// NotifyAssetImported - the asset was imported from another devguard instance
+func NotifyAssetImported(ctx context.Context, broker Broker, assetID uuid.UUID) {
+	notify(ctx, broker, TopicAssetImported, AssetPayload{AssetID: assetID})
+}
+
+// NotifyVulnEventCreated -a vuln of the asset received an event. If the event changes the risk, the statistics are recalculated right away
 func NotifyVulnEventCreated(ctx context.Context, broker Broker, assetID uuid.UUID, eventType dtos.VulnEventType) {
 	switch eventType {
 	case dtos.EventTypeAccepted, dtos.EventTypeFalsePositive, dtos.EventTypeReopened:

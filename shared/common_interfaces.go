@@ -18,6 +18,7 @@ package shared
 import (
 	"context"
 	"errors"
+	"io"
 	"iter"
 	"net/http"
 	"time"
@@ -28,6 +29,7 @@ import (
 	toto "github.com/in-toto/in-toto-golang/in_toto"
 	"pault.ag/go/debian/control"
 
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/dtos/sarif"
@@ -48,7 +50,11 @@ type DaemonRunner interface {
 	UpdateFixedVersions(ctx context.Context) error
 	UpdateVulnDB(ctx context.Context) error
 	UpdateOpenSourceInsightInformation(ctx context.Context) error
+	RunCrowdsourcedVexingDaemon(ctx context.Context) error
 	RunVEXRuleRecommendationDaemon(ctx context.Context) error
+	RunVEXRuleRecommendationApplyDaemon(ctx context.Context) error
+	RunExploitabilityExchangeSubmitDaemon(ctx context.Context) error
+	RunExploitabilityExchangeFetchDaemon(ctx context.Context) error
 	CollectSBOMGarbage(ctx context.Context) error
 	CollectExternalEntityGarbage(ctx context.Context) error
 	ScanAllAssets(ctx context.Context) error
@@ -220,6 +226,7 @@ type ArtifactRepository interface {
 	CleanupOrphanedRecords(ctx context.Context) error
 	GetByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.Artifact, error)
 	GetByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.Artifact, error)
+	GetArtifactIDsByLabels(ctx context.Context, tx DB, orgID uuid.UUID, projectID *uuid.UUID, labels []string) ([]uuid.UUID, error)
 }
 
 type ReleaseRepository interface {
@@ -276,8 +283,10 @@ type MaliciousPackageChecker interface {
 type ComponentRepository interface {
 	utils.Repository[string, models.Component, DB]
 	LoadComponentsWithProject(ctx context.Context, tx DB, overwrittenLicenses []models.LicenseRisk, assetVersion models.AssetVersion, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.ComponentDependency], error)
-	SearchComponentOccurrencesByProject(ctx context.Context, tx DB, projectIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[models.ComponentOccurrence], error)
+	SearchComponentOccurrencesByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[models.ComponentOccurrence], error)
 	FindByIDs(ctx context.Context, tx DB, ids []string) ([]models.Component, error)
+	FindDueForEnrichment(ctx context.Context, tx DB, afterID string, limit int) ([]models.Component, error)
+	SyncWithSBOMs(ctx context.Context, tx DB) (inserted int64, deleted int64, err error)
 }
 
 // SBOMRepository stores SBOMs as content-addressed merkle trees. Scanning an
@@ -304,20 +313,17 @@ type DependencyVulnRepository interface {
 	GetAllVulnsByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.DependencyVuln, error)
 	GetAllOpenVulnsByAssetIDWithoutEvents(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, batchSize int) iter.Seq2[[]models.DependencyVuln, error]
 	GetAllOpenVulnsByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, batchSize int) iter.Seq2[[]models.DependencyVuln, error]
-	GetOpenVulnsDistinctBySignatureWithoutUpstreamRecommendation(ctx context.Context, tx *gorm.DB, batchSize int) iter.Seq2[[]models.DependencyVuln, error]
 	GetVulnsDistinctBySignature(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, assetVersionID *uuid.UUID, state dtos.VulnState) ([]models.DependencyVuln, error)
 	GetVulnsByAssetSignatures(ctx context.Context, tx *gorm.DB, assetSignatures []int64) ([]models.DependencyVuln, error)
-	GetOpenVulnsDistinctBySignatureIn(ctx context.Context, tx *gorm.DB, signatures []int64) ([]models.DependencyVuln, error)
-	GetAllOpenVulnsDistinctBySignature(ctx context.Context, tx *gorm.DB, batchSize int) iter.Seq2[[]models.DependencyVuln, error]
-	GetOpenVulnsBySignaturesWithoutEvents(ctx context.Context, tx *gorm.DB, signatures []int64, batchSize int) iter.Seq2[[]models.DependencyVuln, error]
+	GetOpenVulns(ctx context.Context, tx *gorm.DB, cveIDs []string, batchSize int) iter.Seq2[[]models.DependencyVuln, error]
+	GetArtifactsByVulnIDs(ctx context.Context, tx *gorm.DB, vulnIDs []uuid.UUID) (map[uuid.UUID][]models.Artifact, error)
 
 	GetAllVulnsByAssetIDWithTicketIDs(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.DependencyVuln, error)
 	GetDependencyVulnByCVEIDAndAssetID(ctx context.Context, tx DB, cveID string, assetID uuid.UUID) ([]models.DependencyVuln, error)
 	GetAllOpenVulnsByAssetVersionID(ctx context.Context, tx DB, artifactID *uuid.UUID, assetVersionID uuid.UUID) ([]models.DependencyVuln, error)
 	GetDependencyVulnsByAssetVersion(ctx context.Context, tx DB, assetVersionID uuid.UUID, artifactID *uuid.UUID) ([]models.DependencyVuln, error)
 	GetByAssetVersionPaged(ctx context.Context, tx DB, assetVersionID uuid.UUID, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.DependencyVuln], map[string]int, error)
-	GetDefaultDependencyVulnsByOrgIDPaged(ctx context.Context, tx DB, userAllowedProjectIds []string, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.DependencyVuln], error)
-	GetDefaultDependencyVulnsByProjectIDPaged(ctx context.Context, tx DB, projectID uuid.UUID, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.DependencyVuln], error)
+	SearchDependencyVulnsByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.DependencyVulnInArtifact], error)
 	GetDependencyVulnsByAssetVersionPagedAndFlat(ctx context.Context, tx DB, assetVersionID uuid.UUID, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.DependencyVuln], error)
 	ListByAssetAndAssetVersionWithoutEvents(ctx context.Context, tx DB, assetVersionID uuid.UUID) ([]models.DependencyVuln, error)
 	GetDependencyVulnsByPurl(ctx context.Context, tx DB, purls []string) ([]models.DependencyVuln, error)
@@ -397,10 +403,16 @@ type VEXRuleRepository interface {
 	All(ctx context.Context, tx DB) ([]models.VEXRule, error)
 	FindByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
+	CreateIfNotExists(ctx context.Context, tx DB, rules []models.VEXRule) error
+	UpdateEnabled(ctx context.Context, tx DB, assetID uuid.UUID, id string, enabled bool) error
 	FindOpenVexRulesByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRule], error)
 	FindByID(ctx context.Context, tx DB, id string) (models.VEXRule, error)
 	FindByAssetAndVexSource(ctx context.Context, tx DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error)
+	FindDatasetRuleCandidates(ctx context.Context, tx DB, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error)
+	ListDatasets(ctx context.Context, tx DB) ([]dtos.VEXDataset, error)
+	ListSourcesByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error)
+	FindDatasetRulesPaged(ctx context.Context, tx DB, dataset string, pageInfo PageInfo, search string) (Paged[models.DatasetVEXRule], error)
 	Create(ctx context.Context, tx DB, rule *models.VEXRule) error
 	Upsert(ctx context.Context, tx DB, rule *models.VEXRule) error
 	UpsertBatch(ctx context.Context, tx DB, rules []models.VEXRule) error
@@ -411,17 +423,13 @@ type VEXRuleRepository interface {
 	Begin(ctx context.Context) DB
 }
 
-type UpstreamVEXRuleRepository interface {
-	utils.Repository[string, models.UpstreamVEXRule, DB]
-	ByCveScopes(ctx context.Context, tx DB, cveIDs []string, batchSize int) iter.Seq2[[]models.UpstreamVEXRule, error]
-}
-
 type VEXRuleRecommendationRepository interface {
 	utils.Repository[string, models.VEXRuleRecommendation, DB]
 	FindByDependencyVulnID(ctx context.Context, tx DB, dependencyVulnID uuid.UUID) (models.VEXRuleRecommendation, error)
+	FindByIDAndAssetID(ctx context.Context, tx DB, id string, assetID uuid.UUID) (models.VEXRuleRecommendation, error)
 	FindByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRuleRecommendation], error)
-	DeleteAll(ctx context.Context, tx DB) error
-	CreateBatch(ctx context.Context, tx DB, recommendations []models.VEXRuleRecommendation) error
+	ReplaceAll(ctx context.Context, tx DB, recommendations []models.VEXRuleRecommendation) error
+	FindAutoApplicable(ctx context.Context, tx DB, assetID uuid.UUID, threshold float64) ([]models.VEXRuleRecommendation, error)
 }
 
 type OrganizationRepository interface {
@@ -552,7 +560,6 @@ type AssetVersionRepository interface {
 	GetAllTagsAndDefaultBranchForAsset(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.AssetVersion, error)
 	UpdateAssetDefaultBranch(ctx context.Context, tx DB, assetID uuid.UUID, defaultBranch string) error
 	UpdateLastUploadAt(ctx context.Context, tx DB, assetVersion *models.AssetVersion) error
-	GetAmountOfAssetVersionsInOrg(ctx context.Context, tx DB, orgID uuid.UUID) (int, error)
 	FindUpstreamVEXRuleApplicableAssetVersions(ctx context.Context, tx DB) ([]models.AssetVersion, error)
 }
 
@@ -573,7 +580,7 @@ type ScanService interface {
 	// the upstream syncs return the vulns their scan opened
 	SyncArtifactUpstreamSBOMSources(ctx context.Context, tx DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact, userID string, userAgent *string) (normalize.MerkleForest, []models.DependencyVuln, error)
 	SyncArtifactUpstreamSBOMSourcesIfChanged(ctx context.Context, tx DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact, userID string, userAgent *string) (rescanned bool, opened []models.DependencyVuln, err error)
-	VexRulesFromDocument([]byte, string) ([]models.UpstreamVEXRule, dtos.ExternalReferenceType, error)
+	VexRulesFromDocument([]byte, string) ([]models.VEXRule, dtos.ExternalReferenceType, error)
 	FetchSbomsFromUpstream(ctx context.Context, tx DB, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)
 	FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.VEXRule, []models.ExternalReference, []models.ExternalReference)
 	ScanSBOMWithoutSaving(ctx context.Context, bom *cyclonedx.BOM) (dtos.ScanResponse, error)
@@ -587,8 +594,22 @@ type ConfigRepository interface {
 	GetDB(ctx context.Context, tx DB) DB
 }
 
-type GitHubVexFetcher interface {
-	FetchVexFromGitHub(ctx context.Context, targetURL string, targetBranch string) (vexRules []models.UpstreamVEXRule, err error)
+type ExploitabilityExchangeClient interface {
+	Enabled() bool
+	Register(ctx context.Context) error
+	SubmitVEXStatements(ctx context.Context, submission schemas.VEXSubmission) error
+	ListDatasets(ctx context.Context) ([]string, error)
+	DownloadArtifact(ctx context.Context, path string, etag string) (ExploitabilityExchangeArtifact, error)
+}
+
+var ErrExploitabilityExchangeArtifactNotFound = errors.New("artifact not found on the exploitability exchange server")
+
+// the signature is already verified
+type ExploitabilityExchangeArtifact struct {
+	Archive []byte
+	ETag    string
+	// the archive did not change since the etag the download was requested with, Archive is empty
+	NotModified bool
 }
 
 type CVERelationshipService interface {
@@ -649,10 +670,11 @@ type RedmineIntegrationRepository interface {
 type WebhookIntegrationRepository interface {
 	Save(ctx context.Context, tx DB, model *models.WebhookIntegration) error
 	Read(ctx context.Context, tx DB, id uuid.UUID) (models.WebhookIntegration, error)
-	FindByOrgIDAndProjectID(ctx context.Context, tx DB, orgID uuid.UUID, projectID uuid.UUID) ([]models.WebhookIntegration, error)
+	FindByOrgIDAndProjectIDAndAssetID(ctx context.Context, tx DB, orgID uuid.UUID, projectID uuid.UUID, assetID uuid.UUID) ([]models.WebhookIntegration, error)
 	Delete(ctx context.Context, tx DB, id uuid.UUID) error
 	GetClientByIntegrationID(ctx context.Context, tx DB, integrationID uuid.UUID) (models.WebhookIntegration, error)
 	GetProjectWebhooks(ctx context.Context, tx DB, orgID uuid.UUID, projectID uuid.UUID) ([]models.WebhookIntegration, error)
+	GetAssetWebhooks(ctx context.Context, tx DB, orgID uuid.UUID, projectID uuid.UUID, assetID uuid.UUID) ([]models.WebhookIntegration, error)
 }
 
 type SecretRepository interface {
@@ -699,30 +721,20 @@ type DebReleaseTimeService interface {
 
 type StatisticsRepository interface {
 	AverageFixingTimes(ctx context.Context, tx DB, artifactID *uuid.UUID, assetVersionID uuid.UUID) (dtos.RemediationTimeAverages, error)
-
-	// CVSS-based average fixing time methods
-	VulnClassificationByOrg(ctx context.Context, tx DB, orgID uuid.UUID) (dtos.VulnSeverityDistribution, error)
-	GetOrgStructureDistribution(ctx context.Context, tx DB, orgID uuid.UUID) (dtos.OrgStructureDistribution, error)
-	GetMostVulnerableArtifactsInOrg(ctx context.Context, tx DB, orgID uuid.UUID, limit int) ([]dtos.ArtifactVulnDistribution, error)
-	GetMostVulnerableProjectsInOrg(ctx context.Context, tx DB, orgID uuid.UUID, limit int) ([]dtos.ProjectVulnDistribution, error)
-	GetMostVulnerableAssetsInOrg(ctx context.Context, tx DB, orgID uuid.UUID, limit int) ([]dtos.AssetVulnDistribution, error)
-	GetMostUsedComponentsInOrg(ctx context.Context, tx DB, orgID uuid.UUID, limit int) ([]dtos.ComponentOccurrenceAcrossOrg, error)
-	GetMostCommonCVEsInOrg(ctx context.Context, tx DB, orgID uuid.UUID, limit int) ([]dtos.CVEOccurrence, error)
-	GetWeeklyAveragePerVulnEventType(ctx context.Context, tx DB, orgID uuid.UUID) ([]dtos.VulnEventAverage, error)
-
-	GetAverageAmountOfOpenCodeRisksForProjectsInOrg(ctx context.Context, tx DB, orgID uuid.UUID) (float32, error)
-	GetEcosystemDistributionInOrg(ctx context.Context, tx DB, orgID uuid.UUID) ([]dtos.EcosystemUsage, error)
-	FindMaliciousPackagesInOrg(ctx context.Context, tx DB, orgID uuid.UUID) ([]dtos.MaliciousPackageInOrg, error)
-	GetAverageAgeOfDependenciesAcrossOrg(ctx context.Context, tx DB, orgID uuid.UUID) (time.Duration, error)
-	GetAverageRemediationTimesAcrossOrg(ctx context.Context, tx DB, orgID uuid.UUID) (dtos.AverageRemediationTimes, error)
-	GetRemediationTypeDistributionAcrossOrg(ctx context.Context, tx DB, orgID uuid.UUID) ([]dtos.RemediationTypeDistributionRow, error)
 	CVESWithKnownExploitsInAssetVersion(ctx context.Context, tx DB, assetVersion models.AssetVersion) ([]models.CVE, error)
+
+	GetArtifactSummary(ctx context.Context, tx DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error)
+	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.ArtifactStatistics], error)
+	GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.KnownExploitedVuln], error)
+	GetMaliciousPackagesForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.MaliciousPackageInOrg], error)
+	GetOutdatedArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.OutdatedArtifact], error)
+	GetDependencyInsightsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID) (averages dtos.DependencyAverages, ecosystems []dtos.EcosystemUsage, err error)
 
 	// instance dashboard functions
 	GetInstanceUsageStatistics(ctx context.Context, tx DB) (dtos.InstanceUsageStatistics, error)
 	GetTopCVEsAcrossInstance(ctx context.Context, tx DB, limit int) ([]dtos.CVEOccurrence, error)
 	GetTopComponentsAcrossInstance(ctx context.Context, tx DB, limit int) ([]dtos.ComponentOccurrenceAcrossInstance, error)
-	FindMaliciousPackagesAcrossInstance(ctx context.Context, tx DB) ([]dtos.MaliciousPackage, error)
+	FindMaliciousPackagesAcrossInstance(ctx context.Context, tx DB, pageInfo PageInfo) (Paged[dtos.MaliciousPackage], error)
 	GetAvgOpenCodeRisksAcrossInstance(ctx context.Context, tx DB) (float32, error)
 	GetMostVulnerableProjectsAcrossInstance(ctx context.Context, tx DB, limit int) ([]dtos.ProjectVulnDistribution, error)
 	GetAverageOpenVulnsPerOrgAcrossInstance(ctx context.Context, tx DB) (dtos.OrgVulnAverage, error)
@@ -738,7 +750,8 @@ type ArtifactRiskHistoryRepository interface {
 	GetRiskHistoryWithVersion(ctx context.Context, tx DB, artifactName *string, assetID uuid.UUID, start, end time.Time) ([]models.ArtifactRiskHistoryWithVersion, error)
 	// GetLatestRiskHistory returns the row of today
 	GetLatestRiskHistory(ctx context.Context, tx DB, artifactID *uuid.UUID, assetVersionID uuid.UUID) (*models.ArtifactRiskHistory, error)
-	GetRiskHistoryForOrg(ctx context.Context, tx DB, orgID uuid.UUID, start, end time.Time) ([]dtos.OrgRiskHistory, error)
+	GetRiskHistoryForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, start, end time.Time) ([]dtos.OrgRiskHistory, error)
+	GetVulnFlowForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, start, end time.Time) (opened, closed dtos.VulnSeverityDistribution, averages dtos.RemediationTimeAverages, err error)
 	// RecalculateForAsset rebuilds the vuln_state_intervals of every dependency vuln of the asset from its vuln events
 	RecalculateForAsset(ctx context.Context, tx DB, assetID uuid.UUID) error
 }
@@ -747,10 +760,8 @@ type StatisticsService interface {
 	RecalculateRiskHistory(ctx context.Context, tx DB, assetID uuid.UUID) error
 	GetArtifactRiskHistory(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID, start time.Time, end time.Time) ([]models.ArtifactRiskHistory, error)
 	GetArtifactRiskHistoryWithVersion(ctx context.Context, artifactName *string, assetID uuid.UUID, start time.Time, end time.Time) ([]models.ArtifactRiskHistoryWithVersion, error)
-	// CVSS-based average fixing time methods
-	GetTopEcosystemsInOrg(ctx context.Context, orgID uuid.UUID) ([]dtos.EcosystemUsage, error)
 	GetComponentRisk(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID) (map[string]models.Distribution, error)
-	GetOrgStatistics(ctx context.Context, orgID uuid.UUID, orgComponentsLimit, topCVEsLimit, topComponentsLimit int, forceRefresh bool) (dtos.OrgOverview, error)
+	GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start, end time.Time) (dtos.LabelStatistics, error)
 }
 
 type OpenSourceInsightService interface {
@@ -765,6 +776,7 @@ type ComponentProjectRepository interface {
 
 type ComponentService interface {
 	GetAndSaveLicenseInformation(ctx context.Context, tx DB, assetVersion models.AssetVersion, artifactName *string) ([]models.Component, error)
+	EnrichComponents(ctx context.Context, tx DB, components []models.Component) ([]models.Component, error)
 	RefreshComponentProjectInformation(ctx context.Context, project models.ComponentProject)
 	GetLicense(ctx context.Context, component models.Component) (models.Component, error)
 	FetchComponentProject(ctx context.Context, component models.Component) (models.Component, error)
@@ -777,7 +789,7 @@ type CVERelationshipRepository interface {
 }
 
 type LicenseRiskService interface {
-	FindLicenseRisksInComponents(ctx context.Context, tx DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, artifact models.Artifact) error
+	FindLicenseRisksInComponents(ctx context.Context, tx DB, userID string, userAgent *string, assetVersion models.AssetVersion, components []models.Component, sbomComponentIDs []string, artifact models.Artifact) error
 	UpdateLicenseRiskState(ctx context.Context, tx DB, userID string, licenseRisk *models.LicenseRisk, statusType string, justification string, mechanicalJustification dtos.MechanicalJustificationType, userAgent *string) (models.VulnEvent, error)
 	MakeFinalLicenseDecision(ctx context.Context, tx DB, vulnID uuid.UUID, finalLicense, justification, userID string, userAgent *string) error
 }
@@ -793,6 +805,11 @@ type ImportOptions struct {
 	Debug bool
 	// LocalArchive reads from vulndb.tar.zst in the current directory instead of pulling from OCI.
 	LocalArchive bool
+}
+
+type DataTransferService interface {
+	StartExport(ctx context.Context, options dtos.DataTransferExportOptions, out io.Writer) error
+	ImportFile(ctx context.Context, importFile io.Reader, options dtos.DataTransferImportOptions) error
 }
 
 type VulnDBService interface {
@@ -812,6 +829,7 @@ type AdminService interface {
 	GetOrgsWhereUserIsOwner(ctx context.Context, userID uuid.UUID) ([]models.Org, error)
 	GetInstanceUsageStatistics(ctx context.Context, tx DB, authClient AdminClient) (dtos.InstanceUsageStatistics, error)
 	GetInstanceVulnStatistics(ctx context.Context, topCVEsLimit, topComponentsLimit, topProjectsLimit int) (dtos.InstanceOverview, error)
+	GetInstanceMaliciousPackages(ctx context.Context, pageInfo PageInfo) (Paged[dtos.MaliciousPackage], error)
 }
 
 type AdminRepository interface {
@@ -865,6 +883,8 @@ type AccessControl interface {
 
 	AllowRoleInProject(ctx context.Context, project string, role Role, object Object, action []Action) error
 	AllowRoleInAsset(ctx context.Context, asset string, role Role, object Object, action []Action) error
+
+	BootstrapProjectsAndAssets(ctx context.Context, projects []models.Project, assets []models.Asset) error
 
 	GetAllProjectsForSession(ctx context.Context, session AuthSession) ([]string, error)
 	GetAllAssetsForSession(ctx context.Context, session AuthSession) ([]string, error)
@@ -1035,4 +1055,18 @@ const (
 type InstanceSettings struct {
 	SingleOrganizationMode  bool `json:"singleOrganizationMode"`
 	BearerTokenAuthDisabled bool `json:"bearerTokenAuthDisabled"`
+}
+
+type LabelRepository interface {
+	GetDB(ctx context.Context, db DB) DB
+	Create(ctx context.Context, tx DB, label *models.Label) error
+	Save(ctx context.Context, tx DB, label *models.Label) error
+	Delete(ctx context.Context, tx DB, labelID uuid.UUID) error
+	Read(ctx context.Context, tx DB, labelID uuid.UUID) (models.Label, error)
+	FindLabelByIDThroughHierarchy(ctx context.Context, tx *gorm.DB, labelID, orgID, projectID, assetID *uuid.UUID) (models.Label, error)
+	FindLabelsByIDsThroughHierarchy(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, orgID, projectID, assetID *uuid.UUID) ([]models.Label, error)
+	CreateLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error
+	DeleteLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error
+	ListThroughHierarchy(ctx context.Context, tx *gorm.DB, orgID, projectID, assetID *uuid.UUID) ([]models.Label, error)
+	ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error)
 }

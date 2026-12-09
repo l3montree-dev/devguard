@@ -350,8 +350,8 @@ func (_c *VEXRuleRecommendationRepository_Create_Call) RunAndReturn(run func(ctx
 }
 
 // CreateBatch provides a mock function for the type VEXRuleRecommendationRepository
-func (_mock *VEXRuleRecommendationRepository) CreateBatch(ctx context.Context, tx shared.DB, recommendations []models.VEXRuleRecommendation) error {
-	ret := _mock.Called(ctx, tx, recommendations)
+func (_mock *VEXRuleRecommendationRepository) CreateBatch(ctx context.Context, tx shared.DB, ts []models.VEXRuleRecommendation) error {
+	ret := _mock.Called(ctx, tx, ts)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateBatch")
@@ -359,7 +359,7 @@ func (_mock *VEXRuleRecommendationRepository) CreateBatch(ctx context.Context, t
 
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.VEXRuleRecommendation) error); ok {
-		r0 = returnFunc(ctx, tx, recommendations)
+		r0 = returnFunc(ctx, tx, ts)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -374,12 +374,12 @@ type VEXRuleRecommendationRepository_CreateBatch_Call struct {
 // CreateBatch is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - recommendations []models.VEXRuleRecommendation
-func (_e *VEXRuleRecommendationRepository_Expecter) CreateBatch(ctx any, tx any, recommendations any) *VEXRuleRecommendationRepository_CreateBatch_Call {
-	return &VEXRuleRecommendationRepository_CreateBatch_Call{Call: _e.mock.On("CreateBatch", ctx, tx, recommendations)}
+//   - ts []models.VEXRuleRecommendation
+func (_e *VEXRuleRecommendationRepository_Expecter) CreateBatch(ctx any, tx any, ts any) *VEXRuleRecommendationRepository_CreateBatch_Call {
+	return &VEXRuleRecommendationRepository_CreateBatch_Call{Call: _e.mock.On("CreateBatch", ctx, tx, ts)}
 }
 
-func (_c *VEXRuleRecommendationRepository_CreateBatch_Call) Run(run func(ctx context.Context, tx shared.DB, recommendations []models.VEXRuleRecommendation)) *VEXRuleRecommendationRepository_CreateBatch_Call {
+func (_c *VEXRuleRecommendationRepository_CreateBatch_Call) Run(run func(ctx context.Context, tx shared.DB, ts []models.VEXRuleRecommendation)) *VEXRuleRecommendationRepository_CreateBatch_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -407,7 +407,7 @@ func (_c *VEXRuleRecommendationRepository_CreateBatch_Call) Return(err error) *V
 	return _c
 }
 
-func (_c *VEXRuleRecommendationRepository_CreateBatch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, recommendations []models.VEXRuleRecommendation) error) *VEXRuleRecommendationRepository_CreateBatch_Call {
+func (_c *VEXRuleRecommendationRepository_CreateBatch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, ts []models.VEXRuleRecommendation) error) *VEXRuleRecommendationRepository_CreateBatch_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -475,63 +475,6 @@ func (_c *VEXRuleRecommendationRepository_Delete_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
-// DeleteAll provides a mock function for the type VEXRuleRecommendationRepository
-func (_mock *VEXRuleRecommendationRepository) DeleteAll(ctx context.Context, tx shared.DB) error {
-	ret := _mock.Called(ctx, tx)
-
-	if len(ret) == 0 {
-		panic("no return value specified for DeleteAll")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB) error); ok {
-		r0 = returnFunc(ctx, tx)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// VEXRuleRecommendationRepository_DeleteAll_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteAll'
-type VEXRuleRecommendationRepository_DeleteAll_Call struct {
-	*mock.Call
-}
-
-// DeleteAll is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-func (_e *VEXRuleRecommendationRepository_Expecter) DeleteAll(ctx any, tx any) *VEXRuleRecommendationRepository_DeleteAll_Call {
-	return &VEXRuleRecommendationRepository_DeleteAll_Call{Call: _e.mock.On("DeleteAll", ctx, tx)}
-}
-
-func (_c *VEXRuleRecommendationRepository_DeleteAll_Call) Run(run func(ctx context.Context, tx shared.DB)) *VEXRuleRecommendationRepository_DeleteAll_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *VEXRuleRecommendationRepository_DeleteAll_Call) Return(err error) *VEXRuleRecommendationRepository_DeleteAll_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *VEXRuleRecommendationRepository_DeleteAll_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB) error) *VEXRuleRecommendationRepository_DeleteAll_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // DeleteBatch provides a mock function for the type VEXRuleRecommendationRepository
 func (_mock *VEXRuleRecommendationRepository) DeleteBatch(ctx context.Context, tx shared.DB, ids []models.VEXRuleRecommendation) error {
 	ret := _mock.Called(ctx, tx, ids)
@@ -591,6 +534,86 @@ func (_c *VEXRuleRecommendationRepository_DeleteBatch_Call) Return(err error) *V
 }
 
 func (_c *VEXRuleRecommendationRepository_DeleteBatch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, ids []models.VEXRuleRecommendation) error) *VEXRuleRecommendationRepository_DeleteBatch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FindAutoApplicable provides a mock function for the type VEXRuleRecommendationRepository
+func (_mock *VEXRuleRecommendationRepository) FindAutoApplicable(ctx context.Context, tx shared.DB, assetID uuid.UUID, threshold float64) ([]models.VEXRuleRecommendation, error) {
+	ret := _mock.Called(ctx, tx, assetID, threshold)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindAutoApplicable")
+	}
+
+	var r0 []models.VEXRuleRecommendation
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, float64) ([]models.VEXRuleRecommendation, error)); ok {
+		return returnFunc(ctx, tx, assetID, threshold)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, float64) []models.VEXRuleRecommendation); ok {
+		r0 = returnFunc(ctx, tx, assetID, threshold)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.VEXRuleRecommendation)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, float64) error); ok {
+		r1 = returnFunc(ctx, tx, assetID, threshold)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// VEXRuleRecommendationRepository_FindAutoApplicable_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindAutoApplicable'
+type VEXRuleRecommendationRepository_FindAutoApplicable_Call struct {
+	*mock.Call
+}
+
+// FindAutoApplicable is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - assetID uuid.UUID
+//   - threshold float64
+func (_e *VEXRuleRecommendationRepository_Expecter) FindAutoApplicable(ctx any, tx any, assetID any, threshold any) *VEXRuleRecommendationRepository_FindAutoApplicable_Call {
+	return &VEXRuleRecommendationRepository_FindAutoApplicable_Call{Call: _e.mock.On("FindAutoApplicable", ctx, tx, assetID, threshold)}
+}
+
+func (_c *VEXRuleRecommendationRepository_FindAutoApplicable_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, threshold float64)) *VEXRuleRecommendationRepository_FindAutoApplicable_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 float64
+		if args[3] != nil {
+			arg3 = args[3].(float64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_FindAutoApplicable_Call) Return(vEXRuleRecommendations []models.VEXRuleRecommendation, err error) *VEXRuleRecommendationRepository_FindAutoApplicable_Call {
+	_c.Call.Return(vEXRuleRecommendations, err)
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_FindAutoApplicable_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, threshold float64) ([]models.VEXRuleRecommendation, error)) *VEXRuleRecommendationRepository_FindAutoApplicable_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -765,6 +788,84 @@ func (_c *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsPa
 }
 
 func (_c *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery, sortQuery []shared.SortQuery) (shared.Paged[models.VEXRuleRecommendation], error)) *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsPaged_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FindByIDAndAssetID provides a mock function for the type VEXRuleRecommendationRepository
+func (_mock *VEXRuleRecommendationRepository) FindByIDAndAssetID(ctx context.Context, tx shared.DB, id string, assetID uuid.UUID) (models.VEXRuleRecommendation, error) {
+	ret := _mock.Called(ctx, tx, id, assetID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindByIDAndAssetID")
+	}
+
+	var r0 models.VEXRuleRecommendation
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, uuid.UUID) (models.VEXRuleRecommendation, error)); ok {
+		return returnFunc(ctx, tx, id, assetID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, string, uuid.UUID) models.VEXRuleRecommendation); ok {
+		r0 = returnFunc(ctx, tx, id, assetID)
+	} else {
+		r0 = ret.Get(0).(models.VEXRuleRecommendation)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, string, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, id, assetID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// VEXRuleRecommendationRepository_FindByIDAndAssetID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindByIDAndAssetID'
+type VEXRuleRecommendationRepository_FindByIDAndAssetID_Call struct {
+	*mock.Call
+}
+
+// FindByIDAndAssetID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - id string
+//   - assetID uuid.UUID
+func (_e *VEXRuleRecommendationRepository_Expecter) FindByIDAndAssetID(ctx any, tx any, id any, assetID any) *VEXRuleRecommendationRepository_FindByIDAndAssetID_Call {
+	return &VEXRuleRecommendationRepository_FindByIDAndAssetID_Call{Call: _e.mock.On("FindByIDAndAssetID", ctx, tx, id, assetID)}
+}
+
+func (_c *VEXRuleRecommendationRepository_FindByIDAndAssetID_Call) Run(run func(ctx context.Context, tx shared.DB, id string, assetID uuid.UUID)) *VEXRuleRecommendationRepository_FindByIDAndAssetID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_FindByIDAndAssetID_Call) Return(vEXRuleRecommendation models.VEXRuleRecommendation, err error) *VEXRuleRecommendationRepository_FindByIDAndAssetID_Call {
+	_c.Call.Return(vEXRuleRecommendation, err)
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_FindByIDAndAssetID_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, id string, assetID uuid.UUID) (models.VEXRuleRecommendation, error)) *VEXRuleRecommendationRepository_FindByIDAndAssetID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1035,6 +1136,69 @@ func (_c *VEXRuleRecommendationRepository_Read_Call) Return(vEXRuleRecommendatio
 }
 
 func (_c *VEXRuleRecommendationRepository_Read_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, id string) (models.VEXRuleRecommendation, error)) *VEXRuleRecommendationRepository_Read_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReplaceAll provides a mock function for the type VEXRuleRecommendationRepository
+func (_mock *VEXRuleRecommendationRepository) ReplaceAll(ctx context.Context, tx shared.DB, recommendations []models.VEXRuleRecommendation) error {
+	ret := _mock.Called(ctx, tx, recommendations)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReplaceAll")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.VEXRuleRecommendation) error); ok {
+		r0 = returnFunc(ctx, tx, recommendations)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// VEXRuleRecommendationRepository_ReplaceAll_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceAll'
+type VEXRuleRecommendationRepository_ReplaceAll_Call struct {
+	*mock.Call
+}
+
+// ReplaceAll is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - recommendations []models.VEXRuleRecommendation
+func (_e *VEXRuleRecommendationRepository_Expecter) ReplaceAll(ctx any, tx any, recommendations any) *VEXRuleRecommendationRepository_ReplaceAll_Call {
+	return &VEXRuleRecommendationRepository_ReplaceAll_Call{Call: _e.mock.On("ReplaceAll", ctx, tx, recommendations)}
+}
+
+func (_c *VEXRuleRecommendationRepository_ReplaceAll_Call) Run(run func(ctx context.Context, tx shared.DB, recommendations []models.VEXRuleRecommendation)) *VEXRuleRecommendationRepository_ReplaceAll_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []models.VEXRuleRecommendation
+		if args[2] != nil {
+			arg2 = args[2].([]models.VEXRuleRecommendation)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_ReplaceAll_Call) Return(err error) *VEXRuleRecommendationRepository_ReplaceAll_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_ReplaceAll_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, recommendations []models.VEXRuleRecommendation) error) *VEXRuleRecommendationRepository_ReplaceAll_Call {
 	_c.Call.Return(run)
 	return _c
 }

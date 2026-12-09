@@ -91,7 +91,7 @@ func TestGetAndSaveLicenseInformation(t *testing.T) {
 			err = f.DB.Create(&artifact).Error
 			assert.NoError(t, err)
 
-			err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName,
+			err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName,
 				componentWithInvalidLicense.ID, componentWithValidLicense.ID, componentWithoutLicense.ID)
 			assert.NoError(t, err)
 
@@ -178,7 +178,7 @@ func TestGetAndSaveLicenseInformation(t *testing.T) {
 			err = f.DB.Create(&artifact).Error
 			assert.NoError(t, err)
 
-			err = SeedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, componentWithInvalidLicense.ID)
+			err = seedDirectDependencies(f.DB, assetVersion, artifact.ArtifactName, componentWithInvalidLicense.ID)
 			assert.NoError(t, err)
 
 			// Create existing license risk

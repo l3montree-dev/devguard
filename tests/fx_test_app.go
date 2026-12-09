@@ -49,6 +49,9 @@ type TestApp struct {
 	Broker events.Broker
 
 	// Services
+	ComplianceCatalogService             shared.ComplianceCatalogService
+	ComplianceComponentDefinitionService shared.ComplianceComponentDefinitionService
+	CompliancePostureService             shared.CompliancePostureService
 	ConfigService                        shared.ConfigService
 	LicenseRiskService                   shared.LicenseRiskService
 	StatisticsService                    shared.StatisticsService
@@ -66,9 +69,7 @@ type TestApp struct {
 	OpenSourceInsightService             shared.OpenSourceInsightService
 	MaliciousPackageChecker              shared.MaliciousPackageChecker
 	LogService                           shared.LogService
-	ComplianceCatalogService             shared.ComplianceCatalogService
-	ComplianceComponentDefinitionService shared.ComplianceComponentDefinitionService
-	CompliancePostureService             shared.CompliancePostureService
+	DataTransferService                  shared.DataTransferService
 
 	// Controllers
 	AssetController             *controllers.AssetController
@@ -113,7 +114,6 @@ type TestApp struct {
 	VexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
 	TrustedEntityRepository         shared.TrustedEntityRepository
 	ExternalReferenceRepository     shared.ExternalReferenceRepository
-	UpstreamVEXRuleRepository       shared.UpstreamVEXRuleRepository
 	LogRepository                   shared.LogRepository
 	FrameworkControlRepository      shared.FrameworkControlRepository
 	CompliancePostureRepository     shared.CompliancePostureRepository
@@ -132,6 +132,7 @@ type TestApp struct {
 	FixedVersionResolver          shared.FixedVersionResolver
 	DebReleaseTimeService         shared.DebReleaseTimeService
 	ExternalEntityProviderService shared.ExternalEntityProviderService
+	ExploitabilityExchangeClient  shared.ExploitabilityExchangeClient
 }
 
 // TestAppOptions configures the test application
@@ -252,6 +253,8 @@ func createMockedComponentService(t testing.TB, realCS shared.ComponentService) 
 
 	// Mock GetAndSaveLicenseInformation to return empty slice (prevent HTTP calls)
 	mockCS.On("GetAndSaveLicenseInformation", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return([]models.Component{}, nil)
+	mockCS.On("EnrichComponents", mock.Anything, mock.Anything, mock.Anything).
 		Return([]models.Component{}, nil)
 
 	// Mock other methods to delegate to real implementation
