@@ -105,7 +105,7 @@ func (r *ComplianceComponentRepository) ListAll(ctx context.Context, tx *gorm.DB
 		filterImplemented = true
 	}
 	if filterImplemented {
-		db = db.Where("id IN (?)", implemented)
+		db = db.Where("id IN (?)", implemented) // nosemgrep: sql-use-of-where-in -- implemented is a subquery, not a slice
 	}
 
 	var components []models.ComplianceComponent
@@ -115,6 +115,7 @@ func (r *ComplianceComponentRepository) ListAll(ctx context.Context, tx *gorm.DB
 
 func (r *ComplianceComponentRepository) GetDetails(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, id uuid.UUID) (*models.ComplianceComponent, error) {
 	var component models.ComplianceComponent
+	// nosemgrep: bola-raw-gorm-first-bypasses-tenant-scope -- effectiveComponentsQuery restricts to org_id and the caller's project chain / asset
 	err := r.GetDB(ctx, tx).
 		Preload("ImplementedControls").
 		Preload("ImplementedControls.ComplianceComponent").
@@ -160,15 +161,17 @@ func (r *ComplianceComponentRepository) SaveComponents(ctx context.Context, tx *
 				return err
 			}
 
-			keptControls := make([][]any, 0, len(implementedControls))
+			keptDocumentIDs := make([]string, 0, len(implementedControls))
+			keptControlIDs := make([]string, 0, len(implementedControls))
 			for i := range implementedControls {
 				implementedControls[i].ComplianceComponentID = component.ID
-				keptControls = append(keptControls, []any{implementedControls[i].DocumentID, implementedControls[i].ControlID})
+				keptDocumentIDs = append(keptDocumentIDs, implementedControls[i].DocumentID)
+				keptControlIDs = append(keptControlIDs, implementedControls[i].ControlID)
 			}
 
 			removedControls := tx.Where("compliance_component_id = ?", component.ID)
-			if len(keptControls) > 0 {
-				removedControls = removedControls.Where("(document_id, control_id) NOT IN ?", keptControls)
+			if len(implementedControls) > 0 {
+				removedControls = removedControls.Where("(document_id, control_id) NOT IN (SELECT * FROM unnest(?::text[], ?::text[]))", pq.Array(keptDocumentIDs), pq.Array(keptControlIDs))
 			}
 			if err := removedControls.Delete(&models.ComplianceComponentImplementsControl{}).Error; err != nil {
 				return err
