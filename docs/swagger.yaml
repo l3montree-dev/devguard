@@ -5707,6 +5707,7 @@ components:
           - accepted
           - falsePositive
           - reopened
+          - comment
         justification:
           maxLength: 4000
           type: string
@@ -8975,6 +8976,7 @@ components:
           - accepted
           - falsePositive
           - reopened
+          - comment
       required:
       - celExpression
       - eventType
@@ -11378,18 +11380,24 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
       - 1
       - 1000
       - 1000000
       - 1000000000
       - 60000000000
       - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
       - 1
       - 1000
       - 1000000
       - 1000000000
       - 60000000000
       - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
       - 1
       - 1000
       - 1000000
@@ -11424,18 +11432,24 @@ components:
       - Second
       - Minute
       - Hour
+      - minDuration
+      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
       - Second
       - Minute
       - Hour
+      - minDuration
+      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
       - Second
       - Minute
       - Hour
+      - minDuration
+      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -12716,7 +12730,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Org'
+                  $ref: '#/components/schemas/dtos.Org'
                 type: array
           description: OK
       security:
@@ -14634,7 +14648,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project'
+                $ref: '#/components/schemas/dtos.Project'
           description: OK
       security:
       - CookieAuth: []
