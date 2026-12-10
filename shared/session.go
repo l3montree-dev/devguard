@@ -15,6 +15,8 @@
 
 package shared
 
+import "context"
+
 type SessionActor string
 
 const (
@@ -102,4 +104,15 @@ var AnonymousSession session = session{
 	ownerID:   NoSessionID,
 	ownerType: SessionActorUser,
 	scopes:    []string{},
+}
+
+type verifiedSessionKey struct{}
+
+func WithVerifiedSession(ctx context.Context, session AuthSession) context.Context {
+	return context.WithValue(ctx, verifiedSessionKey{}, session)
+}
+
+func VerifiedSessionFrom(ctx context.Context) (AuthSession, bool) {
+	session, ok := ctx.Value(verifiedSessionKey{}).(AuthSession)
+	return session, ok
 }

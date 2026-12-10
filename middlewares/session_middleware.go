@@ -54,6 +54,11 @@ func cookieAuth(ctx context.Context, oryAPIClient shared.PublicClient, oryKratos
 func SessionMiddleware(oryAPIClient shared.PublicClient, configService shared.ConfigService, verifier shared.Verifier) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(ctx echo.Context) error {
+			if session, ok := shared.VerifiedSessionFrom(ctx.Request().Context()); ok {
+				shared.SetSession(ctx, session)
+				return next(ctx)
+			}
+
 			oryKratosSessionCookie := getCookie("ory_kratos_session", ctx.Cookies())
 			if oryKratosSessionCookie != nil {
 				// found a cookie, try to authenticate with it
@@ -95,6 +100,35 @@ func SessionMiddleware(oryAPIClient shared.PublicClient, configService shared.Co
 
 			// could not authenticate; set to anonymous
 			shared.SetSession(ctx, shared.AnonymousSession)
+			return next(ctx)
+		}
+	}
+}
+
+func BearerTokenAuthMiddleware(configService shared.ConfigService, verifier shared.Verifier) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(ctx echo.Context) error {
+			instanceSettings, err := configService.GetInstanceSettings(ctx.Request().Context())
+			if err != nil {
+				return err
+			}
+			if instanceSettings.BearerTokenAuthDisabled {
+				return echo.NewHTTPError(http.StatusForbidden, "bearer token authentication is disabled on this instance")
+			}
+
+			token, ok := strings.CutPrefix(ctx.Request().Header.Get("Authorization"), "Bearer ")
+			if !ok || token == "" {
+				ctx.Response().Header().Set("WWW-Authenticate", "Bearer")
+				return echo.NewHTTPError(http.StatusUnauthorized, "missing bearer token")
+			}
+			session, err := verifier.VerifyAPIToken(ctx.Request().Context(), token)
+			if err != nil {
+				ctx.Response().Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
+				return echo.NewHTTPError(http.StatusUnauthorized, "invalid bearer token")
+			}
+			shared.SetSession(ctx, session)
+
+			ctx.SetRequest(ctx.Request().WithContext(shared.WithVerifiedSession(ctx.Request().Context(), session)))
 			return next(ctx)
 		}
 	}
