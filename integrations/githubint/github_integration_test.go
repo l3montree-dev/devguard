@@ -3,6 +3,9 @@ package githubint
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/http/httptest"
 	"testing"
@@ -18,6 +21,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"gorm.io/gorm"
 )
 
 func TestGithubIntegrationHandleEvent(t *testing.T) {
@@ -533,32 +537,143 @@ func TestIsGithubUserAuthorized(t *testing.T) {
 	})
 }
 
-func TestFinishInstallationDoesNotLeakInstallationState(t *testing.T) {
-	foreignOrgID := uuid.New()
+func newFinishInstallationContext(orgID uuid.UUID) shared.Context {
+	req := httptest.NewRequest("POST", "/", bytes.NewBufferString(`{"installationId":222,"code":"oauth-code"}`))
+	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	ctx := echo.New().NewContext(req, httptest.NewRecorder())
+	shared.SetOrg(ctx, models.Org{Model: models.Model{ID: orgID}})
+	return ctx
+}
 
-	cases := map[string]struct {
-		installation models.GithubAppInstallation
-		readErr      error
-	}{
-		"unknown installation":        {readErr: fmt.Errorf("record not found")},
-		"installation of another org": {installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &foreignOrgID}},
+func userInstallations(installations ...*github.Installation) func(context.Context, string) ([]*github.Installation, error) {
+	return func(_ context.Context, code string) ([]*github.Installation, error) {
+		if code != "oauth-code" {
+			return nil, fmt.Errorf("unexpected code %s", code)
+		}
+		return installations, nil
+	}
+}
+
+func TestFinishInstallation(t *testing.T) {
+	ownInstallation := &github.Installation{
+		ID:         github.Int64(222),
+		HTMLURL:    github.String("https://github.com/settings/installations/222"),
+		TargetType: github.String("Organization"),
+		Account:    &github.User{Login: github.String("acme"), AvatarURL: github.String("https://avatars/acme")},
 	}
 
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			ctx := echo.New().NewContext(httptest.NewRequest("GET", "/?installationId=222", nil), httptest.NewRecorder())
-			shared.SetOrg(ctx, models.Org{Model: models.Model{ID: uuid.New()}})
+	t.Run("rejects an installation the user has no access to on github", func(t *testing.T) {
+		installationRepository := mocks.NewGithubAppInstallationRepository(t)
+		githubIntegration := GithubIntegration{
+			githubAppInstallationRepository: installationRepository,
+			listUserInstallations:           userInstallations(&github.Installation{ID: github.Int64(333)}),
+		}
 
-			installationRepository := mocks.NewGithubAppInstallationRepository(t)
-			installationRepository.On("Read", mock.Anything, mock.Anything, 222).Return(tc.installation, tc.readErr).Once()
+		err := githubIntegration.FinishInstallation(newFinishInstallationContext(uuid.New()))
 
-			githubIntegration := GithubIntegration{githubAppInstallationRepository: installationRepository}
-			err := githubIntegration.FinishInstallation(ctx)
+		httpErr, ok := err.(*echo.HTTPError)
+		assert.True(t, ok)
+		assert.Equal(t, 403, httpErr.Code)
+		installationRepository.AssertNotCalled(t, "Save", mock.Anything, mock.Anything, mock.Anything)
+	})
 
-			httpErr, ok := err.(*echo.HTTPError)
-			assert.True(t, ok)
-			assert.Equal(t, 400, httpErr.Code)
-			assert.Equal(t, "could not finish github app installation", httpErr.Message)
-		})
-	}
+	t.Run("rejects an invalid oauth code", func(t *testing.T) {
+		githubIntegration := GithubIntegration{
+			githubAppInstallationRepository: mocks.NewGithubAppInstallationRepository(t),
+			listUserInstallations: func(context.Context, string) ([]*github.Installation, error) {
+				return nil, fmt.Errorf("bad_verification_code")
+			},
+		}
+
+		err := githubIntegration.FinishInstallation(newFinishInstallationContext(uuid.New()))
+
+		httpErr, ok := err.(*echo.HTTPError)
+		assert.True(t, ok)
+		assert.Equal(t, 400, httpErr.Code)
+	})
+
+	t.Run("rejects an installation already bound to another org", func(t *testing.T) {
+		foreignOrgID := uuid.New()
+		installationRepository := mocks.NewGithubAppInstallationRepository(t)
+		installationRepository.On("Read", mock.Anything, mock.Anything, 222).Return(models.GithubAppInstallation{InstallationID: 222, OrgID: &foreignOrgID}, nil).Once()
+		githubIntegration := GithubIntegration{
+			githubAppInstallationRepository: installationRepository,
+			listUserInstallations:           userInstallations(ownInstallation),
+		}
+
+		err := githubIntegration.FinishInstallation(newFinishInstallationContext(uuid.New()))
+
+		httpErr, ok := err.(*echo.HTTPError)
+		assert.True(t, ok)
+		assert.Equal(t, 400, httpErr.Code)
+		assert.Equal(t, "could not finish github app installation", httpErr.Message)
+	})
+
+	t.Run("binds an existing unbound installation to the org", func(t *testing.T) {
+		orgID := uuid.New()
+		installationRepository := mocks.NewGithubAppInstallationRepository(t)
+		installationRepository.On("Read", mock.Anything, mock.Anything, 222).Return(models.GithubAppInstallation{InstallationID: 222}, nil).Once()
+		installationRepository.On("Save", mock.Anything, mock.Anything, mock.MatchedBy(func(i *models.GithubAppInstallation) bool {
+			return i.InstallationID == 222 && i.OrgID != nil && *i.OrgID == orgID
+		})).Return(nil).Once()
+		githubIntegration := GithubIntegration{
+			githubAppInstallationRepository: installationRepository,
+			listUserInstallations:           userInstallations(ownInstallation),
+		}
+
+		assert.NoError(t, githubIntegration.FinishInstallation(newFinishInstallationContext(orgID)))
+	})
+
+	t.Run("creates the installation if the webhook did not arrive yet", func(t *testing.T) {
+		orgID := uuid.New()
+		installationRepository := mocks.NewGithubAppInstallationRepository(t)
+		installationRepository.On("Read", mock.Anything, mock.Anything, 222).Return(models.GithubAppInstallation{}, gorm.ErrRecordNotFound).Once()
+		installationRepository.On("Save", mock.Anything, mock.Anything, mock.MatchedBy(func(i *models.GithubAppInstallation) bool {
+			return i.InstallationID == 222 && i.OrgID != nil && *i.OrgID == orgID && i.TargetLogin == "acme" && i.TargetType == "Organization"
+		})).Return(nil).Once()
+		githubIntegration := GithubIntegration{
+			githubAppInstallationRepository: installationRepository,
+			listUserInstallations:           userInstallations(ownInstallation),
+		}
+
+		assert.NoError(t, githubIntegration.FinishInstallation(newFinishInstallationContext(orgID)))
+	})
+}
+
+func newInstallationCreatedWebhookContext(t *testing.T) shared.Context {
+	secret := "webhook-secret"
+	t.Setenv("GITHUB_WEBHOOK_SECRET", secret)
+
+	payload := []byte(`{"action":"created","installation":{"id":222,"html_url":"https://github.com/settings/installations/222","target_type":"Organization","account":{"login":"acme","avatar_url":"https://avatars/acme"}},"sender":{"id":1}}`)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(payload)
+
+	req := httptest.NewRequest("POST", "/webhook", bytes.NewReader(payload))
+	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	req.Header.Set(github.EventTypeHeader, "installation")
+	req.Header.Set(github.SHA256SignatureHeader, "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	return echo.New().NewContext(req, httptest.NewRecorder())
+}
+
+func TestHandleWebhookInstallationCreated(t *testing.T) {
+	t.Run("does not overwrite an installation already bound by FinishInstallation", func(t *testing.T) {
+		orgID := uuid.New()
+		installationRepository := mocks.NewGithubAppInstallationRepository(t)
+		installationRepository.On("Read", mock.Anything, mock.Anything, 222).Return(models.GithubAppInstallation{InstallationID: 222, OrgID: &orgID}, nil).Once()
+		githubIntegration := GithubIntegration{githubAppInstallationRepository: installationRepository}
+
+		assert.NoError(t, githubIntegration.HandleWebhook(newInstallationCreatedWebhookContext(t)))
+		installationRepository.AssertNotCalled(t, "Save", mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("creates an unbound installation if none exists", func(t *testing.T) {
+		installationRepository := mocks.NewGithubAppInstallationRepository(t)
+		installationRepository.On("Read", mock.Anything, mock.Anything, 222).Return(models.GithubAppInstallation{}, gorm.ErrRecordNotFound).Once()
+		installationRepository.On("Save", mock.Anything, mock.Anything, mock.MatchedBy(func(i *models.GithubAppInstallation) bool {
+			return i.InstallationID == 222 && i.OrgID == nil && i.TargetLogin == "acme"
+		})).Return(nil).Once()
+		githubIntegration := GithubIntegration{githubAppInstallationRepository: installationRepository}
+
+		assert.NoError(t, githubIntegration.HandleWebhook(newInstallationCreatedWebhookContext(t)))
+	})
 }

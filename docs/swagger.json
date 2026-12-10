@@ -8679,6 +8679,21 @@
                 ],
                 "type": "object"
             },
+            "dtos.FinishInstallationRequest": {
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "installationId": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "code",
+                    "installationId"
+                ],
+                "type": "object"
+            },
             "dtos.FirstPartyScanResponse": {
                 "properties": {
                     "amountClosed": {
@@ -15390,36 +15405,12 @@
                     1000000,
                     1000000000,
                     60000000000,
-                    3600000000000,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
                     3600000000000
                 ],
                 "type": "integer",
                 "x-enum-varnames": [
                     "minDuration",
                     "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -18969,7 +18960,7 @@
             }
         },
         "/organizations/{organization}/integrations/finish-installation/": {
-            "get": {
+            "post": {
                 "parameters": [
                     {
                         "description": "Organization slug",
@@ -18979,16 +18970,21 @@
                         "schema": {
                             "type": "string"
                         }
-                    },
-                    {
-                        "description": "Third party installation id",
-                        "in": "query",
-                        "name": "installationId",
-                        "schema": {
-                            "type": "string"
-                        }
                     }
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/dtos.FinishInstallationRequest",
+                                "summary": "body",
+                                "description": "Installation id and OAuth code"
+                            }
+                        }
+                    },
+                    "description": "Installation id and OAuth code",
+                    "required": true
+                },
                 "responses": {
                     "200": {
                         "content": {
