@@ -616,7 +616,7 @@ func (controller *OrgController) readDetails(ctx shared.Context) error {
 // @Security CookieAuth
 // @Security PATAuth
 // @Security BearerAuth
-// @Success 200 {array} models.Org
+// @Success 200 {array} dtos.Org
 // @Router /organizations [get]
 func (controller *OrgController) List(ctx shared.Context) error {
 	domains, err := controller.rbacProvider.DomainsOfSession(shared.GetSession(ctx))
@@ -641,7 +641,7 @@ func (controller *OrgController) List(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "could not read organizations").WithInternal(err)
 	}
 
-	return ctx.JSON(200, organizations)
+	return ctx.JSON(200, utils.Map(organizations, transformer.OrgDTOFromModel))
 }
 
 // @Summary Revoke an organization invitation
