@@ -34,7 +34,7 @@ import (
 
 const (
 	// Increment this when the hash calculation algorithm changes
-	CurrentHashVersion = 14
+	CurrentHashVersion = 15
 	// Config key for tracking hash migration version
 	HashMigrationVersionKey = "hash_migration_version"
 )
@@ -209,6 +209,12 @@ func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRun
 			// by the purl of a vuln
 			if err := runVEXRulePathPatternMigration(pool); err != nil {
 				return fmt.Errorf("failed to convert CEL vex rules to path patterns (v14): %w", err)
+			}
+		}
+
+		if currentVersion < 15 {
+			if err := runComplianceScopeMigration(pool); err != nil {
+				return fmt.Errorf("failed to migrate compliance data to scoped catalogs (v13): %w", err)
 			}
 		}
 
