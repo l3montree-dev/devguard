@@ -49,6 +49,7 @@ type OrgController struct {
 	assetRepository        shared.AssetRepository
 	dataTransferService    shared.DataTransferService
 	broker                 events.Broker
+	teamSyncService        shared.TeamSyncService
 }
 
 func isInvitationExpired(invite models.Invitation) bool {
@@ -56,7 +57,7 @@ func isInvitationExpired(invite models.Invitation) bool {
 	return now.After(invite.CreatedAt.Add(expiryDuration))
 }
 
-func NewOrganizationController(repository shared.OrganizationRepository, orgService shared.OrgService, rbacProvider shared.RBACProvider, projectService shared.ProjectService, invitationRepository shared.InvitationRepository, adminService shared.AdminService, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, dataTransferService shared.DataTransferService, broker events.Broker) *OrgController {
+func NewOrganizationController(repository shared.OrganizationRepository, orgService shared.OrgService, rbacProvider shared.RBACProvider, projectService shared.ProjectService, invitationRepository shared.InvitationRepository, adminService shared.AdminService, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, dataTransferService shared.DataTransferService, broker events.Broker, teamSyncService shared.TeamSyncService) *OrgController {
 	return &OrgController{
 		organizationRepository: repository,
 		orgService:             orgService,
@@ -68,6 +69,7 @@ func NewOrganizationController(repository shared.OrganizationRepository, orgServ
 		assetRepository:        assetRepository,
 		dataTransferService:    dataTransferService,
 		broker:                 broker,
+		teamSyncService:        teamSyncService,
 	}
 }
 
@@ -268,12 +270,17 @@ func (controller *OrgController) AcceptInvitation(ctx shared.Context) error {
 
 	// get the rbac from the context
 	rbac := controller.rbacProvider.GetDomainRBAC((invitation.OrganizationID).String())
-	// grant the user the role of member
-	err = rbac.GrantRole(reqCtx, session, "member")
+
+	// grant the user the role of member through the transfer of invitation
+	err = rbac.TransferUser(reqCtx, invitation.ID.String(), ownerID)
 	if err != nil {
-		return echo.NewHTTPError(500, "could not grant role").WithInternal(err)
+		return echo.NewHTTPError(500, "could not transfer role").WithInternal(err)
 	}
 	shared.InvalidateMembersCache(invitation.OrganizationID)
+
+	if err = controller.teamSyncService.SyncUser(reqCtx, invitation.OrganizationID, ownerID); err != nil {
+		slog.Error("failed to sync user", "userID", ownerID, "err", err)
+	}
 
 	// delete the invitation
 	err = controller.invitationRepository.Delete(reqCtx, nil, invitation.ID)
@@ -332,6 +339,12 @@ func (controller *OrgController) InviteMember(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not save invitation").WithInternal(err)
 	}
+
+	err = shared.GetRBAC(ctx).GrantRole(ctx.Request().Context(), shared.NewSession(model.ID.String(), shared.SessionActorUser, nil, false), shared.RoleMember)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not grant role to invitation").WithInternal(err)
+	}
+	shared.InvalidateMembersCache(organization.ID)
 
 	return ctx.JSON(200, model) // for now return the model - later on we should send an email
 }
@@ -412,6 +425,9 @@ func (controller *OrgController) RemoveMember(ctx shared.Context) error {
 	//
 	rbac.RevokeRole(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), "member") // nolint:errcheck// we do not care if the user is not a member
 	rbac.RevokeRole(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), "admin")  // nolint:errcheck// we do not care if the user is not an admin
+	if err := rbac.RemoveUserFromAllTeams(reqCtx, userID); err != nil {
+		return echo.NewHTTPError(500, "could not remove user from teams").WithInternal(err)
+	}
 	shared.InvalidateMembersCache(shared.GetOrg(ctx).ID)
 
 	// remove member from all projects
@@ -662,6 +678,20 @@ func (controller *OrgController) RevokeInvitation(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not parse invitation ID").WithInternal(err)
 	}
+
+	invitations, err := controller.invitationRepository.FindByOrgID(reqCtx, nil, shared.GetOrg(ctx).ID.String())
+	if err != nil {
+		return echo.NewHTTPError(500, "could not fetch invitations").WithInternal(err)
+	}
+	if !slices.ContainsFunc(invitations, func(i models.Invitation) bool { return i.ID == invitationID }) {
+		return echo.NewHTTPError(404, "invitation not found")
+	}
+
+	err = shared.GetRBAC(ctx).RevokeAllRolesOfUser(reqCtx, invitationID.String())
+	if err != nil {
+		return echo.NewHTTPError(500, "could not revoke roles of user").WithInternal(err)
+	}
+	shared.InvalidateMembersCache(shared.GetOrg(ctx).ID)
 
 	err = controller.invitationRepository.Delete(reqCtx, nil, invitationID)
 	if err != nil {

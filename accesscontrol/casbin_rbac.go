@@ -1,4 +1,4 @@
-// Copyright (C) 2023 Tim Bastin, l3montree GmbH
+// Copyright (C) 2026 l3montree GmbH
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -11,7 +11,8 @@
 // GNU Affero General Public License for more details.
 //
 // You should have received a copy of the GNU Affero General Public License
-// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 package accesscontrol
 
 import (
@@ -20,6 +21,7 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -373,7 +375,7 @@ func (c *casbinRBAC) GrantRoleInProject(ctx context.Context, session shared.Auth
 	user := session.GetActorID()
 
 	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "user::"+user, "project::"+project+"|role::"+string(role), "domain::"+c.domain)
+		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "user::"+user, c.getProjectRoleName(role, project), "domain::"+c.domain)
 		return struct{}{}, err
 	})
 	return err
@@ -385,7 +387,39 @@ func (c *casbinRBAC) GrantRoleInAsset(ctx context.Context, session shared.AuthSe
 	}
 	user := session.GetActorID()
 	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "user::"+user, "asset::"+asset+"|role::"+string(role), "domain::"+c.domain)
+		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "user::"+user, c.getAssetRoleName(role, asset), "domain::"+c.domain)
+		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) GrantTeamRoleInProject(ctx context.Context, team string, role shared.Role, project string) error {
+	_, err := withLock(func() (struct{}, error) {
+		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "team::"+team, c.getProjectRoleName(role, project), "domain::"+c.domain)
+		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) GrantTeamRoleInAsset(ctx context.Context, team string, role shared.Role, asset string) error {
+	_, err := withLock(func() (struct{}, error) {
+		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "team::"+team, c.getAssetRoleName(role, asset), "domain::"+c.domain)
+		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) AddUserToTeam(ctx context.Context, user string, team string) error {
+	_, err := withLock(func() (struct{}, error) {
+		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "user::"+user, "team::"+team, "domain::"+c.domain)
+		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) RemoveUserFromTeam(ctx context.Context, user string, team string) error {
+	_, err := withLock(func() (struct{}, error) {
+		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "user::"+user, "team::"+team, "domain::"+c.domain)
 		return struct{}{}, err
 	})
 	return err
@@ -397,7 +431,7 @@ func (c *casbinRBAC) RevokeRoleInProject(ctx context.Context, session shared.Aut
 	}
 	user := session.GetActorID()
 	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "user::"+user, "project::"+project+"|role::"+string(role), "domain::"+c.domain)
+		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "user::"+user, c.getProjectRoleName(role, project), "domain::"+c.domain)
 		return struct{}{}, err
 	})
 	return err
@@ -409,8 +443,124 @@ func (c *casbinRBAC) RevokeRoleInAsset(ctx context.Context, session shared.AuthS
 	}
 	user := session.GetActorID()
 	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "user::"+user, "asset::"+asset+"|role::"+string(role), "domain::"+c.domain)
+		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "user::"+user, c.getAssetRoleName(role, asset), "domain::"+c.domain)
 		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) RevokeTeamRoleInProject(ctx context.Context, team string, role shared.Role, project string) error {
+	_, err := withLock(func() (struct{}, error) {
+		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "team::"+team, c.getProjectRoleName(role, project), "domain::"+c.domain)
+		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) RevokeTeamRoleInAsset(ctx context.Context, team string, role shared.Role, asset string) error {
+	_, err := withLock(func() (struct{}, error) {
+		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "team::"+team, c.getAssetRoleName(role, asset), "domain::"+c.domain)
+		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) GetTeamMembers(team string) ([]string, error) {
+	users, err := withRLock(func() ([]string, error) {
+		return c.enforcer.GetUsersForRoleInDomain("team::"+team, "domain::"+c.domain), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return utils.Map(utils.Filter(users, func(u string) bool {
+		return strings.HasPrefix(u, "user::")
+	}), func(u string) string {
+		return strings.TrimPrefix(u, "user::")
+	}), nil
+}
+
+func (c *casbinRBAC) GetTeamsOfProject(project string) (map[string]shared.Role, error) {
+	return c.getTeamsWithRole(func(role shared.Role) string {
+		return c.getProjectRoleName(role, project)
+	})
+}
+
+func (c *casbinRBAC) GetTeamsOfAsset(asset string) (map[string]shared.Role, error) {
+	return c.getTeamsWithRole(func(role shared.Role) string {
+		return c.getAssetRoleName(role, asset)
+	})
+}
+
+func (c *casbinRBAC) getTeamsWithRole(roleName func(shared.Role) string) (map[string]shared.Role, error) {
+	return withRLock(func() (map[string]shared.Role, error) {
+		teams := map[string]shared.Role{}
+		for _, role := range []shared.Role{shared.RoleMember, shared.RoleAdmin} {
+			for _, subject := range c.enforcer.GetUsersForRoleInDomain(roleName(role), "domain::"+c.domain) {
+				if team, ok := strings.CutPrefix(subject, "team::"); ok {
+					teams[team] = role
+				}
+			}
+		}
+		return teams, nil
+	})
+}
+
+func (c *casbinRBAC) IsManagedViaTeamInProject(user string, project string) (bool, error) {
+	return c.isManagedViaTeam(user, func(role shared.Role) string {
+		return c.getProjectRoleName(role, project)
+	})
+}
+
+func (c *casbinRBAC) IsManagedViaTeamInAsset(user string, asset string) (bool, error) {
+	return c.isManagedViaTeam(user, func(role shared.Role) string {
+		return c.getAssetRoleName(role, asset)
+	})
+}
+
+func (c *casbinRBAC) isManagedViaTeam(user string, roleName func(shared.Role) string) (bool, error) {
+	return withRLock(func() (bool, error) {
+		targets := map[string]bool{}
+		for _, role := range []shared.Role{shared.RoleOwner, shared.RoleAdmin, shared.RoleMember} {
+			targets[roleName(role)] = true
+		}
+		subject := "user::" + user
+		return !c.reaches(subject, targets, true) && c.reaches(subject, targets, false), nil
+	})
+}
+
+func (c *casbinRBAC) reaches(subject string, targets map[string]bool, skipTeams bool) bool {
+	dom := "domain::" + c.domain
+	visited := map[string]bool{subject: true}
+	queue := []string{subject}
+	for len(queue) > 0 {
+		node := queue[0]
+		queue = queue[1:]
+		for _, role := range c.enforcer.GetRolesForUserInDomain(node, dom) {
+			if visited[role] || (skipTeams && strings.HasPrefix(role, "team::")) {
+				continue
+			}
+			if targets[role] {
+				return true
+			}
+			visited[role] = true
+			queue = append(queue, role)
+		}
+	}
+	return false
+}
+
+func (c *casbinRBAC) RemoveUserFromAllTeams(ctx context.Context, user string) error {
+	_, err := withLock(func() (struct{}, error) {
+		dom := "domain::" + c.domain
+		for _, role := range c.enforcer.GetRolesForUserInDomain("user::"+user, dom) {
+			if !strings.HasPrefix(role, "team::") {
+				continue
+			}
+			if _, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "user::"+user, role, dom); err != nil {
+				return struct{}{}, err
+			}
+		}
+		return struct{}{}, nil
 	})
 	return err
 }
@@ -431,6 +581,10 @@ func (c *casbinRBAC) RevokeAllRolesInAssetForUser(ctx context.Context, user stri
 		}
 	}
 	return nil
+}
+
+func (c *casbinRBAC) RevokeAllRolesOfTeam(ctx context.Context, team string) error {
+	return c.revokeAllRolesForPrefix(ctx, "team::"+team)
 }
 
 // remove all roles for a domain prefix like an assert or project
@@ -480,6 +634,30 @@ func (c *casbinRBAC) RevokeAllRolesInProject(ctx context.Context, project string
 func (c *casbinRBAC) RevokeAllRolesInAsset(ctx context.Context, asset string) error {
 	// add "|" delimiter to match asset id exactly and catch all roles
 	return c.revokeAllRolesForPrefix(ctx, "asset::"+asset+"|")
+}
+
+func (c *casbinRBAC) TransferUser(ctx context.Context, from, to string) error {
+	_, err := withLock(func() (struct{}, error) {
+		entries, err := c.enforcer.GetFilteredNamedGroupingPolicy("g", 0, "user::"+from, "", "domain::"+c.domain)
+		if err != nil || len(entries) == 0 {
+			return struct{}{}, err
+		}
+		newEntries := utils.Map(entries, func(entry []string) []string {
+			newEntry := slices.Clone(entry)
+			newEntry[0] = "user::" + to
+			return newEntry
+		})
+		if _, err := c.enforcer.AddGroupingPoliciesExCtx(ctx, newEntries); err != nil {
+			return struct{}{}, err
+		}
+		_, err = c.enforcer.RemoveGroupingPoliciesCtx(ctx, entries)
+		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) RevokeAllRolesOfUser(ctx context.Context, user string) error {
+	return c.revokeAllRolesForPrefix(ctx, "user::"+user)
 }
 
 func (c *casbinRBAC) InheritRole(ctx context.Context, roleWhichGetsPermissions, roleWhichProvidesPermissions shared.Role) error {

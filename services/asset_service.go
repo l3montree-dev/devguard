@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/gosimple/slug"
@@ -201,6 +202,13 @@ func FetchMembersOfAsset(ctx shared.Context) ([]dtos.User, error) {
 	if err != nil {
 		return nil, echo.NewHTTPError(500, "could not get members of project").WithInternal(err)
 	}
+	members = utils.Filter(members, func(user string) bool {
+		if shared.IsSessionActor(ctx, user) {
+			return true
+		}
+		managed, err := rbac.IsManagedViaTeamInAsset(user, asset.ID.String())
+		return err != nil || !managed
+	})
 	if len(members) == 0 {
 		return []dtos.User{}, nil
 	}
@@ -229,6 +237,14 @@ func FetchMembersOfAsset(ctx shared.Context) ([]dtos.User, error) {
 			Role: string(role),
 		}
 	})
+
+	for _, id := range members {
+		if slices.ContainsFunc(users, func(u dtos.User) bool { return u.ID == id }) {
+			continue
+		}
+		role, _ := rbac.GetAssetRole(id, asset.ID.String())
+		users = append(users, dtos.User{ID: id, Role: string(role), Pending: true})
+	}
 
 	return users, nil
 }

@@ -44,6 +44,7 @@ func NewAssetRouter(
 	labelController *controllers.LabelController,
 	secretController *controllers.SecretController,
 	webhookIntegration *controllers.WebhookController,
+	teamController *controllers.TeamController,
 ) AssetRouter {
 	/**
 	Asset scoped router
@@ -70,6 +71,7 @@ func NewAssetRouter(
 	assetRouter.GET("/export/", assetController.ExportAsset, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionDelete))
 	assetRouter.GET("/secrets/", assetController.GetSecrets, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionUpdate))
 	assetRouter.GET("/labels/", labelController.ListOnAssetLevel)
+	assetRouter.GET("/teams/", teamController.ListOfAsset)
 
 	assetRouter.POST("/signing-key/", assetController.AttachSigningKey, middlewares.NeededScope([]string{"scan"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionUpdate))
 	assetRouter.POST("/in-toto/", intotoController.Create, middlewares.NeededScope([]string{"scan"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionUpdate))
@@ -97,12 +99,14 @@ func NewAssetRouter(
 
 	assetUpdateAccessControlRequired.PUT("/members/:userID/", assetController.ChangeRole)
 	assetUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
+	assetUpdateAccessControlRequired.PUT("/teams/:teamID/", teamController.SetRoleInAsset)
 	assetUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.AssetUpdate)
 	assetUpdateAccessControlRequired.PATCH("/", assetController.Update)
 
 	assetUpdateAccessControlRequired.DELETE("/members/:userID/", assetController.RemoveMember)
 	assetUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByAsset)
 	assetUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
+	assetUpdateAccessControlRequired.DELETE("/teams/:teamID/", teamController.RemoveFromAsset)
 	assetUpdateAccessControlRequired.DELETE("/devguard-secrets/:id/", secretController.AssetDelete)
 	assetUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.AssetDelete)
 

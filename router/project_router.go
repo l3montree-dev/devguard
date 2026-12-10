@@ -48,6 +48,7 @@ func NewProjectRouter(
 	patController *controllers.PatController,
 	logController *controllers.LogController,
 	labelController *controllers.LabelController,
+	teamController *controllers.TeamController,
 ) ProjectRouter {
 	/**
 	Project scoped router
@@ -85,6 +86,7 @@ func NewProjectRouter(
 	projectRouter.GET("/components/", componentController.SearchComponentOccurrences, middlewares.ProjectAccessControl(shared.ObjectAsset, shared.ActionCreate))
 	projectRouter.GET("/labels/", labelController.ListOnProjectLevel)
 	projectRouter.GET("/external/:providerID/", projectController.ListExternalSubprojects, middlewares.ProviderIDMiddleware(gitlabIntegrations), middlewares.NeededScope([]string{"manage"}))
+	projectRouter.GET("/teams/", teamController.ListOfProject)
 
 	projectRouter.POST("/external/:providerID/", projectController.HandleExternalSubprojectRequest, middlewares.ProviderIDMiddleware(gitlabIntegrations), middlewares.NeededScope([]string{"manage"}))
 	projectRouter.POST("/assets/", assetController.Create, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectAsset, shared.ActionCreate))
@@ -125,6 +127,7 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.DELETE("/releases/:releaseID/items/:itemID/", releaseController.RemoveItem)
 	projectUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByProject)
 	projectUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
+	projectUpdateAccessControlRequired.DELETE("/teams/:teamID/", teamController.RemoveFromProject)
 
 	projectUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.ProjectUpdate)
 	projectUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
@@ -132,6 +135,7 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.PATCH("/", projectController.Update)
 	projectUpdateAccessControlRequired.PUT("/members/:userID/", projectController.ChangeRole)
 	projectUpdateAccessControlRequired.PATCH("/releases/:releaseID/", releaseController.Update)
+	projectUpdateAccessControlRequired.PUT("/teams/:teamID/", teamController.SetRoleInProject)
 
 	return ProjectRouter{Group: projectRouter}
 }

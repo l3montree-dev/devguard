@@ -146,6 +146,7 @@ func TestHTTPControllerMembers(t *testing.T) {
 
 		userID := "user-123"
 		mockRBAC.On("GetAllMembersOfAsset", assetID.String()).Return([]string{userID}, nil)
+		mockRBAC.On("IsManagedViaTeamInAsset", mock.Anything, assetID.String()).Return(false, nil)
 
 		identities := []client.Identity{
 			{
@@ -304,6 +305,7 @@ func TestHTTPControllerRemoveMember(t *testing.T) {
 		}
 
 		mockRBAC := mocks.NewAccessControl(t)
+		mockRBAC.On("IsManagedViaTeamInAsset", "user-123", assetID.String()).Return(false, nil)
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleAdmin, assetID.String()).Return(nil)
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleMember, assetID.String()).Return(nil)
 
@@ -357,6 +359,7 @@ func TestHTTPControllerRemoveMember(t *testing.T) {
 		}
 
 		mockRBAC := mocks.NewAccessControl(t)
+		mockRBAC.On("IsManagedViaTeamInAsset", "user-123", assetID.String()).Return(false, nil)
 		// Even if revoke fails, the function should succeed (as per nolint comment)
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleAdmin, assetID.String()).Return(errors.New("not an admin"))
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleMember, assetID.String()).Return(errors.New("not a member"))
