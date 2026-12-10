@@ -90,11 +90,22 @@ const effectiveComponentsQuery = `
 func (r *ComplianceComponentRepository) ListAll(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, filter []shared.FilterQuery) ([]models.ComplianceComponent, error) {
 	db := r.GetDB(ctx, tx).Where("id IN ("+effectiveComponentsQuery+")", map[string]any{"orgID": orgID, "projectID": projectID, "assetID": assetID})
 
+	// both have to match the same implemented control
+	implemented := r.GetDB(ctx, tx).Model(&models.ComplianceComponentImplementsControl{}).Select("compliance_component_id")
+	filterImplemented := false
 	for _, f := range filter {
-		switch {
-		case f.Field == "frameworkControlId" && f.Operator == "is":
-			db = db.Where("id IN (SELECT compliance_component_id FROM compliance_component_implements_controls WHERE framework_control_id = ?)", f.FieldValue)
+		if f.Operator != "is" || (f.Field != "documentId" && f.Field != "controlId") {
+			continue
 		}
+		column := "document_id"
+		if f.Field == "controlId" {
+			column = "control_id"
+		}
+		implemented = implemented.Where(column+" = ?", f.FieldValue)
+		filterImplemented = true
+	}
+	if filterImplemented {
+		db = db.Where("id IN (?)", implemented)
 	}
 
 	var components []models.ComplianceComponent
@@ -149,15 +160,15 @@ func (r *ComplianceComponentRepository) SaveComponents(ctx context.Context, tx *
 				return err
 			}
 
-			frameworkControlIDs := make([]string, 0, len(implementedControls))
+			keptControls := make([][]any, 0, len(implementedControls))
 			for i := range implementedControls {
 				implementedControls[i].ComplianceComponentID = component.ID
-				frameworkControlIDs = append(frameworkControlIDs, implementedControls[i].FrameworkControlID)
+				keptControls = append(keptControls, []any{implementedControls[i].DocumentID, implementedControls[i].ControlID})
 			}
 
 			removedControls := tx.Where("compliance_component_id = ?", component.ID)
-			if len(frameworkControlIDs) > 0 {
-				removedControls = removedControls.Where("framework_control_id <> ALL(?)", pq.Array(frameworkControlIDs))
+			if len(keptControls) > 0 {
+				removedControls = removedControls.Where("(document_id, control_id) NOT IN ?", keptControls)
 			}
 			if err := removedControls.Delete(&models.ComplianceComponentImplementsControl{}).Error; err != nil {
 				return err
@@ -165,7 +176,7 @@ func (r *ComplianceComponentRepository) SaveComponents(ctx context.Context, tx *
 
 			if len(implementedControls) > 0 {
 				if err := tx.Clauses(clause.OnConflict{
-					Columns:   []clause.Column{{Name: "framework_control_id"}, {Name: "compliance_component_id"}},
+					Columns:   []clause.Column{{Name: "compliance_component_id"}, {Name: "document_id"}, {Name: "control_id"}},
 					DoUpdates: clause.AssignmentColumns([]string{"description"}),
 				}).Create(&implementedControls).Error; err != nil {
 					return err

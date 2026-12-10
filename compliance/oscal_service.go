@@ -54,7 +54,7 @@ func parseOSCALCatalog(r io.Reader) (*oscalTypes.Catalog, error) {
 
 type ParsedCatalog struct {
 	Title      string
-	DocumentID *string
+	DocumentID string
 	Controls   []models.FrameworkControl
 }
 
@@ -65,18 +65,18 @@ func ParseCatalog(data []byte) (ParsedCatalog, error) {
 	}
 	return ParsedCatalog{
 		Title:      catalog.Metadata.Title,
-		DocumentID: firstDocumentID(catalog.Metadata.DocumentIds),
+		DocumentID: catalogDocumentID(catalog),
 		Controls:   extractControlsFromCatalog(catalog, defaultAdditionalMapper),
 	}, nil
 }
 
-func firstDocumentID(documentIDs *[]oscalTypes.DocumentId) *string {
-	for _, d := range deref(documentIDs) {
+func catalogDocumentID(catalog *oscalTypes.Catalog) string {
+	for _, d := range deref(catalog.Metadata.DocumentIds) {
 		if d.Identifier != "" {
-			return &d.Identifier
+			return d.Identifier
 		}
 	}
-	return nil
+	return catalog.UUID
 }
 
 func extractControlsFromCatalog(catalog *oscalTypes.Catalog, mapper additionalMapper) []models.FrameworkControl {

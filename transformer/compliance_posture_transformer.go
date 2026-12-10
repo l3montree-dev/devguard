@@ -47,21 +47,20 @@ func evidenceLinks(texts ...string) []oscalTypes.Link {
 
 // CompliancePostureToDTO expects FrameworkControl.Frameworks to contain only the frameworks which apply to the scope.
 func CompliancePostureToDTO(c models.CompliancePosture) dtos.CompliancePostureWithDetails {
-	frameworks := make([]string, len(c.FrameworkControl.Frameworks))
-	for i, sf := range c.FrameworkControl.Frameworks {
+	sorted := slices.SortedFunc(slices.Values(c.FrameworkControl.Frameworks), func(a, b models.Framework) int {
+		return strings.Compare(a.Framework, b.Framework)
+	})
+	frameworks := make([]string, len(sorted))
+	documentIDs := make([]string, len(sorted))
+	for i, sf := range sorted {
 		frameworks[i] = sf.Framework
-	}
-	slices.Sort(frameworks)
-
-	frameworkControlIDs := make([]string, len(frameworks))
-	for i, framework := range frameworks {
-		frameworkControlIDs[i] = framework + ":" + c.FrameworkControl.ControlID
+		documentIDs[i] = sf.DocumentID
 	}
 
 	p := dtos.CompliancePostureWithControl{
 		ControlHash:         c.ControlHash,
-		FrameworkControlIDs: frameworkControlIDs,
 		Frameworks:          frameworks,
+		DocumentIDs:         documentIDs,
 		CompliancePostureID: c.ID.String(),
 		ControlID:           c.FrameworkControl.ControlID,
 		Title:               c.FrameworkControl.Title,
@@ -198,11 +197,12 @@ func ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures []dto
 			}
 		}
 
-		frameworkControlIDs := compliancePosture.FrameworkControlIDs
-		if framework != nil {
-			frameworkControlIDs = []string{*framework + ":" + compliancePosture.ControlID}
-		}
-		for _, frameworkControlID := range frameworkControlIDs {
+		for i, postureFramework := range compliancePosture.Frameworks {
+			if framework != nil && *framework != postureFramework {
+				continue
+			}
+			documentID := compliancePosture.DocumentIDs[i]
+			frameworkControlID := postureFramework + ":" + compliancePosture.ControlID
 			requirementUUID := uuid.NewSHA1(uuid.NameSpaceURL, []byte(compliancePosture.CompliancePostureID+":"+frameworkControlID)).String()
 			implementedRequirement := oscalTypes.ImplementedRequirement{
 				ControlId: strings.ReplaceAll(strings.ReplaceAll(frameworkControlID, "++", ""), ":", "_"),
@@ -226,7 +226,7 @@ func ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures []dto
 
 			// Plus any real-world components tracked for this control.
 			for _, statement := range compliancePosture.ByComponents {
-				if statement.FrameworkControlID != frameworkControlID {
+				if statement.DocumentID != documentID {
 					continue
 				}
 				if _, ok := seenComponents[statement.ComplianceComponentID]; !ok {

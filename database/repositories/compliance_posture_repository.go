@@ -40,7 +40,7 @@ type CompliancePostureRepository struct {
 type frameworkControlPostureRow struct {
 	models.FrameworkControl
 	Frameworks          pq.StringArray                                         `gorm:"column:frameworks;type:text[]"`
-	FrameworkControlIDs pq.StringArray                                         `gorm:"column:framework_control_ids;type:text[]"`
+	DocumentIDs         pq.StringArray                                         `gorm:"column:document_ids;type:text[]"`
 	CompliancePostureID *uuid.UUID                                             `gorm:"column:id"`
 	State               dtos.VulnState                                         `gorm:"column:state"`
 	OrgID               *uuid.UUID                                             `gorm:"column:org_id"`
@@ -63,8 +63,8 @@ func (row frameworkControlPostureRow) compliancePostureIDString() string {
 func (row frameworkControlPostureRow) toDTO() dtos.CompliancePostureWithControl {
 	return dtos.CompliancePostureWithControl{
 		ControlHash:         row.ControlHash,
-		FrameworkControlIDs: row.FrameworkControlIDs,
 		Frameworks:          row.Frameworks,
+		DocumentIDs:         row.DocumentIDs,
 		ControlID:           row.ControlID,
 		Title:               row.Title,
 		Description:         row.Description,
@@ -104,8 +104,9 @@ func NewCompliancePostureRepository(db *gorm.DB) *CompliancePostureRepository {
 }
 
 func (r *CompliancePostureRepository) controlPostureQuery(ctx context.Context, tx *gorm.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) *gorm.DB {
+	// the effective frameworks have distinct names, so document_ids[i] belongs to frameworks[i]
 	frameworksByControl := r.GetDB(ctx, tx).Table("framework_controls sfc").
-		Select("sfc.control_hash, array_agg(DISTINCT sf.framework ORDER BY sf.framework) AS frameworks").
+		Select("sfc.control_hash, array_agg(sf.framework ORDER BY sf.framework) AS frameworks, array_agg(sf.document_id ORDER BY sf.framework) AS document_ids").
 		Joins("JOIN frameworks sf ON sf.id = sfc.framework_id").
 		Where("sfc.framework_id = ANY(?)", pq.Array(frameworkIDs)).
 		Group("sfc.control_hash")
@@ -121,7 +122,7 @@ func (r *CompliancePostureRepository) controlPostureQuery(ctx context.Context, t
 			cc.parent_control_id,
 			cc.control_id,
 			fw.frameworks,
-			ARRAY(SELECT f || ':' || cc.control_id FROM unnest(fw.frameworks) AS f) AS framework_control_ids,
+			fw.document_ids,
 			COALESCE(cp_asset.id, cp_project.id, cp_org.id) AS id,
 			COALESCE(cp_asset.state, cp_project.state, cp_org.state) AS state,
 			COALESCE(cp_asset.org_id, cp_project.org_id, cp_org.org_id) AS org_id,
@@ -166,7 +167,8 @@ func frameworkFilterCondition(f shared.FilterQuery) (string, any) {
 
 func componentCoverageCondition(orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) (string, map[string]any) {
 	return `EXISTS (SELECT 1 FROM compliance_component_implements_controls cic
-			WHERE cic.framework_control_id = ANY (sub.framework_control_ids)
+			WHERE cic.control_id = sub.control_id
+				AND cic.document_id = ANY (sub.document_ids)
 				AND cic.compliance_component_id IN (` + effectiveComponentsQuery + `))`,
 		map[string]any{"orgID": orgID, "projectID": projectID, "assetID": assetID}
 }

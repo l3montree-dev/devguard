@@ -215,22 +215,6 @@
                 ],
                 "type": "object"
             },
-            "controllers.saveComponentDefinitionRequest": {
-                "properties": {
-                    "componentDefinition": {
-                        "type": "object"
-                    },
-                    "name": {
-                        "description": "optional, defaults to the title of the component definition",
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "componentDefinition",
-                    "name"
-                ],
-                "type": "object"
-            },
             "controllers.statementPayload": {
                 "properties": {
                     "description": {
@@ -7054,9 +7038,6 @@
                     "assetId": {
                         "type": "string"
                     },
-                    "componentDefinition": {
-                        "type": "string"
-                    },
                     "description": {
                         "type": "string"
                     },
@@ -7082,7 +7063,6 @@
                 },
                 "required": [
                     "assetId",
-                    "componentDefinition",
                     "description",
                     "id",
                     "implementedControls",
@@ -7100,18 +7080,22 @@
                     "complianceComponentTitle": {
                         "type": "string"
                     },
+                    "controlId": {
+                        "type": "string"
+                    },
                     "description": {
                         "type": "string"
                     },
-                    "frameworkControlId": {
+                    "documentId": {
                         "type": "string"
                     }
                 },
                 "required": [
                     "complianceComponentId",
                     "complianceComponentTitle",
+                    "controlId",
                     "description",
-                    "frameworkControlId"
+                    "documentId"
                 ],
                 "type": "object"
             },
@@ -7129,10 +7113,13 @@
                     "compliancePostureId": {
                         "type": "string"
                     },
+                    "controlId": {
+                        "type": "string"
+                    },
                     "description": {
                         "type": "string"
                     },
-                    "frameworkControlId": {
+                    "documentId": {
                         "type": "string"
                     },
                     "id": {
@@ -7147,8 +7134,9 @@
                     "complianceComponentId",
                     "complianceComponentTitle",
                     "compliancePostureId",
+                    "controlId",
                     "description",
-                    "frameworkControlId",
+                    "documentId",
                     "id",
                     "implementationStatus"
                 ],
@@ -7199,7 +7187,8 @@
                     "description": {
                         "type": "string"
                     },
-                    "frameworkControlIds": {
+                    "documentIds": {
+                        "description": "DocumentIDs[i] is the document-id of Frameworks[i]",
                         "items": {
                             "type": "string"
                         },
@@ -7250,7 +7239,7 @@
                     "controlHash",
                     "controlId",
                     "description",
-                    "frameworkControlIds",
+                    "documentIds",
                     "frameworks",
                     "importance",
                     "orgId",
@@ -7297,16 +7286,17 @@
                     "description": {
                         "type": "string"
                     },
-                    "events": {
+                    "documentIds": {
+                        "description": "DocumentIDs[i] is the document-id of Frameworks[i]",
                         "items": {
-                            "$ref": "#/components/schemas/dtos.VulnEvent"
+                            "type": "string"
                         },
                         "type": "array",
                         "uniqueItems": false
                     },
-                    "frameworkControlIds": {
+                    "events": {
                         "items": {
-                            "type": "string"
+                            "$ref": "#/components/schemas/dtos.VulnEvent"
                         },
                         "type": "array",
                         "uniqueItems": false
@@ -7356,8 +7346,8 @@
                     "controlHash",
                     "controlId",
                     "description",
+                    "documentIds",
                     "events",
-                    "frameworkControlIds",
                     "frameworks",
                     "importance",
                     "orgId",
@@ -8881,6 +8871,29 @@
                     "justification",
                     "mechanicalJustification",
                     "status"
+                ],
+                "type": "object"
+            },
+            "dtos.Framework": {
+                "properties": {
+                    "assetId": {
+                        "type": "string"
+                    },
+                    "documentId": {
+                        "type": "string"
+                    },
+                    "framework": {
+                        "type": "string"
+                    },
+                    "projectId": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "assetId",
+                    "documentId",
+                    "framework",
+                    "projectId"
                 ],
                 "type": "object"
             },
@@ -11999,25 +12012,6 @@
                     "amountClosed",
                     "amountOpened",
                     "dependencyVulns"
-                ],
-                "type": "object"
-            },
-            "dtos.ScopeFramework": {
-                "properties": {
-                    "assetId": {
-                        "type": "string"
-                    },
-                    "framework": {
-                        "type": "string"
-                    },
-                    "projectId": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "assetId",
-                    "framework",
-                    "projectId"
                 ],
                 "type": "object"
             },
@@ -15452,18 +15446,6 @@
                     1000000,
                     1000000000,
                     60000000000,
-                    3600000000000,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
                     3600000000000
                 ],
                 "type": "integer",
@@ -15502,18 +15484,6 @@
                     "Hour",
                     "minDuration",
                     "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -17787,9 +17757,7 @@
                 "tags": [
                     "Compliance Components"
                 ]
-            }
-        },
-        "/organizations/{organization}/compliance-components/definitions/": {
+            },
             "post": {
                 "parameters": [
                     {
@@ -17804,11 +17772,10 @@
                 ],
                 "requestBody": {
                     "content": {
-                        "application/json": {
+                        "text/plain": {
                             "schema": {
-                                "$ref": "#/components/schemas/controllers.saveComponentDefinitionRequest",
-                                "summary": "body",
-                                "description": "OSCAL component definition"
+                                "title": "body",
+                                "type": "object"
                             }
                         }
                     },
@@ -17831,13 +17798,13 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "Upload a component definition for the organization",
+                "summary": "Upload the components of an OSCAL component definition to the organization",
                 "tags": [
-                    "Compliance Component Definitions"
+                    "Compliance Components"
                 ]
             }
         },
-        "/organizations/{organization}/compliance-components/definitions/{name}/": {
+        "/organizations/{organization}/compliance-components/{complianceComponentID}/": {
             "delete": {
                 "parameters": [
                     {
@@ -17850,9 +17817,9 @@
                         }
                     },
                     {
-                        "description": "Component definition name",
+                        "description": "Compliance component ID",
                         "in": "path",
-                        "name": "name",
+                        "name": "complianceComponentID",
                         "required": true,
                         "schema": {
                             "type": "string"
@@ -17875,13 +17842,11 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "Remove a component definition from the organization",
+                "summary": "Remove a compliance component from the organization",
                 "tags": [
-                    "Compliance Component Definitions"
+                    "Compliance Components"
                 ]
-            }
-        },
-        "/organizations/{organization}/compliance-components/{complianceComponentID}/": {
+            },
             "get": {
                 "parameters": [
                     {
@@ -17993,7 +17958,7 @@
                             "application/json": {
                                 "schema": {
                                     "items": {
-                                        "$ref": "#/components/schemas/dtos.ScopeFramework"
+                                        "$ref": "#/components/schemas/dtos.Framework"
                                     },
                                     "type": "array"
                                 }
@@ -21914,9 +21879,7 @@
                 "tags": [
                     "Compliance Components"
                 ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/compliance-components/definitions/": {
+            },
             "post": {
                 "parameters": [
                     {
@@ -21949,11 +21912,10 @@
                 ],
                 "requestBody": {
                     "content": {
-                        "application/json": {
+                        "text/plain": {
                             "schema": {
-                                "$ref": "#/components/schemas/controllers.saveComponentDefinitionRequest",
-                                "summary": "body",
-                                "description": "OSCAL component definition"
+                                "title": "body",
+                                "type": "object"
                             }
                         }
                     },
@@ -21976,13 +21938,13 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "Upload a component definition for the asset",
+                "summary": "Upload the components of an OSCAL component definition to the asset",
                 "tags": [
-                    "Compliance Component Definitions"
+                    "Compliance Components"
                 ]
             }
         },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/compliance-components/definitions/{name}/": {
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/compliance-components/{complianceComponentID}/": {
             "delete": {
                 "parameters": [
                     {
@@ -22013,9 +21975,9 @@
                         }
                     },
                     {
-                        "description": "Component definition name",
+                        "description": "Compliance component ID",
                         "in": "path",
-                        "name": "name",
+                        "name": "complianceComponentID",
                         "required": true,
                         "schema": {
                             "type": "string"
@@ -22038,13 +22000,11 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "Remove a component definition from the asset",
+                "summary": "Remove a compliance component from the asset",
                 "tags": [
-                    "Compliance Component Definitions"
+                    "Compliance Components"
                 ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/compliance-components/{complianceComponentID}/": {
+            },
             "get": {
                 "parameters": [
                     {
@@ -22150,7 +22110,7 @@
                             "application/json": {
                                 "schema": {
                                     "items": {
-                                        "$ref": "#/components/schemas/dtos.ScopeFramework"
+                                        "$ref": "#/components/schemas/dtos.Framework"
                                     },
                                     "type": "array"
                                 }
@@ -32162,9 +32122,7 @@
                 "tags": [
                     "Compliance Components"
                 ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/compliance-components/definitions/": {
+            },
             "post": {
                 "parameters": [
                     {
@@ -32188,11 +32146,10 @@
                 ],
                 "requestBody": {
                     "content": {
-                        "application/json": {
+                        "text/plain": {
                             "schema": {
-                                "$ref": "#/components/schemas/controllers.saveComponentDefinitionRequest",
-                                "summary": "body",
-                                "description": "OSCAL component definition"
+                                "title": "body",
+                                "type": "object"
                             }
                         }
                     },
@@ -32215,13 +32172,13 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "Upload a component definition for the project",
+                "summary": "Upload the components of an OSCAL component definition to the project",
                 "tags": [
-                    "Compliance Component Definitions"
+                    "Compliance Components"
                 ]
             }
         },
-        "/organizations/{organization}/projects/{projectSlug}/compliance-components/definitions/{name}/": {
+        "/organizations/{organization}/projects/{projectSlug}/compliance-components/{complianceComponentID}/": {
             "delete": {
                 "parameters": [
                     {
@@ -32243,9 +32200,9 @@
                         }
                     },
                     {
-                        "description": "Component definition name",
+                        "description": "Compliance component ID",
                         "in": "path",
-                        "name": "name",
+                        "name": "complianceComponentID",
                         "required": true,
                         "schema": {
                             "type": "string"
@@ -32268,13 +32225,11 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "Remove a component definition from the project",
+                "summary": "Remove a compliance component from the project",
                 "tags": [
-                    "Compliance Component Definitions"
+                    "Compliance Components"
                 ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/compliance-components/{complianceComponentID}/": {
+            },
             "get": {
                 "parameters": [
                     {
@@ -32413,7 +32368,7 @@
                             "application/json": {
                                 "schema": {
                                     "items": {
-                                        "$ref": "#/components/schemas/dtos.ScopeFramework"
+                                        "$ref": "#/components/schemas/dtos.Framework"
                                     },
                                     "type": "array"
                                 }

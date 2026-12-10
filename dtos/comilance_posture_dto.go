@@ -42,9 +42,10 @@ type DetailsCompliancePosture struct {
 }
 
 type CompliancePostureWithControl struct {
-	ControlHash         string         `json:"controlHash"`
-	FrameworkControlIDs []string       `json:"frameworkControlIds"`
-	Frameworks          []string       `json:"frameworks"`
+	ControlHash string   `json:"controlHash"`
+	Frameworks  []string `json:"frameworks"`
+	// DocumentIDs[i] is the document-id of Frameworks[i]
+	DocumentIDs         []string       `json:"documentIds"`
 	ControlID           string         `json:"controlId"`
 	Title               string         `json:"title"`
 	Description         string         `json:"description"`
@@ -76,7 +77,8 @@ type CompliancePostureStats struct {
 }
 
 type Framework struct {
-	Framework string     `json:"framework"`
-	ProjectID *uuid.UUID `json:"projectId"`
-	AssetID   *uuid.UUID `json:"assetId"`
+	Framework  string     `json:"framework"`
+	DocumentID string     `json:"documentId"`
+	ProjectID  *uuid.UUID `json:"projectId"`
+	AssetID    *uuid.UUID `json:"assetId"`
 }

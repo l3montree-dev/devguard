@@ -53,9 +53,10 @@ type ComplianceComponentImplementsControlStatement struct {
 	CompliancePosture   CompliancePosture `json:"compliancePosture" gorm:"foreignKey:CompliancePostureID;references:ID;constraint:OnDelete:CASCADE;"`
 
 	ComplianceComponentID uuid.UUID `json:"complianceComponentId" gorm:"type:uuid;not null;column:compliance_component_id;uniqueIndex:idx_statement_posture_component"`
-	FrameworkControlID    string    `json:"frameworkControlId" gorm:"type:text;not null;column:framework_control_id"`
+	DocumentID            string    `json:"documentId" gorm:"type:text;not null;column:document_id"`
+	ControlID             string    `json:"controlId" gorm:"type:text;not null;column:control_id"`
 
-	ComplianceComponentImplementsControl ComplianceComponentImplementsControl `json:"complianceComponentImplementsControl" gorm:"foreignKey:ComplianceComponentID,FrameworkControlID;references:ComplianceComponentID,FrameworkControlID;constraint:OnDelete:CASCADE;"`
+	ComplianceComponentImplementsControl ComplianceComponentImplementsControl `json:"complianceComponentImplementsControl" gorm:"foreignKey:ComplianceComponentID,DocumentID,ControlID;references:ComplianceComponentID,DocumentID,ControlID;constraint:OnDelete:CASCADE;"`
 
 	ImplementationStatus string `json:"implementationStatus" gorm:"type:text;not null;column:implementation_status"`
 	Description          string `json:"description" gorm:"type:text;not null;column:description"`
@@ -64,9 +65,12 @@ type ComplianceComponentImplementsControlStatement struct {
 // A component itself can say something about "Hey this components help you to implement requirement XYZ, if you enable protected branches" for example.
 // This is a catalog-level claim (from a component-definition), so it is always "implemented" by definition -
 // whether it's actually enabled for a specific system is decided per-posture in ComplianceComponentImplementsControlStatement.
+// The control is referenced by the document-id of its catalog instead of a foreign key, because a new revision of the catalog
+// replaces its controls and the catalog may be uploaded after the component. It is matched against the frameworks when reading.
 type ComplianceComponentImplementsControl struct {
-	FrameworkControlID    string              `json:"frameworkControlId" gorm:"type:text;primaryKey;column:framework_control_id"`
 	ComplianceComponentID uuid.UUID           `json:"complianceComponentId" gorm:"type:uuid;primaryKey;column:compliance_component_id"`
+	DocumentID            string              `json:"documentId" gorm:"type:text;primaryKey;column:document_id"`
+	ControlID             string              `json:"controlId" gorm:"type:text;primaryKey;column:control_id"`
 	ComplianceComponent   ComplianceComponent `json:"complianceComponent" gorm:"foreignKey:ComplianceComponentID;references:ID;constraint:OnDelete:CASCADE;"`
 	Description           string              `json:"description" gorm:"type:text;not null;column:description"`
 }

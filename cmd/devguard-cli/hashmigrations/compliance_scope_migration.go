@@ -107,7 +107,7 @@ func deleteLegacyISO27001(tx *gorm.DB) error {
 	}
 	postures := result.RowsAffected
 
-	if err := tx.Exec(`DELETE FROM compliance_component_implements_controls WHERE framework_control_id LIKE ?`, prefix).Error; err != nil {
+	if err := tx.Exec(`DELETE FROM compliance_component_implements_controls WHERE document_id = ?`, legacyISO27001Framework).Error; err != nil {
 		return fmt.Errorf("could not delete the ISO 27001 controls of the components: %w", err)
 	}
 	if err := tx.Exec(`DELETE FROM mapped_controls WHERE framework_control_id LIKE ? OR related_framework = ?`, prefix, legacyISO27001Framework).Error; err != nil {
@@ -190,8 +190,9 @@ func createLegacyFrameworks(tx *gorm.DB) error {
 		return fmt.Errorf("could not collect the used frameworks: %w", err)
 	}
 
-	if err := tx.Exec(`INSERT INTO frameworks (framework, org_id, project_id)
-		SELECT framework, org_id, project_id FROM legacy_used_frameworks
+	// the seeded catalogs are not stored, so the name is their document-id, which the migrated component links already use
+	if err := tx.Exec(`INSERT INTO frameworks (framework, document_id, org_id, project_id)
+		SELECT framework, framework, org_id, project_id FROM legacy_used_frameworks
 		ON CONFLICT DO NOTHING`).Error; err != nil {
 		return fmt.Errorf("could not create scope frameworks: %w", err)
 	}
@@ -331,8 +332,8 @@ func scopeLegacyComponents(tx *gorm.DB) error {
 		return fmt.Errorf("could not map the components: %w", err)
 	}
 
-	if err := tx.Exec(`INSERT INTO compliance_component_implements_controls (framework_control_id, compliance_component_id, description)
-		SELECT i.framework_control_id, m.new_id, i.description
+	if err := tx.Exec(`INSERT INTO compliance_component_implements_controls (document_id, control_id, compliance_component_id, description)
+		SELECT i.document_id, i.control_id, m.new_id, i.description
 		FROM legacy_component_copies m
 		JOIN compliance_component_implements_controls i ON i.compliance_component_id = m.old_id
 		ON CONFLICT DO NOTHING`).Error; err != nil {

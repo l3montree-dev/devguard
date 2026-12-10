@@ -72,12 +72,16 @@ func catalogJSON(t *testing.T, title string, controls ...testControl) []byte {
 	data, err := json.Marshal(map[string]any{
 		"catalog": map[string]any{
 			"uuid":     uuid.NewString(),
-			"metadata": map[string]any{"title": title, "last-modified": "2026-01-01T00:00:00Z", "version": "1.0", "oscal-version": "1.1.3"},
+			"metadata": map[string]any{"title": title, "last-modified": "2026-01-01T00:00:00Z", "version": "1.0", "oscal-version": "1.1.3", "document-ids": []map[string]any{{"identifier": documentIDOf(title)}}},
 			"controls": oscalControls,
 		},
 	})
 	require.NoError(t, err)
 	return data
+}
+
+func documentIDOf(title string) string {
+	return "doc-" + title
 }
 
 func componentDefinitionJSON(t *testing.T, title string, componentUUID string, source string, controlIDs ...string) []byte {
@@ -198,7 +202,7 @@ func TestComplianceCatalogScopes(t *testing.T) {
 			assert.ElementsMatch(t, []string{"GOV.1", "GOV.2"}, controlIDs(postures))
 			gov1 := postureByControlID(t, postures, "GOV.1")
 			assert.Equal(t, []string{"Catalog A"}, gov1.Frameworks)
-			assert.Equal(t, []string{"Catalog A:GOV.1"}, gov1.FrameworkControlIDs)
+			assert.Equal(t, []string{documentIDOf("Catalog A")}, gov1.DocumentIDs)
 			assert.NotEmpty(t, gov1.ControlHash)
 		})
 
@@ -242,7 +246,7 @@ func TestComplianceCatalogScopes(t *testing.T) {
 			assert.ElementsMatch(t, []string{"GOV.1", "GOV.2", "OPS.1"}, controlIDs(postures))
 			gov1 := postureByControlID(t, postures, "GOV.1")
 			assert.Equal(t, []string{"Catalog A", "Catalog B"}, gov1.Frameworks)
-			assert.Equal(t, []string{"Catalog A:GOV.1", "Catalog B:GOV.1"}, gov1.FrameworkControlIDs)
+			assert.Equal(t, []string{documentIDOf("Catalog A"), documentIDOf("Catalog B")}, gov1.DocumentIDs)
 
 			filtered := listPostures(t, f, s, shared.FilterQuery{Field: "framework", Operator: "is", FieldValue: "Catalog B"})
 			assert.ElementsMatch(t, []string{"GOV.1", "OPS.1"}, controlIDs(filtered))
@@ -354,7 +358,8 @@ func TestComplianceComponentDefinitionScopes(t *testing.T) {
 			assert.Equal(t, "Branch Protection", list[0].Title)
 			assert.Nil(t, list[0].ProjectID)
 			require.Len(t, list[0].ImplementedControls, 1)
-			assert.Equal(t, "Catalog A:GOV.1", list[0].ImplementedControls[0].FrameworkControlID)
+			assert.Equal(t, documentIDOf("Catalog A"), list[0].ImplementedControls[0].DocumentID)
+			assert.Equal(t, "GOV.1", list[0].ImplementedControls[0].ControlID)
 
 			details, err := components.GetDetails(ctx, nil, s.org.ID, &s.subproject.ID, &s.asset.ID, list[0].ID)
 			require.NoError(t, err)
@@ -434,8 +439,8 @@ func TestComplianceComponentDefinitionScopes(t *testing.T) {
 
 			componentID := list0ID(t, f, s.org.ID, nil, nil)
 			postures := listPostures(t, f, s)
-			gov1Statement := createStatement(t, f, s, postureByControlID(t, postures, "GOV.1").ControlHash, componentID, "Catalog A:GOV.1")
-			gov2Statement := createStatement(t, f, s, postureByControlID(t, postures, "GOV.2").ControlHash, componentID, "Catalog A:GOV.2")
+			gov1Statement := createStatement(t, f, s, postureByControlID(t, postures, "GOV.1").ControlHash, componentID, documentIDOf("Catalog A"), "GOV.1")
+			gov2Statement := createStatement(t, f, s, postureByControlID(t, postures, "GOV.2").ControlHash, componentID, documentIDOf("Catalog A"), "GOV.2")
 
 			// GOV.2 is not implemented anymore
 			uploadComponents(t, f, s.org.ID, nil, nil, componentDefinitionJSON(t, "Components", componentUUID, "Catalog A", "GOV.1"))
@@ -469,7 +474,7 @@ func list0ID(t *testing.T, f *TestFixture, orgID uuid.UUID, projectID *uuid.UUID
 	return list[0].ID
 }
 
-func createStatement(t *testing.T, f *TestFixture, s complianceScope, controlHash string, componentID uuid.UUID, frameworkControlID string) *models.ComplianceComponentImplementsControlStatement {
+func createStatement(t *testing.T, f *TestFixture, s complianceScope, controlHash string, componentID uuid.UUID, documentID string, controlID string) *models.ComplianceComponentImplementsControlStatement {
 	t.Helper()
 	ctx := context.Background()
 	posture := models.CompliancePosture{
@@ -486,9 +491,10 @@ func createStatement(t *testing.T, f *TestFixture, s complianceScope, controlHas
 	statement, err := f.App.ComplianceComponentRepository.CreateStatement(ctx, nil, models.ComplianceComponentImplementsControlStatement{
 		CompliancePostureID:   created.ID,
 		ComplianceComponentID: componentID,
-		FrameworkControlID:    frameworkControlID,
+		DocumentID:            documentID,
+		ControlID:             controlID,
 		ImplementationStatus:  "implemented",
-		Description:           fmt.Sprintf("statement for %s", frameworkControlID),
+		Description:           fmt.Sprintf("statement for %s", controlID),
 	})
 	require.NoError(t, err)
 	return statement

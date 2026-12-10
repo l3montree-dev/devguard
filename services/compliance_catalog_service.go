@@ -86,9 +86,10 @@ func (s *complianceCatalogService) ListCatalogs(ctx context.Context, tx shared.D
 	catalogs := make([]dtos.Framework, 0, len(frameworks))
 	for _, sf := range frameworks {
 		catalogs = append(catalogs, dtos.Framework{
-			Framework: sf.Framework,
-			ProjectID: sf.ProjectID,
-			AssetID:   sf.AssetID,
+			Framework:  sf.Framework,
+			DocumentID: sf.DocumentID,
+			ProjectID:  sf.ProjectID,
+			AssetID:    sf.AssetID,
 		})
 	}
 	return catalogs, nil

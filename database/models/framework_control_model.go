@@ -50,8 +50,9 @@ func (m FrameworkControl) CalculateHash() string {
 type Framework struct {
 	ID        uuid.UUID `json:"id" gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
 	Framework string    `json:"framework" gorm:"type:text;not null"`
-	// the first metadata.document-ids identifier of the catalog, which (unlike its uuid) stays the same across revisions
-	DocumentID *string    `json:"documentId" gorm:"type:text;column:document_id"`
+	// the first metadata.document-ids identifier of the catalog, which (unlike its uuid) stays the same across revisions.
+	// Catalogs without document-ids fall back to their uuid.
+	DocumentID string     `json:"documentId" gorm:"type:text;not null;column:document_id"`
 	OrgID      uuid.UUID  `json:"orgId" gorm:"type:uuid;not null;column:org_id"`
 	ProjectID  *uuid.UUID `json:"projectId" gorm:"type:uuid;column:project_id"`
 	AssetID    *uuid.UUID `json:"assetId" gorm:"type:uuid;column:asset_id"`

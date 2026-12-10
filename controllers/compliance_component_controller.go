@@ -301,7 +301,7 @@ func (c *ComplianceComponentController) CreateStatement(ctx shared.Context) erro
 	projectID, assetID, assetVersionID, assetVersionName := getOwnershipFromCtx(ctx)
 	userAgent := ctx.Request().UserAgent()
 
-	frameworkControlID, err := c.implementedFrameworkControlID(ctx, controlHash, complianceComponentID)
+	implemented, err := c.implementedControl(ctx, controlHash, complianceComponentID)
 	if err != nil {
 		return err
 	}
@@ -326,7 +326,8 @@ func (c *ComplianceComponentController) CreateStatement(ctx shared.Context) erro
 		statement := models.ComplianceComponentImplementsControlStatement{
 			CompliancePostureID:   compliancePosture.ID,
 			ComplianceComponentID: complianceComponentID,
-			FrameworkControlID:    frameworkControlID,
+			DocumentID:            implemented.DocumentID,
+			ControlID:             implemented.ControlID,
 			ImplementationStatus:  payload.ImplementationStatus,
 			Description:           payload.Description,
 		}
@@ -346,36 +347,34 @@ func (c *ComplianceComponentController) CreateStatement(ctx shared.Context) erro
 	return ctx.JSON(201, transformer.ComplianceComponentImplementsControlStatementToDTO(*created))
 }
 
-// implementedFrameworkControlID returns the "<framework>:<control_id>" by which the component implements the control.
 // Both the control and the component have to apply to the scope.
-func (c *ComplianceComponentController) implementedFrameworkControlID(ctx shared.Context, controlHash string, complianceComponentID uuid.UUID) (string, error) {
+func (c *ComplianceComponentController) implementedControl(ctx shared.Context, controlHash string, complianceComponentID uuid.UUID) (models.ComplianceComponentImplementsControl, error) {
 	orgID := shared.GetOrg(ctx).ID
 	projectID, assetID, assetVersionID, _ := getOwnershipFromCtx(ctx)
 
 	posture, err := c.compliancePostureService.GetForControl(ctx.Request().Context(), nil, controlHash, assetVersionID, assetID, projectID, orgID)
 	if err != nil {
 		if shared.IsNotFound(err) {
-			return "", echo.NewHTTPError(404, "control not found")
+			return models.ComplianceComponentImplementsControl{}, echo.NewHTTPError(404, "control not found")
 		}
-		return "", err
+		return models.ComplianceComponentImplementsControl{}, err
 	}
 	component, err := c.complianceComponentRepository.GetDetails(ctx.Request().Context(), nil, orgID, projectID, assetID, complianceComponentID)
 	if err != nil {
 		if shared.IsNotFound(err) {
-			return "", echo.NewHTTPError(404, "compliance component not found")
+			return models.ComplianceComponentImplementsControl{}, echo.NewHTTPError(404, "compliance component not found")
 		}
-		return "", err
+		return models.ComplianceComponentImplementsControl{}, err
 	}
 
 	for _, sf := range posture.FrameworkControl.Frameworks {
-		frameworkControlID := sf.Framework + ":" + posture.FrameworkControl.ControlID
 		for _, implemented := range component.ImplementedControls {
-			if implemented.FrameworkControlID == frameworkControlID {
-				return frameworkControlID, nil
+			if implemented.DocumentID == sf.DocumentID && implemented.ControlID == posture.FrameworkControl.ControlID {
+				return implemented, nil
 			}
 		}
 	}
-	return "", echo.NewHTTPError(400, "the compliance component does not implement this control")
+	return models.ComplianceComponentImplementsControl{}, echo.NewHTTPError(400, "the compliance component does not implement this control")
 }
 
 // @Summary Update a compliance statement

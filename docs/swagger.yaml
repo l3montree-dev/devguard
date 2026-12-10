@@ -153,17 +153,6 @@ components:
       - catalog
       - name
       type: object
-    controllers.saveComponentDefinitionRequest:
-      properties:
-        componentDefinition:
-          type: object
-        name:
-          description: optional, defaults to the title of the component definition
-          type: string
-      required:
-      - componentDefinition
-      - name
-      type: object
     controllers.statementPayload:
       properties:
         description:
@@ -5248,8 +5237,6 @@ components:
       properties:
         assetId:
           type: string
-        componentDefinition:
-          type: string
         description:
           type: string
         id:
@@ -5267,7 +5254,6 @@ components:
           type: string
       required:
       - assetId
-      - componentDefinition
       - description
       - id
       - implementedControls
@@ -5281,15 +5267,18 @@ components:
           type: string
         complianceComponentTitle:
           type: string
+        controlId:
+          type: string
         description:
           type: string
-        frameworkControlId:
+        documentId:
           type: string
       required:
       - complianceComponentId
       - complianceComponentTitle
+      - controlId
       - description
-      - frameworkControlId
+      - documentId
       type: object
     dtos.ComplianceComponentImplementsControlStatement:
       properties:
@@ -5301,9 +5290,11 @@ components:
           type: string
         compliancePostureId:
           type: string
+        controlId:
+          type: string
         description:
           type: string
-        frameworkControlId:
+        documentId:
           type: string
         id:
           type: string
@@ -5314,8 +5305,9 @@ components:
       - complianceComponentId
       - complianceComponentTitle
       - compliancePostureId
+      - controlId
       - description
-      - frameworkControlId
+      - documentId
       - id
       - implementationStatus
       type: object
@@ -5350,7 +5342,8 @@ components:
           type: string
         description:
           type: string
-        frameworkControlIds:
+        documentIds:
+          description: DocumentIDs[i] is the document-id of Frameworks[i]
           items:
             type: string
           type: array
@@ -5387,7 +5380,7 @@ components:
       - controlHash
       - controlId
       - description
-      - frameworkControlIds
+      - documentIds
       - frameworks
       - importance
       - orgId
@@ -5422,14 +5415,15 @@ components:
           type: string
         description:
           type: string
+        documentIds:
+          description: DocumentIDs[i] is the document-id of Frameworks[i]
+          items:
+            type: string
+          type: array
+          uniqueItems: false
         events:
           items:
             $ref: '#/components/schemas/dtos.VulnEvent'
-          type: array
-          uniqueItems: false
-        frameworkControlIds:
-          items:
-            type: string
           type: array
           uniqueItems: false
         frameworks:
@@ -5465,8 +5459,8 @@ components:
       - controlHash
       - controlId
       - description
+      - documentIds
       - events
-      - frameworkControlIds
       - frameworks
       - importance
       - orgId
@@ -6600,6 +6594,22 @@ components:
       - justification
       - mechanicalJustification
       - status
+      type: object
+    dtos.Framework:
+      properties:
+        assetId:
+          type: string
+        documentId:
+          type: string
+        framework:
+          type: string
+        projectId:
+          type: string
+      required:
+      - assetId
+      - documentId
+      - framework
+      - projectId
       type: object
     dtos.GitRepository:
       properties:
@@ -8872,19 +8882,6 @@ components:
       - amountClosed
       - amountOpened
       - dependencyVulns
-      type: object
-    dtos.ScopeFramework:
-      properties:
-        assetId:
-          type: string
-        framework:
-          type: string
-        projectId:
-          type: string
-      required:
-      - assetId
-      - framework
-      - projectId
       type: object
     dtos.SecretCreateRequest:
       properties:
@@ -11449,18 +11446,6 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
       type: integer
       x-enum-varnames:
       - minDuration
@@ -11497,18 +11482,6 @@ components:
       - Hour
       - minDuration
       - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -12861,7 +12834,57 @@ paths:
       summary: List the compliance components which apply to the organization
       tags:
       - Compliance Components
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          text/plain:
+            schema:
+              title: body
+              type: object
+        description: OSCAL component definition
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Upload the components of an OSCAL component definition to the organization
+      tags:
+      - Compliance Components
   /organizations/{organization}/compliance-components/{complianceComponentID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Compliance component ID
+        in: path
+        name: complianceComponentID
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Remove a compliance component from the organization
+      tags:
+      - Compliance Components
     get:
       parameters:
       - description: Organization slug
@@ -12890,59 +12913,6 @@ paths:
       summary: Get compliance component details
       tags:
       - Compliance Components
-  /organizations/{organization}/compliance-components/definitions/:
-    post:
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/controllers.saveComponentDefinitionRequest'
-              description: OSCAL component definition
-              summary: body
-        description: OSCAL component definition
-        required: true
-      responses:
-        "204":
-          description: No Content
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: Upload a component definition for the organization
-      tags:
-      - Compliance Component Definitions
-  /organizations/{organization}/compliance-components/definitions/{name}/:
-    delete:
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      - description: Component definition name
-        in: path
-        name: name
-        required: true
-        schema:
-          type: string
-      responses:
-        "204":
-          description: No Content
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: Remove a component definition from the organization
-      tags:
-      - Compliance Component Definitions
   /organizations/{organization}/compliance-postures:
     get:
       parameters:
@@ -13095,7 +13065,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/dtos.ScopeFramework'
+                  $ref: '#/components/schemas/dtos.Framework'
                 type: array
           description: OK
       security:
@@ -15218,7 +15188,81 @@ paths:
       summary: List the compliance components which apply to the asset
       tags:
       - Compliance Components
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          text/plain:
+            schema:
+              title: body
+              type: object
+        description: OSCAL component definition
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Upload the components of an OSCAL component definition to the asset
+      tags:
+      - Compliance Components
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/compliance-components/{complianceComponentID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Compliance component ID
+        in: path
+        name: complianceComponentID
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Remove a compliance component from the asset
+      tags:
+      - Compliance Components
     get:
       parameters:
       - description: Organization slug
@@ -15259,83 +15303,6 @@ paths:
       summary: Get compliance component details
       tags:
       - Compliance Components
-  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/compliance-components/definitions/:
-    post:
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      - description: Project slug
-        in: path
-        name: projectSlug
-        required: true
-        schema:
-          type: string
-      - description: Asset slug
-        in: path
-        name: assetSlug
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/controllers.saveComponentDefinitionRequest'
-              description: OSCAL component definition
-              summary: body
-        description: OSCAL component definition
-        required: true
-      responses:
-        "204":
-          description: No Content
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: Upload a component definition for the asset
-      tags:
-      - Compliance Component Definitions
-  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/compliance-components/definitions/{name}/:
-    delete:
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      - description: Project slug
-        in: path
-        name: projectSlug
-        required: true
-        schema:
-          type: string
-      - description: Asset slug
-        in: path
-        name: assetSlug
-        required: true
-        schema:
-          type: string
-      - description: Component definition name
-        in: path
-        name: name
-        required: true
-        schema:
-          type: string
-      responses:
-        "204":
-          description: No Content
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: Remove a component definition from the asset
-      tags:
-      - Compliance Component Definitions
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/compliance-postures/catalogs/:
     get:
       parameters:
@@ -15363,7 +15330,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/dtos.ScopeFramework'
+                  $ref: '#/components/schemas/dtos.Framework'
                 type: array
           description: OK
       security:
@@ -21389,7 +21356,69 @@ paths:
       summary: List the compliance components which apply to the project
       tags:
       - Compliance Components
+    post:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          text/plain:
+            schema:
+              title: body
+              type: object
+        description: OSCAL component definition
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Upload the components of an OSCAL component definition to the project
+      tags:
+      - Compliance Components
   /organizations/{organization}/projects/{projectSlug}/compliance-components/{complianceComponentID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Compliance component ID
+        in: path
+        name: complianceComponentID
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Remove a compliance component from the project
+      tags:
+      - Compliance Components
     get:
       parameters:
       - description: Organization slug
@@ -21424,71 +21453,6 @@ paths:
       summary: Get compliance component details
       tags:
       - Compliance Components
-  /organizations/{organization}/projects/{projectSlug}/compliance-components/definitions/:
-    post:
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      - description: Project slug
-        in: path
-        name: projectSlug
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/controllers.saveComponentDefinitionRequest'
-              description: OSCAL component definition
-              summary: body
-        description: OSCAL component definition
-        required: true
-      responses:
-        "204":
-          description: No Content
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: Upload a component definition for the project
-      tags:
-      - Compliance Component Definitions
-  /organizations/{organization}/projects/{projectSlug}/compliance-components/definitions/{name}/:
-    delete:
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      - description: Project slug
-        in: path
-        name: projectSlug
-        required: true
-        schema:
-          type: string
-      - description: Component definition name
-        in: path
-        name: name
-        required: true
-        schema:
-          type: string
-      responses:
-        "204":
-          description: No Content
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: Remove a component definition from the project
-      tags:
-      - Compliance Component Definitions
   /organizations/{organization}/projects/{projectSlug}/compliance-postures:
     get:
       parameters:
@@ -21671,7 +21635,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/dtos.ScopeFramework'
+                  $ref: '#/components/schemas/dtos.Framework'
                 type: array
           description: OK
       security:

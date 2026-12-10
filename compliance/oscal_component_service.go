@@ -28,7 +28,7 @@ import (
 )
 
 // The source of a control implementation only references a back-matter resource, which in practice rarely carries document-ids.
-// Without a matching document-id the catalogs containing the most of the implemented control ids are used instead.
+// Without document-ids the catalogs containing the most of the implemented control ids are used instead.
 func ParseComponentDefinition(data []byte, catalogs []models.Framework) ([]models.ComplianceComponent, error) {
 	def, err := parseOSCALComponentDefinition(data)
 	if err != nil {
@@ -51,14 +51,12 @@ func parseOSCALComponentDefinition(data []byte) (*oscalTypes.ComponentDefinition
 }
 
 type catalogIndex struct {
-	framework  string
-	documentID *string
+	documentID string
 	controlIDs map[string]bool
 }
 
 func newCatalogIndex(catalog models.Framework) catalogIndex {
 	index := catalogIndex{
-		framework:  catalog.Framework,
 		documentID: catalog.DocumentID,
 		controlIDs: make(map[string]bool, len(catalog.Controls)),
 	}
@@ -83,18 +81,22 @@ func backMatterDocumentIDs(def *oscalTypes.ComponentDefinition) map[string][]str
 	return documentIDs
 }
 
-func resolveSourceCatalogs(documentIDs []string, controlIDs []string, catalogs []catalogIndex) []catalogIndex {
-	var byDocumentID []catalogIndex
-	for _, c := range catalogs {
-		if c.documentID != nil && slices.Contains(documentIDs, *c.documentID) {
-			byDocumentID = append(byDocumentID, c)
+// The document-ids of the source are kept even without a matching catalog, so the requirements apply as soon as the catalog is uploaded.
+func resolveDocumentIDs(sourceDocumentIDs []string, controlIDs []string, catalogs []catalogIndex) []string {
+	if len(sourceDocumentIDs) > 0 {
+		var known []string
+		for _, id := range sourceDocumentIDs {
+			if slices.ContainsFunc(catalogs, func(c catalogIndex) bool { return c.documentID == id }) {
+				known = append(known, id)
+			}
 		}
-	}
-	if len(byDocumentID) > 0 {
-		return byDocumentID
+		if len(known) > 0 {
+			return known
+		}
+		return sourceDocumentIDs
 	}
 
-	var best []catalogIndex
+	var best []string
 	bestOverlap := 0
 	for _, c := range catalogs {
 		overlap := 0
@@ -110,7 +112,9 @@ func resolveSourceCatalogs(documentIDs []string, controlIDs []string, catalogs [
 			best = nil
 			bestOverlap = overlap
 		}
-		best = append(best, c)
+		if !slices.Contains(best, c.documentID) {
+			best = append(best, c.documentID)
+		}
 	}
 	return best
 }
@@ -137,35 +141,26 @@ func extractComplianceComponents(def *oscalTypes.ComponentDefinition, catalogs [
 			Description: c.Description,
 		}
 
-		seen := make(map[string]bool)
-		add := func(frameworkControlID string, description string) {
-			if seen[frameworkControlID] {
-				return
-			}
-			seen[frameworkControlID] = true
-			component.ImplementedControls = append(component.ImplementedControls, models.ComplianceComponentImplementsControl{
-				FrameworkControlID: frameworkControlID,
-				Description:        description,
-			})
-		}
-
+		seen := make(map[[2]string]bool)
 		for _, impl := range deref(c.ControlImplementations) {
-			documentIDs := documentIDsByResource[strings.TrimPrefix(impl.Source, "#")]
 			controlIDs := utils.Map(impl.ImplementedRequirements, func(ir oscalTypes.ImplementedRequirementControlImplementation) string {
 				return ir.ControlId
 			})
-			sourceCatalogs := resolveSourceCatalogs(documentIDs, controlIDs, indexes)
+			// without document-ids nor overlapping catalogs nothing could ever match the requirements
+			documentIDs := resolveDocumentIDs(documentIDsByResource[strings.TrimPrefix(impl.Source, "#")], controlIDs, indexes)
 
 			for _, ir := range impl.ImplementedRequirements {
-				linked := false
-				for _, catalog := range sourceCatalogs {
-					if catalog.controlIDs[ir.ControlId] {
-						add(catalog.framework+":"+ir.ControlId, ir.Description)
-						linked = true
+				for _, documentID := range documentIDs {
+					key := [2]string{documentID, ir.ControlId}
+					if seen[key] {
+						continue
 					}
-				}
-				if !linked {
-					add(impl.Source+":"+ir.ControlId, ir.Description)
+					seen[key] = true
+					component.ImplementedControls = append(component.ImplementedControls, models.ComplianceComponentImplementsControl{
+						DocumentID:  documentID,
+						ControlID:   ir.ControlId,
+						Description: ir.Description,
+					})
 				}
 			}
 		}

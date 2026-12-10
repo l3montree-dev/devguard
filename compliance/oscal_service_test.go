@@ -47,7 +47,7 @@ func TestParseCatalog(t *testing.T) {
 	controls := catalog.Controls
 
 	assert.Equal(t, "Test Catalog", catalog.Title)
-	assert.Nil(t, catalog.DocumentID)
+	assert.Equal(t, "6c2e7a39-3f5c-4b8e-9a0d-1f2b3c4d5e6f", catalog.DocumentID, "without document-ids the uuid identifies the catalog")
 	require.Len(t, controls, 3)
 
 	byID := controlsByID(controls)
@@ -119,8 +119,8 @@ func TestCalculateControlHash(t *testing.T) {
 	})
 }
 
-func testFramework(framework string, documentID *string, controlIDs ...string) models.Framework {
-	sf := models.Framework{Framework: framework, DocumentID: documentID}
+func testFramework(documentID string, controlIDs ...string) models.Framework {
+	sf := models.Framework{Framework: documentID, DocumentID: documentID}
 	for _, id := range controlIDs {
 		sf.Controls = append(sf.Controls, models.FrameworkControl{ControlID: id})
 	}
@@ -143,11 +143,11 @@ func componentDefinitionWithRequirements(source string, controlIDs ...string) []
 	}}`, source, strings.Join(requirements, ","))
 }
 
-func implementedFrameworkControlIDs(components []models.ComplianceComponent) []string {
+func implementedControls(components []models.ComplianceComponent) []string {
 	var ids []string
 	for _, c := range components {
 		for _, ic := range c.ImplementedControls {
-			ids = append(ids, ic.FrameworkControlID)
+			ids = append(ids, ic.DocumentID+"/"+ic.ControlID)
 		}
 	}
 	return ids
@@ -158,11 +158,8 @@ func TestParseComponentDefinition(t *testing.T) {
 	require.NoError(t, err)
 	documentID := "0d9a6c1e-2b7f-4e3a-9c8d-1f2e3d4c5b6a"
 
-	t.Run("resolves the source by the document-id of the back-matter resource", func(t *testing.T) {
-		catalogs := []models.Framework{
-			testFramework("Renamed Catalog", &documentID, "C.1"),
-			testFramework("Other Catalog", nil, "C.1", "C.2"),
-		}
+	t.Run("references the control by the document-id of the source", func(t *testing.T) {
+		catalogs := []models.Framework{testFramework(documentID, "C.1"), testFramework("other", "C.1", "C.2")}
 
 		components, err := ParseComponentDefinition(data, catalogs)
 		require.NoError(t, err)
@@ -171,62 +168,50 @@ func TestParseComponentDefinition(t *testing.T) {
 		assert.Equal(t, "8f7e6d5c-4b3a-4291-8f7e-6d5c4b3a2910", components[0].UUID.String())
 		assert.Equal(t, "Branch Protection", components[0].Title)
 		require.Len(t, components[0].ImplementedControls, 1)
-		assert.Equal(t, "Renamed Catalog:C.1", components[0].ImplementedControls[0].FrameworkControlID)
+		assert.Equal(t, documentID, components[0].ImplementedControls[0].DocumentID)
+		assert.Equal(t, "C.1", components[0].ImplementedControls[0].ControlID)
 		assert.Equal(t, "Enforce reviews", components[0].ImplementedControls[0].Description)
 	})
 
-	t.Run("falls back to the catalog containing the most implemented controls", func(t *testing.T) {
-		catalogs := []models.Framework{
-			testFramework("Small", nil, "C.1"),
-			testFramework("Large", nil, "C.1", "C.2"),
-		}
-
-		components, err := ParseComponentDefinition(componentDefinitionWithRequirements("https://example.com/catalog.json", "C.1", "C.2"), catalogs)
+	t.Run("keeps the document-id of the source if its catalog is not uploaded yet", func(t *testing.T) {
+		components, err := ParseComponentDefinition(data, []models.Framework{testFramework("other", "C.1")})
 		require.NoError(t, err)
 
-		assert.Equal(t, []string{"Large:C.1", "Large:C.2"}, implementedFrameworkControlIDs(components))
+		assert.Equal(t, []string{documentID + "/C.1"}, implementedControls(components))
 	})
 
-	t.Run("falls back to control overlap if no catalog carries the document-id", func(t *testing.T) {
-		otherDocumentID := "another-document"
-		catalogs := []models.Framework{testFramework("Test Catalog", &otherDocumentID, "C.1")}
+	t.Run("falls back to the catalog containing the most implemented controls", func(t *testing.T) {
+		catalogs := []models.Framework{testFramework("small", "C.1"), testFramework("large", "C.1", "C.2")}
 
-		components, err := ParseComponentDefinition(data, catalogs)
+		components, err := ParseComponentDefinition(componentDefinitionWithRequirements("https://example.com/catalog.json", "C.1", "C.2", "X.9"), catalogs)
 		require.NoError(t, err)
 
-		assert.Equal(t, []string{"Test Catalog:C.1"}, implementedFrameworkControlIDs(components))
+		assert.Equal(t, []string{"large/C.1", "large/C.2", "large/X.9"}, implementedControls(components))
 	})
 
 	t.Run("links all catalogs with the same overlap", func(t *testing.T) {
-		catalogs := []models.Framework{
-			testFramework("A", nil, "C.1"),
-			testFramework("B", nil, "C.1"),
-		}
+		catalogs := []models.Framework{testFramework("a", "C.1"), testFramework("b", "C.1")}
 
 		components, err := ParseComponentDefinition(componentDefinitionWithRequirements("#unknown", "C.1"), catalogs)
 		require.NoError(t, err)
 
-		assert.Equal(t, []string{"A:C.1", "B:C.1"}, implementedFrameworkControlIDs(components))
+		assert.Equal(t, []string{"a/C.1", "b/C.1"}, implementedControls(components))
 	})
 
-	t.Run("keeps unresolvable requirements by source and control id", func(t *testing.T) {
-		catalogs := []models.Framework{testFramework("A", nil, "C.1")}
-
-		components, err := ParseComponentDefinition(componentDefinitionWithRequirements("#unknown", "C.1", "X.9"), catalogs)
+	t.Run("drops requirements which can never match a catalog", func(t *testing.T) {
+		components, err := ParseComponentDefinition(componentDefinitionWithRequirements("#unknown", "X.9"), []models.Framework{testFramework("a", "C.1")})
 		require.NoError(t, err)
 
-		assert.Equal(t, []string{"A:C.1", "#unknown:X.9"}, implementedFrameworkControlIDs(components))
+		require.Len(t, components, 1)
+		assert.Empty(t, components[0].ImplementedControls)
 	})
 
-	t.Run("deduplicates requirements resolving to the same control", func(t *testing.T) {
-		catalogs := []models.Framework{
-			testFramework("A", nil, "C.1"),
-			testFramework("A", nil, "C.1"),
-		}
+	t.Run("deduplicates requirements of the same control", func(t *testing.T) {
+		catalogs := []models.Framework{testFramework("a", "C.1"), testFramework("a", "C.1")}
 
 		components, err := ParseComponentDefinition(componentDefinitionWithRequirements("#unknown", "C.1", "C.1"), catalogs)
 		require.NoError(t, err)
 
-		assert.Equal(t, []string{"A:C.1"}, implementedFrameworkControlIDs(components))
+		assert.Equal(t, []string{"a/C.1"}, implementedControls(components))
 	})
 }
