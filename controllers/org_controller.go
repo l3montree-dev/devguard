@@ -679,6 +679,14 @@ func (controller *OrgController) RevokeInvitation(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "could not parse invitation ID").WithInternal(err)
 	}
 
+	invitations, err := controller.invitationRepository.FindByOrgID(reqCtx, nil, shared.GetOrg(ctx).ID.String())
+	if err != nil {
+		return echo.NewHTTPError(500, "could not fetch invitations").WithInternal(err)
+	}
+	if !slices.ContainsFunc(invitations, func(i models.Invitation) bool { return i.ID == invitationID }) {
+		return echo.NewHTTPError(404, "invitation not found")
+	}
+
 	err = shared.GetRBAC(ctx).RevokeAllRolesOfUser(reqCtx, invitationID.String())
 	if err != nil {
 		return echo.NewHTTPError(500, "could not revoke roles of user").WithInternal(err)

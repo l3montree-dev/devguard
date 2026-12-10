@@ -111,7 +111,6 @@ type TestApp struct {
 	VexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
 	TrustedEntityRepository         shared.TrustedEntityRepository
 	ExternalReferenceRepository     shared.ExternalReferenceRepository
-	UpstreamVEXRuleRepository       shared.UpstreamVEXRuleRepository
 	LogRepository                   shared.LogRepository
 
 	// Access Control
@@ -127,6 +126,7 @@ type TestApp struct {
 	FixedVersionResolver          shared.FixedVersionResolver
 	DebReleaseTimeService         shared.DebReleaseTimeService
 	ExternalEntityProviderService shared.ExternalEntityProviderService
+	ExploitabilityExchangeClient  shared.ExploitabilityExchangeClient
 }
 
 // TestAppOptions configures the test application

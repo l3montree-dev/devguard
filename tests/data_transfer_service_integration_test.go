@@ -105,7 +105,7 @@ const dataTransferTestCVEID = "CVE-2026-0001"
 
 // creates at least one row in every table of services.TablesToSync, all reachable from the returned org
 func (f *TestFixture) CreateTestData() (models.Org, error) {
-	org, project, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+	org, _, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
 
 	// fills artifacts, sboms, sbom_merkle_nodes and sbom_merkle_edges
 	if err := seedDirectDependencies(f.DB, assetVersion, "test-artifact", "pkg:npm/test-component@1.0.0"); err != nil {
@@ -141,23 +141,25 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 	}
 
 	vexRule := models.VEXRule{
-		UpstreamVEXRule: models.UpstreamVEXRule{VexSource: "test", Title: "Test Rule", Justification: "not_affected", EventType: dtos.EventTypeFalsePositive, CELExpression: "true"},
-		AssetID:         asset.ID,
-		CreatedByID:     "test-user",
-		Enabled:         true,
+		VexSource:     "test",
+		Title:         "Test Rule",
+		Justification: "not_affected",
+		EventType:     dtos.EventTypeFalsePositive,
+		CELExpression: new("true"),
+		AssetID:       asset.ID,
+		CreatedByID:   "test-user",
+		Enabled:       true,
 	}
 	vexRule.EnsureID()
 	if err := f.DB.Create(&vexRule).Error; err != nil {
 		return org, err
 	}
 
-	// the projects, assets and artifacts fields also fill the projects_assets_artifacts_labels pivot table
+	// the artifacts field also fills the projects_assets_artifacts_labels pivot table
 	label := models.Label{
 		OrganizationID:  org.ID,
 		Label:           "test-label",
 		BackgroundColor: "#ffffff",
-		Projects:        []models.Project{project},
-		Assets:          []models.Asset{asset},
 		Artifacts:       []models.Artifact{artifact},
 	}
 	if err := f.DB.Create(&label).Error; err != nil {
@@ -284,7 +286,7 @@ var dataTransferExportedTables = []string{
 	"sbom_merkle_edges",
 	"sbom_merkle_nodes",
 	"sboms",
-	"vex_rules",
+	"asset_vex_rules",
 	"vuln_events",
 }
 
@@ -308,6 +310,7 @@ var dataTransferNotExportedTables = []string{
 	"cves",
 	"cwes",
 	"dependency_proxy_secrets",
+	"dataset_vex_rules",
 	"exploits",
 	"github_app_installations",
 	"gitlab_integrations",
@@ -328,7 +331,6 @@ var dataTransferNotExportedTables = []string{
 	"schema_migrations",
 	"supply_chain",
 	"trusted_entities",
-	"upstream_vex_rules",
 	"vex_rule_recommendations",
 	"vuln_state_intervals",
 	"weaknesses",

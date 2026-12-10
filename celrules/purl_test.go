@@ -44,6 +44,24 @@ func TestPurlVersionMatches(t *testing.T) {
 			want:        true,
 		},
 		{
+			name:        "wildcard version matches a pseudo version",
+			patternPurl: "pkg:golang/lambda-time@*",
+			pathPurl:    "pkg:golang/lambda-time@v0.0.0-20190308221718-c2843e01d9a2",
+			want:        true,
+		},
+		{
+			name:        "wildcard version matches a version that is no semver",
+			patternPurl: "pkg:oci/image@*",
+			pathPurl:    "pkg:oci/image@sha256:abc",
+			want:        true,
+		},
+		{
+			name:        "wildcard version does not match another name",
+			patternPurl: "pkg:golang/lambda-time@*",
+			pathPurl:    "pkg:golang/other@v1.0.0",
+			want:        false,
+		},
+		{
 			name:        "matching name but version outside constraint",
 			patternPurl: "pkg:npm/lib@>=1.0.0,<2.0.0",
 			pathPurl:    "pkg:npm/lib@2.0.0",

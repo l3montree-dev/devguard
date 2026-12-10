@@ -113,98 +113,17 @@ func (_c *LabelRepository_Create_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
-// CreateLabelAttachment provides a mock function for the type LabelRepository
-func (_mock *LabelRepository) CreateLabelAttachment(ctx context.Context, tx *gorm.DB, labelID *uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, artifactID *uuid.UUID) error {
-	ret := _mock.Called(ctx, tx, labelID, projectID, assetID, artifactID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for CreateLabelAttachment")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, *uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID) error); ok {
-		r0 = returnFunc(ctx, tx, labelID, projectID, assetID, artifactID)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// LabelRepository_CreateLabelAttachment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateLabelAttachment'
-type LabelRepository_CreateLabelAttachment_Call struct {
-	*mock.Call
-}
-
-// CreateLabelAttachment is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx *gorm.DB
-//   - labelID *uuid.UUID
-//   - projectID *uuid.UUID
-//   - assetID *uuid.UUID
-//   - artifactID *uuid.UUID
-func (_e *LabelRepository_Expecter) CreateLabelAttachment(ctx any, tx any, labelID any, projectID any, assetID any, artifactID any) *LabelRepository_CreateLabelAttachment_Call {
-	return &LabelRepository_CreateLabelAttachment_Call{Call: _e.mock.On("CreateLabelAttachment", ctx, tx, labelID, projectID, assetID, artifactID)}
-}
-
-func (_c *LabelRepository_CreateLabelAttachment_Call) Run(run func(ctx context.Context, tx *gorm.DB, labelID *uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, artifactID *uuid.UUID)) *LabelRepository_CreateLabelAttachment_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 *gorm.DB
-		if args[1] != nil {
-			arg1 = args[1].(*gorm.DB)
-		}
-		var arg2 *uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(*uuid.UUID)
-		}
-		var arg3 *uuid.UUID
-		if args[3] != nil {
-			arg3 = args[3].(*uuid.UUID)
-		}
-		var arg4 *uuid.UUID
-		if args[4] != nil {
-			arg4 = args[4].(*uuid.UUID)
-		}
-		var arg5 *uuid.UUID
-		if args[5] != nil {
-			arg5 = args[5].(*uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-			arg4,
-			arg5,
-		)
-	})
-	return _c
-}
-
-func (_c *LabelRepository_CreateLabelAttachment_Call) Return(err error) *LabelRepository_CreateLabelAttachment_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *LabelRepository_CreateLabelAttachment_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, labelID *uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, artifactID *uuid.UUID) error) *LabelRepository_CreateLabelAttachment_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // CreateLabelAttachmentBatch provides a mock function for the type LabelRepository
-func (_mock *LabelRepository) CreateLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, artifactID *uuid.UUID) error {
-	ret := _mock.Called(ctx, tx, labelIDs, projectID, assetID, artifactID)
+func (_mock *LabelRepository) CreateLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error {
+	ret := _mock.Called(ctx, tx, labelIDs, artifactID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CreateLabelAttachmentBatch")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID) error); ok {
-		r0 = returnFunc(ctx, tx, labelIDs, projectID, assetID, artifactID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, tx, labelIDs, artifactID)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -220,14 +139,12 @@ type LabelRepository_CreateLabelAttachmentBatch_Call struct {
 //   - ctx context.Context
 //   - tx *gorm.DB
 //   - labelIDs []uuid.UUID
-//   - projectID *uuid.UUID
-//   - assetID *uuid.UUID
-//   - artifactID *uuid.UUID
-func (_e *LabelRepository_Expecter) CreateLabelAttachmentBatch(ctx any, tx any, labelIDs any, projectID any, assetID any, artifactID any) *LabelRepository_CreateLabelAttachmentBatch_Call {
-	return &LabelRepository_CreateLabelAttachmentBatch_Call{Call: _e.mock.On("CreateLabelAttachmentBatch", ctx, tx, labelIDs, projectID, assetID, artifactID)}
+//   - artifactID uuid.UUID
+func (_e *LabelRepository_Expecter) CreateLabelAttachmentBatch(ctx any, tx any, labelIDs any, artifactID any) *LabelRepository_CreateLabelAttachmentBatch_Call {
+	return &LabelRepository_CreateLabelAttachmentBatch_Call{Call: _e.mock.On("CreateLabelAttachmentBatch", ctx, tx, labelIDs, artifactID)}
 }
 
-func (_c *LabelRepository_CreateLabelAttachmentBatch_Call) Run(run func(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, artifactID *uuid.UUID)) *LabelRepository_CreateLabelAttachmentBatch_Call {
+func (_c *LabelRepository_CreateLabelAttachmentBatch_Call) Run(run func(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID)) *LabelRepository_CreateLabelAttachmentBatch_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -241,25 +158,15 @@ func (_c *LabelRepository_CreateLabelAttachmentBatch_Call) Run(run func(ctx cont
 		if args[2] != nil {
 			arg2 = args[2].([]uuid.UUID)
 		}
-		var arg3 *uuid.UUID
+		var arg3 uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(*uuid.UUID)
-		}
-		var arg4 *uuid.UUID
-		if args[4] != nil {
-			arg4 = args[4].(*uuid.UUID)
-		}
-		var arg5 *uuid.UUID
-		if args[5] != nil {
-			arg5 = args[5].(*uuid.UUID)
+			arg3 = args[3].(uuid.UUID)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
-			arg4,
-			arg5,
 		)
 	})
 	return _c
@@ -270,7 +177,7 @@ func (_c *LabelRepository_CreateLabelAttachmentBatch_Call) Return(err error) *La
 	return _c
 }
 
-func (_c *LabelRepository_CreateLabelAttachmentBatch_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, artifactID *uuid.UUID) error) *LabelRepository_CreateLabelAttachmentBatch_Call {
+func (_c *LabelRepository_CreateLabelAttachmentBatch_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error) *LabelRepository_CreateLabelAttachmentBatch_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -334,6 +241,75 @@ func (_c *LabelRepository_Delete_Call) Return(err error) *LabelRepository_Delete
 }
 
 func (_c *LabelRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, labelID uuid.UUID) error) *LabelRepository_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteLabelAttachmentBatch provides a mock function for the type LabelRepository
+func (_mock *LabelRepository) DeleteLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error {
+	ret := _mock.Called(ctx, tx, labelIDs, artifactID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteLabelAttachmentBatch")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, []uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, tx, labelIDs, artifactID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// LabelRepository_DeleteLabelAttachmentBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteLabelAttachmentBatch'
+type LabelRepository_DeleteLabelAttachmentBatch_Call struct {
+	*mock.Call
+}
+
+// DeleteLabelAttachmentBatch is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx *gorm.DB
+//   - labelIDs []uuid.UUID
+//   - artifactID uuid.UUID
+func (_e *LabelRepository_Expecter) DeleteLabelAttachmentBatch(ctx any, tx any, labelIDs any, artifactID any) *LabelRepository_DeleteLabelAttachmentBatch_Call {
+	return &LabelRepository_DeleteLabelAttachmentBatch_Call{Call: _e.mock.On("DeleteLabelAttachmentBatch", ctx, tx, labelIDs, artifactID)}
+}
+
+func (_c *LabelRepository_DeleteLabelAttachmentBatch_Call) Run(run func(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID)) *LabelRepository_DeleteLabelAttachmentBatch_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *LabelRepository_DeleteLabelAttachmentBatch_Call) Return(err error) *LabelRepository_DeleteLabelAttachmentBatch_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *LabelRepository_DeleteLabelAttachmentBatch_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error) *LabelRepository_DeleteLabelAttachmentBatch_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -661,6 +637,86 @@ func (_c *LabelRepository_ListThroughHierarchy_Call) Return(labels []models.Labe
 }
 
 func (_c *LabelRepository_ListThroughHierarchy_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, orgID *uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.Label, error)) *LabelRepository_ListThroughHierarchy_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListUniqueLabels provides a mock function for the type LabelRepository
+func (_mock *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error) {
+	ret := _mock.Called(ctx, tx, orgID, projectID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListUniqueLabels")
+	}
+
+	var r0 []models.Label
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID) ([]models.Label, error)); ok {
+		return returnFunc(ctx, tx, orgID, projectID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID) []models.Label); ok {
+		r0 = returnFunc(ctx, tx, orgID, projectID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.Label)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, orgID, projectID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// LabelRepository_ListUniqueLabels_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUniqueLabels'
+type LabelRepository_ListUniqueLabels_Call struct {
+	*mock.Call
+}
+
+// ListUniqueLabels is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx *gorm.DB
+//   - orgID uuid.UUID
+//   - projectID *uuid.UUID
+func (_e *LabelRepository_Expecter) ListUniqueLabels(ctx any, tx any, orgID any, projectID any) *LabelRepository_ListUniqueLabels_Call {
+	return &LabelRepository_ListUniqueLabels_Call{Call: _e.mock.On("ListUniqueLabels", ctx, tx, orgID, projectID)}
+}
+
+func (_c *LabelRepository_ListUniqueLabels_Call) Run(run func(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID)) *LabelRepository_ListUniqueLabels_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *LabelRepository_ListUniqueLabels_Call) Return(labels []models.Label, err error) *LabelRepository_ListUniqueLabels_Call {
+	_c.Call.Return(labels, err)
+	return _c
+}
+
+func (_c *LabelRepository_ListUniqueLabels_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error)) *LabelRepository_ListUniqueLabels_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -25,6 +25,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/artifact"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/vulndb"
@@ -78,7 +79,7 @@ func simulateExport(
 	prevVersion time.Time,
 	newCVEs []models.CVE, newRels []models.CVERelationship,
 	newEPSS map[string]dtos.EPSS, newKEV []vulndb.KEVEntry,
-) (*vulndb.QuickDiff, vulndb.IntegrityInformation) {
+) (*vulndb.QuickDiff, artifact.Integrity) {
 	t.Helper()
 	conn, err := pool.Acquire(ctx)
 	assert.NoError(t, err)
@@ -104,7 +105,7 @@ func simulateExport(
 
 	groundTruthSlice, err := vulndb.CalculateTotalIntegrityInformation(ctx, tx)
 	assert.NoError(t, err)
-	groundTruth := vulndb.IntegrityInformation{TableIntegrity: groundTruthSlice, ImportTimestamp: time.Now()}
+	groundTruth := artifact.Integrity{TableIntegrity: groundTruthSlice, ImportTimestamp: time.Now()}
 
 	assert.NoError(t, tx.Commit(ctx))
 	return diff, groundTruth
@@ -117,7 +118,7 @@ func applyQuickDiffAndVerify(
 	ctx context.Context, t *testing.T, pool *pgxpool.Pool,
 	decoded *vulndb.QuickDiff,
 	newEPSS map[string]dtos.EPSS, newKEV []vulndb.KEVEntry,
-	groundTruth vulndb.IntegrityInformation,
+	groundTruth artifact.Integrity,
 ) {
 	t.Helper()
 	conn, err := pool.Acquire(ctx)
@@ -135,7 +136,7 @@ func applyQuickDiffAndVerify(
 	localIntegrity, err := vulndb.CalculateTotalIntegrityInformation(ctx, tx)
 	assert.NoError(t, err)
 
-	failingTables, ok := vulndb.ValidateIntegrityInformation("", groundTruth, localIntegrity)
+	failingTables, ok := artifact.ValidateTableIntegrity(groundTruth.TableIntegrity, localIntegrity)
 	assert.True(t, ok, "integrity check failed for tables: %v", failingTables)
 
 	// On failure: print per-row detail to show which CVEs differ.
@@ -597,11 +598,11 @@ func TestQuickDiffSequentialImports(t *testing.T) {
 	applyAndCommit(roundtripDiff(t, diff1), v2EPSS, nil)
 
 	// Verify round 1 integrity.
-	verifyIntegrity := func(tx pgx.Tx, groundTruth vulndb.IntegrityInformation, label string) {
+	verifyIntegrity := func(tx pgx.Tx, groundTruth artifact.Integrity, label string) {
 		t.Helper()
 		local, err := vulndb.CalculateTotalIntegrityInformation(ctx, tx)
 		assert.NoError(t, err)
-		failingTables, ok := vulndb.ValidateIntegrityInformation("", groundTruth, local)
+		failingTables, ok := artifact.ValidateTableIntegrity(groundTruth.TableIntegrity, local)
 		assert.True(t, ok, "%s: integrity check failed for tables: %v", label, failingTables)
 	}
 
