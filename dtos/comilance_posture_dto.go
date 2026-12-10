@@ -75,7 +75,7 @@ type CompliancePostureStats struct {
 	NotApplicable int64 `json:"notApplicable"`
 }
 
-type ScopeFramework struct {
+type Framework struct {
 	Framework string     `json:"framework"`
 	ProjectID *uuid.UUID `json:"projectId"`
 	AssetID   *uuid.UUID `json:"assetId"`

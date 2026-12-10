@@ -49,27 +49,26 @@ type TestApp struct {
 	Broker events.Broker
 
 	// Services
-	ComplianceCatalogService             shared.ComplianceCatalogService
-	ComplianceComponentDefinitionService shared.ComplianceComponentDefinitionService
-	CompliancePostureService             shared.CompliancePostureService
-	ConfigService                        shared.ConfigService
-	LicenseRiskService                   shared.LicenseRiskService
-	StatisticsService                    shared.StatisticsService
-	ComponentService                     shared.ComponentService
-	FirstPartyVulnService                shared.FirstPartyVulnService
-	DependencyVulnService                shared.DependencyVulnService
-	ArtifactService                      shared.ArtifactService
-	AssetVersionService                  shared.AssetVersionService
-	AssetService                         shared.AssetService
-	ProjectService                       shared.ProjectService
-	OrgService                           shared.OrgService
-	ScanService                          shared.ScanService
-	CSAFService                          shared.CSAFService
-	ReleaseService                       shared.ReleaseService
-	OpenSourceInsightService             shared.OpenSourceInsightService
-	MaliciousPackageChecker              shared.MaliciousPackageChecker
-	LogService                           shared.LogService
-	DataTransferService                  shared.DataTransferService
+	ComplianceCatalogService shared.ComplianceCatalogService
+	CompliancePostureService shared.CompliancePostureService
+	ConfigService            shared.ConfigService
+	LicenseRiskService       shared.LicenseRiskService
+	StatisticsService        shared.StatisticsService
+	ComponentService         shared.ComponentService
+	FirstPartyVulnService    shared.FirstPartyVulnService
+	DependencyVulnService    shared.DependencyVulnService
+	ArtifactService          shared.ArtifactService
+	AssetVersionService      shared.AssetVersionService
+	AssetService             shared.AssetService
+	ProjectService           shared.ProjectService
+	OrgService               shared.OrgService
+	ScanService              shared.ScanService
+	CSAFService              shared.CSAFService
+	ReleaseService           shared.ReleaseService
+	OpenSourceInsightService shared.OpenSourceInsightService
+	MaliciousPackageChecker  shared.MaliciousPackageChecker
+	LogService               shared.LogService
+	DataTransferService      shared.DataTransferService
 
 	// Controllers
 	AssetController             *controllers.AssetController

@@ -37,16 +37,20 @@ func NewFrameworkControlRepository(db *gorm.DB) *FrameworkControlRepository {
 	}
 }
 
-func (r *FrameworkControlRepository) SaveScopeFramework(ctx context.Context, tx *gorm.DB, scopeFramework *models.ScopeFramework) error {
+func (r *FrameworkControlRepository) SaveFramework(ctx context.Context, tx *gorm.DB, framework *models.Framework) error {
 	return r.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
-		var existing models.ScopeFramework
-		result := tx.Where("org_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ? AND framework = ?", scopeFramework.OrgID, scopeFramework.ProjectID, scopeFramework.AssetID, scopeFramework.Framework).
+		var existing models.Framework
+		result := tx.Where("org_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ? AND framework = ?", framework.OrgID, framework.ProjectID, framework.AssetID, framework.Framework).
 			Limit(1).Find(&existing)
 		if result.Error != nil {
 			return result.Error
 		}
 		if result.RowsAffected == 0 {
-			return tx.Create(scopeFramework).Error
+			return tx.Create(framework).Error
+		}
+
+		if err := tx.Model(&existing).Update("document_id", framework.DocumentID).Error; err != nil {
+			return err
 		}
 
 		previousHashes, err := linkedControlHashes(tx, existing.ID)
@@ -54,30 +58,30 @@ func (r *FrameworkControlRepository) SaveScopeFramework(ctx context.Context, tx 
 			return err
 		}
 
-		if err := tx.Model(&existing).Association("Controls").Replace(scopeFramework.Controls); err != nil {
+		if err := tx.Model(&existing).Association("Controls").Replace(framework.Controls); err != nil {
 			return err
 		}
-		return deleteOrphanedControls(tx, scopeFramework.OrgID, previousHashes)
+		return deleteOrphanedControls(tx, framework.OrgID, previousHashes)
 	})
 }
 
-func (r *FrameworkControlRepository) DeleteScopeFramework(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, framework string) (bool, error) {
+func (r *FrameworkControlRepository) DeleteFramework(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, name string) (bool, error) {
 	deleted := false
 	err := r.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
-		var scopeFramework models.ScopeFramework
-		result := tx.Where("org_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ? AND framework = ?", orgID, projectID, assetID, framework).
-			Limit(1).Find(&scopeFramework)
+		var framework models.Framework
+		result := tx.Where("org_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ? AND framework = ?", orgID, projectID, assetID, name).
+			Limit(1).Find(&framework)
 		if result.Error != nil || result.RowsAffected == 0 {
 			return result.Error
 		}
 
-		hashes, err := linkedControlHashes(tx, scopeFramework.ID)
+		hashes, err := linkedControlHashes(tx, framework.ID)
 		if err != nil {
 			return err
 		}
 
 		// the links to the controls are removed by the database (cascade)
-		if err := tx.Delete(&scopeFramework).Error; err != nil {
+		if err := tx.Delete(&framework).Error; err != nil {
 			return err
 		}
 		if err := deleteOrphanedControls(tx, orgID, hashes); err != nil {
@@ -90,9 +94,20 @@ func (r *FrameworkControlRepository) DeleteScopeFramework(ctx context.Context, t
 	return deleted, err
 }
 
-func linkedControlHashes(tx *gorm.DB, scopeFrameworkID uuid.UUID) ([]string, error) {
+func (r *FrameworkControlRepository) GetOrgFrameworksWithControls(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) ([]models.Framework, error) {
+	var frameworks []models.Framework
+	err := r.GetDB(ctx, tx).
+		Preload("Controls", func(db *gorm.DB) *gorm.DB {
+			return db.Select("control_hash", "control_id")
+		}).
+		Where("org_id = ?", orgID).
+		Find(&frameworks).Error
+	return frameworks, err
+}
+
+func linkedControlHashes(tx *gorm.DB, frameworkID uuid.UUID) ([]string, error) {
 	var hashes []string
-	err := tx.Raw("SELECT control_hash FROM scope_framework_controls WHERE scope_framework_id = ?", scopeFrameworkID).Scan(&hashes).Error
+	err := tx.Raw("SELECT control_hash FROM framework_controls WHERE framework_id = ?", frameworkID).Scan(&hashes).Error
 	return hashes, err
 }
 
@@ -106,8 +121,8 @@ func deleteOrphanedControls(tx *gorm.DB, orgID uuid.UUID, hashes []string) error
 		WHERE cp.org_id = ?
 			AND cp.control_hash = ANY(?)
 			AND NOT EXISTS (
-				SELECT 1 FROM scope_framework_controls sfc
-				JOIN scope_frameworks sf ON sf.id = sfc.scope_framework_id
+				SELECT 1 FROM framework_controls sfc
+				JOIN frameworks sf ON sf.id = sfc.framework_id
 				WHERE sfc.control_hash = cp.control_hash AND sf.org_id = cp.org_id
 			)`,
 		orgID, pq.Array(hashes),
@@ -119,13 +134,13 @@ func deleteOrphanedControls(tx *gorm.DB, orgID uuid.UUID, hashes []string) error
 	return tx.Exec(`
 		DELETE FROM compliance_controls cc
 		WHERE cc.control_hash = ANY(?)
-			AND NOT EXISTS (SELECT 1 FROM scope_framework_controls sfc WHERE sfc.control_hash = cc.control_hash)`,
+			AND NOT EXISTS (SELECT 1 FROM framework_controls sfc WHERE sfc.control_hash = cc.control_hash)`,
 		pq.Array(hashes),
 	).Error
 }
 
-func (r *FrameworkControlRepository) GetEffectiveScopeFrameworks(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.ScopeFramework, error) {
-	var scopeFrameworks []models.ScopeFramework
+func (r *FrameworkControlRepository) GetEffectiveFrameworks(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.Framework, error) {
+	var frameworks []models.Framework
 	err := r.GetDB(ctx, tx).Raw(`
 		WITH RECURSIVE project_chain AS (
 			SELECT id, parent_id, 0 AS depth FROM projects WHERE id = @projectID
@@ -133,7 +148,7 @@ func (r *FrameworkControlRepository) GetEffectiveScopeFrameworks(ctx context.Con
 			SELECT p.id, p.parent_id, pc.depth + 1 FROM projects p JOIN project_chain pc ON p.id = pc.parent_id
 		)
 		SELECT DISTINCT ON (sf.framework) sf.*
-		FROM scope_frameworks sf
+		FROM frameworks sf
 		LEFT JOIN project_chain pc ON sf.project_id = pc.id
 		WHERE sf.org_id = @orgID
 			AND (
@@ -143,6 +158,6 @@ func (r *FrameworkControlRepository) GetEffectiveScopeFrameworks(ctx context.Con
 			)
 		ORDER BY sf.framework, sf.asset_id IS NULL, pc.depth ASC NULLS LAST`,
 		map[string]any{"orgID": orgID, "projectID": projectID, "assetID": assetID},
-	).Scan(&scopeFrameworks).Error
-	return scopeFrameworks, err
+	).Scan(&frameworks).Error
+	return frameworks, err
 }

@@ -683,8 +683,8 @@ func (_c *CompliancePostureRepository_FindOrCreate_Call) RunAndReturn(run func(c
 }
 
 // GetAllControls provides a mock function for the type CompliancePostureRepository
-func (_mock *CompliancePostureRepository) GetAllControls(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, search string, filter []shared.FilterQuery, sort []shared.SortQuery) ([]dtos.CompliancePostureWithDetails, error) {
-	ret := _mock.Called(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
+func (_mock *CompliancePostureRepository) GetAllControls(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, search string, filter []shared.FilterQuery, sort []shared.SortQuery) ([]dtos.CompliancePostureWithDetails, error) {
+	ret := _mock.Called(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetAllControls")
@@ -693,17 +693,17 @@ func (_mock *CompliancePostureRepository) GetAllControls(ctx context.Context, tx
 	var r0 []dtos.CompliancePostureWithDetails
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, string, []shared.FilterQuery, []shared.SortQuery) ([]dtos.CompliancePostureWithDetails, error)); ok {
-		return returnFunc(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
+		return returnFunc(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, string, []shared.FilterQuery, []shared.SortQuery) []dtos.CompliancePostureWithDetails); ok {
-		r0 = returnFunc(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
+		r0 = returnFunc(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]dtos.CompliancePostureWithDetails)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, string, []shared.FilterQuery, []shared.SortQuery) error); ok {
-		r1 = returnFunc(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
+		r1 = returnFunc(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -718,7 +718,7 @@ type CompliancePostureRepository_GetAllControls_Call struct {
 // GetAllControls is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - scopeFrameworkIDs []uuid.UUID
+//   - frameworkIDs []uuid.UUID
 //   - assetVersionID *uuid.UUID
 //   - assetID *uuid.UUID
 //   - projectID *uuid.UUID
@@ -726,11 +726,11 @@ type CompliancePostureRepository_GetAllControls_Call struct {
 //   - search string
 //   - filter []shared.FilterQuery
 //   - sort []shared.SortQuery
-func (_e *CompliancePostureRepository_Expecter) GetAllControls(ctx any, tx any, scopeFrameworkIDs any, assetVersionID any, assetID any, projectID any, orgID any, search any, filter any, sort any) *CompliancePostureRepository_GetAllControls_Call {
-	return &CompliancePostureRepository_GetAllControls_Call{Call: _e.mock.On("GetAllControls", ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)}
+func (_e *CompliancePostureRepository_Expecter) GetAllControls(ctx any, tx any, frameworkIDs any, assetVersionID any, assetID any, projectID any, orgID any, search any, filter any, sort any) *CompliancePostureRepository_GetAllControls_Call {
+	return &CompliancePostureRepository_GetAllControls_Call{Call: _e.mock.On("GetAllControls", ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)}
 }
 
-func (_c *CompliancePostureRepository_GetAllControls_Call) Run(run func(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, search string, filter []shared.FilterQuery, sort []shared.SortQuery)) *CompliancePostureRepository_GetAllControls_Call {
+func (_c *CompliancePostureRepository_GetAllControls_Call) Run(run func(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, search string, filter []shared.FilterQuery, sort []shared.SortQuery)) *CompliancePostureRepository_GetAllControls_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -793,7 +793,7 @@ func (_c *CompliancePostureRepository_GetAllControls_Call) Return(compliancePost
 	return _c
 }
 
-func (_c *CompliancePostureRepository_GetAllControls_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, search string, filter []shared.FilterQuery, sort []shared.SortQuery) ([]dtos.CompliancePostureWithDetails, error)) *CompliancePostureRepository_GetAllControls_Call {
+func (_c *CompliancePostureRepository_GetAllControls_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, search string, filter []shared.FilterQuery, sort []shared.SortQuery) ([]dtos.CompliancePostureWithDetails, error)) *CompliancePostureRepository_GetAllControls_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -858,8 +858,8 @@ func (_c *CompliancePostureRepository_GetDB_Call) RunAndReturn(run func(ctx cont
 }
 
 // GetForAllControlsPaged provides a mock function for the type CompliancePostureRepository
-func (_mock *CompliancePostureRepository) GetForAllControlsPaged(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.CompliancePostureWithControl], error) {
-	ret := _mock.Called(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
+func (_mock *CompliancePostureRepository) GetForAllControlsPaged(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.CompliancePostureWithControl], error) {
+	ret := _mock.Called(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetForAllControlsPaged")
@@ -868,15 +868,15 @@ func (_mock *CompliancePostureRepository) GetForAllControlsPaged(ctx context.Con
 	var r0 shared.Paged[dtos.CompliancePostureWithControl]
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) (shared.Paged[dtos.CompliancePostureWithControl], error)); ok {
-		return returnFunc(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
+		return returnFunc(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) shared.Paged[dtos.CompliancePostureWithControl]); ok {
-		r0 = returnFunc(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
+		r0 = returnFunc(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
 	} else {
 		r0 = ret.Get(0).(shared.Paged[dtos.CompliancePostureWithControl])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) error); ok {
-		r1 = returnFunc(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
+		r1 = returnFunc(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -891,7 +891,7 @@ type CompliancePostureRepository_GetForAllControlsPaged_Call struct {
 // GetForAllControlsPaged is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - scopeFrameworkIDs []uuid.UUID
+//   - frameworkIDs []uuid.UUID
 //   - assetVersionID *uuid.UUID
 //   - assetID *uuid.UUID
 //   - projectID *uuid.UUID
@@ -900,11 +900,11 @@ type CompliancePostureRepository_GetForAllControlsPaged_Call struct {
 //   - search string
 //   - filter []shared.FilterQuery
 //   - sort []shared.SortQuery
-func (_e *CompliancePostureRepository_Expecter) GetForAllControlsPaged(ctx any, tx any, scopeFrameworkIDs any, assetVersionID any, assetID any, projectID any, orgID any, pageInfo any, search any, filter any, sort any) *CompliancePostureRepository_GetForAllControlsPaged_Call {
-	return &CompliancePostureRepository_GetForAllControlsPaged_Call{Call: _e.mock.On("GetForAllControlsPaged", ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)}
+func (_e *CompliancePostureRepository_Expecter) GetForAllControlsPaged(ctx any, tx any, frameworkIDs any, assetVersionID any, assetID any, projectID any, orgID any, pageInfo any, search any, filter any, sort any) *CompliancePostureRepository_GetForAllControlsPaged_Call {
+	return &CompliancePostureRepository_GetForAllControlsPaged_Call{Call: _e.mock.On("GetForAllControlsPaged", ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)}
 }
 
-func (_c *CompliancePostureRepository_GetForAllControlsPaged_Call) Run(run func(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery)) *CompliancePostureRepository_GetForAllControlsPaged_Call {
+func (_c *CompliancePostureRepository_GetForAllControlsPaged_Call) Run(run func(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery)) *CompliancePostureRepository_GetForAllControlsPaged_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -972,14 +972,14 @@ func (_c *CompliancePostureRepository_GetForAllControlsPaged_Call) Return(paged 
 	return _c
 }
 
-func (_c *CompliancePostureRepository_GetForAllControlsPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.CompliancePostureWithControl], error)) *CompliancePostureRepository_GetForAllControlsPaged_Call {
+func (_c *CompliancePostureRepository_GetForAllControlsPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.CompliancePostureWithControl], error)) *CompliancePostureRepository_GetForAllControlsPaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetForControl provides a mock function for the type CompliancePostureRepository
-func (_mock *CompliancePostureRepository) GetForControl(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, controlHash string, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) (*models.CompliancePosture, error) {
-	ret := _mock.Called(ctx, tx, scopeFrameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
+func (_mock *CompliancePostureRepository) GetForControl(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, controlHash string, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) (*models.CompliancePosture, error) {
+	ret := _mock.Called(ctx, tx, frameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetForControl")
@@ -988,17 +988,17 @@ func (_mock *CompliancePostureRepository) GetForControl(ctx context.Context, tx 
 	var r0 *models.CompliancePosture
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, string, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID) (*models.CompliancePosture, error)); ok {
-		return returnFunc(ctx, tx, scopeFrameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
+		return returnFunc(ctx, tx, frameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, string, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID) *models.CompliancePosture); ok {
-		r0 = returnFunc(ctx, tx, scopeFrameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
+		r0 = returnFunc(ctx, tx, frameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*models.CompliancePosture)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, string, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, tx, scopeFrameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
+		r1 = returnFunc(ctx, tx, frameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1013,17 +1013,17 @@ type CompliancePostureRepository_GetForControl_Call struct {
 // GetForControl is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - scopeFrameworkIDs []uuid.UUID
+//   - frameworkIDs []uuid.UUID
 //   - controlHash string
 //   - assetVersionID *uuid.UUID
 //   - assetID *uuid.UUID
 //   - projectID *uuid.UUID
 //   - orgID uuid.UUID
-func (_e *CompliancePostureRepository_Expecter) GetForControl(ctx any, tx any, scopeFrameworkIDs any, controlHash any, assetVersionID any, assetID any, projectID any, orgID any) *CompliancePostureRepository_GetForControl_Call {
-	return &CompliancePostureRepository_GetForControl_Call{Call: _e.mock.On("GetForControl", ctx, tx, scopeFrameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)}
+func (_e *CompliancePostureRepository_Expecter) GetForControl(ctx any, tx any, frameworkIDs any, controlHash any, assetVersionID any, assetID any, projectID any, orgID any) *CompliancePostureRepository_GetForControl_Call {
+	return &CompliancePostureRepository_GetForControl_Call{Call: _e.mock.On("GetForControl", ctx, tx, frameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)}
 }
 
-func (_c *CompliancePostureRepository_GetForControl_Call) Run(run func(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, controlHash string, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID)) *CompliancePostureRepository_GetForControl_Call {
+func (_c *CompliancePostureRepository_GetForControl_Call) Run(run func(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, controlHash string, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID)) *CompliancePostureRepository_GetForControl_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1076,14 +1076,14 @@ func (_c *CompliancePostureRepository_GetForControl_Call) Return(compliancePostu
 	return _c
 }
 
-func (_c *CompliancePostureRepository_GetForControl_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, controlHash string, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) (*models.CompliancePosture, error)) *CompliancePostureRepository_GetForControl_Call {
+func (_c *CompliancePostureRepository_GetForControl_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, controlHash string, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) (*models.CompliancePosture, error)) *CompliancePostureRepository_GetForControl_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetStatsForAllControls provides a mock function for the type CompliancePostureRepository
-func (_mock *CompliancePostureRepository) GetStatsForAllControls(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, filter []shared.FilterQuery) (dtos.CompliancePostureStats, error) {
-	ret := _mock.Called(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
+func (_mock *CompliancePostureRepository) GetStatsForAllControls(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, filter []shared.FilterQuery) (dtos.CompliancePostureStats, error) {
+	ret := _mock.Called(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetStatsForAllControls")
@@ -1092,15 +1092,15 @@ func (_mock *CompliancePostureRepository) GetStatsForAllControls(ctx context.Con
 	var r0 dtos.CompliancePostureStats
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, []shared.FilterQuery) (dtos.CompliancePostureStats, error)); ok {
-		return returnFunc(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
+		return returnFunc(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, []shared.FilterQuery) dtos.CompliancePostureStats); ok {
-		r0 = returnFunc(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
+		r0 = returnFunc(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
 	} else {
 		r0 = ret.Get(0).(dtos.CompliancePostureStats)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, *uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, []shared.FilterQuery) error); ok {
-		r1 = returnFunc(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
+		r1 = returnFunc(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1115,17 +1115,17 @@ type CompliancePostureRepository_GetStatsForAllControls_Call struct {
 // GetStatsForAllControls is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - scopeFrameworkIDs []uuid.UUID
+//   - frameworkIDs []uuid.UUID
 //   - assetVersionID *uuid.UUID
 //   - assetID *uuid.UUID
 //   - projectID *uuid.UUID
 //   - orgID uuid.UUID
 //   - filter []shared.FilterQuery
-func (_e *CompliancePostureRepository_Expecter) GetStatsForAllControls(ctx any, tx any, scopeFrameworkIDs any, assetVersionID any, assetID any, projectID any, orgID any, filter any) *CompliancePostureRepository_GetStatsForAllControls_Call {
-	return &CompliancePostureRepository_GetStatsForAllControls_Call{Call: _e.mock.On("GetStatsForAllControls", ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, filter)}
+func (_e *CompliancePostureRepository_Expecter) GetStatsForAllControls(ctx any, tx any, frameworkIDs any, assetVersionID any, assetID any, projectID any, orgID any, filter any) *CompliancePostureRepository_GetStatsForAllControls_Call {
+	return &CompliancePostureRepository_GetStatsForAllControls_Call{Call: _e.mock.On("GetStatsForAllControls", ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, filter)}
 }
 
-func (_c *CompliancePostureRepository_GetStatsForAllControls_Call) Run(run func(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, filter []shared.FilterQuery)) *CompliancePostureRepository_GetStatsForAllControls_Call {
+func (_c *CompliancePostureRepository_GetStatsForAllControls_Call) Run(run func(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, filter []shared.FilterQuery)) *CompliancePostureRepository_GetStatsForAllControls_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1178,7 +1178,7 @@ func (_c *CompliancePostureRepository_GetStatsForAllControls_Call) Return(compli
 	return _c
 }
 
-func (_c *CompliancePostureRepository_GetStatsForAllControls_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, filter []shared.FilterQuery) (dtos.CompliancePostureStats, error)) *CompliancePostureRepository_GetStatsForAllControls_Call {
+func (_c *CompliancePostureRepository_GetStatsForAllControls_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, filter []shared.FilterQuery) (dtos.CompliancePostureStats, error)) *CompliancePostureRepository_GetStatsForAllControls_Call {
 	_c.Call.Return(run)
 	return _c
 }

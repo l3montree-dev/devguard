@@ -103,11 +103,11 @@ func NewCompliancePostureRepository(db *gorm.DB) *CompliancePostureRepository {
 	}
 }
 
-func (r *CompliancePostureRepository) controlPostureQuery(ctx context.Context, tx *gorm.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) *gorm.DB {
-	frameworksByControl := r.GetDB(ctx, tx).Table("scope_framework_controls sfc").
+func (r *CompliancePostureRepository) controlPostureQuery(ctx context.Context, tx *gorm.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) *gorm.DB {
+	frameworksByControl := r.GetDB(ctx, tx).Table("framework_controls sfc").
 		Select("sfc.control_hash, array_agg(DISTINCT sf.framework ORDER BY sf.framework) AS frameworks").
-		Joins("JOIN scope_frameworks sf ON sf.id = sfc.scope_framework_id").
-		Where("sfc.scope_framework_id = ANY(?)", pq.Array(scopeFrameworkIDs)).
+		Joins("JOIN frameworks sf ON sf.id = sfc.framework_id").
+		Where("sfc.framework_id = ANY(?)", pq.Array(frameworkIDs)).
 		Group("sfc.control_hash")
 
 	return r.GetDB(ctx, tx).Table("(?) AS fw", frameworksByControl).
@@ -221,11 +221,11 @@ func (r *CompliancePostureRepository) applyAndSave(ctx context.Context, tx *gorm
 	return nil
 }
 
-func (r *CompliancePostureRepository) GetForAllControlsPaged(ctx context.Context, tx *gorm.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.CompliancePostureWithControl], error) {
+func (r *CompliancePostureRepository) GetForAllControlsPaged(ctx context.Context, tx *gorm.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.CompliancePostureWithControl], error) {
 	var postures []dtos.CompliancePostureWithControl
 	var count int64
 
-	query := r.controlPostureQuery(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID)
+	query := r.controlPostureQuery(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID)
 
 	if search != "" {
 		query = query.Where("(cc.title ILIKE ? OR cc.control_id ILIKE ? OR array_to_string(fw.frameworks, ',') ILIKE ?)", "%"+search+"%", "%"+search+"%", "%"+search+"%")
@@ -280,10 +280,10 @@ func (r *CompliancePostureRepository) GetForAllControlsPaged(ctx context.Context
 	return shared.NewPaged(pageInfo, count, postures), nil
 }
 
-func (r *CompliancePostureRepository) GetAllControls(ctx context.Context, tx *gorm.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, search string, filter []shared.FilterQuery, sort []shared.SortQuery) ([]dtos.CompliancePostureWithDetails, error) {
+func (r *CompliancePostureRepository) GetAllControls(ctx context.Context, tx *gorm.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, search string, filter []shared.FilterQuery, sort []shared.SortQuery) ([]dtos.CompliancePostureWithDetails, error) {
 	var postures []dtos.CompliancePostureWithDetails
 
-	query := r.controlPostureQuery(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID)
+	query := r.controlPostureQuery(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID)
 
 	if search != "" {
 		query = query.Where("(cc.title ILIKE ? OR cc.control_id ILIKE ? OR array_to_string(fw.frameworks, ',') ILIKE ?)", "%"+search+"%", "%"+search+"%", "%"+search+"%")
@@ -333,14 +333,14 @@ func (r *CompliancePostureRepository) GetAllControls(ctx context.Context, tx *go
 	return postures, nil
 }
 
-func (r *CompliancePostureRepository) GetStatsForAllControls(ctx context.Context, tx *gorm.DB, scopeFrameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, filter []shared.FilterQuery) (dtos.CompliancePostureStats, error) {
+func (r *CompliancePostureRepository) GetStatsForAllControls(ctx context.Context, tx *gorm.DB, frameworkIDs []uuid.UUID, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, filter []shared.FilterQuery) (dtos.CompliancePostureStats, error) {
 	type row struct {
 		State *string `gorm:"column:state"`
 		Count int64   `gorm:"column:count"`
 	}
 	var rows []row
 
-	query := r.controlPostureQuery(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID)
+	query := r.controlPostureQuery(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID)
 
 	subquery := r.GetDB(ctx, tx).Table("(?) AS sub", query)
 	// Only the "framework" filter applies here (if present)
@@ -371,7 +371,7 @@ func (r *CompliancePostureRepository) GetStatsForAllControls(ctx context.Context
 	return stats, nil
 }
 
-func (r *CompliancePostureRepository) GetForControl(ctx context.Context, tx *gorm.DB, scopeFrameworkIDs []uuid.UUID, controlHash string, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) (*models.CompliancePosture, error) {
+func (r *CompliancePostureRepository) GetForControl(ctx context.Context, tx *gorm.DB, frameworkIDs []uuid.UUID, controlHash string, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) (*models.CompliancePosture, error) {
 	type row struct {
 		ID *uuid.UUID `gorm:"column:id"`
 	}
@@ -406,7 +406,7 @@ func (r *CompliancePostureRepository) GetForControl(ctx context.Context, tx *gor
 	var posture models.CompliancePosture
 	if result.ID != nil {
 		if err := r.GetDB(ctx, tx).
-			Preload("FrameworkControl.ScopeFrameworks", "scope_frameworks.id = ANY(?)", pq.Array(scopeFrameworkIDs)).
+			Preload("FrameworkControl.Frameworks", "frameworks.id = ANY(?)", pq.Array(frameworkIDs)).
 			Preload("Events").
 			Preload("ByComponents.ComplianceComponentImplementsControl.ComplianceComponent").
 			Where("compliance_postures.id = ?", result.ID).
@@ -417,14 +417,14 @@ func (r *CompliancePostureRepository) GetForControl(ctx context.Context, tx *gor
 		// No posture exists at any scope — return an empty posture with just the control loaded.
 		posture.ControlHash = controlHash
 		if err := r.GetDB(ctx, tx).
-			Preload("ScopeFrameworks", "scope_frameworks.id = ANY(?)", pq.Array(scopeFrameworkIDs)).
+			Preload("Frameworks", "frameworks.id = ANY(?)", pq.Array(frameworkIDs)).
 			Where("control_hash = ?", controlHash).
 			First(&posture.FrameworkControl).Error; err != nil {
 			return nil, err
 		}
 	}
 
-	if len(posture.FrameworkControl.ScopeFrameworks) == 0 {
+	if len(posture.FrameworkControl.Frameworks) == 0 {
 		return nil, gorm.ErrRecordNotFound
 	}
 	return &posture, nil

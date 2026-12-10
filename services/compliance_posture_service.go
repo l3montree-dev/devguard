@@ -40,24 +40,24 @@ func NewCompliancePostureService(compliancePostureRepository shared.CompliancePo
 	}
 }
 
-func (s *compliancePostureService) effectiveScopeFrameworkIDs(ctx context.Context, tx shared.DB, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) ([]uuid.UUID, error) {
-	scopeFrameworks, err := s.frameworkControlRepository.GetEffectiveScopeFrameworks(ctx, tx, orgID, projectID, assetID)
+func (s *compliancePostureService) effectiveFrameworkIDs(ctx context.Context, tx shared.DB, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) ([]uuid.UUID, error) {
+	frameworks, err := s.frameworkControlRepository.GetEffectiveFrameworks(ctx, tx, orgID, projectID, assetID)
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]uuid.UUID, len(scopeFrameworks))
-	for i, sf := range scopeFrameworks {
+	ids := make([]uuid.UUID, len(frameworks))
+	for i, sf := range frameworks {
 		ids[i] = sf.ID
 	}
 	return ids, nil
 }
 
 func (s *compliancePostureService) GetForAllControlsPaged(ctx context.Context, tx *gorm.DB, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.CompliancePostureWithControl], error) {
-	scopeFrameworkIDs, err := s.effectiveScopeFrameworkIDs(ctx, tx, assetID, projectID, orgID)
+	frameworkIDs, err := s.effectiveFrameworkIDs(ctx, tx, assetID, projectID, orgID)
 	if err != nil {
 		return shared.Paged[dtos.CompliancePostureWithControl]{}, err
 	}
-	postures, err := s.compliancePostureRepository.GetForAllControlsPaged(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
+	postures, err := s.compliancePostureRepository.GetForAllControlsPaged(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, pageInfo, search, filter, sort)
 	//mapping the state to string for the DTO
 	for i, posture := range postures.Data {
 		if posture.State == "" {
@@ -69,11 +69,11 @@ func (s *compliancePostureService) GetForAllControlsPaged(ctx context.Context, t
 }
 
 func (s *compliancePostureService) GetAllControls(ctx context.Context, tx *gorm.DB, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, search string, filter []shared.FilterQuery, sort []shared.SortQuery) ([]dtos.CompliancePostureWithDetails, error) {
-	scopeFrameworkIDs, err := s.effectiveScopeFrameworkIDs(ctx, tx, assetID, projectID, orgID)
+	frameworkIDs, err := s.effectiveFrameworkIDs(ctx, tx, assetID, projectID, orgID)
 	if err != nil {
 		return nil, err
 	}
-	postures, err := s.compliancePostureRepository.GetAllControls(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
+	postures, err := s.compliancePostureRepository.GetAllControls(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, search, filter, sort)
 	//mapping the state to string for the DTO
 	for i, posture := range postures {
 		if posture.State == "" {
@@ -114,19 +114,19 @@ func (s *compliancePostureService) updateCompliancePostureState(ctx context.Cont
 }
 
 func (s *compliancePostureService) GetStatsForAllControls(ctx context.Context, tx shared.DB, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID, filter []shared.FilterQuery) (dtos.CompliancePostureStats, error) {
-	scopeFrameworkIDs, err := s.effectiveScopeFrameworkIDs(ctx, tx, assetID, projectID, orgID)
+	frameworkIDs, err := s.effectiveFrameworkIDs(ctx, tx, assetID, projectID, orgID)
 	if err != nil {
 		return dtos.CompliancePostureStats{}, err
 	}
-	return s.compliancePostureRepository.GetStatsForAllControls(ctx, tx, scopeFrameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
+	return s.compliancePostureRepository.GetStatsForAllControls(ctx, tx, frameworkIDs, assetVersionID, assetID, projectID, orgID, filter)
 }
 
 func (s *compliancePostureService) GetForControl(ctx context.Context, tx *gorm.DB, controlHash string, assetVersionID *uuid.UUID, assetID *uuid.UUID, projectID *uuid.UUID, orgID uuid.UUID) (*models.CompliancePosture, error) {
-	scopeFrameworkIDs, err := s.effectiveScopeFrameworkIDs(ctx, tx, assetID, projectID, orgID)
+	frameworkIDs, err := s.effectiveFrameworkIDs(ctx, tx, assetID, projectID, orgID)
 	if err != nil {
 		return nil, err
 	}
-	posture, err := s.compliancePostureRepository.GetForControl(ctx, tx, scopeFrameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
+	posture, err := s.compliancePostureRepository.GetForControl(ctx, tx, frameworkIDs, controlHash, assetVersionID, assetID, projectID, orgID)
 	if err != nil {
 		return nil, err
 	}

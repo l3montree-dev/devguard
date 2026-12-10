@@ -18,22 +18,23 @@ package compliance
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 
 	oscalTypes "github.com/defenseunicorns/go-oscal/src/types/oscal-1-1-3"
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/utils"
 )
 
-func ParseComponentDefinition(data []byte) (string, []models.ComplianceComponent, error) {
+// The source of a control implementation only references a back-matter resource, which in practice rarely carries document-ids.
+// Without a matching document-id the catalogs containing the most of the implemented control ids are used instead.
+func ParseComponentDefinition(data []byte, catalogs []models.Framework) ([]models.ComplianceComponent, error) {
 	def, err := parseOSCALComponentDefinition(data)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-	components, err := extractComplianceComponents(def)
-	if err != nil {
-		return "", nil, err
-	}
-	return def.Metadata.Title, components, nil
+	return extractComplianceComponents(def, catalogs)
 }
 
 func parseOSCALComponentDefinition(data []byte) (*oscalTypes.ComponentDefinition, error) {
@@ -49,12 +50,80 @@ func parseOSCALComponentDefinition(data []byte) (*oscalTypes.ComponentDefinition
 	return schema.ComponentDefinition, nil
 }
 
-func extractComplianceComponents(def *oscalTypes.ComponentDefinition) ([]models.ComplianceComponent, error) {
+type catalogIndex struct {
+	framework  string
+	documentID *string
+	controlIDs map[string]bool
+}
+
+func newCatalogIndex(catalog models.Framework) catalogIndex {
+	index := catalogIndex{
+		framework:  catalog.Framework,
+		documentID: catalog.DocumentID,
+		controlIDs: make(map[string]bool, len(catalog.Controls)),
+	}
+	for _, c := range catalog.Controls {
+		index.controlIDs[c.ControlID] = true
+	}
+	return index
+}
+
+func backMatterDocumentIDs(def *oscalTypes.ComponentDefinition) map[string][]string {
+	documentIDs := make(map[string][]string)
+	if def.BackMatter == nil {
+		return documentIDs
+	}
+	for _, r := range deref(def.BackMatter.Resources) {
+		for _, d := range deref(r.DocumentIds) {
+			if d.Identifier != "" {
+				documentIDs[r.UUID] = append(documentIDs[r.UUID], d.Identifier)
+			}
+		}
+	}
+	return documentIDs
+}
+
+func resolveSourceCatalogs(documentIDs []string, controlIDs []string, catalogs []catalogIndex) []catalogIndex {
+	var byDocumentID []catalogIndex
+	for _, c := range catalogs {
+		if c.documentID != nil && slices.Contains(documentIDs, *c.documentID) {
+			byDocumentID = append(byDocumentID, c)
+		}
+	}
+	if len(byDocumentID) > 0 {
+		return byDocumentID
+	}
+
+	var best []catalogIndex
+	bestOverlap := 0
+	for _, c := range catalogs {
+		overlap := 0
+		for _, id := range controlIDs {
+			if c.controlIDs[id] {
+				overlap++
+			}
+		}
+		if overlap == 0 || overlap < bestOverlap {
+			continue
+		}
+		if overlap > bestOverlap {
+			best = nil
+			bestOverlap = overlap
+		}
+		best = append(best, c)
+	}
+	return best
+}
+
+func extractComplianceComponents(def *oscalTypes.ComponentDefinition, catalogs []models.Framework) ([]models.ComplianceComponent, error) {
 	var components []models.ComplianceComponent
 
 	if def.Components == nil {
 		return components, nil
 	}
+
+	indexes := utils.Map(catalogs, newCatalogIndex)
+	documentIDsByResource := backMatterDocumentIDs(def)
 
 	for _, c := range *def.Components {
 		oscalUUID, err := uuid.Parse(c.UUID)
@@ -68,13 +137,35 @@ func extractComplianceComponents(def *oscalTypes.ComponentDefinition) ([]models.
 			Description: c.Description,
 		}
 
-		if c.ControlImplementations != nil {
-			for _, impl := range *c.ControlImplementations {
-				for _, ir := range impl.ImplementedRequirements {
-					component.ImplementedControls = append(component.ImplementedControls, models.ComplianceComponentImplementsControl{
-						FrameworkControlID: fmt.Sprintf("%s:%s", impl.Source, ir.ControlId),
-						Description:        ir.Description,
-					})
+		seen := make(map[string]bool)
+		add := func(frameworkControlID string, description string) {
+			if seen[frameworkControlID] {
+				return
+			}
+			seen[frameworkControlID] = true
+			component.ImplementedControls = append(component.ImplementedControls, models.ComplianceComponentImplementsControl{
+				FrameworkControlID: frameworkControlID,
+				Description:        description,
+			})
+		}
+
+		for _, impl := range deref(c.ControlImplementations) {
+			documentIDs := documentIDsByResource[strings.TrimPrefix(impl.Source, "#")]
+			controlIDs := utils.Map(impl.ImplementedRequirements, func(ir oscalTypes.ImplementedRequirementControlImplementation) string {
+				return ir.ControlId
+			})
+			sourceCatalogs := resolveSourceCatalogs(documentIDs, controlIDs, indexes)
+
+			for _, ir := range impl.ImplementedRequirements {
+				linked := false
+				for _, catalog := range sourceCatalogs {
+					if catalog.controlIDs[ir.ControlId] {
+						add(catalog.framework+":"+ir.ControlId, ir.Description)
+						linked = true
+					}
+				}
+				if !linked {
+					add(impl.Source+":"+ir.ControlId, ir.Description)
 				}
 			}
 		}

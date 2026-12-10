@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/compliance"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
@@ -321,12 +322,12 @@ func TestComplianceCatalogScopes(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, dtos.VulnStateImplemented, posture.State)
 			assert.Len(t, posture.Events, 1)
-			assert.Len(t, posture.FrameworkControl.ScopeFrameworks, 2)
+			assert.Len(t, posture.FrameworkControl.Frameworks, 2)
 
 			posture, err = f.App.CompliancePostureService.GetForControl(ctx, nil, gov1Hash, nil, nil, &s.project.ID, s.org.ID)
 			require.NoError(t, err)
-			require.Len(t, posture.FrameworkControl.ScopeFrameworks, 1)
-			assert.Equal(t, "Catalog A", posture.FrameworkControl.ScopeFrameworks[0].Framework)
+			require.Len(t, posture.FrameworkControl.Frameworks, 1)
+			assert.Equal(t, "Catalog A", posture.FrameworkControl.Frameworks[0].Framework)
 			assert.Equal(t, dtos.VulnStateOpen, posture.State, "the state of the asset version does not apply to the project")
 
 			_, err = f.App.CompliancePostureService.GetForControl(ctx, nil, ops1Hash, nil, nil, &s.project.ID, s.org.ID)
@@ -340,20 +341,17 @@ func TestComplianceComponentDefinitionScopes(t *testing.T) {
 	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
 		ctx := context.Background()
 		catalogs := f.App.ComplianceCatalogService
-		definitions := f.App.ComplianceComponentDefinitionService
 		components := f.App.ComplianceComponentRepository
 
-		t.Run("a component definition uploaded on the org is inherited and covers its controls", func(t *testing.T) {
+		t.Run("a component uploaded on the org is inherited and covers its controls", func(t *testing.T) {
 			s := newComplianceScope(t, f, "components-inherit")
 			require.NoError(t, catalogs.SaveCatalog(ctx, nil, s.org.ID, nil, nil, "", catalogJSON(t, "Catalog A", controlGov1, controlGov2)))
-			require.NoError(t, definitions.SaveComponentDefinition(ctx, nil, s.org.ID, nil, nil, "", componentDefinitionJSON(t, "Components", uuid.NewString(), "Catalog A", "GOV.1")))
+			uploadComponents(t, f, s.org.ID, nil, nil, componentDefinitionJSON(t, "Components", uuid.NewString(), "Catalog A", "GOV.1"))
 
 			list, err := components.ListAll(ctx, nil, s.org.ID, &s.subproject.ID, &s.asset.ID, nil)
 			require.NoError(t, err)
 			require.Len(t, list, 1)
 			assert.Equal(t, "Branch Protection", list[0].Title)
-			require.NotNil(t, list[0].ComponentDefinition)
-			assert.Equal(t, "Components", *list[0].ComponentDefinition)
 			assert.Nil(t, list[0].ProjectID)
 			require.Len(t, list[0].ImplementedControls, 1)
 			assert.Equal(t, "Catalog A:GOV.1", list[0].ImplementedControls[0].FrameworkControlID)
@@ -368,22 +366,44 @@ func TestComplianceComponentDefinitionScopes(t *testing.T) {
 			assert.Equal(t, []string{"GOV.2"}, controlIDs(uncovered))
 		})
 
-		t.Run("a component definition can only be deleted on the level it was uploaded on", func(t *testing.T) {
+		t.Run("a component can only be deleted on the level it was uploaded on", func(t *testing.T) {
 			s := newComplianceScope(t, f, "components-delete")
-			require.NoError(t, definitions.SaveComponentDefinition(ctx, nil, s.org.ID, nil, nil, "", componentDefinitionJSON(t, "Components", uuid.NewString(), "Catalog A", "GOV.1")))
-
-			assertHTTPError(t, definitions.DeleteComponentDefinition(ctx, nil, s.org.ID, &s.project.ID, nil, "Components"), http.StatusNotFound)
-
-			require.NoError(t, definitions.DeleteComponentDefinition(ctx, nil, s.org.ID, nil, nil, "Components"))
+			uploadComponents(t, f, s.org.ID, nil, nil, componentDefinitionJSON(t, "Components", uuid.NewString(), "Catalog A", "GOV.1"))
 			list, err := components.ListAll(ctx, nil, s.org.ID, &s.project.ID, nil, nil)
 			require.NoError(t, err)
+			require.Len(t, list, 1)
+
+			deleted, err := components.DeleteComponent(ctx, nil, s.org.ID, &s.project.ID, nil, list[0].ID)
+			require.NoError(t, err)
+			assert.False(t, deleted)
+
+			deleted, err = components.DeleteComponent(ctx, nil, s.org.ID, nil, nil, list[0].ID)
+			require.NoError(t, err)
+			assert.True(t, deleted)
+			list, err = components.ListAll(ctx, nil, s.org.ID, &s.project.ID, nil, nil)
+			require.NoError(t, err)
 			assert.Empty(t, list)
+		})
+
+		t.Run("a component uploaded on a project overrides the same component of the org", func(t *testing.T) {
+			s := newComplianceScope(t, f, "components-override")
+			require.NoError(t, catalogs.SaveCatalog(ctx, nil, s.org.ID, nil, nil, "", catalogJSON(t, "Catalog A", controlGov1, controlGov2)))
+			componentUUID := uuid.NewString()
+			uploadComponents(t, f, s.org.ID, nil, nil, componentDefinitionJSON(t, "Org Components", componentUUID, "Catalog A", "GOV.1"))
+			uploadComponents(t, f, s.org.ID, &s.project.ID, nil, componentDefinitionJSON(t, "Project Components", componentUUID, "Catalog A", "GOV.1", "GOV.2"))
+
+			list, err := components.ListAll(ctx, nil, s.org.ID, &s.subproject.ID, &s.asset.ID, nil)
+			require.NoError(t, err)
+			require.Len(t, list, 1)
+			require.NotNil(t, list[0].ProjectID)
+			assert.Equal(t, s.project.ID, *list[0].ProjectID)
+			assert.Len(t, list[0].ImplementedControls, 2)
 		})
 
 		t.Run("a component of another asset is not visible", func(t *testing.T) {
 			s := newComplianceScope(t, f, "components-asset")
 			otherAsset := f.CreateAsset(s.subproject.ID, "components-asset-other")
-			require.NoError(t, definitions.SaveComponentDefinition(ctx, nil, s.org.ID, &s.subproject.ID, &otherAsset.ID, "", componentDefinitionJSON(t, "Components", uuid.NewString(), "Catalog A", "GOV.1")))
+			uploadComponents(t, f, s.org.ID, &s.subproject.ID, &otherAsset.ID, componentDefinitionJSON(t, "Components", uuid.NewString(), "Catalog A", "GOV.1"))
 
 			list, err := components.ListAll(ctx, nil, s.org.ID, &s.subproject.ID, &otherAsset.ID, nil)
 			require.NoError(t, err)
@@ -400,17 +420,17 @@ func TestComplianceComponentDefinitionScopes(t *testing.T) {
 		t.Run("a component of another org is not visible", func(t *testing.T) {
 			s := newComplianceScope(t, f, "components-org")
 			other := newComplianceScope(t, f, "components-org-other")
-			require.NoError(t, definitions.SaveComponentDefinition(ctx, nil, other.org.ID, nil, nil, "", componentDefinitionJSON(t, "Components", uuid.NewString(), "Catalog A", "GOV.1")))
+			uploadComponents(t, f, other.org.ID, nil, nil, componentDefinitionJSON(t, "Components", uuid.NewString(), "Catalog A", "GOV.1"))
 
 			_, err := components.GetDetails(ctx, nil, s.org.ID, &s.subproject.ID, &s.asset.ID, list0ID(t, f, other.org.ID, nil, nil))
 			assert.True(t, shared.IsNotFound(err))
 		})
 
-		t.Run("re-uploading a component definition keeps the component and its statements", func(t *testing.T) {
+		t.Run("re-uploading a component keeps the component and its statements", func(t *testing.T) {
 			s := newComplianceScope(t, f, "components-reupload")
 			componentUUID := uuid.NewString()
 			require.NoError(t, catalogs.SaveCatalog(ctx, nil, s.org.ID, nil, nil, "", catalogJSON(t, "Catalog A", controlGov1, controlGov2)))
-			require.NoError(t, definitions.SaveComponentDefinition(ctx, nil, s.org.ID, nil, nil, "", componentDefinitionJSON(t, "Components", componentUUID, "Catalog A", "GOV.1", "GOV.2")))
+			uploadComponents(t, f, s.org.ID, nil, nil, componentDefinitionJSON(t, "Components", componentUUID, "Catalog A", "GOV.1", "GOV.2"))
 
 			componentID := list0ID(t, f, s.org.ID, nil, nil)
 			postures := listPostures(t, f, s)
@@ -418,7 +438,7 @@ func TestComplianceComponentDefinitionScopes(t *testing.T) {
 			gov2Statement := createStatement(t, f, s, postureByControlID(t, postures, "GOV.2").ControlHash, componentID, "Catalog A:GOV.2")
 
 			// GOV.2 is not implemented anymore
-			require.NoError(t, definitions.SaveComponentDefinition(ctx, nil, s.org.ID, nil, nil, "", componentDefinitionJSON(t, "Components", componentUUID, "Catalog A", "GOV.1")))
+			uploadComponents(t, f, s.org.ID, nil, nil, componentDefinitionJSON(t, "Components", componentUUID, "Catalog A", "GOV.1"))
 
 			assert.Equal(t, componentID, list0ID(t, f, s.org.ID, nil, nil), "the component keeps its id")
 
@@ -429,6 +449,16 @@ func TestComplianceComponentDefinitionScopes(t *testing.T) {
 			assert.Zero(t, count, "the statement of a control which is not implemented anymore is deleted")
 		})
 	})
+}
+
+func uploadComponents(t *testing.T, f *TestFixture, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, data []byte) {
+	t.Helper()
+	ctx := context.Background()
+	catalogs, err := f.App.FrameworkControlRepository.GetOrgFrameworksWithControls(ctx, nil, orgID)
+	require.NoError(t, err)
+	components, err := compliance.ParseComponentDefinition(data, catalogs)
+	require.NoError(t, err)
+	require.NoError(t, f.App.ComplianceComponentRepository.SaveComponents(ctx, nil, orgID, projectID, assetID, components))
 }
 
 func list0ID(t *testing.T, f *TestFixture, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) uuid.UUID {

@@ -50,7 +50,7 @@ type saveCatalogRequest struct {
 // @Security PATAuth
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
-// @Success 200 {array} dtos.ScopeFramework
+// @Success 200 {array} dtos.Framework
 // @Router /organizations/{organization}/compliance-postures/catalogs/ [get]
 func (c *ComplianceCatalogController) OrgListCatalogs(ctx shared.Context) error {
 	return c.ListCatalogs(ctx)
@@ -63,7 +63,7 @@ func (c *ComplianceCatalogController) OrgListCatalogs(ctx shared.Context) error 
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
-// @Success 200 {array} dtos.ScopeFramework
+// @Success 200 {array} dtos.Framework
 // @Router /organizations/{organization}/projects/{projectSlug}/compliance-postures/catalogs/ [get]
 func (c *ComplianceCatalogController) ProjectListCatalogs(ctx shared.Context) error {
 	return c.ListCatalogs(ctx)
@@ -77,7 +77,7 @@ func (c *ComplianceCatalogController) ProjectListCatalogs(ctx shared.Context) er
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
 // @Param assetSlug path string true "Asset slug"
-// @Success 200 {array} dtos.ScopeFramework
+// @Success 200 {array} dtos.Framework
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/compliance-postures/catalogs/ [get]
 func (c *ComplianceCatalogController) AssetListCatalogs(ctx shared.Context) error {
 	return c.ListCatalogs(ctx)

@@ -75,7 +75,6 @@ type ComplianceComponent struct {
 	ID uuid.UUID `json:"id" gorm:"type:uuid;primaryKey;column:id;default:gen_random_uuid()"`
 	// uuid of the component inside the oscal component definition
 	UUID                uuid.UUID                              `json:"uuid" gorm:"type:uuid;not null;column:uuid"`
-	ComponentDefinition *string                                `json:"componentDefinition" gorm:"type:text;column:component_definition"`
 	OrgID               *uuid.UUID                             `json:"orgId" gorm:"type:uuid;column:org_id"`
 	ProjectID           *uuid.UUID                             `json:"projectId" gorm:"type:uuid;column:project_id"`
 	AssetID             *uuid.UUID                             `json:"assetId" gorm:"type:uuid;column:asset_id"`

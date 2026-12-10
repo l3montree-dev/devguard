@@ -22,13 +22,12 @@ import (
 
 func ComplianceComponentToDTO(m models.ComplianceComponent) dtos.ComplianceComponent {
 	return dtos.ComplianceComponent{
-		ID:                  m.ID.String(),
-		UUID:                m.UUID.String(),
-		Title:               m.Title,
-		Description:         m.Description,
-		ComponentDefinition: m.ComponentDefinition,
-		ProjectID:           m.ProjectID,
-		AssetID:             m.AssetID,
+		ID:          m.ID.String(),
+		UUID:        m.UUID.String(),
+		Title:       m.Title,
+		Description: m.Description,
+		ProjectID:   m.ProjectID,
+		AssetID:     m.AssetID,
 	}
 }
 

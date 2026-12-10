@@ -131,23 +131,23 @@ func (_c *ComplianceCatalogService_DeleteCatalog_Call) RunAndReturn(run func(ctx
 }
 
 // ListCatalogs provides a mock function for the type ComplianceCatalogService
-func (_mock *ComplianceCatalogService) ListCatalogs(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]dtos.ScopeFramework, error) {
+func (_mock *ComplianceCatalogService) ListCatalogs(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]dtos.Framework, error) {
 	ret := _mock.Called(ctx, tx, orgID, projectID, assetID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListCatalogs")
 	}
 
-	var r0 []dtos.ScopeFramework
+	var r0 []dtos.Framework
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) ([]dtos.ScopeFramework, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) ([]dtos.Framework, error)); ok {
 		return returnFunc(ctx, tx, orgID, projectID, assetID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) []dtos.ScopeFramework); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) []dtos.Framework); ok {
 		r0 = returnFunc(ctx, tx, orgID, projectID, assetID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]dtos.ScopeFramework)
+			r0 = ret.Get(0).([]dtos.Framework)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) error); ok {
@@ -206,12 +206,12 @@ func (_c *ComplianceCatalogService_ListCatalogs_Call) Run(run func(ctx context.C
 	return _c
 }
 
-func (_c *ComplianceCatalogService_ListCatalogs_Call) Return(scopeFrameworks []dtos.ScopeFramework, err error) *ComplianceCatalogService_ListCatalogs_Call {
-	_c.Call.Return(scopeFrameworks, err)
+func (_c *ComplianceCatalogService_ListCatalogs_Call) Return(frameworks []dtos.Framework, err error) *ComplianceCatalogService_ListCatalogs_Call {
+	_c.Call.Return(frameworks, err)
 	return _c
 }
 
-func (_c *ComplianceCatalogService_ListCatalogs_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]dtos.ScopeFramework, error)) *ComplianceCatalogService_ListCatalogs_Call {
+func (_c *ComplianceCatalogService_ListCatalogs_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]dtos.Framework, error)) *ComplianceCatalogService_ListCatalogs_Call {
 	_c.Call.Return(run)
 	return _c
 }

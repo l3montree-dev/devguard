@@ -37,36 +37,37 @@ func NewComplianceCatalogService(frameworkControlRepository shared.FrameworkCont
 }
 
 func (s *complianceCatalogService) SaveCatalog(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, name string, data []byte) error {
-	title, controls, err := compliance.ParseCatalog(data)
+	catalog, err := compliance.ParseCatalog(data)
 	if err != nil {
 		return echo.NewHTTPError(400, "invalid OSCAL catalog").WithInternal(err)
 	}
-	if len(controls) == 0 {
+	if len(catalog.Controls) == 0 {
 		return echo.NewHTTPError(400, "the catalog contains no controls")
 	}
 
 	if name == "" {
-		name = title
+		name = catalog.Title
 	}
 	if name == "" {
 		return echo.NewHTTPError(400, "the catalog has no title, please provide a name")
 	}
 
-	scopeFramework := models.ScopeFramework{
-		Framework: name,
-		OrgID:     orgID,
-		ProjectID: projectID,
-		AssetID:   assetID,
-		Controls:  controls,
+	framework := models.Framework{
+		Framework:  name,
+		DocumentID: catalog.DocumentID,
+		OrgID:      orgID,
+		ProjectID:  projectID,
+		AssetID:    assetID,
+		Controls:   catalog.Controls,
 	}
-	if err := s.frameworkControlRepository.SaveScopeFramework(ctx, tx, &scopeFramework); err != nil {
+	if err := s.frameworkControlRepository.SaveFramework(ctx, tx, &framework); err != nil {
 		return echo.NewHTTPError(500, "could not save catalog").WithInternal(err)
 	}
 	return nil
 }
 
 func (s *complianceCatalogService) DeleteCatalog(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, name string) error {
-	deleted, err := s.frameworkControlRepository.DeleteScopeFramework(ctx, tx, orgID, projectID, assetID, name)
+	deleted, err := s.frameworkControlRepository.DeleteFramework(ctx, tx, orgID, projectID, assetID, name)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not delete catalog").WithInternal(err)
 	}
@@ -76,15 +77,15 @@ func (s *complianceCatalogService) DeleteCatalog(ctx context.Context, tx shared.
 	return nil
 }
 
-func (s *complianceCatalogService) ListCatalogs(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]dtos.ScopeFramework, error) {
-	scopeFrameworks, err := s.frameworkControlRepository.GetEffectiveScopeFrameworks(ctx, tx, orgID, projectID, assetID)
+func (s *complianceCatalogService) ListCatalogs(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]dtos.Framework, error) {
+	frameworks, err := s.frameworkControlRepository.GetEffectiveFrameworks(ctx, tx, orgID, projectID, assetID)
 	if err != nil {
 		return nil, echo.NewHTTPError(500, "could not list catalogs").WithInternal(err)
 	}
 
-	catalogs := make([]dtos.ScopeFramework, 0, len(scopeFrameworks))
-	for _, sf := range scopeFrameworks {
-		catalogs = append(catalogs, dtos.ScopeFramework{
+	catalogs := make([]dtos.Framework, 0, len(frameworks))
+	for _, sf := range frameworks {
+		catalogs = append(catalogs, dtos.Framework{
 			Framework: sf.Framework,
 			ProjectID: sf.ProjectID,
 			AssetID:   sf.AssetID,

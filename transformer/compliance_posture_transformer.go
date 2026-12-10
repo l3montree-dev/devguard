@@ -45,10 +45,10 @@ func evidenceLinks(texts ...string) []oscalTypes.Link {
 	return links
 }
 
-// CompliancePostureToDTO expects FrameworkControl.ScopeFrameworks to contain only the frameworks which apply to the scope.
+// CompliancePostureToDTO expects FrameworkControl.Frameworks to contain only the frameworks which apply to the scope.
 func CompliancePostureToDTO(c models.CompliancePosture) dtos.CompliancePostureWithDetails {
-	frameworks := make([]string, len(c.FrameworkControl.ScopeFrameworks))
-	for i, sf := range c.FrameworkControl.ScopeFrameworks {
+	frameworks := make([]string, len(c.FrameworkControl.Frameworks))
+	for i, sf := range c.FrameworkControl.Frameworks {
 		frameworks[i] = sf.Framework
 	}
 	slices.Sort(frameworks)

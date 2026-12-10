@@ -16,7 +16,7 @@
         "control-implementations": [
           {
             "uuid": "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
-            "source": "Test Catalog",
+            "source": "#5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
             "description": "Implementation",
             "implemented-requirements": [
               { "uuid": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f", "control-id": "C.1", "description": "Enforce reviews" }
@@ -24,6 +24,16 @@
           }
         ]
       }
-    ]
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+          "title": "Test Catalog",
+          "document-ids": [{ "scheme": "https://www.ietf.org/rfc/rfc9562", "identifier": "0d9a6c1e-2b7f-4e3a-9c8d-1f2e3d4c5b6a" }],
+          "rlinks": [{ "href": "catalog.json", "media-type": "application/oscal.catalog+json" }]
+        }
+      ]
+    }
   }
 }

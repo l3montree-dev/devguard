@@ -538,49 +538,49 @@ func (_c *FrameworkControlRepository_DeleteBatch_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
-// DeleteScopeFramework provides a mock function for the type FrameworkControlRepository
-func (_mock *FrameworkControlRepository) DeleteScopeFramework(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, framework string) (bool, error) {
-	ret := _mock.Called(ctx, tx, orgID, projectID, assetID, framework)
+// DeleteFramework provides a mock function for the type FrameworkControlRepository
+func (_mock *FrameworkControlRepository) DeleteFramework(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, name string) (bool, error) {
+	ret := _mock.Called(ctx, tx, orgID, projectID, assetID, name)
 
 	if len(ret) == 0 {
-		panic("no return value specified for DeleteScopeFramework")
+		panic("no return value specified for DeleteFramework")
 	}
 
 	var r0 bool
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, string) (bool, error)); ok {
-		return returnFunc(ctx, tx, orgID, projectID, assetID, framework)
+		return returnFunc(ctx, tx, orgID, projectID, assetID, name)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, string) bool); ok {
-		r0 = returnFunc(ctx, tx, orgID, projectID, assetID, framework)
+		r0 = returnFunc(ctx, tx, orgID, projectID, assetID, name)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, string) error); ok {
-		r1 = returnFunc(ctx, tx, orgID, projectID, assetID, framework)
+		r1 = returnFunc(ctx, tx, orgID, projectID, assetID, name)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// FrameworkControlRepository_DeleteScopeFramework_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteScopeFramework'
-type FrameworkControlRepository_DeleteScopeFramework_Call struct {
+// FrameworkControlRepository_DeleteFramework_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteFramework'
+type FrameworkControlRepository_DeleteFramework_Call struct {
 	*mock.Call
 }
 
-// DeleteScopeFramework is a helper method to define mock.On call
+// DeleteFramework is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
 //   - orgID uuid.UUID
 //   - projectID *uuid.UUID
 //   - assetID *uuid.UUID
-//   - framework string
-func (_e *FrameworkControlRepository_Expecter) DeleteScopeFramework(ctx any, tx any, orgID any, projectID any, assetID any, framework any) *FrameworkControlRepository_DeleteScopeFramework_Call {
-	return &FrameworkControlRepository_DeleteScopeFramework_Call{Call: _e.mock.On("DeleteScopeFramework", ctx, tx, orgID, projectID, assetID, framework)}
+//   - name string
+func (_e *FrameworkControlRepository_Expecter) DeleteFramework(ctx any, tx any, orgID any, projectID any, assetID any, name any) *FrameworkControlRepository_DeleteFramework_Call {
+	return &FrameworkControlRepository_DeleteFramework_Call{Call: _e.mock.On("DeleteFramework", ctx, tx, orgID, projectID, assetID, name)}
 }
 
-func (_c *FrameworkControlRepository_DeleteScopeFramework_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, framework string)) *FrameworkControlRepository_DeleteScopeFramework_Call {
+func (_c *FrameworkControlRepository_DeleteFramework_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, name string)) *FrameworkControlRepository_DeleteFramework_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -618,12 +618,12 @@ func (_c *FrameworkControlRepository_DeleteScopeFramework_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *FrameworkControlRepository_DeleteScopeFramework_Call) Return(b bool, err error) *FrameworkControlRepository_DeleteScopeFramework_Call {
+func (_c *FrameworkControlRepository_DeleteFramework_Call) Return(b bool, err error) *FrameworkControlRepository_DeleteFramework_Call {
 	_c.Call.Return(b, err)
 	return _c
 }
 
-func (_c *FrameworkControlRepository_DeleteScopeFramework_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, framework string) (bool, error)) *FrameworkControlRepository_DeleteScopeFramework_Call {
+func (_c *FrameworkControlRepository_DeleteFramework_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, name string) (bool, error)) *FrameworkControlRepository_DeleteFramework_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -687,24 +687,24 @@ func (_c *FrameworkControlRepository_GetDB_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
-// GetEffectiveScopeFrameworks provides a mock function for the type FrameworkControlRepository
-func (_mock *FrameworkControlRepository) GetEffectiveScopeFrameworks(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.ScopeFramework, error) {
+// GetEffectiveFrameworks provides a mock function for the type FrameworkControlRepository
+func (_mock *FrameworkControlRepository) GetEffectiveFrameworks(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.Framework, error) {
 	ret := _mock.Called(ctx, tx, orgID, projectID, assetID)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetEffectiveScopeFrameworks")
+		panic("no return value specified for GetEffectiveFrameworks")
 	}
 
-	var r0 []models.ScopeFramework
+	var r0 []models.Framework
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) ([]models.ScopeFramework, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) ([]models.Framework, error)); ok {
 		return returnFunc(ctx, tx, orgID, projectID, assetID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) []models.ScopeFramework); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) []models.Framework); ok {
 		r0 = returnFunc(ctx, tx, orgID, projectID, assetID)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]models.ScopeFramework)
+			r0 = ret.Get(0).([]models.Framework)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) error); ok {
@@ -715,22 +715,22 @@ func (_mock *FrameworkControlRepository) GetEffectiveScopeFrameworks(ctx context
 	return r0, r1
 }
 
-// FrameworkControlRepository_GetEffectiveScopeFrameworks_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetEffectiveScopeFrameworks'
-type FrameworkControlRepository_GetEffectiveScopeFrameworks_Call struct {
+// FrameworkControlRepository_GetEffectiveFrameworks_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetEffectiveFrameworks'
+type FrameworkControlRepository_GetEffectiveFrameworks_Call struct {
 	*mock.Call
 }
 
-// GetEffectiveScopeFrameworks is a helper method to define mock.On call
+// GetEffectiveFrameworks is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
 //   - orgID uuid.UUID
 //   - projectID *uuid.UUID
 //   - assetID *uuid.UUID
-func (_e *FrameworkControlRepository_Expecter) GetEffectiveScopeFrameworks(ctx any, tx any, orgID any, projectID any, assetID any) *FrameworkControlRepository_GetEffectiveScopeFrameworks_Call {
-	return &FrameworkControlRepository_GetEffectiveScopeFrameworks_Call{Call: _e.mock.On("GetEffectiveScopeFrameworks", ctx, tx, orgID, projectID, assetID)}
+func (_e *FrameworkControlRepository_Expecter) GetEffectiveFrameworks(ctx any, tx any, orgID any, projectID any, assetID any) *FrameworkControlRepository_GetEffectiveFrameworks_Call {
+	return &FrameworkControlRepository_GetEffectiveFrameworks_Call{Call: _e.mock.On("GetEffectiveFrameworks", ctx, tx, orgID, projectID, assetID)}
 }
 
-func (_c *FrameworkControlRepository_GetEffectiveScopeFrameworks_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID)) *FrameworkControlRepository_GetEffectiveScopeFrameworks_Call {
+func (_c *FrameworkControlRepository_GetEffectiveFrameworks_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID)) *FrameworkControlRepository_GetEffectiveFrameworks_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -763,12 +763,86 @@ func (_c *FrameworkControlRepository_GetEffectiveScopeFrameworks_Call) Run(run f
 	return _c
 }
 
-func (_c *FrameworkControlRepository_GetEffectiveScopeFrameworks_Call) Return(scopeFrameworks []models.ScopeFramework, err error) *FrameworkControlRepository_GetEffectiveScopeFrameworks_Call {
-	_c.Call.Return(scopeFrameworks, err)
+func (_c *FrameworkControlRepository_GetEffectiveFrameworks_Call) Return(frameworks []models.Framework, err error) *FrameworkControlRepository_GetEffectiveFrameworks_Call {
+	_c.Call.Return(frameworks, err)
 	return _c
 }
 
-func (_c *FrameworkControlRepository_GetEffectiveScopeFrameworks_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.ScopeFramework, error)) *FrameworkControlRepository_GetEffectiveScopeFrameworks_Call {
+func (_c *FrameworkControlRepository_GetEffectiveFrameworks_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.Framework, error)) *FrameworkControlRepository_GetEffectiveFrameworks_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetOrgFrameworksWithControls provides a mock function for the type FrameworkControlRepository
+func (_mock *FrameworkControlRepository) GetOrgFrameworksWithControls(ctx context.Context, tx shared.DB, orgID uuid.UUID) ([]models.Framework, error) {
+	ret := _mock.Called(ctx, tx, orgID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetOrgFrameworksWithControls")
+	}
+
+	var r0 []models.Framework
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) ([]models.Framework, error)); ok {
+		return returnFunc(ctx, tx, orgID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) []models.Framework); ok {
+		r0 = returnFunc(ctx, tx, orgID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.Framework)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, orgID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// FrameworkControlRepository_GetOrgFrameworksWithControls_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOrgFrameworksWithControls'
+type FrameworkControlRepository_GetOrgFrameworksWithControls_Call struct {
+	*mock.Call
+}
+
+// GetOrgFrameworksWithControls is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - orgID uuid.UUID
+func (_e *FrameworkControlRepository_Expecter) GetOrgFrameworksWithControls(ctx any, tx any, orgID any) *FrameworkControlRepository_GetOrgFrameworksWithControls_Call {
+	return &FrameworkControlRepository_GetOrgFrameworksWithControls_Call{Call: _e.mock.On("GetOrgFrameworksWithControls", ctx, tx, orgID)}
+}
+
+func (_c *FrameworkControlRepository_GetOrgFrameworksWithControls_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID)) *FrameworkControlRepository_GetOrgFrameworksWithControls_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *FrameworkControlRepository_GetOrgFrameworksWithControls_Call) Return(frameworks []models.Framework, err error) *FrameworkControlRepository_GetOrgFrameworksWithControls_Call {
+	_c.Call.Return(frameworks, err)
+	return _c
+}
+
+func (_c *FrameworkControlRepository_GetOrgFrameworksWithControls_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID) ([]models.Framework, error)) *FrameworkControlRepository_GetOrgFrameworksWithControls_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1110,37 +1184,37 @@ func (_c *FrameworkControlRepository_SaveBatch_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
-// SaveScopeFramework provides a mock function for the type FrameworkControlRepository
-func (_mock *FrameworkControlRepository) SaveScopeFramework(ctx context.Context, tx shared.DB, scopeFramework *models.ScopeFramework) error {
-	ret := _mock.Called(ctx, tx, scopeFramework)
+// SaveFramework provides a mock function for the type FrameworkControlRepository
+func (_mock *FrameworkControlRepository) SaveFramework(ctx context.Context, tx shared.DB, framework *models.Framework) error {
+	ret := _mock.Called(ctx, tx, framework)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SaveScopeFramework")
+		panic("no return value specified for SaveFramework")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *models.ScopeFramework) error); ok {
-		r0 = returnFunc(ctx, tx, scopeFramework)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *models.Framework) error); ok {
+		r0 = returnFunc(ctx, tx, framework)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// FrameworkControlRepository_SaveScopeFramework_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveScopeFramework'
-type FrameworkControlRepository_SaveScopeFramework_Call struct {
+// FrameworkControlRepository_SaveFramework_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveFramework'
+type FrameworkControlRepository_SaveFramework_Call struct {
 	*mock.Call
 }
 
-// SaveScopeFramework is a helper method to define mock.On call
+// SaveFramework is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - scopeFramework *models.ScopeFramework
-func (_e *FrameworkControlRepository_Expecter) SaveScopeFramework(ctx any, tx any, scopeFramework any) *FrameworkControlRepository_SaveScopeFramework_Call {
-	return &FrameworkControlRepository_SaveScopeFramework_Call{Call: _e.mock.On("SaveScopeFramework", ctx, tx, scopeFramework)}
+//   - framework *models.Framework
+func (_e *FrameworkControlRepository_Expecter) SaveFramework(ctx any, tx any, framework any) *FrameworkControlRepository_SaveFramework_Call {
+	return &FrameworkControlRepository_SaveFramework_Call{Call: _e.mock.On("SaveFramework", ctx, tx, framework)}
 }
 
-func (_c *FrameworkControlRepository_SaveScopeFramework_Call) Run(run func(ctx context.Context, tx shared.DB, scopeFramework *models.ScopeFramework)) *FrameworkControlRepository_SaveScopeFramework_Call {
+func (_c *FrameworkControlRepository_SaveFramework_Call) Run(run func(ctx context.Context, tx shared.DB, framework *models.Framework)) *FrameworkControlRepository_SaveFramework_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1150,9 +1224,9 @@ func (_c *FrameworkControlRepository_SaveScopeFramework_Call) Run(run func(ctx c
 		if args[1] != nil {
 			arg1 = args[1].(shared.DB)
 		}
-		var arg2 *models.ScopeFramework
+		var arg2 *models.Framework
 		if args[2] != nil {
-			arg2 = args[2].(*models.ScopeFramework)
+			arg2 = args[2].(*models.Framework)
 		}
 		run(
 			arg0,
@@ -1163,12 +1237,12 @@ func (_c *FrameworkControlRepository_SaveScopeFramework_Call) Run(run func(ctx c
 	return _c
 }
 
-func (_c *FrameworkControlRepository_SaveScopeFramework_Call) Return(err error) *FrameworkControlRepository_SaveScopeFramework_Call {
+func (_c *FrameworkControlRepository_SaveFramework_Call) Return(err error) *FrameworkControlRepository_SaveFramework_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *FrameworkControlRepository_SaveScopeFramework_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, scopeFramework *models.ScopeFramework) error) *FrameworkControlRepository_SaveScopeFramework_Call {
+func (_c *FrameworkControlRepository_SaveFramework_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, framework *models.Framework) error) *FrameworkControlRepository_SaveFramework_Call {
 	_c.Call.Return(run)
 	return _c
 }

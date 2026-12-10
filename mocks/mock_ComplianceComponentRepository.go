@@ -123,49 +123,49 @@ func (_c *ComplianceComponentRepository_CreateStatement_Call) RunAndReturn(run f
 	return _c
 }
 
-// DeleteComponentDefinition provides a mock function for the type ComplianceComponentRepository
-func (_mock *ComplianceComponentRepository) DeleteComponentDefinition(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, componentDefinition string) (bool, error) {
-	ret := _mock.Called(ctx, tx, orgID, projectID, assetID, componentDefinition)
+// DeleteComponent provides a mock function for the type ComplianceComponentRepository
+func (_mock *ComplianceComponentRepository) DeleteComponent(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, id uuid.UUID) (bool, error) {
+	ret := _mock.Called(ctx, tx, orgID, projectID, assetID, id)
 
 	if len(ret) == 0 {
-		panic("no return value specified for DeleteComponentDefinition")
+		panic("no return value specified for DeleteComponent")
 	}
 
 	var r0 bool
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, string) (bool, error)); ok {
-		return returnFunc(ctx, tx, orgID, projectID, assetID, componentDefinition)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID) (bool, error)); ok {
+		return returnFunc(ctx, tx, orgID, projectID, assetID, id)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, string) bool); ok {
-		r0 = returnFunc(ctx, tx, orgID, projectID, assetID, componentDefinition)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID) bool); ok {
+		r0 = returnFunc(ctx, tx, orgID, projectID, assetID, id)
 	} else {
 		r0 = ret.Get(0).(bool)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, string) error); ok {
-		r1 = returnFunc(ctx, tx, orgID, projectID, assetID, componentDefinition)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, orgID, projectID, assetID, id)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// ComplianceComponentRepository_DeleteComponentDefinition_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteComponentDefinition'
-type ComplianceComponentRepository_DeleteComponentDefinition_Call struct {
+// ComplianceComponentRepository_DeleteComponent_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteComponent'
+type ComplianceComponentRepository_DeleteComponent_Call struct {
 	*mock.Call
 }
 
-// DeleteComponentDefinition is a helper method to define mock.On call
+// DeleteComponent is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
 //   - orgID uuid.UUID
 //   - projectID *uuid.UUID
 //   - assetID *uuid.UUID
-//   - componentDefinition string
-func (_e *ComplianceComponentRepository_Expecter) DeleteComponentDefinition(ctx any, tx any, orgID any, projectID any, assetID any, componentDefinition any) *ComplianceComponentRepository_DeleteComponentDefinition_Call {
-	return &ComplianceComponentRepository_DeleteComponentDefinition_Call{Call: _e.mock.On("DeleteComponentDefinition", ctx, tx, orgID, projectID, assetID, componentDefinition)}
+//   - id uuid.UUID
+func (_e *ComplianceComponentRepository_Expecter) DeleteComponent(ctx any, tx any, orgID any, projectID any, assetID any, id any) *ComplianceComponentRepository_DeleteComponent_Call {
+	return &ComplianceComponentRepository_DeleteComponent_Call{Call: _e.mock.On("DeleteComponent", ctx, tx, orgID, projectID, assetID, id)}
 }
 
-func (_c *ComplianceComponentRepository_DeleteComponentDefinition_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, componentDefinition string)) *ComplianceComponentRepository_DeleteComponentDefinition_Call {
+func (_c *ComplianceComponentRepository_DeleteComponent_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, id uuid.UUID)) *ComplianceComponentRepository_DeleteComponent_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -187,9 +187,9 @@ func (_c *ComplianceComponentRepository_DeleteComponentDefinition_Call) Run(run 
 		if args[4] != nil {
 			arg4 = args[4].(*uuid.UUID)
 		}
-		var arg5 string
+		var arg5 uuid.UUID
 		if args[5] != nil {
-			arg5 = args[5].(string)
+			arg5 = args[5].(uuid.UUID)
 		}
 		run(
 			arg0,
@@ -203,12 +203,12 @@ func (_c *ComplianceComponentRepository_DeleteComponentDefinition_Call) Run(run 
 	return _c
 }
 
-func (_c *ComplianceComponentRepository_DeleteComponentDefinition_Call) Return(b bool, err error) *ComplianceComponentRepository_DeleteComponentDefinition_Call {
+func (_c *ComplianceComponentRepository_DeleteComponent_Call) Return(b bool, err error) *ComplianceComponentRepository_DeleteComponent_Call {
 	_c.Call.Return(b, err)
 	return _c
 }
 
-func (_c *ComplianceComponentRepository_DeleteComponentDefinition_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, componentDefinition string) (bool, error)) *ComplianceComponentRepository_DeleteComponentDefinition_Call {
+func (_c *ComplianceComponentRepository_DeleteComponent_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, id uuid.UUID) (bool, error)) *ComplianceComponentRepository_DeleteComponent_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -471,41 +471,40 @@ func (_c *ComplianceComponentRepository_ListAll_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
-// SaveComponentDefinition provides a mock function for the type ComplianceComponentRepository
-func (_mock *ComplianceComponentRepository) SaveComponentDefinition(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, componentDefinition string, components []models.ComplianceComponent) error {
-	ret := _mock.Called(ctx, tx, orgID, projectID, assetID, componentDefinition, components)
+// SaveComponents provides a mock function for the type ComplianceComponentRepository
+func (_mock *ComplianceComponentRepository) SaveComponents(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, components []models.ComplianceComponent) error {
+	ret := _mock.Called(ctx, tx, orgID, projectID, assetID, components)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SaveComponentDefinition")
+		panic("no return value specified for SaveComponents")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, string, []models.ComplianceComponent) error); ok {
-		r0 = returnFunc(ctx, tx, orgID, projectID, assetID, componentDefinition, components)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, []models.ComplianceComponent) error); ok {
+		r0 = returnFunc(ctx, tx, orgID, projectID, assetID, components)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// ComplianceComponentRepository_SaveComponentDefinition_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveComponentDefinition'
-type ComplianceComponentRepository_SaveComponentDefinition_Call struct {
+// ComplianceComponentRepository_SaveComponents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveComponents'
+type ComplianceComponentRepository_SaveComponents_Call struct {
 	*mock.Call
 }
 
-// SaveComponentDefinition is a helper method to define mock.On call
+// SaveComponents is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
 //   - orgID uuid.UUID
 //   - projectID *uuid.UUID
 //   - assetID *uuid.UUID
-//   - componentDefinition string
 //   - components []models.ComplianceComponent
-func (_e *ComplianceComponentRepository_Expecter) SaveComponentDefinition(ctx any, tx any, orgID any, projectID any, assetID any, componentDefinition any, components any) *ComplianceComponentRepository_SaveComponentDefinition_Call {
-	return &ComplianceComponentRepository_SaveComponentDefinition_Call{Call: _e.mock.On("SaveComponentDefinition", ctx, tx, orgID, projectID, assetID, componentDefinition, components)}
+func (_e *ComplianceComponentRepository_Expecter) SaveComponents(ctx any, tx any, orgID any, projectID any, assetID any, components any) *ComplianceComponentRepository_SaveComponents_Call {
+	return &ComplianceComponentRepository_SaveComponents_Call{Call: _e.mock.On("SaveComponents", ctx, tx, orgID, projectID, assetID, components)}
 }
 
-func (_c *ComplianceComponentRepository_SaveComponentDefinition_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, componentDefinition string, components []models.ComplianceComponent)) *ComplianceComponentRepository_SaveComponentDefinition_Call {
+func (_c *ComplianceComponentRepository_SaveComponents_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, components []models.ComplianceComponent)) *ComplianceComponentRepository_SaveComponents_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -527,13 +526,9 @@ func (_c *ComplianceComponentRepository_SaveComponentDefinition_Call) Run(run fu
 		if args[4] != nil {
 			arg4 = args[4].(*uuid.UUID)
 		}
-		var arg5 string
+		var arg5 []models.ComplianceComponent
 		if args[5] != nil {
-			arg5 = args[5].(string)
-		}
-		var arg6 []models.ComplianceComponent
-		if args[6] != nil {
-			arg6 = args[6].([]models.ComplianceComponent)
+			arg5 = args[5].([]models.ComplianceComponent)
 		}
 		run(
 			arg0,
@@ -542,18 +537,17 @@ func (_c *ComplianceComponentRepository_SaveComponentDefinition_Call) Run(run fu
 			arg3,
 			arg4,
 			arg5,
-			arg6,
 		)
 	})
 	return _c
 }
 
-func (_c *ComplianceComponentRepository_SaveComponentDefinition_Call) Return(err error) *ComplianceComponentRepository_SaveComponentDefinition_Call {
+func (_c *ComplianceComponentRepository_SaveComponents_Call) Return(err error) *ComplianceComponentRepository_SaveComponents_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *ComplianceComponentRepository_SaveComponentDefinition_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, componentDefinition string, components []models.ComplianceComponent) error) *ComplianceComponentRepository_SaveComponentDefinition_Call {
+func (_c *ComplianceComponentRepository_SaveComponents_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, components []models.ComplianceComponent) error) *ComplianceComponentRepository_SaveComponents_Call {
 	_c.Call.Return(run)
 	return _c
 }

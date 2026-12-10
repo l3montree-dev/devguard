@@ -28,9 +28,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// the title of the component definition which was embedded before component definitions were uploaded per scope
-const legacyComponentDefinition = "Grundschutz++ Compliance Mapping"
-
 // the name of the seeded ISO 27001 Annex A catalog, which is not migrated
 const legacyISO27001Framework = "ISO27001"
 
@@ -88,7 +85,7 @@ func runComplianceScopeMigration(pool *pgxpool.Pool) error {
 			return err
 		}
 		if migrated > 0 {
-			if err := createLegacyScopeFrameworks(tx); err != nil {
+			if err := createLegacyFrameworks(tx); err != nil {
 				return err
 			}
 			if err := rekeyLegacyPostures(tx); err != nil {
@@ -183,9 +180,9 @@ func hashLegacyControls(tx *gorm.DB) (int, error) {
 	return len(controls), nil
 }
 
-// createLegacyScopeFrameworks activates every framework which has postures in the org or project of the postures.
+// createLegacyFrameworks activates every framework which has postures in the org or project of the postures.
 // Postures of assets activate the framework in their project.
-func createLegacyScopeFrameworks(tx *gorm.DB) error {
+func createLegacyFrameworks(tx *gorm.DB) error {
 	if err := tx.Exec(`CREATE TEMP TABLE legacy_used_frameworks ON COMMIT DROP AS
 		SELECT DISTINCT h.framework, cp.org_id, cp.project_id
 		FROM compliance_postures cp
@@ -193,16 +190,16 @@ func createLegacyScopeFrameworks(tx *gorm.DB) error {
 		return fmt.Errorf("could not collect the used frameworks: %w", err)
 	}
 
-	if err := tx.Exec(`INSERT INTO scope_frameworks (framework, org_id, project_id)
+	if err := tx.Exec(`INSERT INTO frameworks (framework, org_id, project_id)
 		SELECT framework, org_id, project_id FROM legacy_used_frameworks
 		ON CONFLICT DO NOTHING`).Error; err != nil {
 		return fmt.Errorf("could not create scope frameworks: %w", err)
 	}
 
-	if err := tx.Exec(`INSERT INTO scope_framework_controls (scope_framework_id, control_hash)
+	if err := tx.Exec(`INSERT INTO framework_controls (framework_id, control_hash)
 		SELECT DISTINCT sf.id, h.control_hash
 		FROM legacy_used_frameworks used
-		JOIN scope_frameworks sf ON sf.framework = used.framework
+		JOIN frameworks sf ON sf.framework = used.framework
 			AND sf.org_id = used.org_id
 			AND sf.project_id IS NOT DISTINCT FROM used.project_id
 			AND sf.asset_id IS NULL
@@ -315,23 +312,22 @@ func scopeLegacyComponents(tx *gorm.DB) error {
 		return fmt.Errorf("could not collect the used components: %w", err)
 	}
 
-	if err := tx.Exec(`INSERT INTO compliance_components (id, uuid, title, description, component_definition, org_id, project_id, asset_id)
-		SELECT m.new_id, c.uuid, c.title, c.description, ?, m.org_id, m.project_id, NULL
+	if err := tx.Exec(`INSERT INTO compliance_components (id, uuid, title, description, org_id, project_id, asset_id)
+		SELECT m.new_id, c.uuid, c.title, c.description, m.org_id, m.project_id, NULL
 		FROM legacy_component_copies m
 		JOIN compliance_components c ON c.id = m.old_id
-		ON CONFLICT DO NOTHING`, legacyComponentDefinition).Error; err != nil {
+		ON CONFLICT DO NOTHING`).Error; err != nil {
 		return fmt.Errorf("could not copy the components: %w", err)
 	}
 
-	// the definition might already have been uploaded in the scope, then its component is used
+	// the component might already have been uploaded in the scope, then that one is used
 	if err := tx.Exec(`UPDATE legacy_component_copies m SET new_id = c.id
 		FROM compliance_components legacy, compliance_components c
 		WHERE legacy.id = m.old_id
 			AND c.uuid = legacy.uuid
-			AND c.component_definition = ?
 			AND c.org_id = m.org_id
 			AND c.project_id IS NOT DISTINCT FROM m.project_id
-			AND c.asset_id IS NULL`, legacyComponentDefinition).Error; err != nil {
+			AND c.asset_id IS NULL`).Error; err != nil {
 		return fmt.Errorf("could not map the components: %w", err)
 	}
 
@@ -364,7 +360,7 @@ func scopeLegacyComponents(tx *gorm.DB) error {
 func cleanupLegacyControls(tx *gorm.DB) error {
 	if err := tx.Exec(`DELETE FROM compliance_controls cc
 		WHERE cc.control_hash IS NULL
-			OR NOT EXISTS (SELECT 1 FROM scope_framework_controls sfc WHERE sfc.control_hash = cc.control_hash)`).Error; err != nil {
+			OR NOT EXISTS (SELECT 1 FROM framework_controls sfc WHERE sfc.control_hash = cc.control_hash)`).Error; err != nil {
 		return fmt.Errorf("could not delete unused controls: %w", err)
 	}
 

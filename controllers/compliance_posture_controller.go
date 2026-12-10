@@ -159,12 +159,12 @@ func (c *CompliancePostureController) ListPaged(ctx shared.Context) error {
 		return err
 	}
 
-	scopeFrameworks, err := c.frameworkControlRepository.GetEffectiveScopeFrameworks(ctx.Request().Context(), nil, orgID, projectID, assetID)
+	effectiveFrameworks, err := c.frameworkControlRepository.GetEffectiveFrameworks(ctx.Request().Context(), nil, orgID, projectID, assetID)
 	if err != nil {
 		return err
 	}
-	frameworks := make([]string, len(scopeFrameworks))
-	for i, sf := range scopeFrameworks {
+	frameworks := make([]string, len(effectiveFrameworks))
+	for i, sf := range effectiveFrameworks {
 		frameworks[i] = sf.Framework
 	}
 

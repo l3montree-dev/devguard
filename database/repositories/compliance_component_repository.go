@@ -74,23 +74,18 @@ const effectiveComponentsQuery = `
 		SELECT id, parent_id, 0 AS depth FROM projects WHERE id = @projectID
 		UNION ALL
 		SELECT p.id, p.parent_id, pc.depth + 1 FROM projects p JOIN project_chain pc ON p.id = pc.parent_id
-	), effective_definitions AS (
-		SELECT DISTINCT ON (cc.component_definition) cc.component_definition, cc.org_id, cc.project_id, cc.asset_id
-		FROM compliance_components cc
-		LEFT JOIN project_chain pc ON cc.project_id = pc.id
-		WHERE cc.org_id = @orgID
-			AND (
-				(cc.project_id IS NULL AND cc.asset_id IS NULL)
-				OR (cc.asset_id IS NULL AND pc.id IS NOT NULL)
-				OR cc.asset_id = @assetID
-			)
-		ORDER BY cc.component_definition, cc.asset_id IS NULL, pc.depth ASC NULLS LAST
 	)
-	SELECT cc.id FROM compliance_components cc
-	JOIN effective_definitions ed ON cc.component_definition = ed.component_definition
-		AND cc.org_id = ed.org_id
-		AND cc.project_id IS NOT DISTINCT FROM ed.project_id
-		AND cc.asset_id IS NOT DISTINCT FROM ed.asset_id`
+	-- a component uploaded closer to the asset overrides the same component uploaded further up
+	SELECT DISTINCT ON (cc.uuid) cc.id
+	FROM compliance_components cc
+	LEFT JOIN project_chain pc ON cc.project_id = pc.id
+	WHERE cc.org_id = @orgID
+		AND (
+			(cc.project_id IS NULL AND cc.asset_id IS NULL)
+			OR (cc.asset_id IS NULL AND pc.id IS NOT NULL)
+			OR cc.asset_id = @assetID
+		)
+	ORDER BY cc.uuid, cc.asset_id IS NULL, pc.depth ASC NULLS LAST`
 
 func (r *ComplianceComponentRepository) ListAll(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, filter []shared.FilterQuery) ([]models.ComplianceComponent, error) {
 	db := r.GetDB(ctx, tx).Where("id IN ("+effectiveComponentsQuery+")", map[string]any{"orgID": orgID, "projectID": projectID, "assetID": assetID})
@@ -121,10 +116,14 @@ func (r *ComplianceComponentRepository) GetDetails(ctx context.Context, tx *gorm
 	return &component, nil
 }
 
-func (r *ComplianceComponentRepository) SaveComponentDefinition(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, componentDefinition string, components []models.ComplianceComponent) error {
+func (r *ComplianceComponentRepository) SaveComponents(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, components []models.ComplianceComponent) error {
 	return r.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
+		uuids := make([]uuid.UUID, 0, len(components))
+		for _, c := range components {
+			uuids = append(uuids, c.UUID)
+		}
 		var existing []models.ComplianceComponent
-		if err := tx.Where("org_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ? AND component_definition = ?", orgID, projectID, assetID, componentDefinition).
+		if err := tx.Where("org_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ? AND uuid = ANY(?)", orgID, projectID, assetID, pq.Array(uuids)).
 			Find(&existing).Error; err != nil {
 			return err
 		}
@@ -133,12 +132,10 @@ func (r *ComplianceComponentRepository) SaveComponentDefinition(ctx context.Cont
 			existingByUUID[c.UUID] = c
 		}
 
-		keep := make([]uuid.UUID, 0, len(components))
 		for _, component := range components {
 			component.OrgID = &orgID
 			component.ProjectID = projectID
 			component.AssetID = assetID
-			component.ComponentDefinition = &componentDefinition
 
 			implementedControls := component.ImplementedControls
 			component.ImplementedControls = nil
@@ -151,7 +148,6 @@ func (r *ComplianceComponentRepository) SaveComponentDefinition(ctx context.Cont
 			} else if err := tx.Create(&component).Error; err != nil {
 				return err
 			}
-			keep = append(keep, component.UUID)
 
 			frameworkControlIDs := make([]string, 0, len(implementedControls))
 			for i := range implementedControls {
@@ -176,18 +172,14 @@ func (r *ComplianceComponentRepository) SaveComponentDefinition(ctx context.Cont
 				}
 			}
 		}
-
-		removedComponents := tx.Where("org_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ? AND component_definition = ?", orgID, projectID, assetID, componentDefinition)
-		if len(keep) > 0 {
-			removedComponents = removedComponents.Where("uuid <> ALL(?)", pq.Array(keep))
-		}
-		return removedComponents.Delete(&models.ComplianceComponent{}).Error
+		return nil
 	})
 }
 
-func (r *ComplianceComponentRepository) DeleteComponentDefinition(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, componentDefinition string) (bool, error) {
+// DeleteComponent only deletes components which were uploaded in exactly this scope, inherited components can only be removed where they were uploaded.
+func (r *ComplianceComponentRepository) DeleteComponent(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, id uuid.UUID) (bool, error) {
 	result := r.GetDB(ctx, tx).
-		Where("org_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ? AND component_definition = ?", orgID, projectID, assetID, componentDefinition).
+		Where("id = ? AND org_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ?", id, orgID, projectID, assetID).
 		Delete(&models.ComplianceComponent{})
 	return result.RowsAffected > 0, result.Error
 }

@@ -52,12 +52,31 @@ func parseOSCALCatalog(r io.Reader) (*oscalTypes.Catalog, error) {
 	return schema.Catalog, nil
 }
 
-func ParseCatalog(data []byte) (string, []models.FrameworkControl, error) {
+type ParsedCatalog struct {
+	Title      string
+	DocumentID *string
+	Controls   []models.FrameworkControl
+}
+
+func ParseCatalog(data []byte) (ParsedCatalog, error) {
 	catalog, err := parseOSCALCatalog(bytes.NewReader(data))
 	if err != nil {
-		return "", nil, err
+		return ParsedCatalog{}, err
 	}
-	return catalog.Metadata.Title, extractControlsFromCatalog(catalog, defaultAdditionalMapper), nil
+	return ParsedCatalog{
+		Title:      catalog.Metadata.Title,
+		DocumentID: firstDocumentID(catalog.Metadata.DocumentIds),
+		Controls:   extractControlsFromCatalog(catalog, defaultAdditionalMapper),
+	}, nil
+}
+
+func firstDocumentID(documentIDs *[]oscalTypes.DocumentId) *string {
+	for _, d := range deref(documentIDs) {
+		if d.Identifier != "" {
+			return &d.Identifier
+		}
+	}
+	return nil
 }
 
 func extractControlsFromCatalog(catalog *oscalTypes.Catalog, mapper additionalMapper) []models.FrameworkControl {
@@ -126,8 +145,7 @@ func controlToFrameworkControl(c oscalTypes.Control, parentControlID *string, gr
 		Importance:      importanceString(additional["importance"]),
 		SecurityLevel:   importanceString(additional["security_level"]),
 		Additional:      mustMarshalJSON(additional),
-		ParentControlID: parentControlID,
-	}
+		ParentControlID: parentControlID}
 	fc.ControlHash = fc.CalculateHash()
 	result = append(result, fc)
 
