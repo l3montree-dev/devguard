@@ -130,6 +130,9 @@ var ControllerModule = fx.Options(
 	fx.Provide(NewPatController),
 	fx.Provide(NewScanController),
 
+	// MCP
+	fx.Provide(NewMCPController),
+
 	// Dependency Proxy
 	fx.Provide(ProvideDependencyProxyCache),
 	fx.Provide(fx.Annotate(ProvideMaliciousPackageChecker, fx.As(new(shared.MaliciousPackageChecker)))),

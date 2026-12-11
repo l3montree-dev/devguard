@@ -17,20 +17,18 @@ package router
 
 import (
 	"log/slog"
-	"net/http"
 	"os"
 
+	"github.com/l3montree-dev/devguard/controllers"
 	"github.com/l3montree-dev/devguard/middlewares"
 	"github.com/l3montree-dev/devguard/shared"
-	"github.com/labstack/echo/v4"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type MCPRouter struct{}
 
 func NewMCPRouter(
 	apiV1Router APIV1Router,
-	mcpServer *mcp.Server,
+	mcpController *controllers.MCPController,
 	configService shared.ConfigService,
 	patVerifier shared.PersonalAccessTokenService,
 ) MCPRouter {
@@ -39,11 +37,6 @@ func NewMCPRouter(
 		return MCPRouter{}
 	}
 
-	// must stay stateless: the tools run with the context of the current HTTP request
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
-		return mcpServer
-	}, &mcp.StreamableHTTPOptions{Stateless: true})
-
-	apiV1Router.POST("/mcp/", echo.WrapHandler(handler), middlewares.BearerTokenAuthMiddleware(configService, patVerifier))
+	apiV1Router.POST("/mcp/", mcpController.Handle, middlewares.BearerTokenAuthMiddleware(configService, patVerifier))
 	return MCPRouter{}
 }
