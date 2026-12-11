@@ -31,6 +31,7 @@ import (
 	"github.com/l3montree-dev/devguard/cmd/devguard/api"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/database/repositories"
+	"github.com/l3montree-dev/devguard/mcpserver"
 	"github.com/l3montree-dev/devguard/mocks"
 	"github.com/l3montree-dev/devguard/router"
 	"github.com/l3montree-dev/devguard/services"
@@ -416,6 +417,9 @@ var routeMinLevel = map[string]shared.Role{
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/:frameworkControlID/components/:complianceComponentID/": shared.RoleMember,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/:frameworkControlID/":                                                                            shared.RoleMember,
 	"POST /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/:frameworkControlID/components/:complianceComponentID/":                                          shared.RoleMember,
+	// the endpoint itself only checks the bearer token - the tools call the regular
+	// routes in-process, so their access levels apply (see TestMCP* in mcp_integration_test.go)
+	"POST /api/v1/mcp/":                        shared.RoleGuest,
 	"POST /api/v1/pats/":                       shared.RoleMember,
 	"POST /api/v1/pats/revoke-by-private-key/": shared.RoleMember,
 	"POST /api/v1/sarif-scan-unauthenticated/": shared.RoleGuest,
@@ -590,6 +594,15 @@ func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 			}
 			return shared.NewSession(actor, shared.SessionActorUser, []string{"manage", "scan"}, false), nil
 		})
+	// bearer token "<actor>:<scope,scope>" - used by the mcp endpoint
+	patService.On("VerifyAPIToken", mock.Anything, mock.Anything).Maybe().
+		Return(func(_ context.Context, token string) (shared.AuthSession, error) {
+			actor, scopes, ok := strings.Cut(token, ":")
+			if !ok || actor == actorPublicVisitor {
+				return nil, fmt.Errorf("invalid token")
+			}
+			return shared.NewSession(actor, shared.SessionActorUser, strings.Split(scopes, ","), false), nil
+		})
 	// InstanceAdminMiddleware (admin_router.go): none of this file's actors are
 	// real instance admins, so /admin/* must always deny them.
 	patService.On("VerifyAdminRequest", mock.Anything).Maybe().Return(false, nil)
@@ -619,6 +632,7 @@ func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 		ExtraOptions: []fx.Option{
 			fx.Provide(api.NewServer),
 			router.RouterModule,
+			mcpserver.Module,
 			fx.Decorate(func(shared.PersonalAccessTokenService) shared.PersonalAccessTokenService {
 				return patService
 			}),

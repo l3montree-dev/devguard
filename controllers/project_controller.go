@@ -73,7 +73,7 @@ func NewProjectController(repository shared.ProjectRepository, assetRepository s
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param body body dtos.ProjectCreateRequest true "Request body"
-// @Success 200 {object} models.Project
+// @Success 200 {object} dtos.Project
 // @Router /organizations/{organization}/projects [post]
 func (projectController *ProjectController) Create(ctx shared.Context) error {
 	var req dtos.ProjectCreateRequest
@@ -95,7 +95,7 @@ func (projectController *ProjectController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(409, "could not create project").WithInternal(err)
 	}
 
-	return ctx.JSON(200, newProject)
+	return ctx.JSON(200, transformer.ProjectModelToDTO(newProject))
 }
 
 func FetchMembersOfProject(ctx shared.Context) ([]dtos.User, error) {

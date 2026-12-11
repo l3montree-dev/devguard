@@ -36,6 +36,7 @@ import (
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/fixedversion"
 	"github.com/l3montree-dev/devguard/integrations"
+	"github.com/l3montree-dev/devguard/mcpserver"
 	"github.com/l3montree-dev/devguard/monitoring"
 	"github.com/l3montree-dev/devguard/vulndb"
 	"go.opentelemetry.io/otel"
@@ -134,6 +135,7 @@ func main() {
 		controllers.ControllerModule,
 		services.ServiceModule,
 		router.RouterModule,
+		mcpserver.Module,
 		accesscontrol.AccessControlModule,
 		integrations.Module,
 		vulndb.Module,
