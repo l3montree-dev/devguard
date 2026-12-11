@@ -17,11 +17,13 @@ package tests
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -31,458 +33,595 @@ import (
 	"github.com/l3montree-dev/devguard/cmd/devguard/api"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/database/repositories"
+	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/mocks"
 	"github.com/l3montree-dev/devguard/router"
 	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
 	"github.com/ory/client-go"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"go.uber.org/fx"
 )
 
+// One server for both variants: buildFullRouterServer configures the database through process-wide env
+// variables, so a second server running in parallel would connect to the first one's database.
+func TestRouteAccess(t *testing.T) {
+	e, app := buildFullRouterServer(t, false)
+	specs := routeSpecsInExecutionOrder(t, e)
+	if t.Failed() {
+		return
+	}
+	seedSharedRows(t, app)
+
+	for _, variant := range []struct {
+		name   string
+		public bool
+	}{{"private", false}, {"public", true}} {
+		t.Run(variant.name, func(t *testing.T) {
+			t.Parallel()
+			runRouteAccessSweep(t, e, app, specs, variant.public)
+		})
+	}
+}
+
+func runRouteAccessSweep(t *testing.T, e *echo.Echo, app *TestApp, specs []routeSpec, public bool) {
+	worlds := make([]world, len(actors))
+	for i, a := range actors {
+		worlds[i] = seedWorld(t, app, public, a)
+	}
+
+	for _, s := range specs {
+		t.Run(s.testName(), func(t *testing.T) {
+			for i, a := range actors {
+				w := worlds[i]
+				// actors run in parallel, each in its own world - routes stay sequential so deletions still run last
+				t.Run(a.name, func(t *testing.T) {
+					t.Parallel()
+					target := w.resource(s.resource)
+					allowed := expectAllowed(a, s, w, target)
+
+					// denials first: an allowed request may mutate or delete the resource
+					if allowed && a.kind != anonymous {
+						if s.scope != NoScope {
+							t.Run("scope", func(t *testing.T) {
+								expectScopeDenial(t, e, w.request(a, s, target, scopesWithout(s.scope)), "all scopes but %q", s.scope)
+							})
+						}
+						if other, ok := w.resourceWithoutRole(a, s.resource); ok {
+							t.Run("other-resource", func(t *testing.T) {
+								expectAccess(t, e, w.request(a, s, other, s.scopes()), expectAllowed(a, s, w, other),
+									"%s of another %s (%s)", s.resource, w.relation(a, s.resource), s.level)
+							})
+						}
+					}
+
+					t.Run("access", func(t *testing.T) {
+						expectAccess(t, e, w.request(a, s, target, s.scopes()), allowed, "%s", s.level)
+					})
+				})
+			}
+		})
+	}
+}
+
+type actorKind int
+
+const (
+	anonymous actorKind = iota
+	user
+	orgToken
+	projectToken
+	assetToken
+)
+
+type actor struct {
+	name                            string
+	kind                            actorKind
+	orgRole, projectRole, assetRole shared.Role
+}
+
+// project members are always org members and asset members project members, see InviteMembers
+var actors = []actor{
+	{name: "anonymous", kind: anonymous},
+	{name: "outsider", kind: user},
+	{name: "org-member", kind: user, orgRole: shared.RoleMember},
+	{name: "org-admin", kind: user, orgRole: shared.RoleAdmin},
+	{name: "org-owner", kind: user, orgRole: shared.RoleOwner},
+	{name: "project-member", kind: user, orgRole: shared.RoleMember, projectRole: shared.RoleMember},
+	{name: "project-admin", kind: user, orgRole: shared.RoleMember, projectRole: shared.RoleAdmin},
+	{name: "asset-member", kind: user, orgRole: shared.RoleMember, projectRole: shared.RoleMember, assetRole: shared.RoleMember},
+	{name: "asset-admin", kind: user, orgRole: shared.RoleMember, projectRole: shared.RoleMember, assetRole: shared.RoleAdmin},
+	{name: "org-token", kind: orgToken},
+	{name: "project-token", kind: projectToken},
+	{name: "asset-token", kind: assetToken},
+}
+
+func (a actor) home() resourceLevel {
+	switch {
+	case a.kind == assetToken || a.assetRole != "":
+		return assetResource
+	case a.kind == projectToken || a.projectRole != "":
+		return projectResource
+	case a.kind == orgToken || a.orgRole != "":
+		return orgResource
+	}
+	return noResource
+}
+
+func (a actor) tokenKind() TokenKind {
+	switch a.kind {
+	case orgToken:
+		return OrgToken
+	case projectToken:
+		return ProjectToken
+	case assetToken:
+		return AssetToken
+	}
+	return 0
+}
+
 func roleRank(r shared.Role) int {
 	switch r {
-	case shared.RoleGuest:
-		return 0
 	case shared.RoleMember:
 		return 1
 	case shared.RoleAdmin:
 		return 2
 	case shared.RoleOwner:
 		return 3
-	case shared.RoleInstanceAdmin:
-		return 4
-	default:
-		panic("roleRank: unhandled shared.Role " + string(r))
 	}
+	return 0
 }
 
-var routeMinLevel = map[string]shared.Role{
-	"DELETE /api/v1/admin/external-orgs/:orgID/admins/:userID/":                                                                                              shared.RoleOwner,
-	"DELETE /api/v1/organizations/:organization/":                                                                                                            shared.RoleOwner,
-	"DELETE /api/v1/organizations/:organization/compliance-postures/components/:statementID/":                                                                shared.RoleMember,
-	"DELETE /api/v1/organizations/:organization/integrations/gitlab/:gitlab_integration_id/":                                                                 shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/integrations/jira/:jira_integration_id/":                                                                     shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/integrations/redmine/:redmine_integration_id/":                                                               shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/integrations/webhook/:id/":                                                                                   shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/invitation/:ID/":                                                                                             shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/members/:userID/":                                                                                            shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/pats/:tokenID/":                                                                                              shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/policies/:policyID/":                                                                                         shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/":                                                                                      shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/":                                                                    shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/external-references/:url/":                                           shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/integrations/webhook/:id/":                                           shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/members/:userID/":                                                    shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/pats/:tokenID/":                                                      shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/":                                             shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/:id/":                                shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/devguard-secrets/:id/":                                               shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/devguard-secrets/:id/":                                                                 shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/devguard-secrets/:id/":                                                                                       shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/devguard-secrets/":                                                                        shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/devguard-secrets/":                                                                                              shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/:id/events/":                           shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/":                     shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/components/:statementID/": shared.RoleMember,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/events/:eventID/":                             shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/:ruleId/":                                                  shared.RoleAdmin,
-	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/:ruleId/":                                                   shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/recommendations/:recommendationId/accept/":                   shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/components/:statementID/":                                          shared.RoleMember,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/integrations/webhook/:id/":                                                             shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/members/:userID/":                                                                      shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/pats/:tokenID/":                                                                        shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/policies/:policyID/":                                                                   shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/":                                                                  shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/items/:itemID/":                                                    shared.RoleAdmin,
-	"DELETE /api/v1/pats/:tokenID/":                                                                                                                            shared.RoleMember,
-	"GET /api/v1/.well-known/csaf-aggregator/aggregator.json/":                                                                                                 shared.RoleGuest,
-	"GET /api/v1/admin/":                                                                                                                                       shared.RoleInstanceAdmin,
-	"GET /api/v1/admin/external-orgs/":                                                                                                                         shared.RoleInstanceAdmin,
-	"GET /api/v1/admin/logs/":                                                                                                                                  shared.RoleInstanceAdmin,
-	"GET /api/v1/admin/organizations/:orgID/":                                                                                                                  shared.RoleInstanceAdmin,
-	"GET /api/v1/admin/settings/":                                                                                                                              shared.RoleInstanceAdmin,
-	"GET /api/v1/admin/statistics/usage/":                                                                                                                      shared.RoleInstanceAdmin,
-	"GET /api/v1/admin/statistics/dependency-proxy-cache/":                                                                                                     shared.RoleInstanceAdmin,
-	"GET /api/v1/organizations/:organization/dependency-proxy/cache-stats/":                                                                                    shared.RoleAdmin,
-	"GET /api/v1/admin/statistics/vulnerabilities/":                                                                                                            shared.RoleInstanceAdmin,
-	"GET /api/v1/admin/statistics/malicious-packages/":                                                                                                         shared.RoleInstanceAdmin,
-	"GET /api/v1/admin/users/:userID/":                                                                                                                         shared.RoleInstanceAdmin,
-	"GET /api/v1/dependency-proxy/:secret/go":                                                                                                                  shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/go/*":                                                                                                                shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/apk/*":                                                                                                               shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/deb/*":                                                                                                               shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/maven/*":                                                                                                             shared.RoleGuest,
-	"HEAD /api/v1/dependency-proxy/:secret/maven/*":                                                                                                            shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/composer/*":                                                                                                          shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/npm/:package":                                                                                                        shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/npm/:package/":                                                                                                       shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/npm/:package/-/*":                                                                                                    shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/npm/:scope/:name":                                                                                                    shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/npm/:scope/:name/":                                                                                                   shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/npm/:scope/:name/-/*":                                                                                                shared.RoleGuest,
-	"POST /api/v1/dependency-proxy/:secret/npm/-/*":                                                                                                            shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/npm/-/*":                                                                                                             shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/pypi/packages/*":                                                                                                     shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/pypi/simple/:package":                                                                                                shared.RoleGuest,
-	"GET /api/v1/dependency-proxy/:secret/pypi/simple/:package/":                                                                                               shared.RoleGuest,
-	"GET /api/v1/health/":                                                                                                                                      shared.RoleGuest,
-	"GET /api/v1/info/":                                                                                                                                        shared.RoleGuest,
-	"GET /api/v1/instance-settings/":                                                                                                                           shared.RoleGuest,
-	"GET /api/v1/integrations/repositories/":                                                                                                                   shared.RoleGuest,
-	"GET /api/v1/lookup/":                                                                                                                                      shared.RoleGuest,
-	"GET /api/v1/oauth2/gitlab/:integrationName/":                                                                                                              shared.RoleGuest,
-	"GET /api/v1/oauth2/gitlab/callback/:integrationName/":                                                                                                     shared.RoleGuest,
-	"GET /api/v1/organizations/":                                                                                                                               shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/":                                                                                                                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/compliance-postures/":                                                                                             shared.RoleMember,
-	"GET /api/v1/organizations/:organization/compliance-postures/:controlHash/":                                                                                shared.RoleMember,
-	"GET /api/v1/organizations/:organization/compliance-postures/oscal/":                                                                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/compliance-postures/stats/":                                                                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/compliance-postures/catalogs/":                                                                                    shared.RoleMember,
-	"GET /api/v1/organizations/:organization/compliance-components/":                                                                                           shared.RoleMember,
-	"GET /api/v1/organizations/:organization/compliance-components/:complianceComponentID/":                                                                    shared.RoleMember,
-	"GET /api/v1/organizations/:organization/config-files/:config-file/":                                                                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/content-tree/":                                                                                                    shared.RoleMember,
-	"GET /api/v1/organizations/:organization/components/":                                                                                                      shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/csaf/openpgp/":                                                                                                    shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/csaf/openpgp/:file/":                                                                                              shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/csaf/provider-metadata.json/":                                                                                     shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/dependency-proxy-urls/":                                                                                           shared.RoleMember,
-	"GET /api/v1/organizations/:organization/dependency-vulns/":                                                                                                shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/first-party-vulns/":                                                                                               shared.RoleMember,
-	"GET /api/v1/organizations/:organization/integrations/finish-installation/":                                                                                shared.RoleMember,
-	"GET /api/v1/organizations/:organization/integrations/repositories/":                                                                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/logs/":                                                                                                            shared.RoleMember,
-	"GET /api/v1/organizations/:organization/members/":                                                                                                         shared.RoleMember,
-	"GET /api/v1/organizations/:organization/metrics/":                                                                                                         shared.RoleMember,
-	"GET /api/v1/organizations/:organization/pats/":                                                                                                            shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/policies/":                                                                                                        shared.RoleMember,
-	"GET /api/v1/organizations/:organization/policies/:policyID/":                                                                                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/":                                                                                                        shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/":                                                                                           shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/":                                                                                    shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/":                                                                         shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/badges/:badge/":                                                           shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/compliance/":                                                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/compliance/:policy/":                                                      shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/components/licenses/":                                                     shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/config-files/:config-file/":                                               shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/csaf/":                                                                    shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/dependency-proxy/cache-stats/":                                            shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/csaf/white/":                                                              shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/csaf/white/:year/":                                                        shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/csaf/white/:year/:version/":                                               shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/csaf/white/changes.csv/":                                                  shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/csaf/white/index.txt/":                                                    shared.RoleGuest,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/dependency-proxy-urls/":                                                   shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/external-references/":                                                     shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/in-toto/root.layout.json/":                                                shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/logs/":                                                                    shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/members/":                                                                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/number-of-exploits/":                                                      shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/pats/":                                                                    shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/":                                                                    shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/":                                                  shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/":                                         shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/:id/":                                     shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/affected-components/":                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifact-root-nodes/":                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/":                                        shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/badges/:badge/":            shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/csaf.json/":                shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/openvex.json/":             shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/sbom.json/":                shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/sbom.pdf/":                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/sbom.xml/":                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/vex.json/":                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/vex.xml/":                  shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/vulnerability-report.pdf/": shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/attestations/":                                     shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/":                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/:controlHash/":                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/oscal/":                        shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/stats/":                        shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/compliance-postures/catalogs/":                                            shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/compliance-components/":                                                   shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/compliance-components/:complianceComponentID/":                            shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance/":                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance/:policy/":                               shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/components/":                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/components/licenses/":                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-graph/":                                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-vulns/":                                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-vulns/:dependencyVulnID/":               shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-vulns/:dependencyVulnID/events/":        shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-vulns/:dependencyVulnID/hints/":         shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/events/":                                           shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/first-party-vulns/":                                shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/first-party-vulns/:firstPartyVulnID/":              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/first-party-vulns/:firstPartyVulnID/events/":       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/in-toto/:supplyChainID/":                           shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/license-risks/":                                    shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/license-risks/:licenseRiskID/":                     shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/metrics/":                                          shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/path-to-component/":                                shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/sarif.json/":                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/sbom.json/":                                        shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/stats/average-fixing-time/":                        shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/stats/component-risk/":                             shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/stats/risk-history/":                               shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/stats/risk-history/":                                                      shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/vex.json/":                                         shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/devguard-secrets/":                                                        shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/secrets/":                                                                 shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/":                                                               shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/:ruleId/":                                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/recommendations/":                                               shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/recommendations/:dependencyVulnID/":                             shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/sources/":                                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/datasets/":                                                      shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/datasets/:dataset/":                                             shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/vex-rules/recommendations/":                        shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/":                                                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/:controlHash/":                                                          shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/oscal/":                                                                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/stats/":                                                                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/catalogs/":                                                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-components/":                                                                     shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance-components/:complianceComponentID/":                                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/compliance/":                                                                                shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/components/":                                                                                shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/config-files/:config-file/":                                                                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/dependency-proxy-urls/":                                                                     shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/dependency-proxy/cache-stats/":                                                              shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/dependency-vulns/":                                                                          shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/external/:providerID/":                                                                      shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/logs/":                                                                                      shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/members/":                                                                                   shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/pats/":                                                                                      shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/policies/":                                                                                  shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/":                                                                                  shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/":                                                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/candidates/":                                                            shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/csaf.json/":                                                             shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/openvex.json/":                                                          shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/sbom.json/":                                                             shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/sbom.xml/":                                                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/stats/average-fixing-time/":                                             shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/stats/risk-history/":                                                    shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/vex.json/":                                                              shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/vex.xml/":                                                               shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/releases/candidates/":                                                                       shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/resources/":                                                                                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/projects/search/":                                                                                                 shared.RoleMember,
-	"GET /api/v1/organizations/:organization/settings/":                                                                                                        shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/stats/label-statistics/":                                                                                          shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/stats/label-statistics/artifacts/":                                                                                shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/stats/label-statistics/known-exploited-vulns/":                                                                    shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/stats/label-statistics/malicious-packages/":                                                                       shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/stats/label-statistics/outdated-artifacts/":                                                                       shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/stats/labels/":                                                                                                    shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/stats/label-statistics/":                                                                    shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/stats/label-statistics/artifacts/":                                                          shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/stats/label-statistics/known-exploited-vulns/":                                              shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/stats/label-statistics/malicious-packages/":                                                 shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/stats/label-statistics/outdated-artifacts/":                                                 shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/stats/labels/":                                                                              shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/trigger-sync/":                                                                                                    shared.RoleMember,
-	"GET /api/v1/pats/": shared.RoleMember,
-	"GET /api/v1/public/:assetID/refs/:assetVersionSlug/artifacts/:artifactName/badges/:badge/": shared.RoleGuest,
-	"GET /api/v1/public/:assetID/refs/:assetVersionSlug/artifacts/:artifactName/csaf.json/":     shared.RoleGuest,
-	"GET /api/v1/public/:assetID/refs/:assetVersionSlug/artifacts/:artifactName/openvex.json/":  shared.RoleGuest,
-	"GET /api/v1/public/:assetID/refs/:assetVersionSlug/artifacts/:artifactName/sbom.json/":     shared.RoleGuest,
-	"GET /api/v1/public/:assetID/refs/:assetVersionSlug/artifacts/:artifactName/vex.json/":      shared.RoleGuest,
-	"GET /api/v1/renovate/recommendation/":                                                      shared.RoleGuest,
-	"GET /api/v1/resolve/":                                                                      shared.RoleGuest,
-	// the public key devguard signs slsa build provenance with - public by design
-	"GET /api/v1/slsa/public-key/":                                      shared.RoleGuest,
-	"GET /api/v1/trigger-sync/":                                         shared.RoleMember,
-	"GET /api/v1/verify-supply-chain/":                                  shared.RoleGuest,
-	"GET /api/v1/vulndb/":                                               shared.RoleGuest,
-	"GET /api/v1/vulndb/:cveID/":                                        shared.RoleGuest,
-	"GET /api/v1/vulndb/cve-ecosystem-distribution/":                    shared.RoleGuest,
-	"GET /api/v1/vulndb/list-ids-by-creation-date/":                     shared.RoleGuest,
-	"GET /api/v1/vulndb/purl-inspect/:purl":                             shared.RoleGuest,
-	"GET /api/v1/whoami/":                                               shared.RoleGuest,
-	"GET /v2/":                                                          shared.RoleGuest,
-	"GET /v2/:secret/:registry/:namespace/:image/blobs/:digest/":        shared.RoleGuest,
-	"GET /v2/:secret/:registry/:namespace/:image/manifests/:reference/": shared.RoleGuest,
-	"GET /v2/:secret/:registry/:namespace/:image/referrers/:digest/":    shared.RoleGuest,
-	"GET /v2/:secret/:registry/:namespace/:image/tags/list/":            shared.RoleGuest,
-	"GET /v2/:secret/:registry/:ns1/:ns2/:image/blobs/:digest/":         shared.RoleGuest,
-	"GET /v2/:secret/:registry/:ns1/:ns2/:image/manifests/:reference/":  shared.RoleGuest,
-	"GET /v2/:secret/:registry/:ns1/:ns2/:image/referrers/:digest/":     shared.RoleGuest,
-	"GET /v2/:secret/:registry/:ns1/:ns2/:image/tags/list/":             shared.RoleGuest,
-	"HEAD /v2/": shared.RoleGuest,
-	"HEAD /v2/:secret/:registry/:namespace/:image/blobs/:digest/":        shared.RoleGuest,
-	"HEAD /v2/:secret/:registry/:namespace/:image/manifests/:reference/": shared.RoleGuest,
-	"HEAD /v2/:secret/:registry/:ns1/:ns2/:image/blobs/:digest/":         shared.RoleGuest,
-	"HEAD /v2/:secret/:registry/:ns1/:ns2/:image/manifests/:reference/":  shared.RoleGuest,
-	"PATCH /api/v1/admin/assets/:assetID/":                               shared.RoleInstanceAdmin,
+func expectAllowed(a actor, s routeSpec, w world, r resource) bool {
+	switch s.level {
+	case Public:
+		return true
+	case InstanceAdmin:
+		return false
+	case Authenticated:
+		if s.tokens != nil && a.tokenKind() != 0 {
+			return *s.tokens&a.tokenKind() != 0
+		}
+		return a.kind != anonymous
+	}
 
-	"DELETE /api/v1/organizations/:organization/compliance-components/:complianceComponentID/":                                         shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/compliance-components/:complianceComponentID/": shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/compliance-components/:complianceComponentID/":                   shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/compliance-postures/catalogs/:name/":                                                   shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/compliance-postures/catalogs/:name/":           shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/catalogs/:name/":                             shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/integrations/redmine/:redmine_integration_id/properties/":                                 shared.RoleAdmin,
-	"PATCH /api/v1/admin/settings/":                                                                                                                                               shared.RoleInstanceAdmin,
-	"PATCH /api/v1/organizations/:organization/":                                                                                                                                  shared.RoleAdmin,
-	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/":                                                                                                            shared.RoleAdmin,
-	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/":                                                                                          shared.RoleAdmin,
-	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/:id/":                                                      shared.RoleAdmin,
-	"PATCH /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/":                                                                                        shared.RoleAdmin,
-	"POST /api/v1/accept-invitation/":                                                                                                                                             shared.RoleMember,
-	"POST /api/v1/admin/daemons/asset-pipeline-all/trigger/":                                                                                                                      shared.RoleInstanceAdmin,
-	"POST /api/v1/admin/daemons/asset-pipeline-single/trigger/":                                                                                                                   shared.RoleInstanceAdmin,
-	"POST /api/v1/admin/daemons/fixed-versions/trigger/":                                                                                                                          shared.RoleInstanceAdmin,
-	"POST /api/v1/admin/daemons/open-source-insights/trigger/":                                                                                                                    shared.RoleInstanceAdmin,
-	"POST /api/v1/admin/daemons/vulndb/trigger/":                                                                                                                                  shared.RoleInstanceAdmin,
-	"POST /api/v1/attestations/":                                                                                                                                                  shared.RoleMember,
-	"POST /api/v1/dependency-proxy/:secret/npm/*":                                                                                                                                 shared.RoleGuest,
-	"POST /api/v1/organizations/":                                                                                                                                                 shared.RoleMember,
-	"POST /api/v1/organizations/:organization/compliance-components/":                                                                                                             shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/compliance-postures/:controlHash/":                                                                                                  shared.RoleMember,
-	"POST /api/v1/organizations/:organization/compliance-postures/:controlHash/components/:complianceComponentID/":                                                                shared.RoleMember,
-	"POST /api/v1/organizations/:organization/compliance-postures/catalogs/":                                                                                                      shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/devguard-secrets/":                                                                                                                  shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/integrations/gitlab/test-and-save/":                                                                                                 shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/integrations/jira/test-and-save/":                                                                                                   shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/integrations/redmine/test-and-save/":                                                                                                shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/integrations/webhook/test-and-save/":                                                                                                shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/integrations/webhook/test/":                                                                                                         shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/members/":                                                                                                                           shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/pats/":                                                                                                                              shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/policies/":                                                                                                                          shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/":                                                                                                                          shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/":                                                                                                      shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/compliance-components/":                                                                     shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/compliance-postures/catalogs/":                                                              shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/devguard-secrets/":                                                                          shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/external-references/":                                                                       shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/external-references/sync/":                                                                  shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/in-toto/":                                                                                   shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/integrations/gitlab/autosetup/":                                                             shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/members/":                                                                                   shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/pats/":                                                                                      shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/pipeline-trigger/":                                                                          shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/":                                                                                      shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/advisory/":                                                           shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/":                                                          shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/sync-external-sources/":                      shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/:controlHash/":                                   shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/:controlHash/components/:complianceComponentID/": shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/components/licenses/refresh/":                                        shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-vulns/:dependencyVulnID/":                                 shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-vulns/:dependencyVulnID/mitigate/":                        shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-vulns/batch/":                                             shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/dependency-vulns/sync/":                                              shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/first-party-vulns/:firstPartyVulnID/":                                shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/first-party-vulns/:firstPartyVulnID/mitigate/":                       shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/first-party-vulns/batch/":                                            shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/license-risks/":                                                      shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/license-risks/:licenseRiskID/":                                       shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/license-risks/:licenseRiskID/final-license-decision/":                shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/license-risks/:licenseRiskID/mitigate/":                              shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/make-default/":                                                       shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/retention-policy/test/":                                                                     shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/sbom-file/":                                                                                 shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/signing-key/":                                                                               shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/":                                                                                 shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/vex-rules/test/":                                                                            shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/compliance-components/":                                                                                       shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/:controlHash/":                                                                            shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/:controlHash/components/:complianceComponentID/":                                          shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/catalogs/":                                                                                shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/devguard-secrets/":                                                                                            shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/external/:providerID/":                                                                                        shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/integrations/webhook/test-and-save/":                                                                          shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/integrations/webhook/test/":                                                                                   shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/members/":                                                                                                     shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/pats/":                                                                                                        shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/releases/":                                                                                                    shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/releases/:releaseID/items/":                                                                                   shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/integrations/redmine/:redmine_integration_id/settings/":                                                                              shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/integrations/webhook/test-and-save/":                                                        shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/integrations/webhook/test/":                                                                 shared.RoleAdmin,
-	"POST /api/v1/pats/":                       shared.RoleMember,
-	"POST /api/v1/pats/revoke-by-private-key/": shared.RoleMember,
-	"POST /api/v1/sarif-scan-unauthenticated/": shared.RoleGuest,
-	"POST /api/v1/sarif-scan/":                 shared.RoleMember,
-	"POST /api/v1/scan-unauthenticated/":       shared.RoleGuest,
-	"POST /api/v1/scan/":                       shared.RoleMember,
-	// authorization is the verified OIDC workload identity token, not the org role
-	"POST /api/v1/slsa/build-provenance/":                      shared.RoleGuest,
-	"POST /api/v1/vex/":                                        shared.RoleMember,
-	"POST /api/v1/webhook/":                                    shared.RoleGuest,
-	"POST /api/v2/sarif-scan-unauthenticated/":                 shared.RoleGuest,
-	"POST /api/v2/sarif-scan/":                                 shared.RoleMember,
-	"POST /api/v2/scan-unauthenticated/":                       shared.RoleGuest,
-	"POST /api/v2/scan/":                                       shared.RoleMember,
-	"PUT /api/v1/admin/external-orgs/:orgID/admins/:userMail/": shared.RoleInstanceAdmin,
-	"PUT /api/v1/organizations/:organization/compliance-postures/components/:statementID/":                                                                shared.RoleMember,
-	"PUT /api/v1/organizations/:organization/config-files/:config-file/":                                                                                  shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/integrations/webhook/:id/":                                                                                   shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/members/:userID/":                                                                                            shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/policies/:policyID/":                                                                                         shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/config-files/:config-file/":                                          shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/integrations/webhook/:id/":                                           shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/members/:userID/":                                                    shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/":                     shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/compliance-postures/components/:statementID/": shared.RoleMember,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/compliance-postures/components/:statementID/":                                          shared.RoleMember,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/config-files/:config-file/":                                                            shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/integrations/webhook/:id/":                                                             shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/members/:userID/":                                                                      shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/policies/:policyID/":                                                                   shared.RoleAdmin,
-	// labels: managing and attaching labels requires update access on the owning resource
-	"DELETE /api/v1/organizations/:organization/labels/:labelID/":                                                                                    shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/labels/":                                                                                                shared.RoleMember,
-	"POST /api/v1/organizations/:organization/labels/":                                                                                               shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/labels/:labelID/":                                                                                       shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/labels/:labelID/":                                                              shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/labels/":                                                                          shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/labels/":                                                                         shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/labels/:labelID/":                                                                 shared.RoleAdmin,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/:labelID/":                                            shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/":                                                        shared.RoleMember,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/":                                                       shared.RoleAdmin,
-	"PUT /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/labels/:labelID/":                                               shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/labels/attach/": shared.RoleAdmin,
+	if a.kind == anonymous || a.kind == user {
+		for _, parent := range r.parents() {
+			if !w.public && roleRank(w.roleOf(a, parent)) == 0 {
+				return false
+			}
+		}
+		rank := roleRank(w.roleOf(a, r))
+		switch s.level {
+		case Read:
+			// anonymous sessions carry no scopes
+			return (w.public && (a.kind != anonymous || s.scope == NoScope)) || rank >= 1
+		case Write:
+			return rank >= 1
+		case Admin:
+			return rank >= 2
+		case Owner:
+			return rank >= 3
+		}
+		return false
+	}
 
-	"GET /api/v1/organizations/:organization/export/":                                                                                                shared.RoleOwner,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/export/":                                                                          shared.RoleAdmin,
-	"GET /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/export/":                                                        shared.RoleAdmin,
-	"POST /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/artifacts/:artifactName/labels/detach/": shared.RoleAdmin,
+	if s.level == Read && w.public {
+		return true
+	}
+	if !w.tokenReaches(a, r) {
+		return false
+	}
+	kinds := defaultTokenAccess(s.level, r.level)
+	if s.tokens != nil {
+		kinds = *s.tokens
+	}
+	return kinds&a.tokenKind() != 0
 }
 
-// accessLevelFor is a strict lookup - every route from e.Routes() must be
-// declared in routeMinLevel. A missing entry fails the test immediately
-// rather than silently assuming a default, so a newly added route can't
-// slip through unclassified.
-func accessLevelFor(t *testing.T, method, path string) shared.Role {
+type resource struct {
+	level                     resourceLevel
+	orgID, projectID, assetID uuid.UUID
+	orgSlug, projectSlug      string
+	assetSlug                 string
+	eventID                   uuid.UUID
+}
+
+func (r resource) parents() []resource {
+	org := resource{level: orgResource, orgID: r.orgID, orgSlug: r.orgSlug}
+	switch r.level {
+	case projectResource:
+		return []resource{org}
+	case assetResource:
+		project := resource{level: projectResource, orgID: r.orgID, orgSlug: r.orgSlug, projectID: r.projectID, projectSlug: r.projectSlug}
+		return []resource{org, project}
+	}
+	return nil
+}
+
+type world struct {
+	public              bool
+	userID              string
+	dependencyProxyKey  string
+	org, project, asset resource
+	assetInProject      resource
+	otherProject        resource
+	assetInOtherProject resource
+	foreignOrg          resource
+	foreignOrgProject   resource
+	foreignOrgAsset     resource
+}
+
+func (w world) resource(level resourceLevel) resource {
+	switch level {
+	case orgResource:
+		return w.org
+	case projectResource:
+		return w.project
+	case assetResource:
+		return w.asset
+	}
+	return resource{}
+}
+
+func (w world) roleOf(a actor, r resource) shared.Role {
+	if r.orgID != w.org.orgID {
+		return ""
+	}
+	switch r.level {
+	case orgResource:
+		return a.orgRole
+	case projectResource:
+		if roleRank(a.orgRole) >= 2 {
+			return shared.RoleAdmin
+		}
+		if r.projectID == w.project.projectID {
+			return a.projectRole
+		}
+	case assetResource:
+		if roleRank(a.orgRole) >= 2 {
+			return shared.RoleAdmin
+		}
+		if r.projectID == w.project.projectID && a.projectRole == shared.RoleAdmin {
+			return shared.RoleAdmin
+		}
+		if r.assetID == w.asset.assetID {
+			return a.assetRole
+		}
+	}
+	return ""
+}
+
+func (w world) tokenReaches(a actor, r resource) bool {
+	if r.orgID != w.org.orgID {
+		return false
+	}
+	switch a.kind {
+	case orgToken:
+		return true
+	case projectToken:
+		return r.level == orgResource || r.projectID == w.project.projectID
+	case assetToken:
+		return r.level == orgResource || (r.level == projectResource && r.projectID == w.project.projectID) || r.assetID == w.asset.assetID
+	}
+	return false
+}
+
+func (w world) resourceWithoutRole(a actor, level resourceLevel) (resource, bool) {
+	home := a.home()
+	if home == noResource {
+		return resource{}, false
+	}
+	switch level {
+	case orgResource:
+		return w.foreignOrg, true
+	case projectResource:
+		if home == orgResource {
+			return w.foreignOrgProject, true
+		}
+		return w.otherProject, true
+	case assetResource:
+		switch home {
+		case orgResource:
+			return w.foreignOrgAsset, true
+		case projectResource:
+			return w.assetInOtherProject, true
+		default:
+			return w.assetInProject, true
+		}
+	}
+	return resource{}, false
+}
+
+func (w world) relation(a actor, level resourceLevel) string {
+	other, _ := w.resourceWithoutRole(a, level)
+	if other.orgID != w.org.orgID {
+		return "organization"
+	}
+	if level == assetResource && other.projectID == w.project.projectID {
+		return "asset in the same project"
+	}
+	return "project"
+}
+
+const (
+	headerActorType = "X-Test-Actor-Type"
+	headerActorID   = "X-Test-Actor-ID"
+	headerScopes    = "X-Test-Scopes"
+	headerDenial    = "X-Test-Denial"
+)
+
+// go test -run splits patterns on "/", which would make a single route unselectable
+func (s routeSpec) testName() string {
+	return s.method + " " + strings.ReplaceAll(strings.TrimPrefix(s.path, "/"), "/", ".")
+}
+
+func (s routeSpec) scopes() []string {
+	if s.scope == NoScope {
+		return nil
+	}
+	return []string{string(s.scope)}
+}
+
+func scopesWithout(scope Scope) []string {
+	return slices.DeleteFunc([]string{string(ScanScope), string(ManageScope)}, func(s string) bool { return s == string(scope) })
+}
+
+func (w world) request(a actor, s routeSpec, r resource, scopes []string) *http.Request {
+	req := httptest.NewRequest(s.method, fillParams(s.path, r, w.dependencyProxyKey), nil)
+	if s.headerAddressed {
+		req.Header.Set("X-Asset-Name", r.orgSlug+"/"+r.projectSlug+"/"+r.assetSlug)
+		req.Header.Set("X-Asset-Ref", "main")
+	}
+
+	var actorType shared.SessionActor
+	var actorID string
+	switch a.kind {
+	case anonymous:
+		return req
+	case user:
+		actorType, actorID = shared.SessionActorUser, w.userID
+	case orgToken:
+		actorType, actorID = shared.SessionActorOrg, w.org.orgID.String()
+	case projectToken:
+		actorType, actorID = shared.SessionActorProject, w.project.projectID.String()
+	case assetToken:
+		actorType, actorID = shared.SessionActorAsset, w.asset.assetID.String()
+	}
+	req.Header.Set(headerActorType, string(actorType))
+	req.Header.Set(headerActorID, actorID)
+	req.Header.Set(headerScopes, strings.Join(scopes, " "))
+	return req
+}
+
+func expectAccess(t *testing.T, e *echo.Echo, req *http.Request, allowed bool, format string, args ...any) {
 	t.Helper()
-	lvl, ok := routeMinLevel[method+" "+path]
-	if !ok {
-		t.Fatalf("route %s %s has no entry in routeMinLevel - every route must be explicitly classified", method, path)
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	denial := rec.Header().Get(headerDenial)
+	desc := fmt.Sprintf(format, args...)
+	switch {
+	case allowed && denial != "":
+		t.Errorf("%s: expected access, got denied (%s, %d)", desc, denial, rec.Code)
+	case allowed && rec.Code >= 500:
+		t.Errorf("%s: expected access, got %d", desc, rec.Code)
+	case !allowed && denial == "":
+		t.Errorf("%s: expected an access denial, got %d", desc, rec.Code)
 	}
-	return lvl
+}
+
+func expectScopeDenial(t *testing.T, e *echo.Echo, req *http.Request, format string, args ...any) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	if denial := rec.Header().Get(headerDenial); denial != "scope" {
+		t.Errorf("%s: expected a scope denial, got %d (denial: %q)", fmt.Sprintf(format, args...), rec.Code, denial)
+	}
+}
+
+var destructiveRoutes = []string{
+	"DELETE " + assetVersionPath + "/events/:eventID/",
+	"DELETE " + assetVersionPath + "/artifacts/:artifactName/",
+	"DELETE " + assetVersionPath + "/",
+	"DELETE " + assetPath + "/",
+	"DELETE " + projectPath + "/",
+	"DELETE " + orgPath + "/",
+}
+
+func routeSpecsInExecutionOrder(t *testing.T, e *echo.Echo) []routeSpec {
+	t.Helper()
+	registered := map[string]bool{}
+	for _, r := range e.Routes() {
+		if r.Method != "echo_route_not_found" {
+			registered[r.Method+" "+r.Path] = true
+		}
+	}
+
+	listed := map[string]bool{}
+	var specs, destructive []routeSpec
+	for _, s := range routeAccess {
+		key := s.method + " " + s.path
+		switch {
+		case listed[key]:
+			t.Errorf("%s is listed twice in routeAccess", key)
+		case !registered[key]:
+			t.Errorf("%s is listed in routeAccess but not registered - remove it", key)
+		case s.resource == noResource && s.level >= Read && s.level <= Owner:
+			t.Errorf("%s: level %s needs an org, project or asset in the path", key, s.level)
+		case s.level == Public && s.scope != NoScope:
+			t.Errorf("%s: public routes can't require a scope", key)
+		}
+		listed[key] = true
+		if slices.Contains(destructiveRoutes, key) {
+			destructive = append(destructive, s)
+		} else {
+			specs = append(specs, s)
+		}
+	}
+	for key := range registered {
+		if !listed[key] {
+			t.Errorf("%s is not listed in routeAccess (route_access_spec_test.go) - add it with its access level and scope", key)
+		}
+	}
+
+	slices.SortFunc(destructive, func(a, b routeSpec) int {
+		return slices.Index(destructiveRoutes, a.method+" "+a.path) - slices.Index(destructiveRoutes, b.method+" "+b.path)
+	})
+	return append(specs, destructive...)
 }
 
 var echoParamNameRe = regexp.MustCompile(`:([A-Za-z0-9_]+)`)
 
-var (
-	actorOwnerID          = uuid.New().String()
-	actorAdminID          = uuid.New().String()
-	actorReadOnlyMemberID = uuid.New().String()
+func fillParams(path string, r resource, dependencyProxyKey string) string {
+	named := map[string]string{
+		"organization":     r.orgSlug,
+		"projectSlug":      r.projectSlug,
+		"assetSlug":        r.assetSlug,
+		"assetVersionSlug": "main",
+		"artifactName":     "artifact",
+		"eventID":          r.eventID.String(),
+		"secret":           dependencyProxyKey,
+		"package":          "six",
+	}
+	filled := echoParamNameRe.ReplaceAllStringFunc(path, func(m string) string {
+		if v, ok := named[strings.TrimPrefix(m, ":")]; ok {
+			return v
+		}
+		// several handlers query the DB with the raw param before any RBAC check - a non-UUID trips a cast error (500)
+		return uuid.NewString()
+	})
+	if strings.Contains(filled, "/risk-history/") {
+		filled += "?start=2020-01-01&end=2030-01-01"
+	}
+	return filled
+}
+
+// one world per actor, since allowed requests mutate and delete it
+func seedWorld(t *testing.T, app *TestApp, public bool, a actor) world {
+	t.Helper()
+	w := world{public: public, userID: uuid.NewString()}
+
+	ownerID := uuid.NewString()
+	if a.orgRole == shared.RoleOwner {
+		ownerID = w.userID
+	}
+	suffix := a.name + "-" + strconv.FormatBool(public)
+
+	ctx, org := seedOrg(t, app, ownerID, "org-"+suffix, public)
+	w.org = org
+	w.project = seedProject(t, app, ctx, org, "project", public)
+	w.asset = seedAsset(t, app, ctx, ownerID, w.project, "asset", public)
+	w.assetInProject = seedAsset(t, app, ctx, ownerID, w.project, "asset-2", public)
+	w.otherProject = seedProject(t, app, ctx, org, "project-2", public)
+	w.assetInOtherProject = seedAsset(t, app, ctx, ownerID, w.otherProject, "asset", public)
+
+	foreignOwnerID := uuid.NewString()
+	foreignCtx, foreignOrg := seedOrg(t, app, foreignOwnerID, "foreign-org-"+suffix, public)
+	w.foreignOrg = foreignOrg
+	w.foreignOrgProject = seedProject(t, app, foreignCtx, foreignOrg, "project", public)
+	w.foreignOrgAsset = seedAsset(t, app, foreignCtx, foreignOwnerID, w.foreignOrgProject, "asset", public)
+
+	rbac := shared.GetRBAC(ctx)
+	session := shared.NewSession(w.userID, shared.SessionActorUser, nil, false)
+	reqCtx := ctx.Request().Context()
+	if a.orgRole != "" && a.orgRole != shared.RoleOwner {
+		if err := rbac.GrantRole(reqCtx, session, a.orgRole); err != nil {
+			t.Fatalf("failed to grant org role: %v", err)
+		}
+	}
+	if a.projectRole != "" {
+		if err := rbac.GrantRoleInProject(reqCtx, session, a.projectRole, w.project.projectID.String()); err != nil {
+			t.Fatalf("failed to grant project role: %v", err)
+		}
+	}
+	if a.assetRole != "" {
+		if err := rbac.GrantRoleInAsset(reqCtx, session, a.assetRole, w.asset.assetID.String()); err != nil {
+			t.Fatalf("failed to grant asset role: %v", err)
+		}
+	}
+
+	// via the repository so the secret gets a signing key, like in production
+	proxySecret, err := repositories.NewDependencyProxyRepository(app.DB, services.NewDBEncryptionService()).
+		GetOrCreateByOrgID(reqCtx, nil, org.orgID)
+	if err != nil {
+		t.Fatalf("failed to seed dependency proxy secret: %v", err)
+	}
+	w.dependencyProxyKey = proxySecret.Secret.String()
+	return w
+}
+
+func seedOrg(t *testing.T, app *TestApp, ownerID, slug string, public bool) (shared.Context, resource) {
+	t.Helper()
+	ctx := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/", nil), httptest.NewRecorder())
+	shared.SetSession(ctx, shared.NewSession(ownerID, shared.SessionActorUser, []string{"manage", "scan"}, false))
+	org := &models.Org{Name: slug, Slug: slug, IsPublic: public}
+	if err := app.OrgService.CreateOrganization(ctx, org); err != nil {
+		t.Fatalf("failed to seed org: %v", err)
+	}
+	return ctx, resource{level: orgResource, orgID: org.ID, orgSlug: org.Slug}
+}
+
+func seedProject(t *testing.T, app *TestApp, ctx shared.Context, org resource, slug string, public bool) resource {
+	t.Helper()
+	project := &models.Project{Name: slug, Slug: slug, OrganizationID: org.orgID, IsPublic: public}
+	if err := app.ProjectService.CreateProject(ctx, project); err != nil {
+		t.Fatalf("failed to seed project: %v", err)
+	}
+	return resource{level: projectResource, orgID: org.orgID, orgSlug: org.orgSlug, projectID: project.ID, projectSlug: project.Slug}
+}
+
+func seedAsset(t *testing.T, app *TestApp, ctx shared.Context, ownerID string, project resource, slug string, public bool) resource {
+	t.Helper()
+	owner := shared.NewSession(ownerID, shared.SessionActorUser, []string{"manage", "scan"}, false)
+	asset, err := app.AssetService.CreateAsset(ctx.Request().Context(), shared.GetRBAC(ctx), owner, models.Asset{Name: slug, Slug: slug, ProjectID: project.projectID, IsPublic: public})
+	if err != nil {
+		t.Fatalf("failed to seed asset: %v", err)
+	}
+	assetVersion := models.AssetVersion{Name: "main", Slug: "main", AssetID: asset.ID, DefaultBranch: true, Type: "branch"}
+	if err := app.DB.Create(&assetVersion).Error; err != nil {
+		t.Fatalf("failed to seed asset version: %v", err)
+	}
+	// artifact and event middlewares look the row up before the RBAC check, a random param would 404/403 first
+	artifact := models.Artifact{ArtifactName: "artifact", AssetVersionID: assetVersion.ID, AssetID: asset.ID}
+	if err := app.DB.Create(&artifact).Error; err != nil {
+		t.Fatalf("failed to seed artifact: %v", err)
+	}
+	vuln := models.DependencyVuln{
+		Vulnerability:    models.Vulnerability{AssetVersionID: assetVersion.ID, AssetID: asset.ID, State: dtos.VulnStateOpen},
+		AssetVersionName: assetVersion.Name,
+		CVEID:            sharedCVE,
+		ComponentPurl:    sharedComponent,
+		// vulns without an artifact are cleaned up as orphans, taking the event with them
+		Artifacts: []models.Artifact{artifact},
+	}
+	if err := app.DB.Create(&vuln).Error; err != nil {
+		t.Fatalf("failed to seed dependency vuln: %v", err)
+	}
+	event := models.VulnEvent{Type: dtos.EventTypeDetected, DependencyVulnID: &vuln.ID, UserID: ownerID}
+	if err := app.DB.Create(&event).Error; err != nil {
+		t.Fatalf("failed to seed vuln event: %v", err)
+	}
+
+	r := project
+	r.level, r.assetID, r.assetSlug, r.eventID = assetResource, asset.ID, asset.Slug, event.ID
+	return r
+}
+
+const (
+	sharedCVE       = "CVE-2099-0001"
+	sharedComponent = "pkg:npm/route-access@1.0.0"
 )
 
-const actorPublicVisitor = "test-public-visitor"
+func seedSharedRows(t *testing.T, app *TestApp) {
+	t.Helper()
+	if err := app.DB.Create(&models.CVE{CVE: sharedCVE}).Error; err != nil {
+		t.Fatalf("failed to seed cve: %v", err)
+	}
+	if err := app.DB.Create(&models.Component{ID: sharedComponent}).Error; err != nil {
+		t.Fatalf("failed to seed component: %v", err)
+	}
+}
 
 // fixedIntotoTestKey is a throwaway ECDSA key with no security value - it
 // only exists so InToToController has a signing key to load in tests, in
@@ -513,46 +652,6 @@ func setupAppSideEncryptionKey(t *testing.T) {
 	t.Setenv(services.KeyFilePathENVName, keyPath)
 }
 
-type seededResources struct {
-	orgID                 uuid.UUID
-	orgSlug               string
-	projectSlug           string
-	assetSlug             string
-	assetVersionSlug      string
-	dependencyProxySecret string
-}
-
-// Parent-scoping params must resolve to the real seeded rows, or every
-// request 404s at ResourceFetchMiddleware before reaching the RBAC check
-// under test; everything else gets a dummy value.
-func fillParams(path string, seed seededResources) string {
-	named := map[string]string{
-		"organization":     seed.orgSlug,
-		"project":          seed.projectSlug,
-		"projectSlug":      seed.projectSlug,
-		"assetSlug":        seed.assetSlug,
-		"assetVersionSlug": seed.assetVersionSlug,
-		"secret":           seed.dependencyProxySecret,
-		"package":          "six",
-	}
-	filled := echoParamNameRe.ReplaceAllStringFunc(path, func(m string) string {
-		name := strings.TrimPrefix(m, ":")
-		if v, ok := named[name]; ok {
-			return v
-		}
-		// A well-formed but nonexistent UUID, not "test-id": several
-		// handlers query the DB with the raw param before any RBAC check
-		// runs, and a non-UUID string trips a DB-level cast error (500)
-		// that has nothing to do with authorization.
-		return uuid.NewString()
-	})
-	// risk-history requires start/end query params before it even reaches RBAC.
-	if strings.Contains(filled, "/risk-history/") {
-		filled += "?start=2020-01-01&end=2030-01-01"
-	}
-	return filled
-}
-
 func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 	t.Helper()
 
@@ -570,22 +669,22 @@ func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 	t.Setenv("POSTGRES_DB", connCfg.Database)
 	// CSAFController.GetAggregatorJSON reads API_URL directly and 500s if unset.
 	t.Setenv("API_URL", "http://localhost")
+	t.Setenv("FRONTEND_URL", "http://localhost")
+	pdfAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("%PDF-1.4"))
+	}))
+	t.Cleanup(pdfAPI.Close)
+	t.Setenv("PDF_GENERATION_API", pdfAPI.URL)
 
 	patService := mocks.NewPersonalAccessTokenService(t)
 	patService.On("VerifyRequestSignature", mock.Anything, mock.Anything).Maybe().
 		Return(func(_ context.Context, req *http.Request) (shared.AuthSession, error) {
-			// simulates an organization access token minted for the given org ID
-			if orgID := req.Header.Get("X-Test-Org-Token"); orgID != "" {
-				return shared.NewSession(orgID, shared.SessionActorOrg, []string{"manage", "scan"}, false), nil
+			actorType := req.Header.Get(headerActorType)
+			if actorType == "" {
+				return nil, fmt.Errorf("anonymous request")
 			}
-			actor := req.Header.Get("X-Test-Actor")
-			if actor == "" || actor == actorPublicVisitor {
-				return nil, fmt.Errorf("no session for public visitor")
-			}
-			return shared.NewSession(actor, shared.SessionActorUser, []string{"manage", "scan"}, false), nil
+			return shared.NewSession(req.Header.Get(headerActorID), shared.SessionActor(actorType), strings.Fields(req.Header.Get(headerScopes)), false), nil
 		})
-	// InstanceAdminMiddleware (admin_router.go): none of this file's actors are
-	// real instance admins, so /admin/* must always deny them.
 	patService.On("VerifyAdminRequest", mock.Anything).Maybe().Return(false, nil)
 
 	adminClient := mocks.NewAdminClient(t)
@@ -597,15 +696,7 @@ func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 		Return(func(_ context.Context, userID string) (client.Identity, error) {
 			return client.Identity{Id: userID, Traits: map[string]any{"email": userID + "@test.local"}}, nil
 		})
-	adminClient.On("ListUser", mock.Anything).Maybe().
-		Return(func(client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error) {
-			ids := []string{actorOwnerID, actorAdminID, actorReadOnlyMemberID}
-			identities := make([]client.Identity, 0, len(ids))
-			for _, id := range ids {
-				identities = append(identities, client.Identity{Id: id, Traits: map[string]any{"email": id + "@test.local"}})
-			}
-			return identities, nil
-		})
+	adminClient.On("ListUser", mock.Anything).Maybe().Return([]client.Identity{}, nil)
 
 	var apiServer api.Server
 	app, fxApp := NewTestAppWithT(t, db, pool, &TestAppOptions{
@@ -632,230 +723,18 @@ func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 	e := apiServer.Echo
 	e.HTTPErrorHandler = func(err error, c echo.Context) {
 		code := http.StatusInternalServerError
-		if he, ok := err.(*echo.HTTPError); ok {
+		var he *echo.HTTPError
+		if errors.As(err, &he) {
 			code = he.Code
+		}
+		switch {
+		case errors.Is(err, shared.ErrInsufficientScope):
+			c.Response().Header().Set(headerDenial, "scope")
+		case errors.Is(err, shared.ErrAccessDenied):
+			c.Response().Header().Set(headerDenial, "access")
 		}
 		_ = c.NoContent(code)
 	}
 
 	return e, app
-}
-
-// Uses the real service layer (not raw db.Create) so production's RBAC
-// bootstrap (BootstrapOrg/BootstrapProject/BootstrapAsset) actually runs -
-// that's what gives actorReadOnlyMemberID/actorAdminID's org-level role read/
-// write access at the project/asset level too, via the same role-name
-// policies BootstrapProject/BootstrapAsset set up.
-//
-// slugSuffix must be unique per call within a test run: routes at or above
-// their own required level actually mutate/delete the seeded rows (no
-// transaction rollback wraps requests), so each actor level needs its own
-// fixture rather than sharing one that a previous actor may have torn down.
-func seedRBACFixture(t *testing.T, e *echo.Echo, app *TestApp, public bool, slugSuffix string) seededResources {
-	t.Helper()
-
-	ctx := e.NewContext(httptest.NewRequest(http.MethodPost, "/", nil), httptest.NewRecorder())
-	ownerSession := shared.NewSession(actorOwnerID, shared.SessionActorUser, []string{"manage", "scan"}, false)
-	shared.SetSession(ctx, ownerSession)
-
-	org := &models.Org{Name: "Test Org", Slug: "test-org-" + slugSuffix, IsPublic: public}
-	if err := app.OrgService.CreateOrganization(ctx, org); err != nil {
-		t.Fatalf("failed to seed org: %v", err)
-	}
-
-	project := &models.Project{Name: "Test Project", Slug: "test-project-" + slugSuffix, OrganizationID: org.ID, IsPublic: public}
-	if err := app.ProjectService.CreateProject(ctx, project); err != nil {
-		t.Fatalf("failed to seed project: %v", err)
-	}
-
-	rbac := shared.GetRBAC(ctx)
-	asset := models.Asset{Name: "Test Asset", Slug: "test-asset", ProjectID: project.ID, IsPublic: public}
-	createdAsset, err := app.AssetService.CreateAsset(ctx.Request().Context(), rbac, ownerSession, asset)
-	if err != nil {
-		t.Fatalf("failed to seed asset: %v", err)
-	}
-
-	assetVersion := models.AssetVersion{
-		Name:          "main",
-		AssetID:       createdAsset.ID,
-		DefaultBranch: true,
-		Slug:          "main",
-		Type:          "branch",
-	}
-	if err := app.DB.Create(&assetVersion).Error; err != nil {
-		t.Fatalf("failed to seed asset version: %v", err)
-	}
-
-	memberSession := shared.NewSession(actorReadOnlyMemberID, shared.SessionActorUser, nil, false)
-	if err := rbac.GrantRole(ctx.Request().Context(), memberSession, shared.RoleMember); err != nil {
-		t.Fatalf("failed to grant read-only member role: %v", err)
-	}
-
-	adminSession := shared.NewSession(actorAdminID, shared.SessionActorUser, nil, false)
-	if err := rbac.GrantRole(ctx.Request().Context(), adminSession, shared.RoleAdmin); err != nil {
-		t.Fatalf("failed to grant admin role: %v", err)
-	}
-
-	// via the repository so the secret gets a signing key, like in production
-	proxySecret, err := repositories.NewDependencyProxyRepository(app.DB, services.NewDBEncryptionService()).
-		GetOrCreateByOrgID(ctx.Request().Context(), nil, org.ID)
-	if err != nil {
-		t.Fatalf("failed to seed dependency proxy secret: %v", err)
-	}
-
-	return seededResources{
-		orgID:                 org.ID,
-		orgSlug:               org.Slug,
-		projectSlug:           project.Slug,
-		assetSlug:             createdAsset.Slug,
-		assetVersionSlug:      assetVersion.Slug,
-		dependencyProxySecret: proxySecret.Secret.String(),
-	}
-}
-
-// actorsByLevel: every access level this codebase's RBAC recognizes, and the
-// actor seeded to hold exactly that level.
-var actorsByLevel = []struct {
-	role  shared.Role
-	actor string
-}{
-	{shared.RoleGuest, actorPublicVisitor},
-	{shared.RoleMember, actorReadOnlyMemberID},
-	{shared.RoleAdmin, actorAdminID},
-	{shared.RoleOwner, actorOwnerID},
-}
-
-// runAccessLevelSweep is the outer loop (every access level) x inner loop
-// (every route): for each combination it builds one request as that level's
-// actor and executes it against e, then asserts the route's required level
-// either blocks or allows that actor.
-// selfDestructivePaths delete the exact org/project/asset/assetVersion the
-// fixture seeded, so they must run after every other route in the sweep -
-// otherwise a sufficiently-privileged actor tears down its own fixture
-// mid-sweep and every route checked afterward 404s/500s for an unrelated reason.
-var selfDestructivePaths = map[string]bool{
-	"DELETE /api/v1/organizations/:organization/":                                                                true,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/":                                          true,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/":                        true,
-	"DELETE /api/v1/organizations/:organization/projects/:projectSlug/assets/:assetSlug/refs/:assetVersionSlug/": true,
-}
-
-func orderedRoutes(e *echo.Echo) []*echo.Route {
-	var routes, deferred []*echo.Route
-	for _, route := range e.Routes() {
-		if selfDestructivePaths[route.Method+" "+route.Path] {
-			deferred = append(deferred, route)
-			continue
-		}
-		routes = append(routes, route)
-	}
-	return append(routes, deferred...)
-}
-
-func runAccessLevelSweep(t *testing.T, e *echo.Echo, app *TestApp, public bool) {
-	t.Helper()
-
-	routes := orderedRoutes(e)
-
-	for _, a := range actorsByLevel {
-		t.Run(string(a.role), func(t *testing.T) {
-			seed := seedRBACFixture(t, e, app, public, string(a.role))
-			for _, route := range routes {
-				if route.Method == "echo_route_not_found" {
-					continue
-				}
-
-				required := accessLevelFor(t, route.Method, route.Path)
-				if public && route.Method == http.MethodGet && required == shared.RoleMember {
-					required = shared.RoleGuest
-				}
-
-				req := httptest.NewRequest(route.Method, fillParams(route.Path, seed), nil)
-				req.Header.Set("X-Test-Actor", a.actor)
-				rec := httptest.NewRecorder()
-				e.ServeHTTP(rec, req)
-
-				if roleRank(a.role) >= roleRank(required) {
-					// Sub-resource :id params are random UUIDs with no seeded row, so a
-					// legitimate 404 is expected even for a sufficiently privileged actor.
-					assert.Less(t, rec.Code, 500, "route %s %s (%s access is sufficient, needs %s) returned %d",
-						route.Method, route.Path, a.role, required, rec.Code)
-					continue
-				}
-				assert.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound}, rec.Code,
-					"route %s %s returned unexpected status %d for a %s actor (want 401/403/404)", route.Method, route.Path, rec.Code, a.role)
-			}
-		})
-	}
-}
-
-func TestRoutesEnforceAccessLevelsOnPublicResources(t *testing.T) {
-	e, app := buildFullRouterServer(t, true)
-	runAccessLevelSweep(t, e, app, true)
-}
-
-func TestRoutesEnforceAccessLevelsOnPrivateResources(t *testing.T) {
-	e, app := buildFullRouterServer(t, false)
-	runAccessLevelSweep(t, e, app, false)
-}
-
-func TestAuthenticatedOutsiderCannotWritePublicResources(t *testing.T) {
-	e, app := buildFullRouterServer(t, true)
-
-	victim := seedRBACFixture(t, e, app, true, "victim")
-	outsiderID := uuid.NewString()
-
-	for _, route := range orderedRoutes(e) {
-		if route.Method == "echo_route_not_found" || !strings.Contains(route.Path, ":organization") {
-			continue
-		}
-		required := accessLevelFor(t, route.Method, route.Path)
-		if required == shared.RoleGuest || (route.Method == http.MethodGet && required == shared.RoleMember) {
-			continue
-		}
-
-		req := httptest.NewRequest(route.Method, fillParams(route.Path, victim), nil)
-		req.Header.Set("X-Test-Actor", outsiderID)
-		rec := httptest.NewRecorder()
-		e.ServeHTTP(rec, req)
-
-		assert.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound}, rec.Code,
-			"route %s %s returned %d for an authenticated user without membership on a public resource (want 401/403/404)", route.Method, route.Path, rec.Code)
-	}
-
-	for _, path := range []string{"/api/v1/scan/", "/api/v1/vex/", "/api/v1/sarif-scan/", "/api/v1/attestations/", "/api/v2/scan/", "/api/v2/sarif-scan/"} {
-		req := httptest.NewRequest(http.MethodPost, path, nil)
-		req.Header.Set("X-Test-Actor", outsiderID)
-		req.Header.Set("X-Asset-Name", victim.orgSlug+"/"+victim.projectSlug+"/"+victim.assetSlug)
-		req.Header.Set("X-Asset-Ref", "main")
-		rec := httptest.NewRecorder()
-		e.ServeHTTP(rec, req)
-
-		assert.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound}, rec.Code,
-			"route POST %s returned %d for an authenticated user without membership on a public asset (want 401/403/404)", path, rec.Code)
-	}
-}
-
-func TestOrgTokenCannotAccessForeignOrganizationRoutes(t *testing.T) {
-	e, app := buildFullRouterServer(t, false)
-
-	attacker := seedRBACFixture(t, e, app, false, "attacker")
-	victim := seedRBACFixture(t, e, app, false, "victim")
-
-	for _, route := range orderedRoutes(e) {
-		if route.Method == "echo_route_not_found" || !strings.Contains(route.Path, ":organization") {
-			continue
-		}
-		if accessLevelFor(t, route.Method, route.Path) == shared.RoleGuest {
-			continue
-		}
-
-		req := httptest.NewRequest(route.Method, fillParams(route.Path, victim), nil)
-		req.Header.Set("X-Test-Org-Token", attacker.orgID.String())
-		rec := httptest.NewRecorder()
-		e.ServeHTTP(rec, req)
-
-		assert.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound}, rec.Code,
-			"route %s %s returned %d for an org token of a foreign organization (want 401/403/404)", route.Method, route.Path, rec.Code)
-	}
 }

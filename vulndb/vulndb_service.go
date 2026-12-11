@@ -498,6 +498,7 @@ func (service *VulnDBService) ImportRC(ctx context.Context, opts shared.ImportOp
 			showImportDebug(ctx, tx, workingDir, failingTables)
 		}
 
+		// nosemgrep: nil-tx-inside-transaction -- tx is rolled back below, the error log must survive it
 		monitoring.AlertAndSaveInErrorLog(ctx, nil, monitoring.AlertContext{}, "vulndb import failed", err)
 		span.SetAttributes(
 			attribute.StringSlice("vulndb.failing_tables", failingTables),

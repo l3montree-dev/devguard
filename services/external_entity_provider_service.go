@@ -63,6 +63,9 @@ func (s externalEntityProviderService) TriggerSync(ctx shared.Context) error {
 }
 
 func (s externalEntityProviderService) TriggerOrgSync(ctx shared.Context) error {
+	if shared.GetSession(ctx).GetSessionActorType() != shared.SessionActorUser {
+		return echo.NewHTTPError(403, "only users can trigger a sync for external entity provider organizations").WithInternal(shared.ErrAccessDenied)
+	}
 	orgs, err := s.SyncOrgs(ctx)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not sync organizations").WithInternal(err)

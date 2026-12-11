@@ -286,8 +286,8 @@ func TestSyncOrgs(t *testing.T) {
 		domainRBAC1.On("AllowRole", mock.Anything, shared.RoleAdmin, shared.ObjectProject, []shared.Action{shared.ActionCreate, shared.ActionRead, shared.ActionUpdate, shared.ActionDelete}).Return(nil)
 		domainRBAC2.On("AllowRole", mock.Anything, shared.RoleAdmin, shared.ObjectProject, []shared.Action{shared.ActionCreate, shared.ActionRead, shared.ActionUpdate, shared.ActionDelete}).Return(nil)
 
-		domainRBAC1.On("AllowRole", mock.Anything, shared.RoleMember, shared.ObjectOrganization, []shared.Action{shared.ActionRead}).Return(nil)
-		domainRBAC2.On("AllowRole", mock.Anything, shared.RoleMember, shared.ObjectOrganization, []shared.Action{shared.ActionRead}).Return(nil)
+		domainRBAC1.On("AllowRole", mock.Anything, shared.RoleMember, shared.ObjectOrganization, []shared.Action{shared.ActionRead, shared.ActionWrite}).Return(nil)
+		domainRBAC2.On("AllowRole", mock.Anything, shared.RoleMember, shared.ObjectOrganization, []shared.Action{shared.ActionRead, shared.ActionWrite}).Return(nil)
 
 		// Create service with mocked org repo
 		serviceWithOrgRepo := NewExternalEntityProviderService(

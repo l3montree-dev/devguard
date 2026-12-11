@@ -181,7 +181,7 @@ func (s *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, t
 		}
 	}
 
-	return s.licenseRiskRepository.Transaction(ctx, func(db shared.DB) error {
+	process := func(db shared.DB) error {
 		// Process new license risks that exist on other branches with lifecycle management
 		if err := s.UserDetectedExistingLicenseRiskOnDifferentBranch(ctx, db, artifact.ArtifactName, newDetectedButOnOtherBranchExisting, existingEvents, assetVersion, models.Asset{Model: models.Model{ID: assetVersion.AssetID}}); err != nil {
 			slog.Error("error when trying to add events for existing license risk on different branch", "err", err)
@@ -220,7 +220,11 @@ func (s *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, t
 		}
 
 		return nil
-	})
+	}
+	if tx != nil {
+		return process(tx)
+	}
+	return s.licenseRiskRepository.Transaction(ctx, process)
 }
 
 // the license risks were fixes BY REMOVING the component
@@ -453,5 +457,5 @@ func (s *LicenseRiskService) MakeFinalLicenseDecision(ctx context.Context, tx *g
 
 	licenseRisk.SetFinalLicenseDecision(finalLicense)
 	ev := models.NewLicenseDecisionEvent(vulnID, dtos.VulnTypeLicenseRisk, userID, justification, userAgent)
-	return s.licenseRiskRepository.ApplyAndSave(ctx, nil, &licenseRisk, &ev)
+	return s.licenseRiskRepository.ApplyAndSave(ctx, tx, &licenseRisk, &ev)
 }

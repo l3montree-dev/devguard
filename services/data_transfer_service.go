@@ -26,6 +26,7 @@ import (
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"golang.org/x/sync/errgroup"
+	"golang.org/x/sync/semaphore"
 )
 
 const dataTransferVersion = 1 // current data transfer version to check compatibility
@@ -40,6 +41,9 @@ type DataTransferService struct {
 	pool         *pgxpool.Pool
 	rbacProvider shared.RBACProvider
 	broker       events.Broker
+	// an export holds its snapshot connection while waiting for its worker connections - concurrent exports
+	// can exhaust the pool shared with the whole API and wait on each other forever
+	exportSlot *semaphore.Weighted
 }
 
 func NewDataTransferService(pool *pgxpool.Pool, rbacProvider shared.RBACProvider, broker events.Broker) *DataTransferService {
@@ -47,6 +51,7 @@ func NewDataTransferService(pool *pgxpool.Pool, rbacProvider shared.RBACProvider
 		pool:         pool,
 		rbacProvider: rbacProvider,
 		broker:       broker,
+		exportSlot:   semaphore.NewWeighted(1),
 	}
 }
 
@@ -190,6 +195,11 @@ const resolveSBOMMerkleNodeHashesSQL = `WITH RECURSIVE reachable AS (
 ) SELECT node_hash FROM reachable`
 
 func (service *DataTransferService) StartExport(ctx context.Context, options dtos.DataTransferExportOptions, out io.Writer) error {
+	if err := service.exportSlot.Acquire(ctx, 1); err != nil {
+		return fmt.Errorf("could not wait for a running export to finish: %w", err)
+	}
+	defer service.exportSlot.Release(1)
+
 	start := time.Now()
 
 	// export will be built here and then discarded after successful transmission
