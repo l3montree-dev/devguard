@@ -576,6 +576,26 @@ func TestSyncProjectAssets(t *testing.T) {
 		assert.Nil(t, result)
 		assert.Contains(t, err.Error(), "could not list assets")
 	})
+
+	t.Run("project without database id returns an error and does not call the third party", func(t *testing.T) {
+		service := createTestService(t)
+		ctx := createTestContext()
+		// a project without an ID must never reach the upsert - it would be linked to the nil UUID
+		project := &models.Project{
+			ExternalEntityProviderID: new("gitlab"),
+			ExternalEntityID:         new("123"),
+		}
+
+		// no expectations: any call to the third party integration is unexpected
+		thirdPartyIntegration := mocks.NewIntegrationAggregate(t)
+		shared.SetThirdPartyIntegration(ctx, thirdPartyIntegration)
+		shared.SetRBAC(ctx, mocks.NewAccessControl(t))
+
+		result, err := service.syncProjectAssets(ctx, "user123", project)
+
+		assert.Nil(t, result)
+		assert.ErrorContains(t, err, "has no database id")
+	})
 }
 
 func TestRevokeAccessForRemovedProjects(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/transformer"
@@ -290,6 +291,11 @@ func (s externalEntityProviderService) updateUserRoleInAsset(ctx context.Context
 }
 
 func (s externalEntityProviderService) syncProjectAssets(ctx shared.Context, user string, project *models.Project) ([]*models.Asset, error) {
+	if project.ID == uuid.Nil {
+		// without a database id the assets cannot be linked to the project - fail loudly instead of silently skipping
+		return nil, fmt.Errorf("project %s has no database id, cannot sync assets", project.Slug)
+	}
+
 	thirdPartyIntegration := shared.GetThirdPartyIntegration(ctx)
 	domainRBAC := shared.GetRBAC(ctx)
 
