@@ -124,7 +124,6 @@ var ControllerModule = fx.Options(
 	fx.Provide(NewSecretController),
 
 	// Release & Statistics
-	fx.Provide(NewReleaseController),
 	fx.Provide(NewStatisticsController),
 
 	// Authentication & Access
