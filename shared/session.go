@@ -15,6 +15,13 @@
 
 package shared
 
+import "errors"
+
+var (
+	ErrAccessDenied      = errors.New("access denied")
+	ErrInsufficientScope = errors.New("insufficient token scope")
+)
+
 type SessionActor string
 
 const (

@@ -39,7 +39,6 @@ func NewProjectRouter(
 	complianceCatalogController *controllers.ComplianceCatalogController,
 	complianceController *controllers.ComplianceController,
 	policyController *controllers.PolicyController,
-	releaseController *controllers.ReleaseController,
 	statisticsController *controllers.StatisticsController,
 	webhookIntegration *controllers.WebhookController,
 	secretController *controllers.SecretController,
@@ -60,47 +59,37 @@ func NewProjectRouter(
 	projectRouter.GET("/resources/", projectController.ListSubProjectsAndAssets)
 	projectRouter.GET("/policies/", policyController.GetProjectPolicies)
 	projectRouter.GET("/dependency-vulns/", dependencyVulnController.ListByProjectPaged, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
-	projectRouter.GET("/logs/", logController.ListPagedForProject, middlewares.NeededScope([]string{"scan"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionRead))
+	projectRouter.GET("/logs/", logController.ListPagedForProject, middlewares.NeededScope([]string{"scan"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 	projectRouter.GET("/compliance/", complianceController.ProjectCompliance)
 	projectRouter.GET("/compliance-postures/", compliancePostureController.ProjectListPaged)
 	projectRouter.GET("/compliance-postures/oscal/", compliancePostureController.ProjectGetOSCAL)
 	projectRouter.GET("/compliance-postures/stats/", compliancePostureController.ProjectStats)
 	projectRouter.GET("/compliance-postures/catalogs/", complianceCatalogController.ProjectListCatalogs)
-	projectRouter.POST("/compliance-postures/catalogs/", complianceCatalogController.ProjectSaveCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate), middlewares.DisallowPublicRequests)
-	projectRouter.DELETE("/compliance-postures/catalogs/:name/", complianceCatalogController.ProjectDeleteCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate), middlewares.DisallowPublicRequests)
-	projectRouter.POST("/compliance-components/", complianceComponentController.ProjectUpload, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate), middlewares.DisallowPublicRequests)
-	projectRouter.DELETE("/compliance-components/:complianceComponentID/", complianceComponentController.ProjectDelete, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+	projectRouter.POST("/compliance-postures/catalogs/", complianceCatalogController.ProjectSaveCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
+	projectRouter.DELETE("/compliance-postures/catalogs/:name/", complianceCatalogController.ProjectDeleteCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
+	projectRouter.POST("/compliance-components/", complianceComponentController.ProjectUpload, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
+	projectRouter.DELETE("/compliance-components/:complianceComponentID/", complianceComponentController.ProjectDelete, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 	projectRouter.GET("/compliance-components/", complianceComponentController.ProjectList)
 	projectRouter.GET("/compliance-components/:complianceComponentID/", complianceComponentController.ProjectDetails)
 	projectRouter.GET("/compliance-postures/:controlHash/", compliancePostureController.ProjectRead)
-	projectRouter.POST("/compliance-postures/:controlHash/", compliancePostureController.ProjectCreateEvent, middlewares.NeededScope([]string{"manage"}), middlewares.DisallowPublicRequests)
-	projectRouter.POST("/compliance-postures/:controlHash/components/:complianceComponentID/", complianceComponentController.ProjectCreateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.DisallowPublicRequests)
-	projectRouter.PUT("/compliance-postures/components/:statementID/", complianceComponentController.ProjectUpdateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.DisallowPublicRequests)
-	projectRouter.DELETE("/compliance-postures/components/:statementID/", complianceComponentController.ProjectDeleteStatement, middlewares.NeededScope([]string{"manage"}), middlewares.DisallowPublicRequests)
+	projectRouter.POST("/compliance-postures/:controlHash/", compliancePostureController.ProjectCreateEvent, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionWrite))
+	projectRouter.POST("/compliance-postures/:controlHash/components/:complianceComponentID/", complianceComponentController.ProjectCreateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionWrite))
+	projectRouter.PUT("/compliance-postures/components/:statementID/", complianceComponentController.ProjectUpdateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionWrite))
+	projectRouter.DELETE("/compliance-postures/components/:statementID/", complianceComponentController.ProjectDeleteStatement, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionWrite))
 	projectRouter.GET("/stats/label-statistics/", statisticsController.GetProjectLabelStatistics, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 	projectRouter.GET("/stats/labels/", labelController.ListUniqueLabelsOnProjectLevel, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 	projectRouter.GET("/assets/", assetController.List)
 	projectRouter.GET("/members/", projectController.Members)
 	projectRouter.GET("/config-files/:config-file/", projectController.GetConfigFile)
-	projectRouter.GET("/dependency-proxy-urls/", dependencyProxyController.GetProjectDependencyProxyURLs)
+	projectRouter.GET("/dependency-proxy-urls/", dependencyProxyController.GetProjectDependencyProxyURLs, middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionWrite))
 	projectRouter.GET("/dependency-proxy/cache-stats/", dependencyProxyController.GetSecretCacheStats, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
-	projectRouter.GET("/releases/:releaseID/sbom.json/", releaseController.SBOMJSON)
-	projectRouter.GET("/releases/:releaseID/sbom.xml/", releaseController.SBOMXML)
-	projectRouter.GET("/releases/:releaseID/vex.json/", releaseController.CycloneDXVexJSON)
-	projectRouter.GET("/releases/:releaseID/vex.xml/", releaseController.CycloneDXVexXML)
-	projectRouter.GET("/releases/:releaseID/csaf.json/", releaseController.CSAFJSON)
-	projectRouter.GET("/releases/:releaseID/openvex.json/", releaseController.OpenCycloneDXVexJSON)
-	projectRouter.GET("/releases/:releaseID/candidates/", releaseController.ListCandidates)
-	projectRouter.GET("/releases/candidates/", releaseController.ListCandidates)
-	projectRouter.GET("/releases/:releaseID/", releaseController.Read)
-	projectRouter.GET("/releases/", releaseController.List)
 	projectRouter.GET("/components/", componentController.SearchComponentOccurrences, middlewares.ProjectAccessControl(shared.ObjectAsset, shared.ActionCreate))
 	projectRouter.GET("/labels/", labelController.ListOnProjectLevel)
 	projectRouter.GET("/external/:providerID/", projectController.ListExternalSubprojects, middlewares.ProviderIDMiddleware(gitlabIntegrations), middlewares.NeededScope([]string{"manage"}))
 
-	projectRouter.POST("/external/:providerID/", projectController.HandleExternalSubprojectRequest, middlewares.ProviderIDMiddleware(gitlabIntegrations), middlewares.NeededScope([]string{"manage"}))
+	projectRouter.POST("/external/:providerID/", projectController.HandleExternalSubprojectRequest, middlewares.ProviderIDMiddleware(gitlabIntegrations), middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionWrite))
+
 	projectRouter.POST("/assets/", assetController.Create, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectAsset, shared.ActionCreate))
-	projectRouter.POST("/releases/", releaseController.Create, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionCreate))
 
 	projectRouter.PUT("/config-files/:config-file/", projectController.UpdateConfigFile, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 
@@ -119,7 +108,6 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.POST("/integrations/webhook/test-and-save/", webhookIntegration.ProjectSave)
 	projectUpdateAccessControlRequired.POST("/integrations/webhook/test/", webhookIntegration.ProjectTest)
 	projectUpdateAccessControlRequired.POST("/members/", projectController.InviteMembers)
-	projectUpdateAccessControlRequired.POST("/releases/:releaseID/items/", releaseController.AddItem)
 	projectUpdateAccessControlRequired.POST("/pats/", patController.CreateForProject)
 	projectUpdateAccessControlRequired.POST("/labels/", labelController.Create)
 	projectUpdateAccessControlRequired.GET("/pats/", patController.ListByProject)
@@ -128,8 +116,6 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.DELETE("/policies/:policyID/", policyController.DisablePolicyForProject)
 	projectUpdateAccessControlRequired.DELETE("/", projectController.Delete)
 	projectUpdateAccessControlRequired.DELETE("/members/:userID/", projectController.RemoveMember)
-	projectUpdateAccessControlRequired.DELETE("/releases/:releaseID/", releaseController.Delete)
-	projectUpdateAccessControlRequired.DELETE("/releases/:releaseID/items/:itemID/", releaseController.RemoveItem)
 	projectUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByProject)
 	projectUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
 
@@ -138,7 +124,6 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.PUT("/policies/:policyID/", policyController.EnablePolicyForProject)
 	projectUpdateAccessControlRequired.PATCH("/", projectController.Update)
 	projectUpdateAccessControlRequired.PUT("/members/:userID/", projectController.ChangeRole)
-	projectUpdateAccessControlRequired.PATCH("/releases/:releaseID/", releaseController.Update)
 
 	return ProjectRouter{Group: projectRouter}
 }

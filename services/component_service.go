@@ -225,7 +225,7 @@ func (s *ComponentService) GetAndSaveLicenseInformation(ctx context.Context, tx 
 		return known, nil
 	}
 
-	components, err := s.EnrichComponents(ctx, nil, componentsNeedingEnrichment)
+	components, err := s.EnrichComponents(ctx, tx, componentsNeedingEnrichment)
 	if err != nil {
 		return nil, err
 	}

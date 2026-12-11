@@ -657,3 +657,86 @@ rules:
       - metavariable-regex:
           metavariable: $S
           regex: '^(?!.*Response).*(Request|Create|Update|Patch)'
+
+  - id: nil-tx-inside-transaction
+    message: |
+      Passing nil as tx while a transaction is in scope opens a second pool connection. Under load every request
+      holds its transaction while waiting for another connection and the pool shared by the whole API deadlocks.
+      Pass $TX instead.
+    severity: ERROR
+    languages: [go]
+    paths:
+      exclude:
+        - "**/*_test.go"
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              func $F(..., $TX shared.DB, ...) $RET { ... }
+          - pattern-inside: |
+              func $F(..., $TX shared.DB, ...) { ... }
+          - pattern-inside: |
+              func $F(..., $TX *gorm.DB, ...) $RET { ... }
+          - pattern-inside: |
+              func $F(..., $TX *gorm.DB, ...) { ... }
+          - pattern-inside: |
+              func ($R $T) $F(..., $TX shared.DB, ...) $RET { ... }
+          - pattern-inside: |
+              func ($R $T) $F(..., $TX shared.DB, ...) { ... }
+          - pattern-inside: |
+              func ($R $T) $F(..., $TX *gorm.DB, ...) $RET { ... }
+          - pattern-inside: |
+              func ($R $T) $F(..., $TX *gorm.DB, ...) { ... }
+          - pattern-inside: |
+              $TX := $X.Begin(...)
+              ...
+      - pattern: $OBJ.$M($CTX, nil, ...)
+      # how a transaction is started in the first place
+      - pattern-not: $OBJ.GetDB($CTX, nil)
+      - metavariable-regex:
+          metavariable: $CTX
+          regex: (?i)^(\w*ctx|.*\.Context\(\)|context\.\w+\(\))$
+
+  - id: new-transaction-inside-transaction
+    message: |
+      This opens a new transaction on a second pool connection although the caller may already hold one in $TX.
+      Under load every request holds its transaction while waiting for another connection and the pool shared by
+      the whole API deadlocks. Reuse $TX when it is set and only open a transaction if $TX is nil.
+    severity: ERROR
+    languages: [go]
+    paths:
+      exclude:
+        - "**/*_test.go"
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              func $F(..., $TX shared.DB, ...) $RET { ... }
+          - pattern-inside: |
+              func $F(..., $TX shared.DB, ...) { ... }
+          - pattern-inside: |
+              func $F(..., $TX *gorm.DB, ...) $RET { ... }
+          - pattern-inside: |
+              func $F(..., $TX *gorm.DB, ...) { ... }
+          - pattern-inside: |
+              func ($R $T) $F(..., $TX shared.DB, ...) $RET { ... }
+          - pattern-inside: |
+              func ($R $T) $F(..., $TX shared.DB, ...) { ... }
+          - pattern-inside: |
+              func ($R $T) $F(..., $TX *gorm.DB, ...) $RET { ... }
+          - pattern-inside: |
+              func ($R $T) $F(..., $TX *gorm.DB, ...) { ... }
+      - pattern-either:
+          - pattern: $REPO.Transaction($CTX, ...)
+          - pattern: $REPO.Begin($CTX)
+      - pattern-not-inside: |
+          if $TX == nil { ... }
+      - pattern-not-inside: |
+          if $TX != nil { ... } else { ... }
+      - pattern-not-inside: |
+          if $TX != nil {
+            ...
+            return ...
+          }
+          ...
+      - metavariable-regex:
+          metavariable: $CTX
+          regex: (?i)^(\w*ctx|.*\.Context\(\)|context\.\w+\(\))$

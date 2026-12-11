@@ -1000,6 +1000,7 @@ const (
 	ActionRead   Action = "read"
 	ActionUpdate Action = "update"
 	ActionDelete Action = "delete"
+	ActionWrite  Action = "write"
 )
 
 type TrustedEntityRepository interface {

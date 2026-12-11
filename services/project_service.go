@@ -144,6 +144,7 @@ func (s *projectService) BootstrapProject(ctx context.Context, rbac shared.Acces
 
 	if err := rbac.AllowRoleInProject(ctx, project.ID.String(), shared.RoleMember, shared.ObjectProject, []shared.Action{
 		shared.ActionRead,
+		shared.ActionWrite,
 	}); err != nil {
 		return err
 	}
