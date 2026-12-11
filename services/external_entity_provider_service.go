@@ -240,6 +240,10 @@ func (s externalEntityProviderService) syncProjectsAndAssets(ctx shared.Context,
 }
 
 func (s externalEntityProviderService) syncSingleProject(ctx shared.Context, domainRBAC shared.AccessControl, user string, originalProject *models.Project, userRole shared.Role, project *models.Project) ([]*models.Asset, error) {
+	if project.ID == uuid.Nil {
+		return nil, fmt.Errorf("project %s has no database id, cannot sync", project.Slug)
+	}
+
 	if err := s.projectService.BootstrapProject(ctx.Request().Context(), domainRBAC, originalProject); err != nil {
 		return nil, fmt.Errorf("could not bootstrap project: %w", err)
 	}
@@ -291,11 +295,6 @@ func (s externalEntityProviderService) updateUserRoleInAsset(ctx context.Context
 }
 
 func (s externalEntityProviderService) syncProjectAssets(ctx shared.Context, user string, project *models.Project) ([]*models.Asset, error) {
-	if project.ID == uuid.Nil {
-		// without a database id the assets cannot be linked to the project - fail loudly instead of silently skipping
-		return nil, fmt.Errorf("project %s has no database id, cannot sync assets", project.Slug)
-	}
-
 	thirdPartyIntegration := shared.GetThirdPartyIntegration(ctx)
 	domainRBAC := shared.GetRBAC(ctx)
 
