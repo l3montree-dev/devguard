@@ -66,13 +66,11 @@ func makeAsset(id, projectID string) models.Asset {
 // same ID are treated as votes for the same recommendation).
 func makeVexRule(id, assetID, assessment string) models.VEXRule {
 	return models.VEXRule{
-		UpstreamVEXRule: models.UpstreamVEXRule{
-			ID:                      id,
-			CELExpression:           fmt.Sprintf("vuln.cveId == %q", id),
-			MechanicalJustification: dtos.MechanicalJustificationType(assessment),
-			Justification:           "test reasoning",
-		},
-		AssetID: uid(assetID),
+		ID:                      id,
+		CELExpression:           new(fmt.Sprintf("vuln.cveId == %q", id)),
+		MechanicalJustification: dtos.MechanicalJustificationType(assessment),
+		Justification:           "test reasoning",
+		AssetID:                 uid(assetID),
 	}
 }
 
@@ -353,9 +351,8 @@ func TestSecurity_ReplayProtection(t *testing.T) {
 			rules = append(rules, makeVexRule("rule-a", "replay-asset", testAssessmentPrimary))
 		}
 
-		result, _, _, err := CrowdsourcedVexing(rules, []Organization{org}, []Project{project}, []models.Asset{asset})
-		require.NoError(t, err, "1 deduplicated vote should still meet the current minVoterThreshold")
-		assert.Equal(t, dtos.MechanicalJustificationType(testAssessmentPrimary), result.MechanicalJustification)
+		_, _, _, err := CrowdsourcedVexing(rules, []Organization{org}, []Project{project}, []models.Asset{asset})
+		require.ErrorIs(t, err, ErrNoRecommendation, "5 replayed votes deduplicate to 1, below minVoterThreshold")
 
 		// The important security property: replaying the same org+project 5x must not
 		// out-vote a single distinct voter casting a conflicting assessment once.

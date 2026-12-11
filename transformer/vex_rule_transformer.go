@@ -17,89 +17,78 @@ package transformer
 
 import (
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/artifact"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/utils"
 )
 
+// the CEL expression of a path pattern rule is its CEL form, so a client only knowing CEL rules can show it
 func VEXRuleToDTOWithCount(rule models.VEXRule, appliesToCount int) dtos.VEXRule {
-	return dtos.VEXRule{
-		// Primary key
-		ID: rule.ID,
-
-		// Composite key components
-		AssetID:   rule.AssetID,
-		VexSource: rule.VexSource,
-
-		// Rule data
-		Title:                   rule.Title,
-		Justification:           rule.Justification,
-		MechanicalJustification: rule.MechanicalJustification,
-		EventType:               rule.EventType,
-		CELExpression:           rule.CELExpression,
-		CreatedByID:             rule.CreatedByID,
-		CreatedAt:               rule.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-
-		// Metrics
+	dto := dtos.VEXRule{
+		ID:                               rule.ID,
+		AssetID:                          rule.AssetID,
+		VexSource:                        rule.VexSource,
+		Title:                            rule.Title,
+		Justification:                    rule.Justification,
+		MechanicalJustification:          rule.MechanicalJustification,
+		EventType:                        rule.EventType,
+		CELExpression:                    utils.SafeDereference(rule.CELExpression),
+		CreatedByID:                      rule.CreatedByID,
+		CreatedAt:                        rule.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		Enabled:                          rule.Enabled,
+		RecommendedRule:                  rule.WasRecommended,
+		Type:                             "cel",
+		CVEID:                            utils.SafeDereference(rule.Vulnerability),
 		AppliesToAmountOfDependencyVulns: appliesToCount,
 	}
-}
-
-func VEXRuleToUpstreamVEXRule(rule models.VEXRule) models.UpstreamVEXRule {
-	return rule.UpstreamVEXRule
-}
-
-// vexRuleToRecommendationDTO builds a crowdsourced recommendation DTO from an
-// asset-owned VEX rule that won the cross-asset vote.
-func vexRuleToRecommendationDTO(rule models.VEXRule, confidence float64, verifiedVotes, totalVotes int) dtos.VexRuleRecommendation {
-	return dtos.VexRuleRecommendation{
-		Title:                   rule.Title,
-		CELExpression:           rule.CELExpression,
-		Justification:           rule.Justification,
-		MechanicalJustification: rule.MechanicalJustification,
-		EventType:               rule.EventType,
-		Type:                    dtos.VexRuleRecommendationTypeCrowdsourced,
-		Confidence:              confidence,
-		VerifiedVotes:           verifiedVotes,
-		TotalVotes:              totalVotes,
+	if rule.IsPathPattern() {
+		pattern := celrules.PathPatternOf(*rule.PathPattern)
+		dto.Type = "pathPattern"
+		dto.PathPattern = pattern
+		dto.CELExpression = celrules.ToCELExpression(dto.CVEID, pattern)
 	}
-}
-
-// upstreamVEXRuleToRecommendationDTO builds a recommendation DTO for a trusted
-// upstream VEX rule. Upstream rules are trusted outright rather than voted on,
-// so there is no meaningful confidence/vote count beyond "fully confident".
-func upstreamVEXRuleToRecommendationDTO(rule models.UpstreamVEXRule) dtos.VexRuleRecommendation {
-	return dtos.VexRuleRecommendation{
-		Title:                   rule.Title,
-		CELExpression:           rule.CELExpression,
-		Justification:           rule.Justification,
-		MechanicalJustification: rule.MechanicalJustification,
-		EventType:               rule.EventType,
-		Type:                    dtos.VexRuleRecommendationTypeUpstream,
-		Source:                  rule.VexSource,
-		Confidence:              1,
-	}
-}
-
-// VEXRuleRecommendationToDTO converts a stored recommendation to its DTO. A
-// recommendation either matched an asset-owned VEX rule (VEXRuleID set) via
-// the crowdsourced vote, or, failing that, a trusted upstream VEX rule
-// (UpstreamVEXRuleID set).
-func VEXRuleRecommendationToDTO(rec models.VEXRuleRecommendation) dtos.VexRuleRecommendation {
-	var dto dtos.VexRuleRecommendation
-	if rec.VEXRuleID != nil {
-		dto = vexRuleToRecommendationDTO(rec.VEXRule, rec.Confidence, rec.VerifiedVotes, rec.TotalVotes)
-	} else {
-		dto = upstreamVEXRuleToRecommendationDTO(rec.UpstreamVEXRule)
-	}
-
-	dto.DependencyVulnSignature = rec.DependencyVulnSignature
 	return dto
+}
+
+// a path pattern rule stores no CEL expression, a client only knowing CEL rules needs it derived
+func celExpressionOf(rule models.VEXRule) string {
+	if rule.IsPathPattern() {
+		return celrules.ToCELExpression(utils.SafeDereference(rule.Vulnerability), celrules.PathPatternOf(*rule.PathPattern))
+	}
+	return utils.SafeDereference(rule.CELExpression)
+}
+
+// the frontend tells crowdsourced recommendations apart from the ones of upstream datasets
+func VEXRuleRecommendationToDTO(rec models.VEXRuleRecommendation) dtos.VexRuleRecommendation {
+	var rule models.VEXRule
+	if rec.DatasetVEXRule != nil {
+		rule, _ = DatasetVEXRuleToVEXRule(*rec.DatasetVEXRule)
+	}
+	celExpression := celExpressionOf(rule)
+	recommendationType := dtos.VexRuleRecommendationTypeUpstream
+	if rule.VexSource == artifact.GlobalCrowdsourcedVexingDataset || rule.VexSource == models.CrowdsourcedVexingDataset {
+		recommendationType = dtos.VexRuleRecommendationTypeCrowdsourced
+	}
+	return dtos.VexRuleRecommendation{
+		ID:                      rec.ID,
+		Title:                   rule.Title,
+		CELExpression:           celExpression,
+		Justification:           rule.Justification,
+		MechanicalJustification: rule.MechanicalJustification,
+		EventType:               rule.EventType,
+		Type:                    recommendationType,
+		Source:                  rule.VexSource,
+		Confidence:              utils.OrDefault(rec.Confidence, 1),
+		DependencyVulnSignature: rec.DependencyVulnSignature,
+	}
 }
 
 func VEXRuleToOriginRecommendationDTO(rule models.VEXRule, originProjectSlug, originAssetSlug string) dtos.VexRuleRecommendation {
 	return dtos.VexRuleRecommendation{
 		Title:                   rule.Title,
-		CELExpression:           rule.CELExpression,
+		CELExpression:           celExpressionOf(rule),
 		Justification:           rule.Justification,
 		MechanicalJustification: rule.MechanicalJustification,
 		EventType:               rule.EventType,
@@ -110,26 +99,14 @@ func VEXRuleToOriginRecommendationDTO(rule models.VEXRule, originProjectSlug, or
 	}
 }
 
-func UpstreamVEXRuleToVEXRule(rule models.UpstreamVEXRule, createdByID string, assetID uuid.UUID) models.VEXRule {
-	return models.VEXRule{
-		UpstreamVEXRule: rule,
-		AssetID:         assetID,
-		CreatedByID:     createdByID,
-	}
-}
-
-func AllUpstreamVEXRulesToVEXRules(rules []models.UpstreamVEXRule, createdByID string, assetID uuid.UUID) []models.VEXRule {
+// the rules of a VEX document have no asset yet, the id contains it
+func RulesForAsset(rules []models.VEXRule, createdByID string, assetID uuid.UUID) []models.VEXRule {
 	vexRules := make([]models.VEXRule, 0, len(rules))
 	for _, rule := range rules {
-		vexRules = append(vexRules, UpstreamVEXRuleToVEXRule(rule, createdByID, assetID))
+		rule.AssetID = assetID
+		rule.CreatedByID = createdByID
+		rule.EnsureID()
+		vexRules = append(vexRules, rule)
 	}
 	return vexRules
-}
-
-func VEXRulesToUpstreamVEXRules(rules []models.VEXRule) []models.UpstreamVEXRule {
-	upstreamRules := make([]models.UpstreamVEXRule, 0, len(rules))
-	for _, rule := range rules {
-		upstreamRules = append(upstreamRules, VEXRuleToUpstreamVEXRule(rule))
-	}
-	return upstreamRules
 }

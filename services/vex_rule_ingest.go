@@ -30,25 +30,12 @@ func (s *scanService) IngestVEXRules(ctx context.Context, tx shared.DB, asset mo
 
 	SetVEXRulesEnabledFromParanoidMode(rules, asset.ParanoidMode)
 
-	existingRules, err := s.vexRuleRepository.FindByAssetID(ctx, tx, asset.ID)
+	rulesToAdd, err := StoreVEXRules(ctx, s.vexRuleRepository, tx, rules)
 	if err != nil {
-		return fmt.Errorf("failed to fetch existing VEX rules: %w", err)
+		return err
 	}
-
-	rulesToAdd, rulesToRemove := DiffVEXRules(rules, existingRules)
-
-	if len(rulesToRemove) > 0 {
-		if err := s.vexRuleRepository.DeleteBatch(ctx, tx, rulesToRemove); err != nil {
-			return fmt.Errorf("failed to remove old VEX rules: %w", err)
-		}
-	}
-
 	if len(rulesToAdd) == 0 {
 		return nil
-	}
-
-	if err := s.vexRuleRepository.UpsertBatch(ctx, tx, rulesToAdd); err != nil {
-		return fmt.Errorf("failed to add new VEX rules: %w", err)
 	}
 
 	var vulns []models.DependencyVuln
@@ -59,7 +46,7 @@ func (s *scanService) IngestVEXRules(ctx context.Context, tx shared.DB, asset mo
 		vulns = append(vulns, batch...)
 	}
 
-	updatedVulns, events, err := ApplyVEXRulesToVulns(ctx, rulesToAdd, vulns)
+	updatedVulns, events, err := ApplyVEXRulesToVulns(ctx, rulesToAdd, vulns, ArtifactLoaderOf(s.dependencyVulnRepository, tx))
 	if err != nil {
 		return fmt.Errorf("failed to apply VEX rules to vulns: %w", err)
 	}

@@ -41,8 +41,11 @@ func NewAssetRouter(
 	assetRepository shared.AssetRepository,
 	patController *controllers.PatController,
 	logController *controllers.LogController,
+	complianceComponentController *controllers.ComplianceComponentController,
+	complianceCatalogController *controllers.ComplianceCatalogController,
 	labelController *controllers.LabelController,
 	secretController *controllers.SecretController,
+	webhookIntegration *controllers.WebhookController,
 ) AssetRouter {
 	/**
 	Asset scoped router
@@ -65,6 +68,11 @@ func NewAssetRouter(
 	assetRouter.GET("/members/", assetController.Members)
 	assetRouter.GET("/badges/:badge/", assetController.GetBadges)
 	assetRouter.GET("/logs/", logController.ListPagedForAsset, middlewares.NeededScope([]string{"scan"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionRead))
+	assetRouter.GET("/compliance-postures/catalogs/", complianceCatalogController.AssetListCatalogs)
+	assetRouter.GET("/compliance-components/", complianceComponentController.AssetList)
+	assetRouter.GET("/compliance-components/:complianceComponentID/", complianceComponentController.AssetDetails)
+
+	assetRouter.DELETE("/", assetController.Delete, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionDelete))
 	// only asset admins are allowed to export an asset
 	assetRouter.GET("/export/", assetController.ExportAsset, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionDelete))
 	assetRouter.GET("/secrets/", assetController.GetSecrets, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionUpdate))
@@ -91,16 +99,23 @@ func NewAssetRouter(
 	assetUpdateAccessControlRequired.POST("/pats/", patController.CreateForAsset)
 	assetUpdateAccessControlRequired.POST("/pipeline-trigger/", assetController.RunDaemonPipeline)
 	assetUpdateAccessControlRequired.POST("/labels/", labelController.Create)
-	assetUpdateAccessControlRequired.POST("/labels/attach/", labelController.AttachLabel)
+	assetUpdateAccessControlRequired.POST("/integrations/webhook/test-and-save/", webhookIntegration.AssetSave)
+	assetUpdateAccessControlRequired.POST("/integrations/webhook/test/", webhookIntegration.AssetTest)
 
 	assetUpdateAccessControlRequired.PUT("/members/:userID/", assetController.ChangeRole)
 	assetUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
+	assetUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.AssetUpdate)
 	assetUpdateAccessControlRequired.PATCH("/", assetController.Update)
 
 	assetUpdateAccessControlRequired.DELETE("/members/:userID/", assetController.RemoveMember)
 	assetUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByAsset)
+	assetUpdateAccessControlRequired.POST("/compliance-postures/catalogs/", complianceCatalogController.AssetSaveCatalog, middlewares.DisallowPublicRequests)
+	assetUpdateAccessControlRequired.DELETE("/compliance-postures/catalogs/:name/", complianceCatalogController.AssetDeleteCatalog, middlewares.DisallowPublicRequests)
+	assetUpdateAccessControlRequired.POST("/compliance-components/", complianceComponentController.AssetUpload, middlewares.DisallowPublicRequests)
+	assetUpdateAccessControlRequired.DELETE("/compliance-components/:complianceComponentID/", complianceComponentController.AssetDelete, middlewares.DisallowPublicRequests)
 	assetUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
 	assetUpdateAccessControlRequired.DELETE("/devguard-secrets/:id/", secretController.AssetDelete)
+	assetUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.AssetDelete)
 
 	return AssetRouter{Group: assetRouter}
 }

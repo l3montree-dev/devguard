@@ -3,15 +3,18 @@ package listeners
 // Daemon keys - they identify the daemons in the CLI and the admin endpoints.
 // The admin endpoints persist them as config keys for their cooldown - do not rename.
 const (
-	DaemonVEXRuleRecommendations    = "vexrules.recommendations"
-	DaemonSBOMGarbageCollection     = "maintain.sbomGarbageCollection"
-	DaemonOpenSourceInsights        = "vulndb.opensourceinsights"
-	DaemonVulnDB                    = "vulndb.vulndb"
-	DaemonFixedVersions             = "vulndb.fixedVersions"
-	DaemonAssetPipeline             = "assetPipeline"
-	DaemonAssetPipelineAll          = "daemon.assetPipelineAll"
-	DaemonAssetPipelineSinglePrefix = "daemon.assetPipelineSingle."
-	DaemonExternalEntityGarbage     = "externalEntityGarbageCollection"
+	DaemonCrowdsourcedVexing           = "vexrules.crowdsourcedVexing"
+	DaemonVEXRuleRecommendations       = "vexrules.recommendations"
+	DaemonExploitabilityExchangeSubmit = "vexrules.exploitabilityExchange.submit"
+	DaemonExploitabilityExchangeFetch  = "vexrules.exploitabilityExchange.fetch"
+	DaemonSBOMGarbageCollection        = "maintain.sbomGarbageCollection"
+	DaemonOpenSourceInsights           = "vulndb.opensourceinsights"
+	DaemonVulnDB                       = "vulndb.vulndb"
+	DaemonFixedVersions                = "vulndb.fixedVersions"
+	DaemonAssetPipeline                = "assetPipeline"
+	DaemonAssetPipelineAll             = "daemon.assetPipelineAll"
+	DaemonAssetPipelineSinglePrefix    = "daemon.assetPipelineSingle."
+	DaemonExternalEntityGarbage        = "externalEntityGarbageCollection"
 )
 
 // Asset pipeline stage names. They can be passed via DebugOptions.LimitToStages.

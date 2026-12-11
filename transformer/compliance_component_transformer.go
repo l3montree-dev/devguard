@@ -22,15 +22,19 @@ import (
 
 func ComplianceComponentToDTO(m models.ComplianceComponent) dtos.ComplianceComponent {
 	return dtos.ComplianceComponent{
+		ID:          m.ID.String(),
 		UUID:        m.UUID.String(),
 		Title:       m.Title,
 		Description: m.Description,
+		ProjectID:   m.ProjectID,
+		AssetID:     m.AssetID,
 	}
 }
 
 func ComplianceComponentImplementsControlToDTO(m models.ComplianceComponentImplementsControl) dtos.ComplianceComponentImplementsControl {
 	return dtos.ComplianceComponentImplementsControl{
-		FrameworkControlID:       m.FrameworkControlID,
+		DocumentID:               m.DocumentID,
+		ControlID:                m.ControlID,
 		ComplianceComponentID:    m.ComplianceComponentID.String(),
 		ComplianceComponentTitle: m.ComplianceComponent.Title,
 		Description:              m.Description,
@@ -55,7 +59,8 @@ func ComplianceComponentImplementsControlStatementToDTO(m models.ComplianceCompo
 		ComplianceComponentID:          m.ComplianceComponentID.String(),
 		ComplianceComponentTitle:       component.Title,
 		ComplianceComponentDescription: component.Description,
-		FrameworkControlID:             m.FrameworkControlID,
+		DocumentID:                     m.DocumentID,
+		ControlID:                      m.ControlID,
 		ImplementationStatus:           m.ImplementationStatus,
 		Description:                    m.Description,
 	}

@@ -232,7 +232,7 @@ func TestVulnsFromAffectedComponents(t *testing.T) {
 			},
 		}
 
-		result := vulnsFromAffectedComponents(mustParsePurl(t, "pkg:npm/lodash@1.0.0"), []models.AffectedComponent{component})
+		result := VulnsFromAffectedComponents(mustParsePurl(t, "pkg:npm/lodash@1.0.0"), []models.AffectedComponent{component})
 
 		require.Len(t, result, 1)
 		assert.Equal(t, "CVE-2024-2222", result[0].CVEID)

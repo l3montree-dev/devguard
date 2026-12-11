@@ -2,7 +2,6 @@ package vulndb
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/artifact"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
@@ -32,7 +32,7 @@ import (
 )
 
 const vulnDBArchiveName = "vulndb.tar.zst"
-const vulnDBURI = "ghcr.io/l3montree-dev/devguard/vulndb/v5.1"
+const vulnDBURI = "ghcr.io/l3montree-dev/devguard/vulndb/v5.2"
 
 var _ shared.VulnDBService = (*VulnDBService)(nil)
 
@@ -54,7 +54,6 @@ type VulnDBService struct {
 	maliciousPackages *MaliciousPackageChecker
 	configService     shared.ConfigService
 	pool              *pgxpool.Pool
-	ghVexFetcher      shared.GitHubVexFetcher
 	broker            events.Broker
 }
 
@@ -65,7 +64,6 @@ func NewVulnDBService(
 	exploitRepository shared.ExploitRepository,
 	maliciousPackageChecker *MaliciousPackageChecker,
 	configService shared.ConfigService,
-	ghVexFetcher shared.GitHubVexFetcher,
 	pool *pgxpool.Pool,
 	riverInstance events.Broker,
 ) *VulnDBService {
@@ -80,7 +78,6 @@ func NewVulnDBService(
 		maliciousPackages: maliciousPackageChecker,
 		configService:     configService,
 		pool:              pool,
-		ghVexFetcher:      ghVexFetcher,
 		broker:            riverInstance,
 	}
 }
@@ -156,10 +153,6 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 		return fmt.Errorf("could not truncate malicious package tables: %w", err)
 	}
 
-	if err := truncateUpstreamVEXRules(ctx, tx); err != nil {
-		return fmt.Errorf("could not truncate system vex rules: %w", err)
-	}
-
 	// prepare the tables for bulk insert before any loading begins
 	if err := PrepareBulkInsert(ctx, tx); err != nil {
 		return fmt.Errorf("could not prepare bulk insert: %w", err)
@@ -219,29 +212,18 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 		return fmt.Errorf("could not re-add indexes and constraints: %w", err)
 	}
 
-	if err := writeGobFileItems(osvEntries, "osv.gob"); err != nil {
+	if err := artifact.WriteGobItems("osv.gob", osvEntries); err != nil {
 		return fmt.Errorf("could not write OSV gob: %w", err)
 	}
 	slog.Info("wrote osv.gob", "entries", len(osvEntries))
 
 	// Fetch the remaining sources in parallel (network only — no DB writes yet).
 	var (
-		epssData       map[string]dtos.EPSS
-		kevEntries     []KEVEntry
-		allExploits    []models.Exploit
-		systemVexRules []models.UpstreamVEXRule
+		epssData    map[string]dtos.EPSS
+		kevEntries  []KEVEntry
+		allExploits []models.Exploit
 	)
 	group, groupCtx := errgroup.WithContext(ctx)
-
-	group.Go(func() error {
-		slog.Info("start fetching system VEX rules from GitHub sources")
-		systemVexRules, err = FetchVexRulesFromGitHubSources(groupCtx, service.ghVexFetcher)
-		if err != nil {
-			return fmt.Errorf("could not fetch system VEX rules from GitHub sources: %w", err)
-		}
-		slog.Info("successfully fetched system VEX rules from GitHub sources", "entries", len(systemVexRules))
-		return nil
-	})
 
 	group.Go(func() error {
 		slog.Info("start fetching EPSS data")
@@ -337,12 +319,6 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 	if err := flushNonOSVStagingTables(ctx, tx); err != nil {
 		return fmt.Errorf("could not flush staging tables: %w", err)
 	}
-	if err := insertSystemVexRulesBulk(ctx, tx, systemVexRules, "upstream_vex_rules_stage"); err != nil {
-		return fmt.Errorf("could not write system VEX rules: %w", err)
-	}
-	if err := flushUpstreamVEXRulesStagingTable(ctx, tx); err != nil {
-		return fmt.Errorf("could not flush system VEX rules: %w", err)
-	}
 
 	// Compute the diff now — while the transaction still holds both the snapshot
 	// (prev state) and the freshly loaded live tables (new state).
@@ -359,7 +335,7 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 		return fmt.Errorf("could not calculate integrity information: %w", err)
 	}
 
-	slices.SortFunc(tableIntegrity, func(a, b TableIntegrityInformation) int {
+	slices.SortFunc(tableIntegrity, func(a, b artifact.TableIntegrity) int {
 		return strings.Compare(a.TableName, b.TableName)
 	})
 
@@ -367,8 +343,7 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 		if len(ti.Checksum) == 0 {
 			return fmt.Errorf("refusing to export: table %q has empty checksum — database is likely incomplete", ti.TableName)
 		}
-		// upstream_vex_rules is legitimately empty when GITHUB_SOURCES is unset (e.g. local/test environments).
-		if ti.TotalCount == 0 && ti.TableName != "upstream_vex_rules" {
+		if ti.TotalCount == 0 {
 			return fmt.Errorf("refusing to export: table %q has zero rows — database is likely incomplete", ti.TableName)
 		}
 		slog.Info("table integrity", "table", ti.TableName, "count", ti.TotalCount, "checksum", string(ti.Checksum))
@@ -378,41 +353,28 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 		return fmt.Errorf("could not commit export transaction: %w", err)
 	}
 
-	integrityFD, err := os.Create("integrity_checks.json")
-	if err != nil {
-		return fmt.Errorf("could not create integrity_checks.json: %w", err)
-	}
-	defer integrityFD.Close()
-
-	jsonContents, err := json.Marshal(IntegrityInformation{TableIntegrity: tableIntegrity, ImportTimestamp: start})
-	if err != nil {
-		return fmt.Errorf("could not marshal integrity information: %w", err)
-	}
-	if _, err := integrityFD.Write(jsonContents); err != nil {
-		return fmt.Errorf("could not write integrity_checks.json: %w", err)
+	if _, err := artifact.WriteIntegrity(".", artifact.Integrity{TableIntegrity: tableIntegrity, ImportTimestamp: start}); err != nil {
+		return err
 	}
 
 	// Write gob files from in-memory data (DB is now committed).
-	if err := writeGobFile(epssData, "epss.gob"); err != nil {
+	if err := artifact.WriteGob("epss.gob", epssData); err != nil {
 		return fmt.Errorf("could not write EPSS gob: %w", err)
 	}
-	if err := writeGobFile(kevEntries, "cisakev.gob"); err != nil {
+	if err := artifact.WriteGob("cisakev.gob", kevEntries); err != nil {
 		return fmt.Errorf("could not write CISA KEV gob: %w", err)
 	}
-	if err := writeGobFileItems(exploitToGobTransformer(allExploits), "exploits.gob"); err != nil {
+	if err := artifact.WriteGobItems("exploits.gob", exploitToGobTransformer(allExploits)); err != nil {
 		return fmt.Errorf("could not write exploits gob: %w", err)
 	}
-	if err := writeGobFileItems(systemVexRules, "upstream_vex_rules.gob"); err != nil {
-		return fmt.Errorf("could not write system vex rules gob: %w", err)
-	}
 
-	if err := writeGobFileItems(euvdRelationships, "euvd_relationships.gob"); err != nil {
+	if err := artifact.WriteGobItems("euvd_relationships.gob", euvdRelationships); err != nil {
 		return fmt.Errorf("could not write EUVD gob: %w", err)
 	}
 	slog.Info("wrote euvd relationships data", "entries", len(euvdRelationships))
 
 	survivingAdvisories := filterSurvivingAdvisories(csafAdvisories, survivingCVEs)
-	if err := writeGobFileItems(survivingAdvisories, "csaf_advisories.gob"); err != nil {
+	if err := artifact.WriteGobItems("csaf_advisories.gob", survivingAdvisories); err != nil {
 		return fmt.Errorf("could not write csaf advisories gob: %w", err)
 	}
 	slog.Info("wrote csaf advisories data", "entries", len(survivingAdvisories))
@@ -424,11 +386,10 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 		"epss.gob",
 		"cisakev.gob",
 		"exploits.gob",
-		"upstream_vex_rules.gob",
-		"integrity_checks.json",
+		artifact.IntegrityFile,
 	}
 	if quickDiff != nil {
-		if err := writeGobFile(*quickDiff, "quickdiff.gob"); err != nil {
+		if err := artifact.WriteGob("quickdiff.gob", *quickDiff); err != nil {
 			return fmt.Errorf("could not write quickdiff gob: %w", err)
 		}
 		archiveFiles = append(archiveFiles, "quickdiff.gob")
@@ -436,27 +397,13 @@ func (service *VulnDBService) exportRC(ctx context.Context, computeDiff bool) er
 	}
 	slog.Info("wrote all gob files")
 
-	if err := writeVulnDBTarZst("vulndb.tar.zst", archiveFiles); err != nil {
+	if err := artifact.WriteTarZst("vulndb.tar.zst", archiveFiles); err != nil {
 		return fmt.Errorf("could not write vulndb tar: %w", err)
 	}
 	slog.Info("wrote vulndb.tar.zst")
 
 	slog.Info("finished vulndb export", "time", time.Since(start))
 	return nil
-}
-
-func readIntegrityInformation(workingDir string) (IntegrityInformation, error) {
-	fd, err := os.Open(workingDir + "/integrity_checks.json")
-	if err != nil {
-		return IntegrityInformation{}, fmt.Errorf("could not open integrity_checks.json: %w", err)
-	}
-	defer fd.Close()
-	var integrity IntegrityInformation
-	if err := json.NewDecoder(fd).Decode(&integrity); err != nil {
-		return IntegrityInformation{}, fmt.Errorf("could not decode integrity_checks.json: %w", err)
-	}
-
-	return integrity, nil
 }
 
 // ImportRC pulls the latest vulndb artifact from the OCI registry and applies
@@ -506,7 +453,7 @@ func (service *VulnDBService) ImportRC(ctx context.Context, opts shared.ImportOp
 		lastImportTime, _ = time.Parse(time.RFC3339Nano, lastImportStr)
 	}
 
-	integrity, err := readIntegrityInformation(workingDir)
+	integrity, err := artifact.ReadIntegrity(workingDir)
 	if err != nil {
 		return fmt.Errorf("could not read integrity information: %w", err)
 	}
@@ -599,12 +546,12 @@ func (service *VulnDBService) populateDBFromGobsStream(ctx context.Context, tx p
 		kevEntries []KEVEntry
 	)
 
-	euvdRelationships, err := readAllGobItems[models.CVERelationship](workingDir + "/euvd_relationships.gob")
+	euvdRelationships, err := artifact.ReadAllGobItems[models.CVERelationship](workingDir + "/euvd_relationships.gob")
 	if err != nil {
 		return fmt.Errorf("could not read euvd relationships gob: %w", err)
 	}
 
-	csafAdvisories, err := readAllGobItems[models.CVE](workingDir + "/csaf_advisories.gob")
+	csafAdvisories, err := artifact.ReadAllGobItems[models.CVE](workingDir + "/csaf_advisories.gob")
 	if err != nil {
 		return fmt.Errorf("could not read csaf advisories gob: %w", err)
 	}
@@ -612,12 +559,11 @@ func (service *VulnDBService) populateDBFromGobsStream(ctx context.Context, tx p
 	vulndbChan := make(chan vulndbRows, 4)
 	exploitChan := make(chan []models.Exploit, 4)
 	malPkgChan := make(chan malRows, 4)
-	systemVexRulesChan := make(chan []models.UpstreamVEXRule, 4)
 
 	group.Go(func() error {
 		defer close(vulndbChan)
 		t := time.Now()
-		if err := readGobFileStream(groupCtx, workingDir+"/osv.gob", gobOSVStreamer(groupCtx, vulndbChan)); err != nil {
+		if err := artifact.ReadGobStream(groupCtx, workingDir+"/osv.gob", batchSize, gobOSVStreamer(groupCtx, vulndbChan)); err != nil {
 			return fmt.Errorf("could not read OSV gob: %w", err)
 		}
 		slog.Info("decoded osv.gob (CVE/affected component data)", "took", time.Since(t))
@@ -627,7 +573,7 @@ func (service *VulnDBService) populateDBFromGobsStream(ctx context.Context, tx p
 	group.Go(func() error {
 		defer close(malPkgChan)
 		t := time.Now()
-		if err := readGobFileStream(groupCtx, workingDir+"/osv.gob", gobOSVMalPkgStreamer(groupCtx, malPkgChan)); err != nil {
+		if err := artifact.ReadGobStream(groupCtx, workingDir+"/osv.gob", batchSize, gobOSVMalPkgStreamer(groupCtx, malPkgChan)); err != nil {
 			return fmt.Errorf("could not read OSV gob for malicious package data: %w", err)
 		}
 		slog.Info("decoded osv.gob (malicious package data)", "took", time.Since(t))
@@ -636,7 +582,7 @@ func (service *VulnDBService) populateDBFromGobsStream(ctx context.Context, tx p
 
 	group.Go(func() error {
 		t := time.Now()
-		if err := readGobFile(workingDir+"/epss.gob", &epssData); err != nil {
+		if err := artifact.ReadGob(workingDir+"/epss.gob", &epssData); err != nil {
 			return fmt.Errorf("could not read EPSS gob: %w", err)
 		}
 		slog.Info("decoded epss.gob", "entries", len(epssData), "took", time.Since(t))
@@ -645,7 +591,7 @@ func (service *VulnDBService) populateDBFromGobsStream(ctx context.Context, tx p
 
 	group.Go(func() error {
 		t := time.Now()
-		if err := readGobFile(workingDir+"/cisakev.gob", &kevEntries); err != nil {
+		if err := artifact.ReadGob(workingDir+"/cisakev.gob", &kevEntries); err != nil {
 			return fmt.Errorf("could not read CISA KEV gob: %w", err)
 		}
 		slog.Info("decoded cisakev.gob", "entries", len(kevEntries), "took", time.Since(t))
@@ -655,7 +601,7 @@ func (service *VulnDBService) populateDBFromGobsStream(ctx context.Context, tx p
 	group.Go(func() error {
 		defer close(exploitChan)
 		t := time.Now()
-		if err := readGobFileStream(groupCtx, workingDir+"/exploits.gob", gobExploitStreamer(groupCtx, exploitChan)); err != nil {
+		if err := artifact.ReadGobStream(groupCtx, workingDir+"/exploits.gob", batchSize, gobExploitStreamer(groupCtx, exploitChan)); err != nil {
 			return fmt.Errorf("could not read exploits gob: %w", err)
 		}
 		slog.Info("decoded exploits.gob", "took", time.Since(t))
@@ -663,24 +609,7 @@ func (service *VulnDBService) populateDBFromGobsStream(ctx context.Context, tx p
 	})
 
 	group.Go(func() error {
-		defer close(systemVexRulesChan)
-		t := time.Now()
-		if err := readGobFileStream(groupCtx, workingDir+"/upstream_vex_rules.gob", func(batch []models.UpstreamVEXRule) error {
-			select {
-			case systemVexRulesChan <- batch:
-			case <-groupCtx.Done():
-				return groupCtx.Err()
-			}
-			return nil
-		}); err != nil {
-			return fmt.Errorf("could not read system vex rules gob: %w", err)
-		}
-		slog.Info("decoded upstream_vex_rules.gob", "took", time.Since(t))
-		return nil
-	})
-
-	group.Go(func() error {
-		return streamToDatabase(groupCtx, tx, vulndbChan, exploitChan, malPkgChan, systemVexRulesChan, euvdRelationships, csafAdvisories)
+		return streamToDatabase(groupCtx, tx, vulndbChan, exploitChan, malPkgChan, euvdRelationships, csafAdvisories)
 	})
 
 	if err := group.Wait(); err != nil {
@@ -715,13 +644,12 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 		epssData          map[string]dtos.EPSS
 		kevEntries        []KEVEntry
 		gobExploit        []GobExploit
-		systemVexRules    []models.UpstreamVEXRule
 	)
 
 	group.Go(func() error {
 		t := time.Now()
 		var err error
-		osvEntries, err = readAllGobItems[OSVEntry](workingDir + "/osv.gob")
+		osvEntries, err = artifact.ReadAllGobItems[OSVEntry](workingDir + "/osv.gob")
 		if err != nil {
 			return fmt.Errorf("could not read OSV gob: %w", err)
 		}
@@ -731,7 +659,7 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 	group.Go(func() error {
 		t := time.Now()
 		var err error
-		euvdRelationships, err = readAllGobItems[models.CVERelationship](workingDir + "/euvd_relationships.gob")
+		euvdRelationships, err = artifact.ReadAllGobItems[models.CVERelationship](workingDir + "/euvd_relationships.gob")
 		if err != nil {
 			return fmt.Errorf("could not read EUVD gob: %w", err)
 		}
@@ -741,7 +669,7 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 	group.Go(func() error {
 		t := time.Now()
 		var err error
-		csafAdvisories, err = readAllGobItems[models.CVE](workingDir + "/csaf_advisories.gob")
+		csafAdvisories, err = artifact.ReadAllGobItems[models.CVE](workingDir + "/csaf_advisories.gob")
 		if err != nil {
 			return fmt.Errorf("could not read csaf advisory gob: %w", err)
 		}
@@ -750,7 +678,7 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 	})
 	group.Go(func() error {
 		t := time.Now()
-		if err := readGobFile(workingDir+"/epss.gob", &epssData); err != nil {
+		if err := artifact.ReadGob(workingDir+"/epss.gob", &epssData); err != nil {
 			return fmt.Errorf("could not read EPSS gob: %w", err)
 		}
 		slog.Info("decoded epss.gob", "entries", len(epssData), "took", time.Since(t))
@@ -758,7 +686,7 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 	})
 	group.Go(func() error {
 		t := time.Now()
-		if err := readGobFile(workingDir+"/cisakev.gob", &kevEntries); err != nil {
+		if err := artifact.ReadGob(workingDir+"/cisakev.gob", &kevEntries); err != nil {
 			return fmt.Errorf("could not read CISA KEV gob: %w", err)
 		}
 		slog.Info("decoded cisakev.gob", "entries", len(kevEntries), "took", time.Since(t))
@@ -767,21 +695,11 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 	group.Go(func() error {
 		t := time.Now()
 		var err error
-		gobExploit, err = readAllGobItems[GobExploit](workingDir + "/exploits.gob")
+		gobExploit, err = artifact.ReadAllGobItems[GobExploit](workingDir + "/exploits.gob")
 		if err != nil {
 			return fmt.Errorf("could not read exploits gob: %w", err)
 		}
 		slog.Info("decoded exploits.gob", "entries", len(gobExploit), "took", time.Since(t))
-		return nil
-	})
-	group.Go(func() error {
-		t := time.Now()
-		var err error
-		systemVexRules, err = readAllGobItems[models.UpstreamVEXRule](workingDir + "/upstream_vex_rules.gob")
-		if err != nil {
-			return fmt.Errorf("could not read system vex rules gob: %w", err)
-		}
-		slog.Info("decoded upstream_vex_rules.gob", "entries", len(systemVexRules), "took", time.Since(t))
 		return nil
 	})
 
@@ -793,7 +711,7 @@ func (service *VulnDBService) populateDBFromGobsBulk(ctx context.Context, tx pgx
 	malRows := gobOSVToMalTransformer(osvEntries)
 	exploits := gobExploitFilterTransformer(gobExploit)
 
-	if err := writeToDatabase(ctx, tx, vulnRows, exploits, malRows, epssData, kevEntries, euvdRelationships, csafAdvisories, systemVexRules); err != nil {
+	if err := writeToDatabase(ctx, tx, vulnRows, exploits, malRows, epssData, kevEntries, euvdRelationships, csafAdvisories); err != nil {
 		return err
 	}
 	return nil
@@ -808,7 +726,7 @@ func heapMB() uint64 {
 	return m.HeapAlloc / 1024 / 1024
 }
 
-func writeToDatabase(ctx context.Context, tx pgx.Tx, rows vulndbRows, exploits []models.Exploit, mal malRows, epssData map[string]dtos.EPSS, kevEntries []KEVEntry, euvdRelationships []models.CVERelationship, csafAdvisories []models.CVE, systemVexRules []models.UpstreamVEXRule) error {
+func writeToDatabase(ctx context.Context, tx pgx.Tx, rows vulndbRows, exploits []models.Exploit, mal malRows, epssData map[string]dtos.EPSS, kevEntries []KEVEntry, euvdRelationships []models.CVERelationship, csafAdvisories []models.CVE) error {
 	advisoryRelationships := make([]models.CVERelationship, 0, len(csafAdvisories)*8)
 	for i := range csafAdvisories {
 		advisoryRelationships = append(advisoryRelationships, csafAdvisories[i].Relationships...)
@@ -873,12 +791,6 @@ func writeToDatabase(ctx context.Context, tx pgx.Tx, rows vulndbRows, exploits [
 	slog.Info("copied malicious_packages to staging", "count", len(mal.pkgs), "took", time.Since(t), "heap_alloc_mb", heapMB())
 
 	t = time.Now()
-	if err := insertSystemVexRulesBulk(ctx, tx, systemVexRules, "upstream_vex_rules_stage"); err != nil {
-		return fmt.Errorf("could not copy system vex rules to staging: %w", err)
-	}
-	slog.Info("copied upstream_vex_rules to staging", "count", len(systemVexRules), "took", time.Since(t), "heap_alloc_mb", heapMB())
-
-	t = time.Now()
 	if err := SyncAllTables(ctx, tx); err != nil {
 		return fmt.Errorf("could not sync staging tables to live: %w", err)
 	}
@@ -921,19 +833,12 @@ func truncateMaliciousPackageRelatedTables(ctx context.Context, tx pgx.Tx) error
 	return nil
 }
 
-func truncateUpstreamVEXRules(ctx context.Context, tx pgx.Tx) error {
-	if _, err := tx.Exec(ctx, `TRUNCATE upstream_vex_rules CASCADE`); err != nil {
-		return fmt.Errorf("could not truncate system vex rules: %w", err)
-	}
-	return nil
-}
-
 // tryApplyQuickDiff attempts to apply a pre-computed QuickDiff from the archive.
 // Returns (nil, true, nil) on success, (nil, false, nil) if no quickdiff is present
 // or the version doesn't match, and (nil, false, err) on a hard failure.
-func (service *VulnDBService) tryApplyQuickDiff(ctx context.Context, tx pgx.Tx, workingDir string, integrityGroundTruth IntegrityInformation) (bool, error) {
+func (service *VulnDBService) tryApplyQuickDiff(ctx context.Context, tx pgx.Tx, workingDir string, integrityGroundTruth artifact.Integrity) (bool, error) {
 	var diff QuickDiff
-	if err := readGobFile(workingDir+"/quickdiff.gob", &diff); err != nil {
+	if err := artifact.ReadGob(workingDir+"/quickdiff.gob", &diff); err != nil {
 		slog.Info("no quickdiff found in archive, skipping quick diff application")
 		return false, nil // no quickdiff in archive
 	}
@@ -956,7 +861,7 @@ func (service *VulnDBService) tryApplyQuickDiff(ctx context.Context, tx pgx.Tx, 
 
 	// EPSS and CISA KEV are not in the diff — apply them as usual.
 	epssData := make(map[string]dtos.EPSS)
-	if err := readGobFile(workingDir+"/epss.gob", &epssData); err != nil {
+	if err := artifact.ReadGob(workingDir+"/epss.gob", &epssData); err != nil {
 		return false, fmt.Errorf("quick-diff: could not read epss.gob: %w", err)
 	}
 	if err := InsertEPSSBulk(ctx, tx, epssData); err != nil {
@@ -964,7 +869,7 @@ func (service *VulnDBService) tryApplyQuickDiff(ctx context.Context, tx pgx.Tx, 
 	}
 
 	var kevEntries []KEVEntry
-	if err := readGobFile(workingDir+"/cisakev.gob", &kevEntries); err != nil {
+	if err := artifact.ReadGob(workingDir+"/cisakev.gob", &kevEntries); err != nil {
 		return false, fmt.Errorf("quick-diff: could not read cisakev.gob: %w", err)
 	}
 	if err := InsertKEVBulk(ctx, tx, kevEntries); err != nil {
@@ -984,7 +889,7 @@ var errQuickDiffFailed = fmt.Errorf("quick-diff failed, needs full sync in a new
 // bulk=false uses streaming with EXCEPT-based sync (correct for incremental updates).
 // When tryQuickDiff=true the quickdiff path is attempted first; on failure it returns
 // errQuickDiffFailed so the caller can rollback and retry with tryQuickDiff=false.
-func (service *VulnDBService) applyFromWorkingDir(ctx context.Context, tx pgx.Tx, workingDir string, integrityGroundTruth IntegrityInformation, bulk bool, tryQuickDiff bool) ([]string, error) {
+func (service *VulnDBService) applyFromWorkingDir(ctx context.Context, tx pgx.Tx, workingDir string, integrityGroundTruth artifact.Integrity, bulk bool, tryQuickDiff bool) ([]string, error) {
 	if tryQuickDiff {
 		ok, err := service.tryApplyQuickDiff(ctx, tx, workingDir, integrityGroundTruth)
 		if err != nil {
@@ -1002,7 +907,7 @@ func (service *VulnDBService) applyFromWorkingDir(ctx context.Context, tx pgx.Tx
 			if err != nil {
 				return nil, fmt.Errorf("could not calculate integrity information: %w", err)
 			}
-			failingTables, success := ValidateIntegrityInformation(workingDir, integrityGroundTruth, localIntegrity)
+			failingTables, success := artifact.ValidateTableIntegrity(integrityGroundTruth.TableIntegrity, localIntegrity)
 			if !success {
 				slog.Warn("quick-diff integrity check failed, will retry as full sync", "failingTables", failingTables)
 				return failingTables, errQuickDiffFailed
@@ -1027,7 +932,7 @@ func (service *VulnDBService) applyFromWorkingDir(ctx context.Context, tx pgx.Tx
 	if err != nil {
 		return nil, fmt.Errorf("could not calculate integrity information: %w", err)
 	}
-	failingTables, success := ValidateIntegrityInformation(workingDir, integrityGroundTruth, localIntegrity)
+	failingTables, success := artifact.ValidateTableIntegrity(integrityGroundTruth.TableIntegrity, localIntegrity)
 	if !success {
 		slog.Warn("integrity validation failed for tables", "failingTables", failingTables)
 		return failingTables, fmt.Errorf("integrity validation failed: %v", failingTables)
@@ -1071,7 +976,7 @@ func pullVulnDBDebug(ctx context.Context) (string, string, error) {
 	if err != nil {
 		return "", "", fmt.Errorf("could not create temp directory: %w", err)
 	}
-	if err := untarZstd(archivePath, outpath+"/"); err != nil {
+	if err := artifact.UntarZst(archivePath, outpath+"/"); err != nil {
 		os.RemoveAll(outpath)
 		return "", "", fmt.Errorf("could not untar vulndb archive: %w", err)
 	}
@@ -1112,12 +1017,22 @@ func pullVulnDBFromOCI(ctx context.Context) (string, string, error) {
 		return "", "", fmt.Errorf("could not copy signatures from remote repository: %w", err)
 	}
 
-	if err := verifySignature(ctx, outpath+"/"+vulnDBArchiveName+".sig", outpath+"/"+vulnDBArchiveName); err != nil {
+	signature, err := os.ReadFile(outpath + "/" + vulnDBArchiveName + ".sig")
+	if err != nil {
+		os.RemoveAll(outpath)
+		return "", "", fmt.Errorf("could not read signature file: %w", err)
+	}
+	archive, err := os.ReadFile(outpath + "/" + vulnDBArchiveName)
+	if err != nil {
+		os.RemoveAll(outpath)
+		return "", "", fmt.Errorf("could not read %s: %w", vulnDBArchiveName, err)
+	}
+	if err := artifact.Verify(cosignPubKey, archive, string(signature)); err != nil {
 		os.RemoveAll(outpath)
 		return "", "", fmt.Errorf("could not verify signature for %s: %w", vulnDBArchiveName, err)
 	}
 
-	if err := untarZstd(outpath+"/"+vulnDBArchiveName, outpath+"/"); err != nil {
+	if err := artifact.UntarZst(outpath+"/"+vulnDBArchiveName, outpath+"/"); err != nil {
 		os.RemoveAll(outpath)
 		return "", "", fmt.Errorf("could not untar vulndb archive: %w", err)
 	}
@@ -1125,9 +1040,9 @@ func pullVulnDBFromOCI(ctx context.Context) (string, string, error) {
 	return outpath, digest, nil
 }
 
-// streamToDatabase drains all four input channels in a single goroutine, writes all rows
+// streamToDatabase drains all three input channels in a single goroutine, writes all rows
 // into staging tables, then syncs to live tables.
-func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRows, exploitsIn <-chan []models.Exploit, malPkgIn <-chan malRows, systemVexRulesIn <-chan []models.UpstreamVEXRule, euvdRelationships []models.CVERelationship, advisories []models.CVE) error {
+func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRows, exploitsIn <-chan []models.Exploit, malPkgIn <-chan malRows, euvdRelationships []models.CVERelationship, advisories []models.CVE) error {
 	slog.Info("start writing rows to database")
 	start := time.Now()
 
@@ -1139,8 +1054,8 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 		return fmt.Errorf("could not create staging tables: %w", err)
 	}
 
-	var cveCount, relationshipCount, affectedComponentCount, cveAffectedComponentCount, exploitCount, malPkgCount, malAffectedComponentCount, systemVexRuleCount int
-	var cvesTime, relationshipsTime, affectedComponentsTime, cveAffectedComponentsTime, exploitsTime, malPkgTime, systemVexRulesTime time.Duration
+	var cveCount, relationshipCount, affectedComponentCount, cveAffectedComponentCount, exploitCount, malPkgCount, malAffectedComponentCount int
+	var cvesTime, relationshipsTime, affectedComponentsTime, cveAffectedComponentsTime, exploitsTime, malPkgTime time.Duration
 	ticker := time.NewTicker(4 * time.Second)
 	defer ticker.Stop()
 
@@ -1152,9 +1067,6 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 		openChans++
 	}
 	if malPkgIn != nil {
-		openChans++
-	}
-	if systemVexRulesIn != nil {
 		openChans++
 	}
 
@@ -1170,7 +1082,6 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 				"cve_affected_component", cveAffectedComponentCount, "cve_affected_component_insert_time", cveAffectedComponentsTime.Round(time.Millisecond),
 				"exploits", exploitCount, "exploits_insert_time", exploitsTime.Round(time.Millisecond),
 				"malicious_packages", malPkgCount, "malicious_packages_insert_time", malPkgTime.Round(time.Millisecond),
-				"upstream_vex_rules", systemVexRuleCount, "upstream_vex_rules_insert_time", systemVexRulesTime.Round(time.Millisecond),
 				"heap_alloc_mb", heapMB(),
 				"took", time.Since(start),
 			)
@@ -1234,18 +1145,6 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 			malPkgTime += time.Since(t)
 			malPkgCount += len(malPkg.pkgs)
 			malAffectedComponentCount += len(malPkg.comps)
-		case rules, ok := <-systemVexRulesIn:
-			if !ok {
-				systemVexRulesIn = nil
-				openChans--
-				continue
-			}
-			t := time.Now()
-			if err := insertSystemVexRulesBulk(ctx, tx, rules, "upstream_vex_rules_stage"); err != nil {
-				return fmt.Errorf("could not insert system vex rules: %w", err)
-			}
-			systemVexRulesTime += time.Since(t)
-			systemVexRuleCount += len(rules)
 		}
 	}
 
@@ -1276,7 +1175,6 @@ func streamToDatabase(ctx context.Context, tx pgx.Tx, vulnRowsIn <-chan vulndbRo
 		"exploits", exploitCount,
 		"malicious_packages", malPkgCount,
 		"malicious_affected_components", malAffectedComponentCount,
-		"upstream_vex_rules", systemVexRuleCount,
 		"took", time.Since(start),
 	)
 	return nil
