@@ -62,6 +62,7 @@ func TestProjectCreation(t *testing.T) {
 			}).Return(nil)
 			rbac.On("AllowRoleInProject", mock.Anything, mock.Anything, shared.RoleMember, shared.ObjectProject, []shared.Action{
 				shared.ActionRead,
+				shared.ActionWrite,
 			}).Return(nil)
 			rbac.On("AllowRoleInProject", mock.Anything, mock.Anything, shared.RoleMember, shared.ObjectAsset, []shared.Action{
 				shared.ActionRead,
