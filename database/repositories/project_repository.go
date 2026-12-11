@@ -528,9 +528,6 @@ func (g *projectRepository) Create(ctx context.Context, tx *gorm.DB, project *mo
 	return g.GetDB(ctx, tx).Create(project).Error
 }
 
-// splitProjectsByExistence splits upserted projects into newly created and already existing ones.
-// existingIDs maps external_entity_id to the database id of the already existing row.
-// The conflict-update of the upsert does not populate the ID of existing rows, so it is taken from existingIDs.
 func splitProjectsByExistence(projects []*models.Project, existingIDs map[string]uuid.UUID) ([]*models.Project, []*models.Project) {
 	newProjects := make([]*models.Project, 0)
 	updatedProjects := make([]*models.Project, 0)
