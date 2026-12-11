@@ -528,6 +528,21 @@ func (g *projectRepository) Create(ctx context.Context, tx *gorm.DB, project *mo
 	return g.GetDB(ctx, tx).Create(project).Error
 }
 
+func splitProjectsByExistence(projects []*models.Project, existingIDs map[string]uuid.UUID) ([]*models.Project, []*models.Project) {
+	newProjects := make([]*models.Project, 0)
+	updatedProjects := make([]*models.Project, 0)
+	for _, p := range projects {
+		existingID, exists := existingIDs[*p.ExternalEntityID]
+		if !exists {
+			newProjects = append(newProjects, p)
+			continue
+		}
+		p.ID = existingID
+		updatedProjects = append(updatedProjects, p)
+	}
+	return newProjects, updatedProjects
+}
+
 func (g *projectRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, externalProviderID string, projects []*models.Project) ([]*models.Project, []*models.Project, error) {
 	// check which projects are already in the database - they can be identified by their external_entity_id and external_entity_provider_id
 	var existingProjects []models.Project
@@ -536,9 +551,9 @@ func (g *projectRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, extern
 		return nil, nil, err
 	}
 
-	existingMap := make(map[string]bool)
+	existingMap := make(map[string]uuid.UUID)
 	for _, p := range existingProjects {
-		existingMap[*p.ExternalEntityID] = true
+		existingMap[*p.ExternalEntityID] = p.ID
 	}
 
 	err = g.Upsert(ctx, tx, &projects, []clause.Column{
@@ -549,15 +564,7 @@ func (g *projectRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, extern
 		return nil, nil, err
 	}
 	// return the splitted results
-	newProjects := make([]*models.Project, 0)
-	updatedProjects := make([]*models.Project, 0)
-	for _, p := range projects {
-		if !existingMap[*p.ExternalEntityID] {
-			newProjects = append(newProjects, p)
-		} else {
-			updatedProjects = append(updatedProjects, p)
-		}
-	}
+	newProjects, updatedProjects := splitProjectsByExistence(projects, existingMap)
 
 	// make sure to set the correct parent ids for the projects. Maybe there is an externalEntityProviderParentID set
 	err = g.GetDB(ctx, tx).Exec(`

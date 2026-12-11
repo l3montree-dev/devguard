@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/transformer"
@@ -239,6 +240,10 @@ func (s externalEntityProviderService) syncProjectsAndAssets(ctx shared.Context,
 }
 
 func (s externalEntityProviderService) syncSingleProject(ctx shared.Context, domainRBAC shared.AccessControl, user string, originalProject *models.Project, userRole shared.Role, project *models.Project) ([]*models.Asset, error) {
+	if project.ID == uuid.Nil {
+		return nil, fmt.Errorf("project %s has no database id, cannot sync", project.Slug)
+	}
+
 	if err := s.projectService.BootstrapProject(ctx.Request().Context(), domainRBAC, originalProject); err != nil {
 		return nil, fmt.Errorf("could not bootstrap project: %w", err)
 	}

@@ -578,6 +578,27 @@ func TestSyncProjectAssets(t *testing.T) {
 	})
 }
 
+func TestSyncSingleProject(t *testing.T) {
+	t.Run("project without database id returns an error before bootstrapping or granting roles", func(t *testing.T) {
+		service := createTestService(t)
+		ctx := createTestContext()
+		project := &models.Project{
+			ExternalEntityProviderID: new("gitlab"),
+			ExternalEntityID:         new("123"),
+		}
+
+		// mocks without expectations fail the test on any call, e.g. a role grant on the nil project id
+		domainRBAC := mocks.NewAccessControl(t)
+		shared.SetThirdPartyIntegration(ctx, mocks.NewIntegrationAggregate(t))
+		shared.SetRBAC(ctx, domainRBAC)
+
+		result, err := service.syncSingleProject(ctx, domainRBAC, "user123", project, shared.RoleMember, project)
+
+		assert.Nil(t, result)
+		assert.ErrorContains(t, err, "has no database id")
+	})
+}
+
 func TestRevokeAccessForRemovedProjects(t *testing.T) {
 	service := createTestService(t)
 
