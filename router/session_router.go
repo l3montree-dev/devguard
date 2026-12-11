@@ -71,8 +71,7 @@ func NewSessionRouter(
 		middlewares.ResourceFetchMiddleware(casbinRBACProvider, orgService, projectRepository, assetRepository),
 		middlewares.MultiOrganizationMiddlewareRBAC(),
 		middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionRead),
-		middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionRead),
-		middlewares.DisallowPublicRequests,
+		middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite),
 	}
 
 	fastAccessRoutes := sessionRouter.Group("",

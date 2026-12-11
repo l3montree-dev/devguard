@@ -591,7 +591,7 @@ func (c *casbinRBAC) BootstrapProjectsAndAssets(ctx context.Context, projects []
 		allow(admin, object+string(shared.ObjectUser), shared.ActionCreate, shared.ActionDelete, shared.ActionUpdate)
 		allow(admin, object+string(shared.ObjectAsset), shared.ActionCreate, shared.ActionDelete, shared.ActionUpdate)
 		allow(admin, object+string(shared.ObjectProject), shared.ActionDelete, shared.ActionUpdate)
-		allow(member, object+string(shared.ObjectProject), shared.ActionRead)
+		allow(member, object+string(shared.ObjectProject), shared.ActionRead, shared.ActionWrite)
 		allow(member, object+string(shared.ObjectAsset), shared.ActionRead)
 	}
 
@@ -604,7 +604,7 @@ func (c *casbinRBAC) BootstrapProjectsAndAssets(ctx context.Context, projects []
 			[]string{admin, member, domain},
 		)
 		object := "asset::" + assetID + "|obj::" + string(shared.ObjectAsset)
-		allow(member, object, shared.ActionRead)
+		allow(member, object, shared.ActionRead, shared.ActionWrite)
 		allow(admin, object, shared.ActionRead, shared.ActionUpdate, shared.ActionDelete)
 	}
 
@@ -765,8 +765,8 @@ func (c *casbinRBAC) IsAllowedInAsset(ctx context.Context, asset *models.Asset, 
 		// if the session is a project session, then we allow all actions
 		return asset.ProjectID.String() == ownerID, nil
 	case shared.SessionActorAsset:
-		// if asset, we allow read only READ and update
-		return asset.ID.String() == ownerID && (action == shared.ActionRead || action == shared.ActionUpdate), nil
+		// if asset, we allow read only READ, WRITE and update
+		return asset.ID.String() == ownerID && (action == shared.ActionRead || action == shared.ActionWrite || action == shared.ActionUpdate), nil
 	default:
 		return false, fmt.Errorf("unknown owner type: %s", ownerType)
 	}

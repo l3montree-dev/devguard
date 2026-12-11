@@ -118,7 +118,7 @@ func (s *assetService) BootstrapAsset(ctx context.Context, rbac shared.AccessCon
 		return err
 	}
 
-	if err := rbac.AllowRoleInAsset(ctx, asset.GetID().String(), shared.RoleMember, shared.ObjectAsset, []shared.Action{shared.ActionRead}); err != nil {
+	if err := rbac.AllowRoleInAsset(ctx, asset.GetID().String(), shared.RoleMember, shared.ObjectAsset, []shared.Action{shared.ActionRead, shared.ActionWrite}); err != nil {
 		return err
 	}
 	if err := rbac.AllowRoleInAsset(ctx, asset.GetID().String(), shared.RoleAdmin, shared.ObjectAsset, []shared.Action{shared.ActionRead, shared.ActionUpdate, shared.ActionDelete}); err != nil {
