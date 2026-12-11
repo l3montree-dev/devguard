@@ -52,16 +52,21 @@ func VEXRuleToDTOWithCount(rule models.VEXRule, appliesToCount int) dtos.VEXRule
 	return dto
 }
 
+// a path pattern rule stores no CEL expression, a client only knowing CEL rules needs it derived
+func celExpressionOf(rule models.VEXRule) string {
+	if rule.IsPathPattern() {
+		return celrules.ToCELExpression(utils.SafeDereference(rule.Vulnerability), celrules.PathPatternOf(*rule.PathPattern))
+	}
+	return utils.SafeDereference(rule.CELExpression)
+}
+
 // the frontend tells crowdsourced recommendations apart from the ones of upstream datasets
 func VEXRuleRecommendationToDTO(rec models.VEXRuleRecommendation) dtos.VexRuleRecommendation {
 	var rule models.VEXRule
 	if rec.DatasetVEXRule != nil {
 		rule, _ = DatasetVEXRuleToVEXRule(*rec.DatasetVEXRule)
 	}
-	celExpression := utils.SafeDereference(rule.CELExpression)
-	if rule.IsPathPattern() {
-		celExpression = celrules.ToCELExpression(utils.SafeDereference(rule.Vulnerability), celrules.PathPatternOf(*rule.PathPattern))
-	}
+	celExpression := celExpressionOf(rule)
 	recommendationType := dtos.VexRuleRecommendationTypeUpstream
 	if rule.VexSource == artifact.GlobalCrowdsourcedVexingDataset || rule.VexSource == models.CrowdsourcedVexingDataset {
 		recommendationType = dtos.VexRuleRecommendationTypeCrowdsourced
@@ -83,7 +88,7 @@ func VEXRuleRecommendationToDTO(rec models.VEXRuleRecommendation) dtos.VexRuleRe
 func VEXRuleToOriginRecommendationDTO(rule models.VEXRule, originProjectSlug, originAssetSlug string) dtos.VexRuleRecommendation {
 	return dtos.VexRuleRecommendation{
 		Title:                   rule.Title,
-		CELExpression:           utils.SafeDereference(rule.CELExpression),
+		CELExpression:           celExpressionOf(rule),
 		Justification:           rule.Justification,
 		MechanicalJustification: rule.MechanicalJustification,
 		EventType:               rule.EventType,

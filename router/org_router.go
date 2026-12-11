@@ -38,6 +38,7 @@ func NewOrgRouter(
 	firstPartyVulnController *controllers.FirstPartyVulnController,
 	compliancePostureController *controllers.CompliancePostureController,
 	complianceComponentController *controllers.ComplianceComponentController,
+	complianceCatalogController *controllers.ComplianceCatalogController,
 	policyController *controllers.PolicyController,
 	componentController *controllers.ComponentController,
 	integrationController *controllers.IntegrationController,
@@ -93,7 +94,24 @@ func NewOrgRouter(
 	organizationRouter.GET("/compliance-postures/", compliancePostureController.OrgListPaged)
 	organizationRouter.GET("/compliance-postures/oscal/", compliancePostureController.OrgGetOSCAL)
 	organizationRouter.GET("/compliance-postures/stats/", compliancePostureController.OrgStats)
-	organizationRouter.GET("/compliance-postures/:frameworkControlID/", compliancePostureController.OrgRead)
+
+	organizationRouter.GET("/compliance-postures/catalogs/", complianceCatalogController.OrgListCatalogs)
+	organizationRouter.POST("/compliance-postures/catalogs/", complianceCatalogController.OrgSaveCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+	organizationRouter.DELETE("/compliance-postures/catalogs/:name/", complianceCatalogController.OrgDeleteCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+
+	organizationRouter.POST("/compliance-components/", complianceComponentController.OrgUpload, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+	organizationRouter.DELETE("/compliance-components/:complianceComponentID/", complianceComponentController.OrgDelete, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+
+	organizationRouter.GET("/compliance-components/", complianceComponentController.OrgList)
+	organizationRouter.GET("/compliance-components/:complianceComponentID/", complianceComponentController.OrgDetails)
+
+	organizationRouter.GET("/compliance-postures/:controlHash/", compliancePostureController.OrgRead)
+	organizationRouter.POST("/compliance-postures/:controlHash/", compliancePostureController.OrgCreateEvent, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+
+	organizationRouter.POST("/compliance-postures/:controlHash/components/:complianceComponentID/", complianceComponentController.OrgCreateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+
+	organizationRouter.PUT("/compliance-postures/components/:statementID/", complianceComponentController.OrgUpdateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+	organizationRouter.DELETE("/compliance-postures/components/:statementID/", complianceComponentController.OrgDeleteStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
 	organizationRouter.GET("/policies/", policyController.GetOrganizationPolicies)
 	organizationRouter.GET("/policies/:policyID/", policyController.GetPolicy)
 	organizationRouter.GET("/members/", orgController.Members)
@@ -104,13 +122,9 @@ func NewOrgRouter(
 	organizationRouter.GET("/labels/", labelController.ListOnOrgLevel)
 
 	organizationRouter.POST("/projects/", projectController.Create, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectProject, shared.ActionCreate))
-	organizationRouter.POST("/compliance-postures/:frameworkControlID/", compliancePostureController.OrgCreateEvent, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
-	organizationRouter.POST("/compliance-postures/:frameworkControlID/components/:complianceComponentID/", complianceComponentController.OrgCreateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
 
-	organizationRouter.PUT("/compliance-postures/components/:statementID/", complianceComponentController.OrgUpdateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
 	organizationRouter.PUT("/config-files/:config-file/", orgController.UpdateConfigFile, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 
-	organizationRouter.DELETE("/compliance-postures/components/:statementID/", complianceComponentController.OrgDeleteStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
 	organizationRouter.DELETE("/", orgController.Delete, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionDelete))
 
 	organizationUpdateAccessControlRequired := organizationRouter.Group("", middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))

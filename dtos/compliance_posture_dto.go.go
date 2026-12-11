@@ -15,16 +15,22 @@
 
 package dtos
 
+import "github.com/google/uuid"
+
 type ComplianceComponent struct {
-	UUID        string `json:"uuid"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
+	ID          string     `json:"id"`
+	UUID        string     `json:"uuid"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	ProjectID   *uuid.UUID `json:"projectId"`
+	AssetID     *uuid.UUID `json:"assetId"`
 }
 
 // ComplianceComponentImplementsControl is a component's catalog-level claim
 // that it implements a given control (models.ComplianceComponentImplementsControl).
 type ComplianceComponentImplementsControl struct {
-	FrameworkControlID       string `json:"frameworkControlId"`
+	DocumentID               string `json:"documentId"`
+	ControlID                string `json:"controlId"`
 	ComplianceComponentID    string `json:"complianceComponentId"`
 	ComplianceComponentTitle string `json:"complianceComponentTitle"`
 	Description              string `json:"description"`
@@ -41,7 +47,8 @@ type ComplianceComponentImplementsControlStatement struct {
 	ComplianceComponentID          string `json:"complianceComponentId"`
 	ComplianceComponentTitle       string `json:"complianceComponentTitle"`
 	ComplianceComponentDescription string `json:"complianceComponentDescription"`
-	FrameworkControlID             string `json:"frameworkControlId"`
+	DocumentID                     string `json:"documentId"`
+	ControlID                      string `json:"controlId"`
 	ImplementationStatus           string `json:"implementationStatus"`
 	Description                    string `json:"description"`
 }

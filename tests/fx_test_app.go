@@ -49,6 +49,8 @@ type TestApp struct {
 	Broker events.Broker
 
 	// Services
+	ComplianceCatalogService shared.ComplianceCatalogService
+	CompliancePostureService shared.CompliancePostureService
 	ConfigService            shared.ConfigService
 	LicenseRiskService       shared.LicenseRiskService
 	StatisticsService        shared.StatisticsService
@@ -112,6 +114,9 @@ type TestApp struct {
 	TrustedEntityRepository         shared.TrustedEntityRepository
 	ExternalReferenceRepository     shared.ExternalReferenceRepository
 	LogRepository                   shared.LogRepository
+	FrameworkControlRepository      shared.FrameworkControlRepository
+	CompliancePostureRepository     shared.CompliancePostureRepository
+	ComplianceComponentRepository   shared.ComplianceComponentRepository
 
 	// Access Control
 	RBACProvider shared.RBACProvider
