@@ -39,7 +39,6 @@ func NewOrgRouter(
 	compliancePostureController *controllers.CompliancePostureController,
 	complianceComponentController *controllers.ComplianceComponentController,
 	complianceCatalogController *controllers.ComplianceCatalogController,
-	policyController *controllers.PolicyController,
 	componentController *controllers.ComponentController,
 	integrationController *controllers.IntegrationController,
 	webhookIntegration *controllers.WebhookController,
@@ -113,8 +112,6 @@ func NewOrgRouter(
 	organizationRouter.PUT("/compliance-postures/components/:statementID/", complianceComponentController.OrgUpdateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionWrite))
 	organizationRouter.DELETE("/compliance-postures/components/:statementID/", complianceComponentController.OrgDeleteStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionWrite))
 
-	organizationRouter.GET("/policies/", policyController.GetOrganizationPolicies)
-	organizationRouter.GET("/policies/:policyID/", policyController.GetPolicy)
 	organizationRouter.GET("/members/", orgController.Members)
 	organizationRouter.GET("/integrations/finish-installation/", integrationController.FinishInstallation)
 	organizationRouter.GET("/projects/", projectController.List)
@@ -145,12 +142,10 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.PUT("/integrations/redmine/:redmine_integration_id/settings/", integrationController.UpdateRedmineIntegrationSettings)
 	organizationUpdateAccessControlRequired.POST("/integrations/webhook/test-and-save/", webhookIntegration.OrgSave)
 	organizationUpdateAccessControlRequired.POST("/integrations/webhook/test/", webhookIntegration.OrgTest)
-	organizationUpdateAccessControlRequired.POST("/policies/", policyController.CreatePolicy)
 	organizationUpdateAccessControlRequired.POST("/integrations/gitlab/test-and-save/", integrationController.TestAndSaveGitlabIntegration)
 	organizationUpdateAccessControlRequired.POST("/pats/", patController.CreateForOrg)
 	organizationUpdateAccessControlRequired.POST("/labels/", labelController.Create)
 
-	organizationUpdateAccessControlRequired.DELETE("/policies/:policyID/", policyController.DeletePolicy)
 	organizationUpdateAccessControlRequired.DELETE("/integrations/gitlab/:gitlab_integration_id/", integrationController.DeleteGitLabAccessToken)
 	organizationUpdateAccessControlRequired.DELETE("/members/:userID/", orgController.RemoveMember)
 	organizationUpdateAccessControlRequired.DELETE("/invitation/:ID/", orgController.RevokeInvitation)
@@ -161,7 +156,6 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
 
 	organizationUpdateAccessControlRequired.PATCH("/", orgController.Update)
-	organizationUpdateAccessControlRequired.PUT("/policies/:policyID/", policyController.UpdatePolicy)
 	organizationUpdateAccessControlRequired.PUT("/members/:userID/", orgController.ChangeRole)
 	organizationUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.OrgUpdate)
 	organizationUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)

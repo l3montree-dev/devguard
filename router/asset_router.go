@@ -32,7 +32,6 @@ func NewAssetRouter(
 	assetController *controllers.AssetController,
 	dependencyProxyController *dependencyfirewall.DependencyProxyController,
 	assetVersionController *controllers.AssetVersionController,
-	complianceController *controllers.ComplianceController,
 	statisticsController *controllers.StatisticsController,
 	componentController *controllers.ComponentController,
 	intotoController *controllers.InToToController,
@@ -55,8 +54,6 @@ func NewAssetRouter(
 	assetRouter := projectGroup.Group.Group("/assets/:assetSlug", middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionRead))
 	assetRouter.GET("/", assetController.Read)
 
-	assetRouter.GET("/compliance/", complianceController.AssetScopedCompliance)
-	assetRouter.GET("/compliance/:policy/", complianceController.AssetDetails)
 	assetRouter.GET("/number-of-exploits/", statisticsController.GetCVESWithKnownExploits)
 	assetRouter.GET("/components/licenses/", componentController.AssetLicenseDistribution)
 	assetRouter.GET("/config-files/:config-file/", assetController.GetConfigFile)

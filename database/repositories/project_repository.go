@@ -517,31 +517,6 @@ func (g *projectRepository) GetChildProjectsForParents(ctx context.Context, tx *
 	return projects, err
 }
 
-func (g *projectRepository) EnablePolicyForProject(ctx context.Context, tx *gorm.DB, projectID uuid.UUID, policyID uuid.UUID) error {
-	return g.GetDB(ctx, tx).Model(&models.Project{
-		Model: models.Model{
-			ID: projectID,
-		},
-	}).Association("EnabledPolicies").Append(&models.Policy{ID: policyID})
-}
-func (g *projectRepository) DisablePolicyForProject(ctx context.Context, tx *gorm.DB, projectID uuid.UUID, policyID uuid.UUID) error {
-	return g.GetDB(ctx, tx).Model(&models.Project{
-		Model: models.Model{
-			ID: projectID,
-		},
-	}).Association("EnabledPolicies").Delete(&models.Policy{ID: policyID})
-}
-
-func (g *projectRepository) EnableCommunityManagedPolicies(ctx context.Context, tx *gorm.DB, projectID uuid.UUID) error {
-	// community policies can be identified by their "organization_id" being nil
-	return g.GetDB(ctx, tx).Exec(`
-		INSERT INTO project_enabled_policies (project_id, policy_id)
-		SELECT ?, id
-		FROM policies
-		WHERE organization_id IS NULL
-	`, projectID).Error
-}
-
 func (g *projectRepository) Create(ctx context.Context, tx *gorm.DB, project *models.Project) error {
 	// set the slug if not set
 	freeSlug, err := firstFreeSlug(g.GetDB(ctx, tx).Model(&models.Project{}).Where("organization_id = ?", project.OrganizationID), project.Slug)

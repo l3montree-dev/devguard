@@ -37,8 +37,6 @@ func NewProjectRouter(
 	compliancePostureController *controllers.CompliancePostureController,
 	complianceComponentController *controllers.ComplianceComponentController,
 	complianceCatalogController *controllers.ComplianceCatalogController,
-	complianceController *controllers.ComplianceController,
-	policyController *controllers.PolicyController,
 	statisticsController *controllers.StatisticsController,
 	webhookIntegration *controllers.WebhookController,
 	secretController *controllers.SecretController,
@@ -57,10 +55,8 @@ func NewProjectRouter(
 	projectRouter := organizationGroup.Group.Group("/projects/:projectSlug", middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionRead))
 	projectRouter.GET("/", projectController.Read)
 	projectRouter.GET("/resources/", projectController.ListSubProjectsAndAssets)
-	projectRouter.GET("/policies/", policyController.GetProjectPolicies)
 	projectRouter.GET("/dependency-vulns/", dependencyVulnController.ListByProjectPaged, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 	projectRouter.GET("/logs/", logController.ListPagedForProject, middlewares.NeededScope([]string{"scan"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
-	projectRouter.GET("/compliance/", complianceController.ProjectCompliance)
 	projectRouter.GET("/compliance-postures/", compliancePostureController.ProjectListPaged)
 	projectRouter.GET("/compliance-postures/oscal/", compliancePostureController.ProjectGetOSCAL)
 	projectRouter.GET("/compliance-postures/stats/", compliancePostureController.ProjectStats)
@@ -113,7 +109,6 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.GET("/pats/", patController.ListByProject)
 
 	projectUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.ProjectDelete)
-	projectUpdateAccessControlRequired.DELETE("/policies/:policyID/", policyController.DisablePolicyForProject)
 	projectUpdateAccessControlRequired.DELETE("/", projectController.Delete)
 	projectUpdateAccessControlRequired.DELETE("/members/:userID/", projectController.RemoveMember)
 	projectUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByProject)
@@ -121,7 +116,6 @@ func NewProjectRouter(
 
 	projectUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.ProjectUpdate)
 	projectUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
-	projectUpdateAccessControlRequired.PUT("/policies/:policyID/", policyController.EnablePolicyForProject)
 	projectUpdateAccessControlRequired.PATCH("/", projectController.Update)
 	projectUpdateAccessControlRequired.PUT("/members/:userID/", projectController.ChangeRole)
 

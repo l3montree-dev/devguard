@@ -1,7 +1,6 @@
 package compliance
 
 import (
-	"encoding/json"
 	"os"
 	"testing"
 
@@ -34,10 +33,8 @@ func TestEval(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	model := ConvertPolicyFsToModel(*policy)
-
 	// evaluate the policy
-	res := Eval(model, input)
+	res := Eval(*policy, input)
 	if res.Compliant == nil || *res.Compliant != true {
 		t.Fatal(res)
 	}
@@ -61,71 +58,4 @@ func TestNewPolicy(t *testing.T) {
 		assert.Equal(t, "This policy checks if the build was done from a signed commit.", policy.Description)
 		assert.Equal(t, []string{"iso27001", "A.8 Access Control"}, policy.Tags)
 	})
-}
-
-func TestOnlyOsiApprovedLicensesPolicy(t *testing.T) {
-	sbomContent, err := os.ReadFile("./testfiles/sbom.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	policyContent, err := os.ReadFile("./attestation-compliance-policies/policies/only_osi_approved_licenses.rego")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	policy, err := NewPolicy("", string(policyContent))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// parse the sbom
-	var input any
-	err = json.Unmarshal(sbomContent, &input)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	model := ConvertPolicyFsToModel(*policy)
-	result := Eval(model, input)
-
-	expectedResult := &PolicyEvaluation{
-		Policy:    model,
-		Compliant: new(false),
-		Violations: []string{
-			"Component \"github.com/cloudflare/circl\" uses non-OSI approved license \"non-standard\"",
-			"Component \"github.com/dustin/go-humanize\" uses non-OSI approved license \"non-standard\"",
-			"Component \"github.com/emirpasic/gods\" uses non-OSI approved license \"non-standard\"",
-			"Component \"github.com/go-git/gcfg\" uses non-OSI approved license \"non-standard\"",
-			"Component \"github.com/godbus/dbus/v5\" uses non-OSI approved license \"non-standard\"",
-			"Component \"github.com/golang/groupcache\" has no license declared",
-			"Component \"github.com/in-toto/in-toto-golang\" uses non-OSI approved license \"non-standard\"",
-			"Component \"github.com/kevinburke/ssh_config\" uses non-OSI approved license \"non-standard\"",
-			"Component \"github.com/l3montree-dev/devguard\" has no license declared",
-			"Component \"github.com/letsencrypt/boulder\" has no license declared",
-			"Component \"github.com/opencontainers/go-digest\" uses non-OSI approved license \"non-standard\"",
-			"Component \"github.com/pkg/errors\" uses non-OSI approved license \"non-standard\"",
-			"Component \"github.com/pmezard/go-difflib\" uses non-OSI approved license \"non-standard\"",
-			"Component \"golang.org/x/crypto\" has no license declared",
-			"Component \"golang.org/x/exp\" has no license declared",
-			"Component \"golang.org/x/mod\" has no license declared",
-			"Component \"golang.org/x/net\" has no license declared",
-			"Component \"golang.org/x/oauth2\" has no license declared",
-			"Component \"golang.org/x/sync\" has no license declared",
-			"Component \"golang.org/x/sys\" has no license declared",
-			"Component \"golang.org/x/term\" has no license declared",
-			"Component \"golang.org/x/text\" has no license declared",
-			"Component \"golang.org/x/time\" has no license declared",
-			"Component \"golang.org/x/tools\" has no license declared",
-			"Component \"google.golang.org/genproto/googleapis/rpc\" has no license declared",
-			"Component \"google.golang.org/protobuf\" has no license declared",
-			"Component \"gopkg.in/go-jose/go-jose.v2\" has no license declared",
-			"Component \"gopkg.in/warnings.v0\" has no license declared",
-			"Component \"gopkg.in/yaml.v3\" has no license declared",
-		},
-	}
-
-	assert.Equal(t, expectedResult.Compliant, result.Compliant)
-	assert.Subset(t, expectedResult.Violations, result.Violations)
-	assert.Subset(t, result.Violations, expectedResult.Violations)
 }
