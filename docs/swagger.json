@@ -11064,6 +11064,43 @@
                 ],
                 "type": "object"
             },
+            "dtos.PublicBuildInfo": {
+                "properties": {
+                    "version": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "version"
+                ],
+                "type": "object"
+            },
+            "dtos.PublicDatabaseInfo": {
+                "properties": {
+                    "vulndbVersion": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "vulndbVersion"
+                ],
+                "type": "object"
+            },
+            "dtos.PublicInfoResponse": {
+                "properties": {
+                    "build": {
+                        "$ref": "#/components/schemas/dtos.PublicBuildInfo"
+                    },
+                    "database": {
+                        "$ref": "#/components/schemas/dtos.PublicDatabaseInfo"
+                    }
+                },
+                "required": [
+                    "build",
+                    "database"
+                ],
+                "type": "object"
+            },
             "dtos.Range": {
                 "properties": {
                     "events": {
@@ -15114,6 +15151,24 @@
                     1000000000,
                     60000000000,
                     3600000000000,
+                    -9223372036854775808,
+                    9223372036854775807,
+                    1,
+                    1000,
+                    1000000,
+                    1000000000,
+                    60000000000,
+                    3600000000000,
+                    -9223372036854775808,
+                    9223372036854775807,
+                    1,
+                    1000,
+                    1000000,
+                    1000000000,
+                    60000000000,
+                    3600000000000,
+                    -9223372036854775808,
+                    9223372036854775807,
                     1,
                     1000,
                     1000000,
@@ -15126,10 +15181,6 @@
                     1000000000,
                     60000000000,
                     3600000000000,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
                     1,
                     1000,
                     1000000,
@@ -15155,6 +15206,24 @@
                     "Second",
                     "Minute",
                     "Hour",
+                    "minDuration",
+                    "maxDuration",
+                    "Nanosecond",
+                    "Microsecond",
+                    "Millisecond",
+                    "Second",
+                    "Minute",
+                    "Hour",
+                    "minDuration",
+                    "maxDuration",
+                    "Nanosecond",
+                    "Microsecond",
+                    "Millisecond",
+                    "Second",
+                    "Minute",
+                    "Hour",
+                    "minDuration",
+                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -15167,10 +15236,6 @@
                     "Second",
                     "Minute",
                     "Hour",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -15692,6 +15757,31 @@
                     }
                 ],
                 "summary": "Add an admin to an organization",
+                "tags": [
+                    "Admin"
+                ]
+            }
+        },
+        "/admin/info/": {
+            "get": {
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/dtos.InfoResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "AdminSignedAuth": []
+                    }
+                ],
+                "summary": "Runtime, build and database diagnostics",
                 "tags": [
                     "Admin"
                 ]
@@ -17032,14 +17122,14 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/dtos.InfoResponse"
+                                    "$ref": "#/components/schemas/dtos.PublicInfoResponse"
                                 }
                             }
                         },
                         "description": "OK"
                     }
                 },
-                "summary": "Runtime, build and database diagnostics",
+                "summary": "Public build and vulndb version",
                 "tags": [
                     "System"
                 ]

@@ -78,7 +78,7 @@ func fetchAPIVersion() (string, error) {
 		return "", fmt.Errorf("unexpected status code: %d", resp.StatusCode)
 	}
 
-	var info dtos.InfoResponse
+	var info dtos.PublicInfoResponse
 	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
 		return "", err
 	}

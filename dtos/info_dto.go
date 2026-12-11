@@ -19,6 +19,21 @@ import (
 	"time"
 )
 
+// Field paths must stay compatible with InfoResponse: older scanners and
+// self-hosted web instances read build.version from this unauthenticated endpoint.
+type PublicInfoResponse struct {
+	Build    PublicBuildInfo    `json:"build"`
+	Database PublicDatabaseInfo `json:"database"`
+}
+
+type PublicBuildInfo struct {
+	Version string `json:"version,omitempty"`
+}
+
+type PublicDatabaseInfo struct {
+	VulnDBVersion *string `json:"vulndbVersion,omitempty"`
+}
+
 type InfoResponse struct {
 	Build    BuildInfo    `json:"build"`
 	Process  ProcessInfo  `json:"process"`

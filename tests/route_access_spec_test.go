@@ -147,6 +147,7 @@ var routeAccess = []routeSpec{
 	route("GET", "/api/v1/admin/external-orgs/", InstanceAdmin, NoScope),
 	route("DELETE", "/api/v1/admin/external-orgs/:orgID/admins/:userID/", InstanceAdmin, NoScope),
 	route("PUT", "/api/v1/admin/external-orgs/:orgID/admins/:userMail/", InstanceAdmin, NoScope),
+	route("GET", "/api/v1/admin/info/", InstanceAdmin, NoScope),
 	route("GET", "/api/v1/admin/logs/", InstanceAdmin, NoScope),
 	route("GET", "/api/v1/admin/organizations/:orgID/", InstanceAdmin, NoScope),
 	route("GET", "/api/v1/admin/settings/", InstanceAdmin, NoScope),
