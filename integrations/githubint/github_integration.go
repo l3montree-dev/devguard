@@ -583,7 +583,8 @@ func (githubIntegration *GithubIntegration) FinishInstallation(ctx shared.Contex
 
 	reqCtx := ctx.Request().Context()
 	org := shared.GetOrg(ctx)
-	log := slog.With("installationId", installationReq.InstallationID, "org", org.Slug, "actor", shared.GetSession(ctx).GetActorID())
+	session := shared.GetSession(ctx)
+	log := slog.With("installationId", installationReq.InstallationID, "org", org.Slug, "actorID", session.GetActorID(), "actorType", session.GetSessionActorType())
 
 	// the installation id comes from the client - only trust it if github lists it for the
 	// user who authorized the oauth code

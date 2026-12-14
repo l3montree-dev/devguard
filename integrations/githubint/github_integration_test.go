@@ -583,6 +583,7 @@ func TestFinishInstallation(t *testing.T) {
 			shared.SetOrg(ctx, models.Org{Model: models.Model{ID: orgID}})
 			session := mocks.NewAuthSession(t)
 			session.On("GetActorID").Return("user-1")
+			session.On("GetSessionActorType").Return(shared.SessionActorUser)
 			shared.SetSession(ctx, session)
 
 			err := githubIntegration.FinishInstallation(ctx)
