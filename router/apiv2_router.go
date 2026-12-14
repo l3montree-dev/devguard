@@ -51,12 +51,12 @@ func NewAPIV2Router(
 		middlewares.ResourceFetchMiddleware(casbinRBACProvider, orgService, projectRepository, assetRepository),
 		middlewares.MultiOrganizationMiddlewareRBAC(),
 		middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionRead),
-		middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionRead),
+		middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite),
 		middlewares.ScanMiddleware(assetVersionRepository),
 	)
 
-	v2.POST("/scan/", scanController.ScanSbomFileVex, middlewares.DisallowPublicRequests)
-	v2.POST("/sarif-scan/", scanController.ScanSarifFile, middlewares.DisallowPublicRequests)
+	v2.POST("/scan/", scanController.ScanSbomFileVex)
+	v2.POST("/sarif-scan/", scanController.ScanSarifFile)
 
 	srv.Echo.POST("/api/v2/scan-unauthenticated/", scanController.ScanDependencyVulnUnauthenticatedVex)
 	srv.Echo.POST("/api/v2/sarif-scan-unauthenticated/", scanController.SarifScanUnauthenticated)

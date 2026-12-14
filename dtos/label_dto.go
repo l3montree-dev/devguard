@@ -1,5 +1,22 @@
 package dtos
 
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Label struct {
+	ID              uuid.UUID  `json:"id"`
+	OrganizationID  uuid.UUID  `json:"organizationID"`
+	ProjectID       *uuid.UUID `json:"projectID"`
+	AssetID         *uuid.UUID `json:"assetID"`
+	Label           string     `json:"label"`
+	Description     string     `json:"description"`
+	BackgroundColor string     `json:"backgroundColor"`
+	CreatedAt       time.Time  `json:"createdAt"`
+}
+
 type LabelRequest struct {
 	Label           string `json:"label" validate:"required,max=256"`
 	Description     string `json:"description" validate:"max=2000"`

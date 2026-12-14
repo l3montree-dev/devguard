@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/transformer"
@@ -63,6 +64,9 @@ func (s externalEntityProviderService) TriggerSync(ctx shared.Context) error {
 }
 
 func (s externalEntityProviderService) TriggerOrgSync(ctx shared.Context) error {
+	if shared.GetSession(ctx).GetSessionActorType() != shared.SessionActorUser {
+		return echo.NewHTTPError(403, "only users can trigger a sync for external entity provider organizations").WithInternal(shared.ErrAccessDenied)
+	}
 	orgs, err := s.SyncOrgs(ctx)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not sync organizations").WithInternal(err)
@@ -145,10 +149,6 @@ func (s externalEntityProviderService) RefreshExternalEntityProviderProjects(ctx
 			return nil, err
 		}
 
-		if err := s.enableCommunityPoliciesForNewProjects(ctx.Request().Context(), created); err != nil {
-			return nil, err
-		}
-
 		projectsMap := s.createProjectsMap(ctx.Request().Context(), created, updated)
 
 		assets, err := s.syncProjectsAndAssets(ctx, domainRBAC, ownerID, projects, roles, append(created, updated...))
@@ -208,16 +208,6 @@ func (s externalEntityProviderService) upsertProjects(ctx context.Context, org m
 	return created, updated, nil
 }
 
-func (s externalEntityProviderService) enableCommunityPoliciesForNewProjects(ctx context.Context, created []models.Project) error {
-	for _, project := range created {
-		if err := s.projectRepository.EnableCommunityManagedPolicies(ctx, nil, project.ID); err != nil {
-			return fmt.Errorf("could not enable community managed policies for project %s: %w", project.Slug, err)
-		}
-		slog.Info("enabled community managed policies for project", "projectSlug", project.Slug, "projectID", project.ID)
-	}
-	return nil
-}
-
 func (s externalEntityProviderService) createProjectsMap(ctx context.Context, created, updated []models.Project) map[string]struct{} {
 	projectsMap := make(map[string]struct{}, len(created)+len(updated))
 	for _, project := range append(created, updated...) {
@@ -250,6 +240,10 @@ func (s externalEntityProviderService) syncProjectsAndAssets(ctx shared.Context,
 }
 
 func (s externalEntityProviderService) syncSingleProject(ctx shared.Context, domainRBAC shared.AccessControl, user string, originalProject *models.Project, userRole shared.Role, project *models.Project) ([]*models.Asset, error) {
+	if project.ID == uuid.Nil {
+		return nil, fmt.Errorf("project %s has no database id, cannot sync", project.Slug)
+	}
+
 	if err := s.projectService.BootstrapProject(ctx.Request().Context(), domainRBAC, originalProject); err != nil {
 		return nil, fmt.Errorf("could not bootstrap project: %w", err)
 	}

@@ -37,15 +37,20 @@ type Broker interface {
 type PubSubTopic string
 
 const (
-	PolicyChange  PubSubTopic = "policyChange"
-	VulnDBUpdated PubSubTopic = "vulnDBUpdated"
+	PolicyChange                 PubSubTopic = "policyChange"
+	VulnDBUpdated                PubSubTopic = "vulnDBUpdated"
+	DependencyProxyConfigChanged PubSubTopic = "dependencyProxyConfigChanged"
 )
 
 type NotifyTopic string
 
 // Job topics. They are persisted as river job kinds - do not rename while jobs of the old name may still be queued.
 const (
+	TopicCrowdsourcedVexing           NotifyTopic = "daemon.crowdsourcedVexing"
 	TopicVEXRuleRecommendations       NotifyTopic = "daemon.vexRuleRecommendations"
+	TopicApplyVEXRuleRecommendations  NotifyTopic = "daemon.applyVexRuleRecommendations"
+	TopicExploitabilityExchangeSubmit NotifyTopic = "daemon.exploitabilityExchangeSubmit"
+	TopicExploitabilityExchangeFetch  NotifyTopic = "daemon.exploitabilityExchangeFetch"
 	TopicCleanupOrphanedRecords       NotifyTopic = "daemon.cleanupOrphanedRecords"
 	TopicSBOMGarbageCollection        NotifyTopic = "daemon.sbomGarbageCollection"
 	TopicOpenSourceInsights           NotifyTopic = "daemon.openSourceInsights"

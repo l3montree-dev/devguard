@@ -3,49 +3,63 @@ package models
 import (
 	"fmt"
 
+	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/utils"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
+// FrameworkControl is identified by the hash of its resolved content.
+// The same control can belong to several frameworks via Framework.
 type FrameworkControl struct {
-	FrameworkControlID string `json:"frameworkControlId" gorm:"type:text;primaryKey;"`
-	Title              string `json:"title"`
-	Class              string `json:"class"`
-	Description        string `json:"description"`
+	ControlHash string `json:"controlHash" gorm:"type:text;primaryKey;"`
+	Title       string `json:"title"`
+	Class       string `json:"class"`
+	Description string `json:"description"`
 
 	Importance    string `json:"importance"`
 	SecurityLevel string `json:"securityLevel"`
 
-	Framework string `yaml:"framework" json:"framework"`
 	ControlID string `yaml:"controls"  json:"controls" gorm:"column:control_id;type:text;index"`
 
 	Additional datatypes.JSON `yaml:"additional" json:"additional" gorm:"type:jsonb"`
 
-	ParentFrameworkControlID *string `json:"parentFrameworkControlId" gorm:"type:text;index"`
+	ParentControlID *string `json:"parentControlId" gorm:"type:text;index;column:parent_control_id"`
 
-	MappedControls []MappedControl `json:"mappedControls" gorm:"foreignKey:FrameworkControlID;references:FrameworkControlID;constraint:OnDelete:CASCADE;"`
+	Frameworks []Framework `json:"frameworks,omitempty" gorm:"many2many:framework_controls;foreignKey:ControlHash;joinForeignKey:ControlHash;references:ID;joinReferences:FrameworkID"`
 }
 
+// MappedControl references a control by "<framework>:<control_id>".
 type MappedControl struct {
 	FrameworkControlID string `json:"frameworkControlId" gorm:"type:text;primaryKey;"`
 
 	RelatedFramework string `json:"relatedFramework" gorm:"type:text;primaryKey;"`
 	RelatedControlID string `json:"relatedControlId" gorm:"type:text;primaryKey;"`
 
-	FrameworkControl FrameworkControl `gorm:"foreignKey:FrameworkControlID;references:FrameworkControlID;constraint:OnDelete:CASCADE;"`
-
 	Relationship string `json:"relationship" gorm:"type:text;primaryKey;default:''"`
 }
 
 func (m FrameworkControl) TableName() string {
-	return "frameworks_controls"
+	return "compliance_controls"
 }
 
-func (m *FrameworkControl) SetID() {
-	m.FrameworkControlID = fmt.Sprintf("%s:%s", m.Framework, m.ControlID)
+func (m FrameworkControl) CalculateHash() string {
+	return utils.HashString(fmt.Sprintf("%s/%s/%s/%s/%s/%s/%s/%s", m.ControlID, m.Title, m.Class, m.Description, m.Importance, m.SecurityLevel, utils.SafeDereference(m.ParentControlID), m.Additional.String()))
 }
 
-func (m *FrameworkControl) BeforeSave(tx *gorm.DB) (err error) {
-	m.SetID()
-	return nil
+// Framework is a framework (catalog) activated or uploaded in an org, project or asset.
+type Framework struct {
+	ID        uuid.UUID `json:"id" gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	Framework string    `json:"framework" gorm:"type:text;not null"`
+	// the first metadata.document-ids identifier of the catalog, which (unlike its uuid) stays the same across revisions.
+	// Catalogs without document-ids fall back to their uuid.
+	DocumentID string     `json:"documentId" gorm:"type:text;not null;column:document_id"`
+	OrgID      uuid.UUID  `json:"orgId" gorm:"type:uuid;not null;column:org_id"`
+	ProjectID  *uuid.UUID `json:"projectId" gorm:"type:uuid;column:project_id"`
+	AssetID    *uuid.UUID `json:"assetId" gorm:"type:uuid;column:asset_id"`
+
+	Controls []FrameworkControl `json:"controls" gorm:"many2many:framework_controls;foreignKey:ID;joinForeignKey:FrameworkID;references:ControlHash;joinReferences:ControlHash"`
+}
+
+func (m Framework) TableName() string {
+	return "frameworks"
 }

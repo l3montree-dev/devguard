@@ -31,7 +31,7 @@ func TestDependencyVulnControllerGetRecommendation(t *testing.T) {
 		return controllers.NewDependencyVulnController(
 			depVulnRepo,
 			mocks.NewDependencyVulnService(t),
-			mocks.NewProjectService(t),
+			mocks.NewArtifactRepository(t),
 			mocks.NewVulnEventRepository(t),
 			nil,
 			mocks.NewCveRepository(t),

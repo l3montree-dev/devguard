@@ -297,49 +297,49 @@ func (_c *StatisticsService_GetComponentRisk_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
-// GetOrgStatistics provides a mock function for the type StatisticsService
-func (_mock *StatisticsService) GetOrgStatistics(ctx context.Context, orgID uuid.UUID, orgComponentsLimit int, topCVEsLimit int, topComponentsLimit int, forceRefresh bool) (dtos.OrgOverview, error) {
-	ret := _mock.Called(ctx, orgID, orgComponentsLimit, topCVEsLimit, topComponentsLimit, forceRefresh)
+// GetLabelStatistics provides a mock function for the type StatisticsService
+func (_mock *StatisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start time.Time, end time.Time) (dtos.LabelStatistics, error) {
+	ret := _mock.Called(ctx, orgID, projectID, labels, start, end)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetOrgStatistics")
+		panic("no return value specified for GetLabelStatistics")
 	}
 
-	var r0 dtos.OrgOverview
+	var r0 dtos.LabelStatistics
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int, int, int, bool) (dtos.OrgOverview, error)); ok {
-		return returnFunc(ctx, orgID, orgComponentsLimit, topCVEsLimit, topComponentsLimit, forceRefresh)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, []string, time.Time, time.Time) (dtos.LabelStatistics, error)); ok {
+		return returnFunc(ctx, orgID, projectID, labels, start, end)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int, int, int, bool) dtos.OrgOverview); ok {
-		r0 = returnFunc(ctx, orgID, orgComponentsLimit, topCVEsLimit, topComponentsLimit, forceRefresh)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, []string, time.Time, time.Time) dtos.LabelStatistics); ok {
+		r0 = returnFunc(ctx, orgID, projectID, labels, start, end)
 	} else {
-		r0 = ret.Get(0).(dtos.OrgOverview)
+		r0 = ret.Get(0).(dtos.LabelStatistics)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, int, int, int, bool) error); ok {
-		r1 = returnFunc(ctx, orgID, orgComponentsLimit, topCVEsLimit, topComponentsLimit, forceRefresh)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, *uuid.UUID, []string, time.Time, time.Time) error); ok {
+		r1 = returnFunc(ctx, orgID, projectID, labels, start, end)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// StatisticsService_GetOrgStatistics_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOrgStatistics'
-type StatisticsService_GetOrgStatistics_Call struct {
+// StatisticsService_GetLabelStatistics_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetLabelStatistics'
+type StatisticsService_GetLabelStatistics_Call struct {
 	*mock.Call
 }
 
-// GetOrgStatistics is a helper method to define mock.On call
+// GetLabelStatistics is a helper method to define mock.On call
 //   - ctx context.Context
 //   - orgID uuid.UUID
-//   - orgComponentsLimit int
-//   - topCVEsLimit int
-//   - topComponentsLimit int
-//   - forceRefresh bool
-func (_e *StatisticsService_Expecter) GetOrgStatistics(ctx any, orgID any, orgComponentsLimit any, topCVEsLimit any, topComponentsLimit any, forceRefresh any) *StatisticsService_GetOrgStatistics_Call {
-	return &StatisticsService_GetOrgStatistics_Call{Call: _e.mock.On("GetOrgStatistics", ctx, orgID, orgComponentsLimit, topCVEsLimit, topComponentsLimit, forceRefresh)}
+//   - projectID *uuid.UUID
+//   - labels []string
+//   - start time.Time
+//   - end time.Time
+func (_e *StatisticsService_Expecter) GetLabelStatistics(ctx any, orgID any, projectID any, labels any, start any, end any) *StatisticsService_GetLabelStatistics_Call {
+	return &StatisticsService_GetLabelStatistics_Call{Call: _e.mock.On("GetLabelStatistics", ctx, orgID, projectID, labels, start, end)}
 }
 
-func (_c *StatisticsService_GetOrgStatistics_Call) Run(run func(ctx context.Context, orgID uuid.UUID, orgComponentsLimit int, topCVEsLimit int, topComponentsLimit int, forceRefresh bool)) *StatisticsService_GetOrgStatistics_Call {
+func (_c *StatisticsService_GetLabelStatistics_Call) Run(run func(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start time.Time, end time.Time)) *StatisticsService_GetLabelStatistics_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -349,21 +349,21 @@ func (_c *StatisticsService_GetOrgStatistics_Call) Run(run func(ctx context.Cont
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 int
+		var arg2 *uuid.UUID
 		if args[2] != nil {
-			arg2 = args[2].(int)
+			arg2 = args[2].(*uuid.UUID)
 		}
-		var arg3 int
+		var arg3 []string
 		if args[3] != nil {
-			arg3 = args[3].(int)
+			arg3 = args[3].([]string)
 		}
-		var arg4 int
+		var arg4 time.Time
 		if args[4] != nil {
-			arg4 = args[4].(int)
+			arg4 = args[4].(time.Time)
 		}
-		var arg5 bool
+		var arg5 time.Time
 		if args[5] != nil {
-			arg5 = args[5].(bool)
+			arg5 = args[5].(time.Time)
 		}
 		run(
 			arg0,
@@ -377,80 +377,12 @@ func (_c *StatisticsService_GetOrgStatistics_Call) Run(run func(ctx context.Cont
 	return _c
 }
 
-func (_c *StatisticsService_GetOrgStatistics_Call) Return(orgOverview dtos.OrgOverview, err error) *StatisticsService_GetOrgStatistics_Call {
-	_c.Call.Return(orgOverview, err)
+func (_c *StatisticsService_GetLabelStatistics_Call) Return(labelStatistics dtos.LabelStatistics, err error) *StatisticsService_GetLabelStatistics_Call {
+	_c.Call.Return(labelStatistics, err)
 	return _c
 }
 
-func (_c *StatisticsService_GetOrgStatistics_Call) RunAndReturn(run func(ctx context.Context, orgID uuid.UUID, orgComponentsLimit int, topCVEsLimit int, topComponentsLimit int, forceRefresh bool) (dtos.OrgOverview, error)) *StatisticsService_GetOrgStatistics_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// GetTopEcosystemsInOrg provides a mock function for the type StatisticsService
-func (_mock *StatisticsService) GetTopEcosystemsInOrg(ctx context.Context, orgID uuid.UUID) ([]dtos.EcosystemUsage, error) {
-	ret := _mock.Called(ctx, orgID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetTopEcosystemsInOrg")
-	}
-
-	var r0 []dtos.EcosystemUsage
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]dtos.EcosystemUsage, error)); ok {
-		return returnFunc(ctx, orgID)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []dtos.EcosystemUsage); ok {
-		r0 = returnFunc(ctx, orgID)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]dtos.EcosystemUsage)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, orgID)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// StatisticsService_GetTopEcosystemsInOrg_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetTopEcosystemsInOrg'
-type StatisticsService_GetTopEcosystemsInOrg_Call struct {
-	*mock.Call
-}
-
-// GetTopEcosystemsInOrg is a helper method to define mock.On call
-//   - ctx context.Context
-//   - orgID uuid.UUID
-func (_e *StatisticsService_Expecter) GetTopEcosystemsInOrg(ctx any, orgID any) *StatisticsService_GetTopEcosystemsInOrg_Call {
-	return &StatisticsService_GetTopEcosystemsInOrg_Call{Call: _e.mock.On("GetTopEcosystemsInOrg", ctx, orgID)}
-}
-
-func (_c *StatisticsService_GetTopEcosystemsInOrg_Call) Run(run func(ctx context.Context, orgID uuid.UUID)) *StatisticsService_GetTopEcosystemsInOrg_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *StatisticsService_GetTopEcosystemsInOrg_Call) Return(ecosystemUsages []dtos.EcosystemUsage, err error) *StatisticsService_GetTopEcosystemsInOrg_Call {
-	_c.Call.Return(ecosystemUsages, err)
-	return _c
-}
-
-func (_c *StatisticsService_GetTopEcosystemsInOrg_Call) RunAndReturn(run func(ctx context.Context, orgID uuid.UUID) ([]dtos.EcosystemUsage, error)) *StatisticsService_GetTopEcosystemsInOrg_Call {
+func (_c *StatisticsService_GetLabelStatistics_Call) RunAndReturn(run func(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start time.Time, end time.Time) (dtos.LabelStatistics, error)) *StatisticsService_GetLabelStatistics_Call {
 	_c.Call.Return(run)
 	return _c
 }

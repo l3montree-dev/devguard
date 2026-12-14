@@ -78,7 +78,6 @@ func TestPostgreSQLBroker(t *testing.T) {
 		releaseListeners(t, db)
 		broker, err := events.NewPostgreSQLBroker(db)
 		require.NoError(t, err)
-		broker.SetShouldReceiveOwnMessages(true) // Enable receiving own messages
 
 		testTopic := events.PubSubTopic("test_topic")
 
@@ -100,7 +99,6 @@ func TestPostgreSQLBroker(t *testing.T) {
 		releaseListeners(t, db)
 		broker, err := events.NewPostgreSQLBroker(db)
 		require.NoError(t, err)
-		broker.SetShouldReceiveOwnMessages(true) // Enable receiving own messages
 
 		testTopic := events.PubSubTopic("multi_topic")
 
@@ -120,7 +118,6 @@ func TestPostgreSQLBroker(t *testing.T) {
 		releaseListeners(t, db)
 		broker, err := events.NewPostgreSQLBroker(db)
 		require.NoError(t, err)
-		broker.SetShouldReceiveOwnMessages(true) // Enable receiving own messages
 
 		rec := &recorder{}
 		require.NoError(t, broker.Subscribe(events.PolicyChange, rec.handle))
@@ -136,23 +133,6 @@ func TestPostgreSQLBroker(t *testing.T) {
 		assert.Equal(t, "policy-123", received["policy_id"])
 		assert.Equal(t, "updated", received["action"])
 		assert.Equal(t, "user-456", received["user_id"])
-	})
-
-	t.Run("OwnMessagesAreIgnoredByDefault", func(t *testing.T) {
-		releaseListeners(t, db)
-		broker, err := events.NewPostgreSQLBroker(db)
-		require.NoError(t, err)
-
-		topic := events.PubSubTopic("own_messages_topic")
-
-		rec := &recorder{}
-		require.NoError(t, broker.Subscribe(topic, rec.handle))
-
-		require.NoError(t, broker.Publish(context.Background(), topic, map[string]any{"a": "b"}))
-
-		time.Sleep(300 * time.Millisecond)
-		_, ok := rec.first()
-		assert.False(t, ok, "broker must not receive its own messages by default")
 	})
 
 	t.Run("GetActiveTopics", func(t *testing.T) {
@@ -181,7 +161,6 @@ func TestBrokerIntegration(t *testing.T) {
 
 	broker, err := events.NewPostgreSQLBroker(db)
 	require.NoError(t, err)
-	broker.SetShouldReceiveOwnMessages(true) // Enable receiving own messages
 
 	t.Run("BasicIntegration", func(t *testing.T) {
 		rec := &recorder{}

@@ -14,14 +14,17 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/database/repositories"
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/shared"
+	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/l3montree-dev/devguard/vulndb/scan"
+	"github.com/lib/pq"
 	"github.com/package-url/packageurl-go"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
@@ -31,7 +34,7 @@ import (
 
 const (
 	// Increment this when the hash calculation algorithm changes
-	CurrentHashVersion = 12
+	CurrentHashVersion = 15
 	// Config key for tracking hash migration version
 	HashMigrationVersionKey = "hash_migration_version"
 )
@@ -113,11 +116,11 @@ func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRun
 				return fmt.Errorf("failed to run dependency_vuln signature migration (v5): %w", err)
 			}
 
-			// cve_scope was added as a plain column with no backfill - existing
-			// vex_rules/upstream_vex_rules rows need it computed from their
-			// cel_expression, same as SetCELExpression/EnsureID now do for new rows.
-			if err := runVEXRuleCVEScopeBackfill(pool); err != nil {
-				return fmt.Errorf("failed to backfill VEX rule cve_scope (v5): %w", err)
+			// the vulnerability column was added with no backfill - existing
+			// rules need it computed from their
+			// cel_expression, same as SetVulnerabilityFromCELExpression now does for new rows.
+			if err := runVEXRuleVulnerabilityBackfill(pool); err != nil {
+				return fmt.Errorf("failed to backfill VEX rule vulnerability (v5): %w", err)
 			}
 		}
 
@@ -190,6 +193,28 @@ func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRun
 			// npm registries switched from a single url to a list of scoped registries
 			if err := runNpmRegistryListMigration(pool); err != nil {
 				return fmt.Errorf("failed to migrate npm registries to list format (v12): %w", err)
+			}
+		}
+
+		if currentVersion < 13 {
+			// the vex_rules id now hashes the asset together with the rule content, so a changed
+			// assessment of an upstream VEX document gets a new id instead of being ignored by the diff
+			if err := runVEXRuleIDMigration(pool); err != nil {
+				return fmt.Errorf("failed to recalculate vex_rules ids (v11): %w", err)
+			}
+		}
+
+		if currentVersion < 14 {
+			// a CEL rule has to be evaluated against every vuln of its vulnerability, a path pattern rule is looked up
+			// by the purl of a vuln
+			if err := runVEXRulePathPatternMigration(pool); err != nil {
+				return fmt.Errorf("failed to convert CEL vex rules to path patterns (v14): %w", err)
+			}
+		}
+
+		if currentVersion < 15 {
+			if err := runComplianceScopeMigration(pool); err != nil {
+				return fmt.Errorf("failed to migrate compliance data to scoped catalogs (v13): %w", err)
 			}
 		}
 
@@ -525,44 +550,225 @@ func runVulnEventsSecurityAdvisoryConstraintFix(pool *pgxpool.Pool) error {
 	})
 }
 
-// runVEXRuleCVEScopeBackfill computes cve_scope for every existing vex_rules
-// and upstream_vex_rules row from its cel_expression. cve_scope was added as a
-// plain column with no backfill, and SetCELExpression/EnsureID only compute it
-// going forward - existing rows are stuck at NULL until this runs.
-func runVEXRuleCVEScopeBackfill(pool *pgxpool.Pool) error {
+// The vulnerability column was added with no backfill, and SetVulnerabilityFromCELExpression only computes it going
+// forward - existing rows are stuck at NULL until this runs.
+func runVEXRuleVulnerabilityBackfill(pool *pgxpool.Pool) error {
 	start := time.Now()
 	defer func() {
-		slog.Info("VEX rule cve_scope backfill completed", "duration", time.Since(start))
+		slog.Info("VEX rule vulnerability backfill completed", "duration", time.Since(start))
 	}()
 	db := database.NewGormDB(pool)
 
 	return db.Transaction(func(tx *gorm.DB) error {
-		var upstreamRules []models.UpstreamVEXRule
-		if err := tx.FindInBatches(&upstreamRules, 2_000, func(_ *gorm.DB, _ int) error {
-			for i := range upstreamRules {
-				upstreamRules[i].CVEScope = models.ExtractCVEScopeFromCELExpression(upstreamRules[i].CELExpression)
-				if err := tx.Save(&upstreamRules[i]).Error; err != nil {
-					return fmt.Errorf("failed to save upstream_vex_rules row %s: %w", upstreamRules[i].ID, err)
-				}
-			}
-			return nil
-		}).Error; err != nil {
-			return fmt.Errorf("failed to backfill upstream_vex_rules cve_scope: %w", err)
-		}
-
 		var vexRules []models.VEXRule
 		if err := tx.FindInBatches(&vexRules, 2_000, func(_ *gorm.DB, _ int) error {
 			for i := range vexRules {
-				vexRules[i].CVEScope = models.ExtractCVEScopeFromCELExpression(vexRules[i].CELExpression)
+				vexRules[i].SetVulnerabilityFromCELExpression()
 				if err := tx.Save(&vexRules[i]).Error; err != nil {
-					return fmt.Errorf("failed to save vex_rules row %s: %w", vexRules[i].ID, err)
+					return fmt.Errorf("failed to save VEX rule %s: %w", vexRules[i].ID, err)
 				}
 			}
 			return nil
 		}).Error; err != nil {
-			return fmt.Errorf("failed to backfill vex_rules cve_scope: %w", err)
+			return fmt.Errorf("failed to backfill the vulnerability of the VEX rules: %w", err)
 		}
 
+		return nil
+	})
+}
+
+// vexRuleIDMapping maps the old id of a vex rule to the id it has with the current formula.
+type vexRuleIDMapping struct {
+	OldID string `gorm:"column:old_id"`
+	NewID string `gorm:"column:new_id"`
+}
+
+// runVEXRuleIDMigration recalculates the id of every vex_rules row with VEXRule.EnsureID and moves the
+// references in vuln_events along. Rows of the same asset with the same content get the same new id,
+// only one of them is kept. The recommendations of local rules are deleted instead of moved, the
+// recommendation daemon rebuilds them in its next run anyway.
+func runVEXRuleIDMigration(pool *pgxpool.Pool) error {
+	start := time.Now()
+	defer func() {
+		slog.Info("vex_rules id migration completed", "duration", time.Since(start))
+	}()
+	db := database.NewGormDB(pool)
+
+	return db.Transaction(func(tx *gorm.DB) error {
+		// rows whose id is already the current one, they keep it
+		keptIDs := make(map[string]struct{})
+		var mappings []vexRuleIDMapping
+		var duplicateIDs []string
+
+		var vexRules []models.VEXRule
+		if err := tx.Select("id", "asset_id", "cel_expression", "vex_source", "title", "justification", "mechanical_justification", "event_type").
+			FindInBatches(&vexRules, 2_000, func(_ *gorm.DB, _ int) error {
+				for _, rule := range vexRules {
+					oldID := rule.ID
+					rule.EnsureID()
+					if rule.ID == oldID {
+						keptIDs[oldID] = struct{}{}
+						continue
+					}
+					mappings = append(mappings, vexRuleIDMapping{OldID: oldID, NewID: rule.ID})
+				}
+				return nil
+			}).Error; err != nil {
+			return fmt.Errorf("failed to load vex_rules: %w", err)
+		}
+
+		// only the first row with a new id is renamed, the others are deleted and their events moved to it
+		for _, mapping := range mappings {
+			if _, taken := keptIDs[mapping.NewID]; taken {
+				duplicateIDs = append(duplicateIDs, mapping.OldID)
+				continue
+			}
+			keptIDs[mapping.NewID] = struct{}{}
+		}
+		slog.Info("recalculating vex_rules ids", "changed", len(mappings), "duplicates", len(duplicateIDs))
+		if len(mappings) == 0 {
+			return nil
+		}
+
+		if err := tx.Exec(`CREATE TEMP TABLE _vex_rule_id_mappings (old_id TEXT PRIMARY KEY, new_id TEXT NOT NULL) ON COMMIT DROP`).Error; err != nil {
+			return fmt.Errorf("failed to create vex rule id mapping table: %w", err)
+		}
+		if err := tx.Table("_vex_rule_id_mappings").CreateInBatches(mappings, 2_000).Error; err != nil {
+			return fmt.Errorf("failed to store vex rule id mappings: %w", err)
+		}
+
+		if err := tx.Exec(`
+			UPDATE vuln_events e SET vex_rule_id = m.new_id
+			FROM _vex_rule_id_mappings m
+			WHERE e.vex_rule_id = m.old_id
+		`).Error; err != nil {
+			return fmt.Errorf("failed to move vuln_events to the new vex rule ids: %w", err)
+		}
+		if len(duplicateIDs) > 0 {
+			// the ids are passed as one array parameter, IN ? would bind one parameter per id
+			if err := tx.Exec(`DELETE FROM asset_vex_rules WHERE id = ANY(?)`, pq.Array(duplicateIDs)).Error; err != nil {
+				return fmt.Errorf("failed to delete duplicate vex rules: %w", err)
+			}
+		}
+		if err := tx.Exec(`
+			UPDATE asset_vex_rules r SET id = m.new_id
+			FROM _vex_rule_id_mappings m
+			WHERE r.id = m.old_id
+		`).Error; err != nil {
+			return fmt.Errorf("failed to update vex_rules ids: %w", err)
+		}
+		return nil
+	})
+}
+
+type vexRulePathPatternConversion struct {
+	OldID              string               `gorm:"column:old_id"`
+	NewID              string               `gorm:"column:new_id"`
+	Vulnerability      *string              `gorm:"column:vulnerability"`
+	PathPattern        *schemas.PathPattern `gorm:"column:path_pattern"`
+	Ecosystem          *string              `gorm:"column:ecosystem"`
+	PurlWithoutVersion *string              `gorm:"column:purl_without_version"`
+	Version            *string              `gorm:"column:version"`
+	// the new id is taken by another rule of the asset, the row is deleted instead of converted
+	Duplicate bool `gorm:"column:duplicate"`
+}
+
+// runVEXRulePathPatternMigration converts every asset_vex_rules row with a CEL expression the exchange would store as a
+// path pattern into a path pattern rule. The id changes with the matcher, the references in vuln_events are moved
+// along like in runVEXRuleIDMigration.
+func runVEXRulePathPatternMigration(pool *pgxpool.Pool) error {
+	start := time.Now()
+	defer func() {
+		slog.Info("vex rule path pattern migration completed", "duration", time.Since(start))
+	}()
+	db := database.NewGormDB(pool)
+
+	return db.Transaction(func(tx *gorm.DB) error {
+		keptIDs := make(map[string]struct{})
+		var conversions []vexRulePathPatternConversion
+
+		var vexRules []models.VEXRule
+		if err := tx.Select("id", "asset_id", "cel_expression", "vulnerability", "path_pattern", "vex_source", "title", "justification", "mechanical_justification", "event_type").
+			FindInBatches(&vexRules, 2_000, func(_ *gorm.DB, _ int) error {
+				for _, rule := range vexRules {
+					converted := transformer.ToPathPatternRule(rule)
+					if rule.IsPathPattern() || !converted.IsPathPattern() {
+						keptIDs[rule.ID] = struct{}{}
+						continue
+					}
+					conversions = append(conversions, vexRulePathPatternConversion{
+						OldID:              rule.ID,
+						NewID:              converted.ID,
+						Vulnerability:      converted.Vulnerability,
+						PathPattern:        converted.PathPattern,
+						Ecosystem:          converted.Ecosystem,
+						PurlWithoutVersion: converted.PurlWithoutVersion,
+						Version:            converted.Version,
+					})
+				}
+				return nil
+			}).Error; err != nil {
+			return fmt.Errorf("failed to load vex rules: %w", err)
+		}
+
+		duplicates := 0
+		for i := range conversions {
+			if _, taken := keptIDs[conversions[i].NewID]; taken {
+				conversions[i].Duplicate = true
+				duplicates++
+				continue
+			}
+			keptIDs[conversions[i].NewID] = struct{}{}
+		}
+		slog.Info("converting CEL vex rules to path patterns", "converted", len(conversions), "duplicates", duplicates)
+		if len(conversions) == 0 {
+			return nil
+		}
+
+		if err := tx.Exec(`CREATE TEMP TABLE _vex_rule_path_patterns (
+			old_id TEXT PRIMARY KEY,
+			new_id TEXT NOT NULL,
+			vulnerability TEXT,
+			path_pattern TEXT,
+			ecosystem TEXT,
+			purl_without_version TEXT,
+			version TEXT,
+			duplicate BOOLEAN NOT NULL
+		) ON COMMIT DROP`).Error; err != nil {
+			return fmt.Errorf("failed to create vex rule path pattern table: %w", err)
+		}
+		if err := tx.Table("_vex_rule_path_patterns").CreateInBatches(conversions, 2_000).Error; err != nil {
+			return fmt.Errorf("failed to store vex rule path patterns: %w", err)
+		}
+
+		if err := tx.Exec(`
+			UPDATE vuln_events e SET vex_rule_id = m.new_id
+			FROM _vex_rule_path_patterns m
+			WHERE e.vex_rule_id = m.old_id
+		`).Error; err != nil {
+			return fmt.Errorf("failed to move vuln_events to the path pattern vex rules: %w", err)
+		}
+		if err := tx.Exec(`
+			DELETE FROM asset_vex_rules r
+			USING _vex_rule_path_patterns m
+			WHERE r.id = m.old_id AND m.duplicate
+		`).Error; err != nil {
+			return fmt.Errorf("failed to delete duplicate vex rules: %w", err)
+		}
+		if err := tx.Exec(`
+			UPDATE asset_vex_rules r SET
+				id = m.new_id,
+				cel_expression = NULL,
+				vulnerability = m.vulnerability,
+				path_pattern = m.path_pattern,
+				ecosystem = m.ecosystem,
+				purl_without_version = m.purl_without_version,
+				version = m.version
+			FROM _vex_rule_path_patterns m
+			WHERE r.id = m.old_id AND NOT m.duplicate
+		`).Error; err != nil {
+			return fmt.Errorf("failed to convert vex rules to path patterns: %w", err)
+		}
 		return nil
 	})
 }

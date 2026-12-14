@@ -21,6 +21,9 @@ type WebhookIntegration struct {
 
 	ProjectID *uuid.UUID `json:"projectId" gorm:"column:project_id;nullable"`
 	Project   *Project   `json:"project" gorm:"foreignKey:ProjectID;constraint:OnDelete:CASCADE;"`
+
+	AssetID *uuid.UUID `json:"assetId" gorm:"column:asset_id;nullable"`
+	Asset   *Asset     `json:"asset" gorm:"foreignKey:AssetID;constraint:OnDelete:CASCADE;"`
 }
 
 func (WebhookIntegration) TableName() string {

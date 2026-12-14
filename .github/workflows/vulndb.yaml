@@ -1,4 +1,4 @@
-name: VulnDB Workflow v5.1
+name: VulnDB Workflow v5.2
 
 on:
   workflow_dispatch:
@@ -77,9 +77,9 @@ jobs:
 
       - name: Push the database archive to GitHub Container Registry
         run: |
-          oras push ghcr.io/l3montree-dev/devguard/vulndb/v5.1:latest \
+          oras push ghcr.io/l3montree-dev/devguard/vulndb/v5.2:latest \
             vulndb.tar.zst
       - name: Push the archive signature to the GitHub Container Registry
         run: |
-          oras push ghcr.io/l3montree-dev/devguard/vulndb/v5.1:latest.sig \
+          oras push ghcr.io/l3montree-dev/devguard/vulndb/v5.2:latest.sig \
             vulndb.tar.zst.sig

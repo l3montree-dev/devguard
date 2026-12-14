@@ -1,9 +1,10 @@
 package transformer
 
 import (
-	"github.com/l3montree-dev/devguard/normalize"
 	"os"
 	"testing"
+
+	"github.com/l3montree-dev/devguard/normalize"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/google/uuid"

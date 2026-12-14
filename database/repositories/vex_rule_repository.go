@@ -17,8 +17,6 @@ package repositories
 
 import (
 	"context"
-	"errors"
-	"iter"
 
 	"fmt"
 
@@ -34,36 +32,6 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-type upstreamVEXRuleRepository struct {
-	utils.Repository[string, models.UpstreamVEXRule, shared.DB]
-}
-
-var errStopIteration = errors.New("stop iteration")
-
-func (r *upstreamVEXRuleRepository) ByCveScopes(ctx context.Context, tx *gorm.DB, cveIDs []string, batchSize int) iter.Seq2[[]models.UpstreamVEXRule, error] {
-	return func(yield func([]models.UpstreamVEXRule, error) bool) {
-		var rules []models.UpstreamVEXRule
-		err := r.GetDB(ctx, tx).Where("cve_scope = ANY (?)", pq.Array(cveIDs)).FindInBatches(&rules, batchSize, func(_ *gorm.DB, _ int) error {
-			if !yield(rules, nil) {
-				return errStopIteration
-			}
-			return nil
-		}).Error
-
-		if err != nil && !errors.Is(err, errStopIteration) {
-			yield(nil, err)
-		}
-	}
-}
-
-var _ shared.UpstreamVEXRuleRepository = (*upstreamVEXRuleRepository)(nil)
-
-func NewUpstreamVEXRuleRepository(db *gorm.DB) *upstreamVEXRuleRepository {
-	return &upstreamVEXRuleRepository{
-		Repository: newGormRepository[string, models.UpstreamVEXRule](db),
-	}
-}
-
 type vexRuleRecommendationRepository struct {
 	utils.Repository[string, models.VEXRuleRecommendation, shared.DB]
 }
@@ -77,18 +45,22 @@ func NewVEXRuleRecommendationRepository(db *gorm.DB) *vexRuleRecommendationRepos
 }
 
 func (r *vexRuleRecommendationRepository) FindByDependencyVulnID(ctx context.Context, tx *gorm.DB, dependencyVulnID uuid.UUID) (models.VEXRuleRecommendation, error) {
-
 	var recommendation models.VEXRuleRecommendation
 	err := r.GetDB(ctx, tx).
-		Preload("VEXRule").
-		Preload("UpstreamVEXRule").
+		Preload("DatasetVEXRule").
 		Where("dependency_vuln_id = ?", dependencyVulnID).
+		Order("confidence DESC NULLS FIRST, id").
 		First(&recommendation).Error
-	if err != nil {
-		return models.VEXRuleRecommendation{}, err
-	}
+	return recommendation, err
+}
 
-	return recommendation, nil
+func (r *vexRuleRecommendationRepository) FindByIDAndAssetID(ctx context.Context, tx *gorm.DB, id string, assetID uuid.UUID) (models.VEXRuleRecommendation, error) {
+	var recommendation models.VEXRuleRecommendation
+	err := r.GetDB(ctx, tx).
+		Preload("DatasetVEXRule").
+		Where("id = ? AND asset_id = ?", id, assetID).
+		First(&recommendation).Error
+	return recommendation, err
 }
 
 func (r *vexRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx *gorm.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery, sortQuery []shared.SortQuery) (shared.Paged[models.VEXRuleRecommendation], error) {
@@ -98,36 +70,31 @@ func (r *vexRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsPa
 
 	db := r.GetDB(ctx, tx)
 
-	const ruleColumns = `title, justification, mechanical_justification, event_type,
-		cve_scope, vex_source`
+	// the columns of the dataset rules in the shape of a vex rule, so search, filters and sorting work on both
+	byVuln := db.Table("vex_rule_recommendations r").
+		Select(`r.id,
+			r.dependency_vuln_id,
+			r.dependency_vuln_signature,
+			r.dataset_vex_rule_id,
+			NULL::text AS vex_rule_id,
+			r.confidence,
+			d.dataset AS title,
+			COALESCE(d.action_statement, d.impact_statement, d.justification, '') AS justification,
+			CASE WHEN d.status = 'not_affected' THEN d.justification END AS mechanical_justification,
+			CASE WHEN d.status IN ('not_affected', 'fixed') THEN ? WHEN d.status = 'affected' THEN ? END AS event_type,
+			d.vulnerability,
+			d.dataset AS vex_source`, dtos.EventTypeFalsePositive, dtos.EventTypeComment).
+		Joins("JOIN dataset_vex_rules d ON d.id = r.dataset_vex_rule_id").
+		Where("r.dependency_vuln_id = ANY (?)", pq.Array(dependencyVulnIDs))
 
-	byVuln := db.Model(&models.VEXRuleRecommendation{}).
-		Select(`vex_rule_recommendations.dependency_vuln_id,
-			vex_rule_recommendations.vex_rule_id,
-			vex_rule_recommendations.upstream_vex_rule_id,
-			vex_rule_recommendations.verified_votes,
-			vex_rule_recommendations.total_votes,
-			vex_rule_recommendations.confidence,
-			vex_rule_recommendations.dependency_vuln_signature,
-			COALESCE(vex_rules.title, upstream_vex_rules.title) AS title,
-			COALESCE(vex_rules.justification, upstream_vex_rules.justification) AS justification,
-			COALESCE(vex_rules.mechanical_justification, upstream_vex_rules.mechanical_justification) AS mechanical_justification,
-			COALESCE(vex_rules.event_type, upstream_vex_rules.event_type) AS event_type,
-			COALESCE(vex_rules.cve_scope, upstream_vex_rules.cve_scope) AS cve_scope,
-			COALESCE(vex_rules.vex_source, upstream_vex_rules.vex_source) AS vex_source`).
-		Joins("LEFT JOIN vex_rules ON vex_rules.id = vex_rule_recommendations.vex_rule_id").
-		Joins("LEFT JOIN upstream_vex_rules ON upstream_vex_rules.id = vex_rule_recommendations.upstream_vex_rule_id").
-		Where("vex_rule_recommendations.dependency_vuln_id = ANY (?)", pq.Array(dependencyVulnIDs))
-
-	byRule := db.Table("vex_rules").
-		Select(`'00000000-0000-0000-0000-000000000000'::uuid AS dependency_vuln_id,
-			id AS vex_rule_id,
-			NULL::text AS upstream_vex_rule_id,
-			0 AS verified_votes,
-			0 AS total_votes,
-			1 AS confidence,
+	byRule := db.Table("asset_vex_rules").
+		Select(`id,
+			'00000000-0000-0000-0000-000000000000'::uuid AS dependency_vuln_id,
 			0 AS dependency_vuln_signature,
-			`+ruleColumns).
+			NULL::text AS dataset_vex_rule_id,
+			id AS vex_rule_id,
+			1::real AS confidence,
+			title, justification, mechanical_justification, event_type, vulnerability, vex_source`).
 		Where("id = ANY (?)", pq.Array(vexRuleIDs))
 
 	var union *gorm.DB
@@ -147,48 +114,55 @@ func (r *vexRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsPa
 
 	if search != "" {
 		searchPattern := "%" + search + "%"
-		query = query.Where("cve_scope ILIKE ? OR title ILIKE ? OR justification ILIKE ?",
+		query = query.Where("vulnerability ILIKE ? OR title ILIKE ? OR justification ILIKE ?",
 			searchPattern, searchPattern, searchPattern)
 	}
 
-	// Apply filter queries
 	for _, filter := range filterQuery {
 		query = filter.Where(query)
 	}
 
-	// Count total before pagination
 	if err := query.Count(&total).Error; err != nil {
 		return shared.Paged[models.VEXRuleRecommendation]{}, err
 	}
 
-	// Apply sorting
 	if len(sortQuery) > 0 {
 		for _, sort := range sortQuery {
 			query = sort.Order(query)
 		}
 	} else {
-		query = query.Order("confidence DESC")
+		query = query.Order("confidence DESC NULLS FIRST, id")
 	}
 
-	// Apply pagination
 	query = pageInfo.ApplyOnDB(query)
 
-	if err := query.Preload("VEXRule").Preload("UpstreamVEXRule").Find(&recommendations).Error; err != nil {
+	if err := query.Preload("VEXRule").Preload("DatasetVEXRule").Find(&recommendations).Error; err != nil {
 		return shared.Paged[models.VEXRuleRecommendation]{}, err
 	}
 
 	return shared.NewPaged(pageInfo, total, recommendations), nil
 }
 
-func (r *vexRuleRecommendationRepository) DeleteAll(ctx context.Context, tx *gorm.DB) error {
-	return r.GetDB(ctx, tx).Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&models.VEXRuleRecommendation{}).Error
+func (r *vexRuleRecommendationRepository) ReplaceAll(ctx context.Context, tx *gorm.DB, recommendations []models.VEXRuleRecommendation) error {
+	return r.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&models.VEXRuleRecommendation{}).Error; err != nil {
+			return err
+		}
+		if len(recommendations) == 0 {
+			return nil
+		}
+		return tx.CreateInBatches(recommendations, 1000).Error
+	})
 }
 
-func (r *vexRuleRecommendationRepository) CreateBatch(ctx context.Context, tx *gorm.DB, recommendations []models.VEXRuleRecommendation) error {
-	if len(recommendations) == 0 {
-		return nil
-	}
-	return r.GetDB(ctx, tx).CreateInBatches(recommendations, 500).Error
+// a recommendation without confidence is authoritative and always applies
+func (r *vexRuleRecommendationRepository) FindAutoApplicable(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, threshold float64) ([]models.VEXRuleRecommendation, error) {
+	var recommendations []models.VEXRuleRecommendation
+	err := r.GetDB(ctx, tx).
+		Preload("DatasetVEXRule").
+		Where("asset_id = ? AND (confidence IS NULL OR confidence >= ?)", assetID, threshold).
+		Find(&recommendations).Error
+	return recommendations, err
 }
 
 type vexRuleRepository struct {
@@ -233,6 +207,48 @@ func (r *vexRuleRepository) FindByAssetID(ctx context.Context, tx *gorm.DB, asse
 	return rules, err
 }
 
+// candidates only, the path pattern or the CEL expression still has to match. A path pattern is looked up by its
+// last purl, which is the vulnerable component or a path element.
+//
+// The purls are filtered in go: with both arrays in the query, the generic plan postgres switches to after five
+// executions probes the index for every vulnerability-purl combination, which took 12s per call instead of 30ms.
+func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *gorm.DB, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error) {
+	if len(vulnerabilities) == 0 {
+		return nil, nil
+	}
+	var rules []models.DatasetVEXRule
+	if err := r.GetDB(ctx, tx).
+		Where("vulnerability IS NULL OR vulnerability = ANY (?)", pq.Array(vulnerabilities)).
+		Find(&rules).Error; err != nil {
+		return nil, err
+	}
+	purls := make(map[string]struct{}, len(purlsWithoutVersion))
+	for _, purl := range purlsWithoutVersion {
+		purls[purl] = struct{}{}
+	}
+	candidates := rules[:0]
+	for _, rule := range rules {
+		if rule.PathPattern != nil {
+			if _, ok := purls[rule.PurlWithoutVersion]; !ok {
+				continue
+			}
+		}
+		candidates = append(candidates, rule)
+	}
+	return candidates, nil
+}
+
+func (r *vexRuleRepository) UpdateEnabled(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, id string, enabled bool) error {
+	return r.GetDB(ctx, tx).Model(&models.VEXRule{}).Where("id = ? AND asset_id = ?", id, assetID).Update("enabled", enabled).Error
+}
+
+func (r *vexRuleRepository) CreateIfNotExists(ctx context.Context, tx *gorm.DB, rules []models.VEXRule) error {
+	if len(rules) == 0 {
+		return nil
+	}
+	return r.GetDB(ctx, tx).Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(rules, r.createBatchSize).Error
+}
+
 func (r *vexRuleRepository) FindByAssetIDs(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID) ([]models.VEXRule, error) {
 	if len(assetIDs) == 0 {
 		return nil, nil
@@ -260,7 +276,7 @@ func (r *vexRuleRepository) FindByAssetIDPaged(ctx context.Context, tx *gorm.DB,
 	// Apply search filter
 	if search != "" {
 		searchPattern := "%" + search + "%"
-		query = query.Where("cve_scope ILIKE ? OR title ILIKE ? OR justification ILIKE ?", searchPattern, searchPattern, searchPattern)
+		query = query.Where("vulnerability ILIKE ? OR title ILIKE ? OR justification ILIKE ?", searchPattern, searchPattern, searchPattern)
 	}
 
 	// Apply filter queries
@@ -300,14 +316,16 @@ func (r *vexRuleRepository) FindByID(ctx context.Context, tx *gorm.DB, id string
 }
 
 func (r *vexRuleRepository) Create(ctx context.Context, tx *gorm.DB, rule *models.VEXRule) error {
-	// Ensure the ID is calculated
+	// Ensure the ID and CVE scope are calculated
 	rule.EnsureID()
+	rule.SetVulnerabilityFromCELExpression()
 	return r.GetDB(ctx, tx).Create(rule).Error
 }
 
 func (r *vexRuleRepository) Upsert(ctx context.Context, tx *gorm.DB, rule *models.VEXRule) error {
-	// Ensure the ID is calculated
+	// Ensure the ID and CVE scope are calculated
 	rule.EnsureID()
+	rule.SetVulnerabilityFromCELExpression()
 	return r.GetDB(ctx, tx).Clauses(clause.OnConflict{
 		UpdateAll: true,
 	}).Create(rule).Error
@@ -316,6 +334,7 @@ func (r *vexRuleRepository) Upsert(ctx context.Context, tx *gorm.DB, rule *model
 func (r *vexRuleRepository) Update(ctx context.Context, tx *gorm.DB, rule *models.VEXRule) error {
 	// Recalculate ID if path pattern changed
 	rule.EnsureID()
+	rule.SetVulnerabilityFromCELExpression()
 	return r.GetDB(ctx, tx).Save(rule).Error
 }
 
@@ -337,9 +356,10 @@ func (r *vexRuleRepository) UpsertBatch(ctx context.Context, tx *gorm.DB, rules 
 	if len(rules) == 0 {
 		return nil
 	}
-	// Ensure IDs are calculated
+	// Ensure IDs and CVE scopes are calculated
 	for i := range rules {
 		rules[i].EnsureID()
+		rules[i].SetVulnerabilityFromCELExpression()
 	}
 
 	// Deduplicate by ID - postgres cannot affect the same row twice within a single
@@ -371,4 +391,43 @@ func (r *vexRuleRepository) DeleteBatch(ctx context.Context, tx *gorm.DB, rules 
 		}
 	}
 	return nil
+}
+
+func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB) ([]dtos.VEXDataset, error) {
+	var datasets []dtos.VEXDataset
+	err := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).
+		Select("dataset AS name, COUNT(*) AS rule_count, MAX(updated_at) AS updated_at").
+		Group("dataset").
+		Order("dataset").
+		Scan(&datasets).Error
+	return datasets, err
+}
+
+func (r *vexRuleRepository) FindDatasetRulesPaged(ctx context.Context, tx *gorm.DB, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[models.DatasetVEXRule], error) {
+	var rules []models.DatasetVEXRule
+	var total int64
+
+	query := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).Where("dataset = ?", dataset)
+	if search != "" {
+		searchPattern := "%" + search + "%"
+		query = query.Where("vulnerability ILIKE ? OR purl_without_version ILIKE ?", searchPattern, searchPattern)
+	}
+	if err := query.Count(&total).Error; err != nil {
+		return shared.Paged[models.DatasetVEXRule]{}, err
+	}
+	if err := pageInfo.ApplyOnDB(query.Order("vulnerability, id")).Find(&rules).Error; err != nil {
+		return shared.Paged[models.DatasetVEXRule]{}, err
+	}
+	return shared.NewPaged(pageInfo, total, rules), nil
+}
+
+func (r *vexRuleRepository) ListSourcesByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error) {
+	var sources []dtos.VEXRuleSource
+	err := r.GetDB(ctx, tx).Model(&models.VEXRule{}).
+		Select("vex_source, was_recommended AS recommended, COUNT(*) AS rule_count, MAX(created_at) AS updated_at").
+		Where("asset_id = ? AND vex_source <> ?", assetID, models.AssetVEXRuleSourceManual).
+		Group("vex_source, was_recommended").
+		Order("vex_source").
+		Scan(&sources).Error
+	return sources, err
 }

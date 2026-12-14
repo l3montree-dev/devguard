@@ -17,6 +17,7 @@ package dependencyfirewall
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -35,6 +36,7 @@ import (
 	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
@@ -76,6 +78,17 @@ type DependencyProxyConfigs struct {
 	Registries dtos.RegistryConfigs           `yaml:"registries"`
 	Secret     uuid.UUID                      `yaml:"-"`
 	Hash       string                         `yaml:"-"`
+	// the org, project or asset owning the config file
+	modelID uuid.UUID
+	// org, project ancestors, project and asset - every model whose secrets are replaced in the config file
+	secretScopeIDs []uuid.UUID
+}
+
+func (c DependencyProxyConfigs) isAffectedBy(change events.DependencyProxyConfigChangedPayload) bool {
+	if change.IncludeDescendants {
+		return slices.Contains(c.secretScopeIDs, change.ModelID)
+	}
+	return c.modelID == change.ModelID
 }
 
 func (c DependencyProxyConfigs) getRegistry(eco ecosystem, defaultRegistry string) string {
@@ -107,12 +120,13 @@ func NewDependencyProxyController(
 	projectRepository shared.ProjectRepository,
 	orgRepository shared.OrganizationRepository,
 	secretService shared.SecretService,
+	broker events.Broker,
 ) *DependencyProxyController {
 	if maliciousChecker == nil {
 		panic("maliciousChecker must not be nil: dependency proxy firewall would be silently disabled")
 	}
 
-	return &DependencyProxyController{
+	controller := &DependencyProxyController{
 		dependencyProxyService: dependencyProxyService,
 		maliciousChecker:       maliciousChecker,
 		caches:                 newSecretCaches(config.CacheDir, config.MaxSizeMB),
@@ -126,6 +140,26 @@ func NewDependencyProxyController(
 			Timeout:   60 * time.Second,
 			Transport: utils.EgressTransport,
 		},
+	}
+
+	if err := broker.Subscribe(events.DependencyProxyConfigChanged, controller.invalidateConfigCache); err != nil {
+		panic("could not subscribe to dependency proxy config changed events (pub/sub)")
+	}
+
+	return controller
+}
+
+func (d *DependencyProxyController) invalidateConfigCache(ctx context.Context, payload json.RawMessage) {
+	var change events.DependencyProxyConfigChangedPayload
+	if err := json.Unmarshal(payload, &change); err != nil {
+		slog.Error("could not parse dependency proxy config change, purging the whole config cache", "err", err)
+		d.configCache.Purge()
+		return
+	}
+	for _, secret := range d.configCache.Keys() {
+		if config, ok := d.configCache.Peek(secret); ok && config.isAffectedBy(change) {
+			d.configCache.Remove(secret)
+		}
 	}
 }
 
@@ -403,6 +437,7 @@ func (d *DependencyProxyController) loadConfigsBySecret(c shared.Context, secret
 	default:
 		return configs, fmt.Errorf("invalid proxy scope: %s", scope)
 	}
+	configs.modelID = modelID
 
 	if configFilesJSON != nil {
 		s, ok := configFilesJSON.(string)
@@ -421,7 +456,23 @@ func (d *DependencyProxyController) loadConfigsBySecret(c shared.Context, secret
 			return configs, fmt.Errorf("failed to parse config: %w", err)
 		}
 
+		secretScopeIDs := []uuid.UUID{orgID}
+		if projectID != nil {
+			ancestors, err := d.projectRepository.GetAncestors(c.Request().Context(), nil, *projectID)
+			if err != nil {
+				return configs, fmt.Errorf("failed to load project ancestors: %w", err)
+			}
+			for _, project := range ancestors {
+				secretScopeIDs = append(secretScopeIDs, project.ID)
+			}
+		}
+		if assetID != nil {
+			secretScopeIDs = append(secretScopeIDs, *assetID)
+		}
+
 		parsed.Secret = configs.Secret
+		parsed.modelID = modelID
+		parsed.secretScopeIDs = secretScopeIDs
 		return parsed, nil
 	}
 

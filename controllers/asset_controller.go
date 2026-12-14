@@ -33,11 +33,13 @@ type AssetController struct {
 	broker                          events.Broker
 	githubAppInstallationRepository shared.GithubAppInstallationRepository
 	dataTransferService             shared.DataTransferService
+	webhookRepository               shared.WebhookIntegrationRepository
 }
 
-func NewAssetController(repository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository, assetService shared.AssetService, dependencyVulnService shared.DependencyVulnService, statisticsService shared.StatisticsService, thirdPartyIntegration shared.IntegrationAggregate, broker events.Broker, daemonRunner shared.DaemonRunner, githubAppInstallationRepository shared.GithubAppInstallationRepository, dataTransferService shared.DataTransferService) *AssetController {
+func NewAssetController(repository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository, assetService shared.AssetService, dependencyVulnService shared.DependencyVulnService, statisticsService shared.StatisticsService, thirdPartyIntegration shared.IntegrationAggregate, broker events.Broker, daemonRunner shared.DaemonRunner, githubAppInstallationRepository shared.GithubAppInstallationRepository, webhookRepository shared.WebhookIntegrationRepository, dataTransferService shared.DataTransferService) *AssetController {
 	return &AssetController{
 		githubAppInstallationRepository: githubAppInstallationRepository,
+		webhookRepository:               webhookRepository,
 		assetRepository:                 repository,
 		assetVersionRepository:          assetVersionRepository,
 		artifactRiskHistoryRepository:   artifactRiskHistoryRepository,
@@ -276,7 +278,18 @@ func (a *AssetController) Read(ctx shared.Context) error {
 		return err
 	}
 
-	return ctx.JSON(200, transformer.AssetModelToDetailsDTO(app, members))
+	details := transformer.AssetModelToDetailsDTO(app, members)
+
+	allowed, err := shared.GetRBAC(ctx).IsAllowedInAsset(ctx.Request().Context(), &app, shared.GetSession(ctx), shared.ObjectAsset, shared.ActionUpdate)
+	if err == nil && allowed {
+		webhooks, err := a.webhookRepository.GetAssetWebhooks(ctx.Request().Context(), nil, shared.GetOrg(ctx).GetID(), shared.GetProject(ctx).GetID(), app.ID)
+		if err != nil {
+			return echo.NewHTTPError(500, "could not fetch webhooks").WithInternal(err)
+		}
+		details.Webhooks = utils.Map(webhooks, transformer.ObfuscateWebhookIntegrations)
+	}
+
+	return ctx.JSON(200, details)
 }
 
 func applyChange[T ~string](changes *[]string, label string, field *T, patch *T) {
@@ -360,6 +373,10 @@ func (a *AssetController) Update(ctx shared.Context) error {
 
 	if err := dtos.V.Struct(patchRequest); err != nil {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
+	}
+	// the validator cannot see into a dtos.Nullable
+	if threshold := patchRequest.RecommendationConfidenceThreshold.Value; threshold != nil && (*threshold < 0 || *threshold > 1) {
+		return echo.NewHTTPError(400, "recommendationConfidenceThreshold has to be between 0 and 1")
 	}
 
 	if patchRequest.RepositoryID != nil && strings.HasPrefix(*patchRequest.RepositoryID, "github:") {
@@ -572,6 +589,9 @@ func (a *AssetController) UpdateConfigFile(ctx shared.Context) error {
 	err = a.assetRepository.Update(ctx.Request().Context(), nil, &asset)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not update config file").WithInternal(err)
+	}
+	if configID == dtos.DependencyProxyConfigFileID {
+		events.PublishDependencyProxyConfigChanged(ctx.Request().Context(), a.broker, asset.ID)
 	}
 
 	return ctx.String(200, configContent)

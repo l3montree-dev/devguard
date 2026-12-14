@@ -34,16 +34,6 @@ var VEXCelEnv = sync.OnceValues(func() (*cel.Env, error) {
 	})
 })
 
-// SoftMatchCelEnv is for callers that haven't loaded artifacts at all - e.g.
-// crowdsourced-vexing's soft-match phase, run against representative vulns
-// before their real artifacts are known. See PathPattern.SoftMatches for the
-// semantics this widens matchesPattern to.
-var SoftMatchCelEnv = sync.OnceValues(func() (*cel.Env, error) {
-	return newVEXCelEnv(func(pattern, path, _ []string) bool {
-		return PathPattern(pattern).SoftMatches(path)
-	})
-})
-
 func newVEXCelEnv(matchesPattern func(pattern, path, artifactPurls []string) bool) (*cel.Env, error) {
 	base, err := baseEnv()
 	if err != nil {

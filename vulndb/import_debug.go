@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/artifact"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 )
@@ -88,7 +89,6 @@ func diffCVEsByIntegrityHash(ctx context.Context, tx pgx.Tx) error {
 func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingTables []string) {
 	needsOSV := false
 	needsExploits := false
-	needsUpstreamVexRules := false
 	for _, t := range failingTables {
 		switch t {
 		case "cves", "cve_relationships", "affected_components", "cve_affected_component",
@@ -96,8 +96,6 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 			needsOSV = true
 		case "exploits":
 			needsExploits = true
-		case "upstream_vex_rules":
-			needsUpstreamVexRules = true
 		}
 	}
 
@@ -109,7 +107,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 	if needsOSV {
 		slog.Info("show-diff: loading osv.gob into staging tables")
 		t := time.Now()
-		osvEntries, err := readAllGobItems[OSVEntry](workingDir + "/osv.gob")
+		osvEntries, err := artifact.ReadAllGobItems[OSVEntry](workingDir + "/osv.gob")
 		if err != nil {
 			slog.Error("show-diff: could not read osv.gob", "err", err)
 			return
@@ -124,7 +122,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 			slog.Error("show-diff: could not insert cve_relationships into staging", "err", err)
 			return
 		}
-		euvdRelationships, err := readAllGobItems[models.CVERelationship](workingDir + "/euvd_relationships.gob")
+		euvdRelationships, err := artifact.ReadAllGobItems[models.CVERelationship](workingDir + "/euvd_relationships.gob")
 		if err != nil {
 			slog.Error("show-diff: could not read euvd_relationships.gob", "err", err)
 			return
@@ -133,7 +131,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 			slog.Error("show-diff: could not insert euvd cve_relationships into staging", "err", err)
 			return
 		}
-		csafAdvisories, err := readAllGobItems[models.CVE](workingDir + "/csaf_advisories.gob")
+		csafAdvisories, err := artifact.ReadAllGobItems[models.CVE](workingDir + "/csaf_advisories.gob")
 		if err != nil {
 			slog.Error("show-diff: could not read csaf_advisories.gob", "err", err)
 			return
@@ -175,7 +173,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 		// compares apples-to-apples. The normal insertEPSSBulk/insertCISAKEVBulk
 		// functions target the live cves table — unusable here.
 		var epssData map[string]dtos.EPSS
-		if err := readGobFile(workingDir+"/epss.gob", &epssData); err != nil {
+		if err := artifact.ReadGob(workingDir+"/epss.gob", &epssData); err != nil {
 			slog.Error("show-diff: could not read epss.gob", "err", err)
 			return
 		}
@@ -185,7 +183,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 		}
 
 		var kevEntries []KEVEntry
-		if err := readGobFile(workingDir+"/cisakev.gob", &kevEntries); err != nil {
+		if err := artifact.ReadGob(workingDir+"/cisakev.gob", &kevEntries); err != nil {
 			slog.Error("show-diff: could not read cisakev.gob", "err", err)
 			return
 		}
@@ -199,7 +197,7 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 	if needsExploits {
 		slog.Info("show-diff: loading exploits.gob into staging tables")
 		t := time.Now()
-		gobExploits, err := readAllGobItems[GobExploit](workingDir + "/exploits.gob")
+		gobExploits, err := artifact.ReadAllGobItems[GobExploit](workingDir + "/exploits.gob")
 		if err != nil {
 			slog.Error("show-diff: could not read exploits.gob", "err", err)
 			return
@@ -210,46 +208,6 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 			return
 		}
 		slog.Info("show-diff: exploits staging ready", "exploits", len(exploits), "took", time.Since(t))
-	}
-
-	if needsUpstreamVexRules {
-		slog.Info("show-diff: loading upstream_vex_rules.gob into staging table")
-		t := time.Now()
-		rules, err := readAllGobItems[models.UpstreamVEXRule](workingDir + "/upstream_vex_rules.gob")
-		if err != nil {
-			slog.Error("show-diff: could not read upstream_vex_rules.gob", "err", err)
-			return
-		}
-		if err := insertSystemVexRulesBulk(ctx, tx, rules, "upstream_vex_rules_stage"); err != nil {
-			slog.Error("show-diff: could not insert upstream_vex_rules into staging", "err", err)
-			return
-		}
-		slog.Info("show-diff: upstream_vex_rules staging ready", "rules", len(rules), "took", time.Since(t))
-
-		// duplicate ids within the freshly (re-)populated staging table itself -
-		// this is what would make the live INSERT violate its primary key,
-		// independent of any diff against the live table.
-		dupRows, err := tx.Query(ctx, `
-			SELECT id, count(*) FROM upstream_vex_rules_stage GROUP BY id HAVING count(*) > 1 LIMIT 20
-		`)
-		if err != nil {
-			slog.Error("show-diff: could not query duplicate ids in upstream_vex_rules_stage", "err", err)
-		} else {
-			dupFound := false
-			for dupRows.Next() {
-				var id string
-				var count int
-				if err := dupRows.Scan(&id, &count); err != nil {
-					break
-				}
-				dupFound = true
-				slog.Warn("show-diff: duplicate id within upstream_vex_rules_stage", "id", id, "count", count)
-			}
-			dupRows.Close()
-			if !dupFound {
-				slog.Info("show-diff: no duplicate ids found within upstream_vex_rules_stage")
-			}
-		}
 	}
 
 	for _, table := range failingTables {
@@ -320,14 +278,6 @@ func showImportDebug(ctx context.Context, tx pgx.Tx, workingDir string, failingT
 				stageID:    "id",
 				joinCond:   "db.id = gob.id",
 				liveFilter: "malicious_package_id NOT LIKE 'MAL-FAKE-TEST-%'",
-			})
-		case "upstream_vex_rules":
-			err = diffTable(ctx, tx, diffSpec{
-				live:     "upstream_vex_rules",
-				stage:    "upstream_vex_rules_stage",
-				liveID:   "id",
-				stageID:  "id",
-				joinCond: "db.id = gob.id",
 			})
 		default:
 			slog.Info("show-diff: no diff handler for table", "table", table)

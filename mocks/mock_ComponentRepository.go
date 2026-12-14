@@ -1190,48 +1190,49 @@ func (_c *ComponentRepository_SaveBatch_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
-// SearchComponentOccurrencesByProject provides a mock function for the type ComponentRepository
-func (_mock *ComponentRepository) SearchComponentOccurrencesByProject(ctx context.Context, tx shared.DB, projectIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[models.ComponentOccurrence], error) {
-	ret := _mock.Called(ctx, tx, projectIDs, pageInfo, search)
+// SearchComponentOccurrencesByArtifacts provides a mock function for the type ComponentRepository
+func (_mock *ComponentRepository) SearchComponentOccurrencesByArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search, sort)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SearchComponentOccurrencesByProject")
+		panic("no return value specified for SearchComponentOccurrencesByArtifacts")
 	}
 
 	var r0 shared.Paged[models.ComponentOccurrence]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[models.ComponentOccurrence], error)); ok {
-		return returnFunc(ctx, tx, projectIDs, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[models.ComponentOccurrence]); ok {
-		r0 = returnFunc(ctx, tx, projectIDs, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) shared.Paged[models.ComponentOccurrence]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	} else {
 		r0 = ret.Get(0).(shared.Paged[models.ComponentOccurrence])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) error); ok {
-		r1 = returnFunc(ctx, tx, projectIDs, pageInfo, search)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// ComponentRepository_SearchComponentOccurrencesByProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchComponentOccurrencesByProject'
-type ComponentRepository_SearchComponentOccurrencesByProject_Call struct {
+// ComponentRepository_SearchComponentOccurrencesByArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchComponentOccurrencesByArtifacts'
+type ComponentRepository_SearchComponentOccurrencesByArtifacts_Call struct {
 	*mock.Call
 }
 
-// SearchComponentOccurrencesByProject is a helper method to define mock.On call
+// SearchComponentOccurrencesByArtifacts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - projectIDs []uuid.UUID
+//   - artifactIDs []uuid.UUID
 //   - pageInfo shared.PageInfo
 //   - search string
-func (_e *ComponentRepository_Expecter) SearchComponentOccurrencesByProject(ctx any, tx any, projectIDs any, pageInfo any, search any) *ComponentRepository_SearchComponentOccurrencesByProject_Call {
-	return &ComponentRepository_SearchComponentOccurrencesByProject_Call{Call: _e.mock.On("SearchComponentOccurrencesByProject", ctx, tx, projectIDs, pageInfo, search)}
+//   - sort []shared.SortQuery
+func (_e *ComponentRepository_Expecter) SearchComponentOccurrencesByArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any, sort any) *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call {
+	return &ComponentRepository_SearchComponentOccurrencesByArtifacts_Call{Call: _e.mock.On("SearchComponentOccurrencesByArtifacts", ctx, tx, artifactIDs, pageInfo, search, sort)}
 }
 
-func (_c *ComponentRepository_SearchComponentOccurrencesByProject_Call) Run(run func(ctx context.Context, tx shared.DB, projectIDs []uuid.UUID, pageInfo shared.PageInfo, search string)) *ComponentRepository_SearchComponentOccurrencesByProject_Call {
+func (_c *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery)) *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1253,23 +1254,28 @@ func (_c *ComponentRepository_SearchComponentOccurrencesByProject_Call) Run(run 
 		if args[4] != nil {
 			arg4 = args[4].(string)
 		}
+		var arg5 []shared.SortQuery
+		if args[5] != nil {
+			arg5 = args[5].([]shared.SortQuery)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
 }
 
-func (_c *ComponentRepository_SearchComponentOccurrencesByProject_Call) Return(paged shared.Paged[models.ComponentOccurrence], err error) *ComponentRepository_SearchComponentOccurrencesByProject_Call {
+func (_c *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call) Return(paged shared.Paged[models.ComponentOccurrence], err error) *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *ComponentRepository_SearchComponentOccurrencesByProject_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, projectIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[models.ComponentOccurrence], error)) *ComponentRepository_SearchComponentOccurrencesByProject_Call {
+func (_c *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error)) *ComponentRepository_SearchComponentOccurrencesByArtifacts_Call {
 	_c.Call.Return(run)
 	return _c
 }

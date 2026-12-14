@@ -15,8 +15,6 @@ type Label struct {
 	Description     string     `json:"description"`
 	BackgroundColor string     `json:"backgroundColor"`
 	CreatedAt       time.Time  `json:"createdAt"`
-	Projects        []Project  `json:"projects" gorm:"many2many:projects_assets_artifacts_labels"`
-	Assets          []Asset    `json:"assets" gorm:"many2many:projects_assets_artifacts_labels"`
 	Artifacts       []Artifact `json:"artifacts" gorm:"many2many:projects_assets_artifacts_labels"`
 }
 

@@ -37,8 +37,6 @@ func EvaluatePolicyAgainstAttestations(image string, policyPath string, attestat
 		return nil, nil, fmt.Errorf("could not parse policy: %w", err)
 	}
 
-	model := compliance.ConvertPolicyFsToModel(*policy)
-
 	filtered := attestations
 	if policy.PredicateType != "" {
 		filtered = []map[string]any{}
@@ -64,7 +62,7 @@ func EvaluatePolicyAgainstAttestations(image string, policyPath string, attestat
 			return nil, nil, fmt.Errorf("could not extract attestation payload: %w", err)
 		}
 
-		evaluations = append(evaluations, compliance.Eval(model, input))
+		evaluations = append(evaluations, compliance.Eval(*policy, input))
 	}
 
 	sarif := buildSarifFromPolicy(image, *policy, evaluations)

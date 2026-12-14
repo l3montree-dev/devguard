@@ -322,7 +322,8 @@ jobs:
           nix develop . --command bash -c "
           mkdir -p dist
 
-          BUILD_FLAGS=\"-s -w -buildid= -X main.version=${STEPS_TAG_OUTPUTS_TAG} -X main.commit=${{ github.sha }} -X main.date=\$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.builtBy=github-actions\"
+          PKG=github.com/l3montree-dev/devguard/cmd/devguard-scanner/commands
+          BUILD_FLAGS=\"-s -w -buildid= -X \$PKG.version=${STEPS_TAG_OUTPUTS_TAG} -X \$PKG.commit=${{ github.sha }} -X \$PKG.date=\$(date -u +%Y-%m-%dT%H:%M:%SZ) -X \$PKG.builtBy=github-actions\"
 
           GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags=\"\$BUILD_FLAGS\" -o dist/devguard-scanner-linux-amd64 ./cmd/devguard-scanner
           GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags=\"\$BUILD_FLAGS\" -o dist/devguard-scanner-linux-arm64 ./cmd/devguard-scanner

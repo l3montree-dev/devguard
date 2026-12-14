@@ -37,16 +37,16 @@ func TestVexRuleRepositoryFindOpenVexRulesByAssetIDs(t *testing.T) {
 
 	newRule := func(eventType dtos.VulnEventType) models.VEXRule {
 		rule := models.VEXRule{
-			AssetID:     asset.ID,
-			CreatedByID: "test-user",
-			UpstreamVEXRule: models.UpstreamVEXRule{
-				VexSource:     "test-source",
-				Title:         "Test Rule",
-				Justification: "test justification",
-				EventType:     eventType,
-			},
+			AssetID:       asset.ID,
+			CreatedByID:   "test-user",
+			VexSource:     "test-source",
+			Title:         "Test Rule",
+			Justification: "test justification",
+			EventType:     eventType,
 		}
-		rule.SetCELExpression(`vuln.cveId == "CVE-2025-0000" && ` + string(eventType))
+		rule.CELExpression = new(`vuln.cveId == "CVE-2025-0000" && ` + string(eventType))
+		rule.EnsureID()
+		rule.SetVulnerabilityFromCELExpression()
 		require.NoError(t, db.Create(&rule).Error)
 		return rule
 	}

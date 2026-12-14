@@ -38,13 +38,14 @@ import (
 	"github.com/l3montree-dev/devguard/vulndb"
 	"github.com/l3montree-dev/devguard/vulndb/scan"
 	"github.com/package-url/packageurl-go"
+	"gorm.io/gorm"
 )
 
 // represents a row in the temporary pivot table
 type purlAffectedComponent struct {
-	purl                string
-	affectedComponentID int64
-	fixedVersion        *string
+	purl         string
+	cveID        int64
+	fixedVersion *string
 }
 
 type vulnPath struct {
@@ -282,7 +283,11 @@ func (runner *DaemonRunner) computeAffectedPurls(ctx context.Context, conn *pgxp
 	}
 	slog.Info("finished reading all dependencies", "amount", len(allDependencies))
 
-	purlMatcher := scan.NewPurlComparer(runner.db, runner.broker, new(int(0)), scan.WithPreloads())
+	purlMatcher := scan.NewPurlComparer(runner.db, runner.broker, new(int(0)), scan.WithPreloads(func(db *gorm.DB) *gorm.DB {
+		return db.Preload("CVE", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id", "cve", "withdrawn")
+		}).Preload("CVE.Relationships")
+	}))
 
 	slog.Info("start matching purls to affected components")
 	start := time.Now()
@@ -294,19 +299,13 @@ func (runner *DaemonRunner) computeAffectedPurls(ctx context.Context, conn *pgxp
 
 	purlAffectedComponents := make([]purlAffectedComponent, 0, len(candidates))
 	for _, candidate := range candidates {
-		if len(candidate.Components) == 0 {
-			continue
-		}
+		vulns := scan.VulnsFromAffectedComponents(candidate.Purl, candidate.Components)
 		for _, rawPurl := range rawPurlsByCanonical[candidate.Purl.String()] {
-			for i := range candidate.Components {
-				fixed := candidate.Components[i].SemverFixed.StringPtr()
-				if fixed == nil {
-					fixed = candidate.Components[i].VersionFixed
-				}
+			for _, vuln := range vulns {
 				purlAffectedComponents = append(purlAffectedComponents, purlAffectedComponent{
-					purl:                rawPurl,
-					affectedComponentID: candidate.Components[i].ID,
-					fixedVersion:        fixed,
+					purl:         rawPurl,
+					cveID:        vuln.CVE.ID,
+					fixedVersion: vuln.FixedVersion,
 				})
 			}
 		}
@@ -325,7 +324,7 @@ func (runner *DaemonRunner) savePurlMappingToDatabase(ctx context.Context, conn 
 	_, err = tx.Exec(ctx, `
 	CREATE TEMP TABLE purl_affected_components (
 		purl text,
-		affected_component_id bigint,
+		cve_id bigint,
 		fixed_version text
 	) ON COMMIT DROP;`)
 	if err != nil {
@@ -336,10 +335,10 @@ func (runner *DaemonRunner) savePurlMappingToDatabase(ctx context.Context, conn 
 	slog.Info("start copying into temporary table")
 	// use canonical purls to ensure consistent matching
 	purlMemo := make(map[string]string, len(purlAffectedComponents))
-	_, err = tx.CopyFrom(ctx, pgx.Identifier{"purl_affected_components"}, []string{"purl", "affected_component_id", "fixed_version"}, pgx.CopyFromSlice(len(purlAffectedComponents), func(i int) ([]any, error) {
+	_, err = tx.CopyFrom(ctx, pgx.Identifier{"purl_affected_components"}, []string{"purl", "cve_id", "fixed_version"}, pgx.CopyFromSlice(len(purlAffectedComponents), func(i int) ([]any, error) {
 		purl := canonicalPurl(purlAffectedComponents[i].purl, purlMemo)
 		// the scan service adds the "v" prefix of the purl version as well
-		return []any{purl, purlAffectedComponents[i].affectedComponentID, normalize.FixFixedVersion(purl, purlAffectedComponents[i].fixedVersion)}, nil
+		return []any{purl, purlAffectedComponents[i].cveID, normalize.FixFixedVersion(purl, purlAffectedComponents[i].fixedVersion)}, nil
 	}))
 	if err != nil {
 		return nil, fmt.Errorf("could not copy rows into temporary table: %w", err)
@@ -349,12 +348,10 @@ func (runner *DaemonRunner) savePurlMappingToDatabase(ctx context.Context, conn 
 	// also filter out withdrawn cves
 	_, err = tx.Exec(ctx, `
 	CREATE TEMP TABLE purl_mapping AS (
-		SELECT DISTINCT pac.purl,pac.fixed_version, cac.cve_id
+		SELECT DISTINCT pac.purl,pac.fixed_version, pac.cve_id
 		FROM purl_affected_components pac
-		JOIN cve_affected_component cac
-		ON cac.affected_component_id = pac.affected_component_id
 		JOIN cves
-		ON cves.id = cac.cve_id
+		ON cves.id = pac.cve_id
 		AND cves.withdrawn IS NULL
 	);`)
 	if err != nil {

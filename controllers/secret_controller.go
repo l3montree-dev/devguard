@@ -22,6 +22,7 @@ import (
 	"github.com/l3montree-dev/devguard/database"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
@@ -31,13 +32,27 @@ import (
 type SecretController struct {
 	secretRepository shared.SecretRepository
 	secretService    shared.SecretService
+	broker           events.Broker
 }
 
-func NewSecretController(secretRepository shared.SecretRepository, projectRepository shared.ProjectRepository, secretService shared.SecretService) *SecretController {
+func NewSecretController(secretRepository shared.SecretRepository, projectRepository shared.ProjectRepository, secretService shared.SecretService, broker events.Broker) *SecretController {
 	return &SecretController{
 		secretRepository: secretRepository,
 		secretService:    secretService,
+		broker:           broker,
 	}
+}
+
+func (c *SecretController) publishSecretsChanged(ctx shared.Context) {
+	orgID, projectID, assetID := scopeIDs(ctx)
+	ownerID := orgID
+	switch {
+	case assetID != nil:
+		ownerID = *assetID
+	case projectID != nil:
+		ownerID = *projectID
+	}
+	events.PublishDependencyProxySecretsChanged(ctx.Request().Context(), c.broker, ownerID)
 }
 
 func scopeIDs(ctx shared.Context) (uuid.UUID, *uuid.UUID, *uuid.UUID) {
@@ -96,6 +111,7 @@ func (c *SecretController) create(ctx shared.Context) error {
 		}
 		return echo.NewHTTPError(500, "could not save secret").WithInternal(err)
 	}
+	c.publishSecretsChanged(ctx)
 
 	return ctx.JSON(201, transformer.SecretToDTO(secret, nil))
 }
@@ -113,6 +129,7 @@ func (c *SecretController) delete(ctx shared.Context) error {
 		}
 		return echo.NewHTTPError(500, "could not delete secret").WithInternal(err)
 	}
+	c.publishSecretsChanged(ctx)
 
 	return ctx.NoContent(200)
 }

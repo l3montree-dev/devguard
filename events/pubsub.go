@@ -47,26 +47,20 @@ type ListeningConnection struct {
 
 // PostgreSQLBroker implements the Broker interface using PostgreSQL LISTEN/NOTIFY
 type PostgreSQLBroker struct {
-	db                       *pgxpool.Pool
-	subscribers              map[PubSubTopic]ListeningConnection
-	subscribeMux             sync.RWMutex
-	wg                       sync.WaitGroup
-	ID                       string      // Unique identifier for the broker instance
-	shouldReceiveOwnMessages bool        // Flag to control whether to receive own messages
-	listenerFailed           atomic.Bool // Set by a listener goroutine when its connection fails.
-}
-
-func (b *PostgreSQLBroker) SetShouldReceiveOwnMessages(should bool) {
-	b.shouldReceiveOwnMessages = should
+	db             *pgxpool.Pool
+	subscribers    map[PubSubTopic]ListeningConnection
+	subscribeMux   sync.RWMutex
+	wg             sync.WaitGroup
+	ID             string      // Unique identifier for the broker instance
+	listenerFailed atomic.Bool // Set by a listener goroutine when its connection fails.
 }
 
 // NewPostgreSQLBroker creates a new PostgreSQL broker
 func NewPostgreSQLBroker(db *pgxpool.Pool) (*PostgreSQLBroker, error) {
 	broker := &PostgreSQLBroker{
-		db:                       db,
-		subscribers:              make(map[PubSubTopic]ListeningConnection),
-		ID:                       uuid.New().String(), // Unique ID for this broker instance
-		shouldReceiveOwnMessages: false,
+		db:          db,
+		subscribers: make(map[PubSubTopic]ListeningConnection),
+		ID:          uuid.New().String(), // Unique ID for this broker instance
 	}
 
 	return broker, nil
@@ -155,12 +149,6 @@ func (b *PostgreSQLBroker) processMessages(topic PubSubTopic, conn *pgxpool.Conn
 			var message PostgreSQLMessage
 			if err := json.Unmarshal([]byte(notification.Payload), &message); err != nil {
 				slog.Error("Failed to unmarshal message", "error", err, "payload", notification.Payload)
-				continue
-			}
-
-			// check if send by us
-			if message.SenderID == b.ID && !b.shouldReceiveOwnMessages {
-				slog.Debug("ignoring message sent by self", "messageID", message.ID, "topic", message.Topic)
 				continue
 			}
 

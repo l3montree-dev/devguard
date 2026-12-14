@@ -2,14 +2,10 @@ package compliance
 
 import (
 	"context"
-	"embed"
 	"fmt"
-	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 
-	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/open-policy-agent/opa/v1/rego"
 	"gopkg.in/yaml.v2"
 )
@@ -46,7 +42,7 @@ type PolicyFS struct {
 }
 
 type PolicyEvaluation struct {
-	models.Policy
+	PolicyFS
 	Compliant           *bool          `json:"compliant"`
 	Violations          []string       `json:"violations"`
 	RawEvaluationResult map[string]any `json:"rawEvaluationResult"`
@@ -105,17 +101,6 @@ func parseMetadata(fileName string, content string) (PolicyMetadata, error) {
 	}, nil
 }
 
-func ConvertPolicyFsToModel(policy PolicyFS) models.Policy {
-	return models.Policy{
-		Rego:           policy.Content,
-		Description:    policy.Description,
-		Title:          policy.Title,
-		PredicateType:  policy.PredicateType,
-		OpaqueID:       &policy.Filename,
-		OrganizationID: nil,
-	}
-}
-
 func NewPolicy(filename string, content string) (*PolicyFS, error) {
 	metadata, err := parseMetadata(filename, content)
 	if err != nil {
@@ -128,25 +113,25 @@ func NewPolicy(filename string, content string) (*PolicyFS, error) {
 	}, nil
 }
 
-func Eval(p models.Policy, input any) PolicyEvaluation {
+func Eval(p PolicyFS, input any) PolicyEvaluation {
 
 	if input == nil {
 		return PolicyEvaluation{
-			Policy:    p,
+			PolicyFS:  p,
 			Compliant: nil,
 		}
 	}
 
 	r := rego.New(
 		rego.Query("data.compliance"),
-		rego.Module("", p.Rego),
+		rego.Module("", p.Content),
 	)
 
 	ctx := context.TODO()
 	query, err := r.PrepareForEval(ctx)
 	if err != nil {
 		return PolicyEvaluation{
-			Policy:    p,
+			PolicyFS:  p,
 			Compliant: nil,
 		}
 	}
@@ -154,7 +139,7 @@ func Eval(p models.Policy, input any) PolicyEvaluation {
 	rs, err := query.Eval(context.TODO(), rego.EvalInput(input))
 	if err != nil {
 		return PolicyEvaluation{
-			Policy:    p,
+			PolicyFS:  p,
 			Compliant: nil,
 		}
 	}
@@ -181,44 +166,9 @@ func Eval(p models.Policy, input any) PolicyEvaluation {
 	}
 
 	return PolicyEvaluation{
-		Policy:              p,
+		PolicyFS:            p,
 		Compliant:           compliant,
 		Violations:          violations,
 		RawEvaluationResult: rawEvalResult,
 	}
-}
-
-// embed the policies in the binary
-//
-//go:embed attestation-compliance-policies/policies/*.rego
-var policiesFs embed.FS
-
-func GetCommunityManagedPoliciesFromFS() []PolicyFS {
-	// fetch all policies
-	policyFiles, err := policiesFs.ReadDir("attestation-compliance-policies/policies")
-	if err != nil {
-		return nil
-	}
-
-	var policies []PolicyFS
-	for _, file := range policyFiles {
-		content, err := policiesFs.ReadFile(filepath.Join("attestation-compliance-policies/policies", file.Name()))
-		if err != nil {
-			continue
-		}
-
-		policy, err := NewPolicy(file.Name(), string(content))
-		if err != nil {
-			continue
-		}
-
-		policies = append(policies, *policy)
-	}
-
-	// sort the policies by priority - use a stable sort
-	sort.SliceStable(policies, func(i, j int) bool {
-		return policies[i].Priority < policies[j].Priority
-	})
-
-	return policies
 }

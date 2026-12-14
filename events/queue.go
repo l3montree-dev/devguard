@@ -56,8 +56,9 @@ func NewQueue(lc fx.Lifecycle, dbPool *pgxpool.Pool) (*Queue, error) {
 		},
 		CompletedJobRetentionPeriod: completedJobRetention,
 		// the client keeps this pointer - workers added via Listen before Start are picked up
-		Workers:     workers,
-		MaxAttempts: maxAttempts,
+		Workers:             workers,
+		SkipUnknownJobCheck: true,
+		MaxAttempts:         maxAttempts,
 		// handlers are responsible for their own deadline - see dynamicWorker.Timeout
 		JobTimeout:           -1,
 		RescueStuckJobsAfter: rescueStuckJobsAfter,

@@ -321,4 +321,6 @@ type ComponentOccurrence struct {
 	AssetVersionSlug      string    `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
 	ArtifactName          *string   `json:"artifactName" gorm:"column:artifact_name"`
 	ArtifactAssetVersion  *string   `json:"artifactAssetVersion" gorm:"column:artifact_asset_version_name"`
+	Contact               *string   `json:"contact" gorm:"column:contact"`
+	ContactDescription    *string   `json:"contactDescription" gorm:"column:contact_description"`
 }

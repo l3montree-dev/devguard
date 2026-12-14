@@ -66,7 +66,6 @@ func (t *MerkleTree) PathsToPURL(purl string, limit int) []Path {
 	reverse := t.Parents()
 
 	var paths []Path
-	seen := make(map[string]bool)
 
 	type queueItem struct {
 		// path holds subtree hashes in reverse: target first, growing rootward
@@ -102,13 +101,9 @@ func (t *MerkleTree) PathsToPURL(purl string, limit int) []Path {
 				// reached the SBOM root, so the path is complete. The root is
 				// excluded, leaving the direct dependency at the front.
 				if path := t.materializePath(current.path); path != nil {
-					key := path.String()
-					if !seen[key] {
-						seen[key] = true
-						paths = append(paths, path)
-						if limit > 0 && len(paths) >= limit {
-							break
-						}
+					paths = append(paths, path)
+					if limit > 0 && len(paths) >= limit {
+						break
 					}
 				}
 				continue

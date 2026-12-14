@@ -2,17 +2,18 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"testing"
-	"time"
 
-	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/transformer"
-	"github.com/openvex/go-vex/pkg/vex"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // celFor builds a CEL expression that matches a specific CVE ID and path pattern,
@@ -46,16 +47,18 @@ func TestCreateVulnEventFromVEXRule(t *testing.T) {
 			name:      "accepted event",
 			eventType: dtos.EventTypeAccepted,
 		},
+		{
+			name:      "comment event",
+			eventType: dtos.EventTypeComment,
+		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rule := &models.VEXRule{
-				UpstreamVEXRule: models.UpstreamVEXRule{
-					EventType:     tc.eventType,
-					Justification: "test justification",
-				},
-				CreatedByID: "test-user",
+				EventType:     tc.eventType,
+				Justification: "test justification",
+				CreatedByID:   "test-user",
 			}
 
 			// Call the internal function
@@ -80,28 +83,28 @@ func TestIsVulnInTargetState(t *testing.T) {
 		fpVuln := models.DependencyVuln{
 			Vulnerability: models.Vulnerability{State: dtos.VulnStateFalsePositive},
 		}
-		fpRule := &models.VEXRule{UpstreamVEXRule: models.UpstreamVEXRule{EventType: dtos.EventTypeFalsePositive}}
+		fpRule := &models.VEXRule{EventType: dtos.EventTypeFalsePositive}
 		// Should skip (already in target state)
 
 		// Fixed
 		fixedVuln := models.DependencyVuln{
 			Vulnerability: models.Vulnerability{State: dtos.VulnStateFixed},
 		}
-		fixedRule := &models.VEXRule{UpstreamVEXRule: models.UpstreamVEXRule{EventType: dtos.EventTypeFixed}}
+		fixedRule := &models.VEXRule{EventType: dtos.EventTypeFixed}
 		// Should skip (already in target state)
 
 		// Accepted
 		acceptedVuln := models.DependencyVuln{
 			Vulnerability: models.Vulnerability{State: dtos.VulnStateAccepted},
 		}
-		acceptedRule := &models.VEXRule{UpstreamVEXRule: models.UpstreamVEXRule{EventType: dtos.EventTypeAccepted}}
+		acceptedRule := &models.VEXRule{EventType: dtos.EventTypeAccepted}
 		// Should skip (already in target state)
 
 		// Different states should be updated
 		openVuln := models.DependencyVuln{
 			Vulnerability: models.Vulnerability{State: dtos.VulnStateOpen},
 		}
-		fpRule2 := &models.VEXRule{UpstreamVEXRule: models.UpstreamVEXRule{EventType: dtos.EventTypeFalsePositive}}
+		fpRule2 := &models.VEXRule{EventType: dtos.EventTypeFalsePositive}
 		// Should update open -> false positive
 
 		assert.NotNil(t, fpVuln)
@@ -211,11 +214,9 @@ func TestVEXRuleEnabledBasedOnParanoidMode(t *testing.T) {
 			assetID := uuid.New()
 			rules := []models.VEXRule{
 				{
-					AssetID: assetID,
-					UpstreamVEXRule: models.UpstreamVEXRule{
-						VexSource:     "test",
-						CELExpression: celFor("CVE-2024-0001", []string{"pkg:npm/lib@1.0.0"}),
-					},
+					AssetID:       assetID,
+					VexSource:     "test",
+					CELExpression: new(celFor("CVE-2024-0001", []string{"pkg:npm/lib@1.0.0"})),
 				},
 			}
 
@@ -235,28 +236,24 @@ func TestApplyRulesToExistingVulnsOnlyAppliesEnabledRules(t *testing.T) {
 
 	// Create an enabled rule
 	enabledRule := models.VEXRule{
-		UpstreamVEXRule: models.UpstreamVEXRule{
-			ID:            "enabled-rule",
-			CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"}),
-			EventType:     dtos.EventTypeFalsePositive,
-			Justification: "Not affected",
-		},
-		AssetID:     assetID,
-		Enabled:     true,
-		CreatedByID: "test-user",
+		ID:            "enabled-rule",
+		CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"})),
+		EventType:     dtos.EventTypeFalsePositive,
+		Justification: "Not affected",
+		AssetID:       assetID,
+		Enabled:       true,
+		CreatedByID:   "test-user",
 	}
 
 	// Create a disabled rule
 	disabledRule := models.VEXRule{
-		UpstreamVEXRule: models.UpstreamVEXRule{
-			ID:            "disabled-rule",
-			CELExpression: celFor("CVE-2024-5678", []string{"pkg:golang/other-lib@v1.0"}),
-			EventType:     dtos.EventTypeFalsePositive,
-			Justification: "Also not affected",
-		},
-		AssetID:     assetID,
-		Enabled:     false,
-		CreatedByID: "test-user",
+		ID:            "disabled-rule",
+		CELExpression: new(celFor("CVE-2024-5678", []string{"pkg:golang/other-lib@v1.0"})),
+		EventType:     dtos.EventTypeFalsePositive,
+		Justification: "Also not affected",
+		AssetID:       assetID,
+		Enabled:       false,
+		CreatedByID:   "test-user",
 	}
 
 	// Create matching vulnerabilities
@@ -283,7 +280,7 @@ func TestApplyRulesToExistingVulnsOnlyAppliesEnabledRules(t *testing.T) {
 	}
 
 	// Apply both rules (one enabled, one disabled)
-	updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{enabledRule, disabledRule}, []models.DependencyVuln{vulnForEnabledRule, vulnForDisabledRule})
+	updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{enabledRule, disabledRule}, []models.DependencyVuln{vulnForEnabledRule, vulnForDisabledRule}, nil)
 	assert.NoError(t, err)
 
 	// Verify only the vuln matching the enabled rule was updated
@@ -302,15 +299,13 @@ func TestEnablingRuleAppliesItToVulns(t *testing.T) {
 
 	// Start with a disabled rule
 	rule := models.VEXRule{
-		UpstreamVEXRule: models.UpstreamVEXRule{
-			ID:            "test-rule",
-			CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"}),
-			EventType:     dtos.EventTypeFalsePositive,
-			Justification: "Not affected",
-		},
-		AssetID:     assetID,
-		Enabled:     false, // Initially disabled
-		CreatedByID: "test-user",
+		ID:            "test-rule",
+		CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"})),
+		EventType:     dtos.EventTypeFalsePositive,
+		Justification: "Not affected",
+		AssetID:       assetID,
+		Enabled:       false, // Initially disabled
+		CreatedByID:   "test-user",
 	}
 
 	// Create a matching vulnerability
@@ -326,7 +321,7 @@ func TestEnablingRuleAppliesItToVulns(t *testing.T) {
 	}
 
 	// First, try to apply the disabled rule - should not produce any events
-	updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, []models.DependencyVuln{matchingVuln})
+	updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, []models.DependencyVuln{matchingVuln}, nil)
 	assert.NoError(t, err)
 	assert.Empty(t, updatedVulns)
 	assert.Empty(t, events)
@@ -334,7 +329,7 @@ func TestEnablingRuleAppliesItToVulns(t *testing.T) {
 	// Now enable the rule and apply again - this time events should be produced
 	rule.Enabled = true
 
-	updatedVulns, events, err = ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, []models.DependencyVuln{matchingVuln})
+	updatedVulns, events, err = ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, []models.DependencyVuln{matchingVuln}, nil)
 	assert.NoError(t, err)
 
 	// Verify that events were created when the rule was enabled
@@ -345,14 +340,16 @@ func TestEnablingRuleAppliesItToVulns(t *testing.T) {
 	}
 }
 
-// TestMatchRulesToVulnsComponentPurlWithAtSign verifies that rules with properly
-// unescaped component PURLs (containing @) correctly match vulnerabilities.
-func TestMatchRulesToVulnsComponentPurlWithAtSign(t *testing.T) {
-	rule := models.UpstreamVEXRule{
-		ID: "rule-at-sign",
-		// After the fix, path patterns contain unescaped @ signs
-		CELExpression: celFor("CVE-2024-9999", []string{"pkg:npm/@myorg/myapp@1.0.0", "*", "pkg:npm/@myorg/vulnerable-lib@2.0.0"}),
+// TestMatchVEXRulesComponentPurlWithAtSign verifies that rules with properly
+// unescaped component PURLs (containing @) correctly match vulnerabilities, as CEL and as path pattern rule.
+func TestMatchVEXRulesComponentPurlWithAtSign(t *testing.T) {
+	celRule := models.VEXRule{
+		ID:            "rule-at-sign",
+		EventType:     dtos.EventTypeFalsePositive,
+		CELExpression: new(celFor("CVE-2024-9999", []string{"pkg:npm/@myorg/myapp@1.0.0", "*", "pkg:npm/@myorg/vulnerable-lib@2.0.0"})),
 	}
+	pathPatternRule := transformer.ToPathPatternRule(celRule)
+	require.True(t, pathPatternRule.IsPathPattern())
 
 	vuln := models.DependencyVuln{
 		CVEID: "CVE-2024-9999",
@@ -361,361 +358,45 @@ func TestMatchRulesToVulnsComponentPurlWithAtSign(t *testing.T) {
 		ComponentPurl:     "pkg:npm/@myorg/vulnerable-lib@2.0.0",
 	}
 
-	result, err := MatchRulesToVulns(context.Background(), []models.UpstreamVEXRule{rule}, []models.DependencyVuln{vuln})
-	assert.NoError(t, err)
-
-	assert.Len(t, result[rule.ID], 1, "rule should match the vulnerability")
-	assert.Equal(t, "CVE-2024-9999", result[rule.ID][0].CVEID)
-}
-
-// TestParseVEXRulesInBOMComponentPurlWithEncodedAtSign tests that component PURLs
-// containing %40 (encoded @) are properly unescaped in the generated path pattern.
-// This was a critical bug: componentPurl.String() kept the %40 encoding, causing
-// path patterns to never match vulnerability paths that use the unescaped @ form.
-func TestParseVEXRulesInBOMComponentPurlWithEncodedAtSign(t *testing.T) {
-	assetID := uuid.New()
-
-	// Use a scoped npm package where the namespace contains @, which gets
-	// percent-encoded to %40 by the packageurl library's ToString().
-	bom := &cdx.BOM{
-		Metadata: &cdx.Metadata{
-			Component: &cdx.Component{
-				PackageURL: "pkg:npm/%40myorg/myapp@1.0.0",
-			},
-		},
-		Components: &[]cdx.Component{
-			{
-				BOMRef:     "vuln-comp-1",
-				PackageURL: "pkg:npm/%40myorg/vulnerable-lib@2.0.0",
-			},
-		},
-		Vulnerabilities: &[]cdx.Vulnerability{
-			{
-				ID: "CVE-2024-9999",
-				Analysis: &cdx.VulnerabilityAnalysis{
-					State: cdx.IASFalsePositive,
-				},
-				Affects: &[]cdx.Affects{
-					{Ref: "vuln-comp-1"},
-				},
-			},
-		},
-	}
-	source := "test-source"
-
-	systemRules, err := transformer.CycloneDXVEXToRules(bom, source)
-	assert.NoError(t, err)
-	vexRules := transformer.AllUpstreamVEXRulesToVEXRules(systemRules, "test-user", assetID)
-
-	assert.NotEmpty(t, vexRules, "expected at least one rule to be created")
-
-	rule := vexRules[0]
-	// PathPattern is no longer a dedicated field - matching now happens purely via the
-	// CEL expression, so we assert on its content instead of a []string PathPattern.
-	celExpr := rule.CELExpression
-
-	// The critical assertion: @ must NOT be encoded as %40 in the CEL expression's path
-	// pattern. Before the fix, componentPurl.String() was used directly, producing
-	// "pkg:npm/%40myorg/myapp@1.0.0" instead of "pkg:npm/@myorg/myapp@1.0.0".
-	assert.NotContains(t, celExpr, "%40",
-		"component PURL in CEL expression must not contain %%40 — @ should be unescaped")
-	assert.Contains(t, celExpr, "@myorg/myapp@",
-		"component PURL should contain the properly unescaped @")
-	assert.Contains(t, celExpr, "@myorg/vulnerable-lib@",
-		"vuln PURL should contain the properly unescaped @")
-
-	// Verify the wildcard is present between the two purls
-	assert.Contains(t, celExpr, celrules.PathPatternWildcard,
-		"middle element should be the wildcard")
-}
-
-func TestParseVEXRulesFromOpenVEXReportSelectValidProductID(t *testing.T) {
-	testCases := []struct {
-		name            string
-		product         vex.Product
-		wantPathPattern []string
-	}{
-		{
-			name: "falls back to product id when identifiers are nil",
-			product: vex.Product{
-				Component: vex.Component{
-					ID: "pkg:npm/@myorg/myapp@1.0.0",
-				},
-			},
-			wantPathPattern: []string{celrules.PathPatternWildcard, "pkg:npm/@myorg/myapp@1.0.0"},
-		},
-		{
-			name: "uses purl identifier when present",
-			product: vex.Product{
-				Component: vex.Component{
-					ID: "pkg:npm/ignored@0.0.0",
-					Identifiers: map[vex.IdentifierType]string{
-						vex.PURL: "pkg:npm/@myorg/myapp@1.0.0",
-					},
-				},
-			},
-			wantPathPattern: []string{celrules.PathPatternWildcard, "pkg:npm/@myorg/myapp@1.0.0"},
-		},
-	}
-	ts := time.Now().UTC()
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			doc := &vex.VEX{
-				Metadata: vex.Metadata{
-					ID:        "openvex-report-1",
-					Context:   "https://openvex.dev/ns/v0.2.0",
-					Author:    "test-author",
-					Version:   1,
-					Timestamp: &ts,
-				},
-				Statements: []vex.Statement{
-					{
-						ID: "stmt-1",
-						Vulnerability: vex.Vulnerability{
-							Name: "CVE-2024-1234",
-						},
-						Status:          vex.StatusNotAffected,
-						ImpactStatement: "not affected",
-						Justification:   "component_not_present",
-						Products:        []vex.Product{tc.product},
-					},
-				},
-			}
-			source := "test-source"
-
-			rules, err := transformer.OpenVEXToRules(doc, source)
-			assert.NoError(t, err)
-			assert.Len(t, rules, 1)
-
-			rule := rules[0]
-			// UpstreamVEXRule is asset-agnostic (no AssetID/AssetVersionName field anymore);
-			// matching against a CVE + path pattern is now encoded entirely in CELExpression.
-			assert.Equal(t, dtos.EventTypeFalsePositive, rule.EventType)
-			assert.Equal(t, celFor("CVE-2024-1234", tc.wantPathPattern), rule.CELExpression)
-			assert.Equal(t, "not affected", rule.Justification)
-			assert.Equal(t, dtos.MechanicalJustificationType("component_not_present"), rule.MechanicalJustification)
-		})
+	for _, rule := range []models.VEXRule{celRule, pathPatternRule} {
+		result, err := MatchVEXRules(context.Background(), []models.DependencyVuln{vuln}, []models.VEXRule{rule}, nil)
+		assert.NoError(t, err)
+		assert.Len(t, result[vuln.ID], 1, "rule should match the vulnerability")
 	}
 }
 
-// TestParseVEXRulesFromOpenVEXReportNormalAndMultipleStatements verifies
-// parsing a normal OpenVEX report with multiple statements produces one
-// VEX rule per statement.
-func TestParseVEXRulesFromOpenVEXReportNormalAndMultipleStatements(t *testing.T) {
-	ts := time.Now().UTC()
-	doc := &vex.VEX{
-		Metadata: vex.Metadata{
-			ID:        "openvex-report-2",
-			Context:   "https://openvex.dev/ns/v0.2.0",
-			Author:    "test-author",
-			Version:   1,
-			Timestamp: &ts,
-		},
-		Statements: []vex.Statement{
-			{
-				ID: "stmt-1",
-				Vulnerability: vex.Vulnerability{
-					Name: "CVE-2024-1111",
-				},
-				Status:        vex.StatusNotAffected,
-				Justification: vex.ComponentNotPresent,
-				Products: []vex.Product{
-					{
-						Component: vex.Component{
-							ID: "pkg:golang/app@1.0",
-							Identifiers: map[vex.IdentifierType]string{
-								vex.PURL: "pkg:golang/app@1.0",
-							},
-						},
-					},
-				},
-			},
-			{
-				ID: "stmt-2",
-				Vulnerability: vex.Vulnerability{
-					Name: "CVE-2024-2222",
-				},
-				Status:        vex.StatusNotAffected,
-				Justification: vex.ComponentNotPresent,
-				Products: []vex.Product{
-					{
-						Component: vex.Component{
-							ID:          "pkg:golang/lib@2.0",
-							Identifiers: map[vex.IdentifierType]string{},
-						},
-						Subcomponents: []vex.Subcomponent{
-							{
-								Component: vex.Component{
-									ID: "pkg:golang/lib/sub@2.0",
-								},
-							},
-						},
-					},
-					{
-						Component: vex.Component{
-							ID: "pkg:golang/app@1.0",
-							Identifiers: map[vex.IdentifierType]string{
-								vex.PURL: "pkg:golang/app@1.0",
-							},
-						},
-					},
-				},
-			},
-			{
-				ID: "stmt-3",
-				Vulnerability: vex.Vulnerability{
-					Name: "CVE-2024-3333",
-				},
-				Status:          vex.StatusAffected,
-				ActionStatement: "Update",
-				Products: []vex.Product{
-					{
-						Component: vex.Component{
-							ID: "pkg:golang/app@1.0",
-							Identifiers: map[vex.IdentifierType]string{
-								vex.PURL: "pkg:golang/app@1.0",
-							},
-						},
-					},
-				},
-			},
-		},
+// The artifacts are only loaded for a vuln whose match depends on the first element of the pattern being an artifact.
+func TestMatchVEXRulesLoadsArtifactsOnlyWhenTheyDecide(t *testing.T) {
+	rule := func(pattern ...schemas.PathElement) models.VEXRule {
+		return models.VEXRule{ID: fmt.Sprint(pattern), Vulnerability: new("CVE-2024-1"), PathPattern: new(schemas.PathPattern(pattern))}
 	}
-	source := "test-source"
+	vuln := models.DependencyVuln{
+		Vulnerability:     models.Vulnerability{ID: uuid.New()},
+		CVEID:             "CVE-2024-1",
+		AssetVersionName:  "main",
+		VulnerabilityPath: []string{"pkg:npm/a@1.0.0", "pkg:npm/lib@1.0.0"},
+	}
+	artifactPurl := normalize.Purlify("app", "main")
 
-	rules, err := transformer.OpenVEXToRules(doc, source)
-
-	assert.NoError(t, err)
-
-	expected := []struct {
-		cve                     string
-		path                    []string
-		mechanicalJustification string
-		eventType               dtos.VulnEventType
-	}{
-		{cve: "CVE-2024-1111", path: []string{celrules.PathPatternWildcard, "pkg:golang/app@1.0"}, mechanicalJustification: string(vex.ComponentNotPresent), eventType: dtos.EventTypeFalsePositive},
-		// the vulnerable package is the subcomponent, not its containing product - see openVexStatementPurls
-		{cve: "CVE-2024-2222", path: []string{celrules.PathPatternWildcard, "pkg:golang/lib@2.0", celrules.PathPatternWildcard, "pkg:golang/lib/sub@2.0"}, mechanicalJustification: string(vex.ComponentNotPresent), eventType: dtos.EventTypeFalsePositive},
-		{cve: "CVE-2024-2222", path: []string{celrules.PathPatternWildcard, "pkg:golang/app@1.0"}, mechanicalJustification: string(vex.ComponentNotPresent), eventType: dtos.EventTypeFalsePositive},
-		{cve: "CVE-2024-3333", path: []string{celrules.PathPatternWildcard, "pkg:golang/app@1.0"}, mechanicalJustification: "", eventType: dtos.EventTypeComment},
+	var loaded []uuid.UUID
+	loader := func(_ context.Context, vulnIDs []uuid.UUID) (map[uuid.UUID][]models.Artifact, error) {
+		loaded = append(loaded, vulnIDs...)
+		return map[uuid.UUID][]models.Artifact{vuln.ID: {{ArtifactName: "app"}}}, nil
 	}
 
-	assert.Len(t, rules, len(expected), "number of generated rules should match expected")
+	result, err := MatchVEXRules(context.Background(), []models.DependencyVuln{vuln}, []models.VEXRule{rule("*", "pkg:npm/lib@1.0.0")}, loader)
+	require.NoError(t, err)
+	assert.Len(t, result[vuln.ID], 1)
+	assert.Empty(t, loaded, "a pattern starting with a wildcard never needs the artifacts")
 
-	// We check by order, results and expected results have to line up for this test
-	for i, exp := range expected {
-		assert.Equal(t, celFor(exp.cve, exp.path), rules[i].CELExpression, "cel expression for %s", exp.cve)
-		assert.Equal(t, exp.mechanicalJustification, string(rules[i].MechanicalJustification), "justification for %s", exp.cve)
-		assert.Equal(t, exp.eventType, rules[i].EventType, "eventType for %s", exp.cve)
-	}
-}
+	result, err = MatchVEXRules(context.Background(), []models.DependencyVuln{vuln}, []models.VEXRule{rule(schemas.PathElement(artifactPurl), "pkg:npm/a@1.0.0", "pkg:npm/lib@1.0.0")}, loader)
+	require.NoError(t, err)
+	assert.Len(t, result[vuln.ID], 1, "the artifact anchors the pattern at the root of the path")
+	assert.Equal(t, []uuid.UUID{vuln.ID}, loaded)
 
-// TestParseVEXRulesInBOMPathPatternFromProperties tests that when a VEX BOM contains
-// pathPattern properties (created by devguard's BuildVeX), they are parsed directly
-// instead of being reconstructed from PURLs.
-func TestParseVEXRulesInBOMPathPatternFromProperties(t *testing.T) {
-	assetID := uuid.New()
-
-	// Simulate a VEX report that was produced by devguard itself (BuildVeX),
-	// which embeds pathPattern as a JSON property on each vulnerability.
-	bom := &cdx.BOM{
-		Metadata: &cdx.Metadata{
-			Component: &cdx.Component{
-				PackageURL: "pkg:golang/myapp@v1.0",
-			},
-		},
-		Components: &[]cdx.Component{
-			{
-				BOMRef:     "comp-1",
-				PackageURL: "pkg:golang/vulnerable-lib@v2.0",
-			},
-		},
-		Vulnerabilities: &[]cdx.Vulnerability{
-			{
-				ID: "CVE-2024-1234",
-				Analysis: &cdx.VulnerabilityAnalysis{
-					State: cdx.IASFalsePositive,
-				},
-				Affects: &[]cdx.Affects{
-					{Ref: "comp-1"},
-				},
-				Properties: &[]cdx.Property{
-					{
-						Name:  "devguard:pathPattern",
-						Value: `["pkg:golang/root@v1.0","*","pkg:golang/vulnerable-lib@v2.0"]`,
-					},
-				},
-			},
-		},
-	}
-	source := "test-source"
-
-	systemRules, err := transformer.CycloneDXVEXToRules(bom, source)
-	assert.NoError(t, err)
-	vexRules := transformer.AllUpstreamVEXRulesToVEXRules(systemRules, "test-user", assetID)
-
-	assert.NotEmpty(t, vexRules, "expected at least one rule to be created")
-
-	rule := vexRules[0]
-	// The path pattern should come directly from the property, not reconstructed from PURLs
-	assert.Equal(t, celFor("CVE-2024-1234", []string{"pkg:golang/root@v1.0", "*", "pkg:golang/vulnerable-lib@v2.0"}), rule.CELExpression,
-		"cel expression should be built from the path pattern parsed from the property value, not reconstructed from PURLs")
-}
-
-// TestParseVEXRulesInBOMMultiplePathPatternProperties tests that multiple pathPattern
-// properties on a single vulnerability each produce a separate VEX rule.
-func TestParseVEXRulesInBOMMultiplePathPatternProperties(t *testing.T) {
-	assetID := uuid.New()
-
-	bom := &cdx.BOM{
-		Metadata: &cdx.Metadata{
-			Component: &cdx.Component{
-				PackageURL: "pkg:golang/myapp@v1.0",
-			},
-		},
-		Components: &[]cdx.Component{
-			{
-				BOMRef:     "comp-1",
-				PackageURL: "pkg:golang/vulnerable-lib@v2.0",
-			},
-		},
-		Vulnerabilities: &[]cdx.Vulnerability{
-			{
-				ID: "CVE-2024-1234",
-				Analysis: &cdx.VulnerabilityAnalysis{
-					State: cdx.IASFalsePositive,
-				},
-				Affects: &[]cdx.Affects{
-					{Ref: "comp-1"},
-				},
-				Properties: &[]cdx.Property{
-					{
-						Name:  "devguard:pathPattern",
-						Value: `["pkg:golang/root-a@v1.0","*","pkg:golang/vulnerable-lib@v2.0"]`,
-					},
-					{
-						Name:  "devguard:pathPattern",
-						Value: `["pkg:golang/root-b@v1.0","*","pkg:golang/vulnerable-lib@v2.0"]`,
-					},
-				},
-			},
-		},
-	}
-	source := "test-source"
-
-	systemRules, err := transformer.CycloneDXVEXToRules(bom, source)
-	assert.NoError(t, err)
-	vexRules := transformer.AllUpstreamVEXRulesToVEXRules(systemRules, "test-user", assetID)
-
-	assert.Len(t, vexRules, 2, "each pathPattern property should produce a separate VEX rule")
-
-	celExprs := []string{
-		vexRules[0].CELExpression,
-		vexRules[1].CELExpression,
-	}
-
-	assert.Contains(t, celExprs, celFor("CVE-2024-1234", []string{"pkg:golang/root-a@v1.0", "*", "pkg:golang/vulnerable-lib@v2.0"}))
-	assert.Contains(t, celExprs, celFor("CVE-2024-1234", []string{"pkg:golang/root-b@v1.0", "*", "pkg:golang/vulnerable-lib@v2.0"}))
+	result, err = MatchVEXRules(context.Background(), []models.DependencyVuln{vuln}, []models.VEXRule{rule(schemas.PathElement(artifactPurl), "pkg:npm/lib@1.0.0")}, loader)
+	require.NoError(t, err)
+	assert.Empty(t, result[vuln.ID], "anchored at the root, the pattern skips a path element")
 }
 
 // TestApplyVEXRulesToVulnsReopensWhenComponentFixedVersionIsSet verifies that a
@@ -727,15 +408,13 @@ func TestApplyVEXRulesToVulnsReopensWhenComponentFixedVersionIsSet(t *testing.T)
 	assetID := uuid.New()
 
 	reopenRule := models.VEXRule{
-		UpstreamVEXRule: models.UpstreamVEXRule{
-			ID:            "reopen-rule",
-			CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"}) + " && vuln.componentFixedVersion != null",
-			EventType:     dtos.EventTypeReopened,
-			Justification: "fixed version is now known",
-		},
-		AssetID:     assetID,
-		Enabled:     true,
-		CreatedByID: "test-user",
+		ID:            "reopen-rule",
+		CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"}) + " && vuln.componentFixedVersion != null"),
+		EventType:     dtos.EventTypeReopened,
+		Justification: "fixed version is now known",
+		AssetID:       assetID,
+		Enabled:       true,
+		CreatedByID:   "test-user",
 	}
 
 	fixedVersion := "1.0.1"
@@ -753,7 +432,7 @@ func TestApplyVEXRulesToVulnsReopensWhenComponentFixedVersionIsSet(t *testing.T)
 			ComponentFixedVersion: &fixedVersion,
 		}
 
-		updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{reopenRule}, []models.DependencyVuln{vuln})
+		updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{reopenRule}, []models.DependencyVuln{vuln}, nil)
 		assert.NoError(t, err)
 
 		assert.Len(t, updatedVulns, 1, "the vuln should be updated once a fixed version is known")
@@ -775,7 +454,7 @@ func TestApplyVEXRulesToVulnsReopensWhenComponentFixedVersionIsSet(t *testing.T)
 			ComponentFixedVersion: nil,
 		}
 
-		updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{reopenRule}, []models.DependencyVuln{vuln})
+		updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{reopenRule}, []models.DependencyVuln{vuln}, nil)
 		assert.NoError(t, err)
 		assert.Empty(t, updatedVulns, "no fixed version means the rule should not match")
 		assert.Empty(t, events)
@@ -794,7 +473,7 @@ func TestApplyVEXRulesToVulnsReopensWhenComponentFixedVersionIsSet(t *testing.T)
 			ComponentFixedVersion: &fixedVersion,
 		}
 
-		updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{reopenRule}, []models.DependencyVuln{vuln})
+		updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{reopenRule}, []models.DependencyVuln{vuln}, nil)
 		assert.NoError(t, err)
 		assert.Empty(t, updatedVulns)
 		assert.Empty(t, events)
@@ -804,7 +483,7 @@ func TestApplyVEXRulesToVulnsReopensWhenComponentFixedVersionIsSet(t *testing.T)
 func TestDiffVEXRulesDiffsPerSource(t *testing.T) {
 	assetID := uuid.New()
 	rule := func(id, source string) models.VEXRule {
-		return models.VEXRule{AssetID: assetID, UpstreamVEXRule: models.UpstreamVEXRule{ID: id, VexSource: source}}
+		return models.VEXRule{AssetID: assetID, ID: id, VexSource: source}
 	}
 
 	rulesToAdd, rulesToRemove := DiffVEXRules(
@@ -821,15 +500,13 @@ func TestApplyVEXRulesToVulnsStopsOnceTheVulnIsDecided(t *testing.T) {
 	assetID := uuid.New()
 	newRule := func(id string, eventType dtos.VulnEventType, justification string) models.VEXRule {
 		return models.VEXRule{
-			UpstreamVEXRule: models.UpstreamVEXRule{
-				ID:            id,
-				CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"}),
-				EventType:     eventType,
-				Justification: justification,
-			},
-			AssetID:     assetID,
-			Enabled:     true,
-			CreatedByID: "user-1",
+			ID:            id,
+			CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"})),
+			EventType:     eventType,
+			Justification: justification,
+			AssetID:       assetID,
+			Enabled:       true,
+			CreatedByID:   "user-1",
 		}
 	}
 	newVuln := func(state dtos.VulnState) models.DependencyVuln {
@@ -844,7 +521,7 @@ func TestApplyVEXRulesToVulnsStopsOnceTheVulnIsDecided(t *testing.T) {
 	scan := func(t *testing.T, rules []models.VEXRule, vuln *models.DependencyVuln, times int) []models.VulnEvent {
 		var created []models.VulnEvent
 		for range times {
-			updated, events, err := ApplyVEXRulesToVulns(context.Background(), rules, []models.DependencyVuln{*vuln})
+			updated, events, err := ApplyVEXRulesToVulns(context.Background(), rules, []models.DependencyVuln{*vuln}, nil)
 			assert.NoError(t, err)
 			if len(updated) > 0 {
 				vuln.State = updated[0].State
@@ -887,6 +564,17 @@ func TestApplyVEXRulesToVulnsStopsOnceTheVulnIsDecided(t *testing.T) {
 		assert.Empty(t, scan(t, []models.VEXRule{newRule("accept", dtos.EventTypeAccepted, "accepted")}, &vuln, 1))
 		assert.Equal(t, dtos.VulnStateFalsePositive, vuln.State)
 	})
+
+	t.Run("an affected statement only comments the vuln, once", func(t *testing.T) {
+		vuln := newVuln(dtos.VulnStateOpen)
+		rules := []models.VEXRule{newRule("affected", dtos.EventTypeComment, "upgrade to 1.1")}
+
+		events := scan(t, rules, &vuln, 3)
+
+		assert.Len(t, events, 1)
+		assert.Equal(t, dtos.EventTypeComment, events[0].Type)
+		assert.Equal(t, dtos.VulnStateOpen, vuln.State)
+	})
 }
 
 // several rules matching the same vuln were all applied in one transaction with the same timestamp,
@@ -895,15 +583,13 @@ func TestApplyVEXRulesToVulnsAppliesASingleEventPerVuln(t *testing.T) {
 	assetID := uuid.New()
 	newRule := func(id string, eventType dtos.VulnEventType) models.VEXRule {
 		return models.VEXRule{
-			UpstreamVEXRule: models.UpstreamVEXRule{
-				ID:            id,
-				CELExpression: celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"}),
-				EventType:     eventType,
-				Justification: "justification of " + id,
-			},
-			AssetID:     assetID,
-			Enabled:     true,
-			CreatedByID: "user-1",
+			ID:            id,
+			CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/lib@v1.0"})),
+			EventType:     eventType,
+			Justification: "justification of " + id,
+			AssetID:       assetID,
+			Enabled:       true,
+			CreatedByID:   "user-1",
 		}
 	}
 
@@ -973,7 +659,7 @@ func TestApplyVEXRulesToVulnsAppliesASingleEventPerVuln(t *testing.T) {
 
 			// the rules are iterated in random map order, every run has to pick the same event
 			for range 20 {
-				updated, events, err := ApplyVEXRulesToVulns(context.Background(), tc.rules, []models.DependencyVuln{vuln})
+				updated, events, err := ApplyVEXRulesToVulns(context.Background(), tc.rules, []models.DependencyVuln{vuln}, nil)
 				assert.NoError(t, err)
 				assert.Len(t, events, 1)
 				assert.Len(t, updated, 1)

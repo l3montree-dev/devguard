@@ -18,6 +18,7 @@ package router
 import (
 	"github.com/l3montree-dev/devguard/controllers"
 	"github.com/l3montree-dev/devguard/middlewares"
+	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
 )
 
@@ -28,13 +29,19 @@ type CompliancePostureRouter struct {
 func NewCompliancePostureRouter(
 	assetVersionGroup AssetVersionRouter,
 	compliancePostureController *controllers.CompliancePostureController,
+	complianceComponentController *controllers.ComplianceComponentController,
 ) CompliancePostureRouter {
 	compliancePostureRouter := assetVersionGroup.Group.Group("/compliance-postures")
 	compliancePostureRouter.GET("/", compliancePostureController.AssetVersionListPaged)
 	compliancePostureRouter.GET("/stats/", compliancePostureController.AssetVersionStats)
-	compliancePostureRouter.GET("/:frameworkControlID/", compliancePostureController.AssetVersionRead)
-	compliancePostureRouter.POST("/:frameworkControlID/", compliancePostureController.AssetVersionCreateEvent, middlewares.NeededScope([]string{"manage"}), middlewares.DisallowPublicRequests)
+
+	compliancePostureRouter.GET("/:controlHash/", compliancePostureController.AssetVersionRead)
+	compliancePostureRouter.POST("/:controlHash/", compliancePostureController.AssetVersionCreateEvent, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
+
 	compliancePostureRouter.GET("/oscal/", compliancePostureController.AssetVersionGetOSCAL)
+	compliancePostureRouter.POST("/:controlHash/components/:complianceComponentID/", complianceComponentController.AssetVersionCreateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
+	compliancePostureRouter.PUT("/components/:statementID/", complianceComponentController.AssetVersionUpdateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
+	compliancePostureRouter.DELETE("/components/:statementID/", complianceComponentController.AssetVersionDeleteStatement, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 
 	return CompliancePostureRouter{Group: compliancePostureRouter}
 }

@@ -54,6 +54,21 @@ func (w *WebhookController) OrgDelete(ctx shared.Context) error {
 func (w *WebhookController) ProjectDelete(ctx shared.Context) error {
 	return w.Delete(ctx)
 }
+
+// @Summary Delete webhook integration (asset)
+// @Tags Webhooks
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param id path string true "Webhook ID"
+// @Success 200
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/integrations/webhook/{id} [delete]
+func (w *WebhookController) AssetDelete(ctx shared.Context) error {
+	return w.Delete(ctx)
+}
 func (w *WebhookController) Delete(ctx shared.Context) error {
 	id := ctx.Param("id")
 	if id == "" {
@@ -111,6 +126,22 @@ func (w *WebhookController) OrgUpdate(ctx shared.Context) error {
 func (w *WebhookController) ProjectUpdate(ctx shared.Context) error {
 	return w.Update(ctx)
 }
+
+// @Summary Update webhook integration (asset)
+// @Tags Webhooks
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param id path string true "Webhook ID"
+// @Param body body dtos.WebhookUpdateRequest true "Webhook data"
+// @Success 200 {object} dtos.WebhookIntegration
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/integrations/webhook/{id} [put]
+func (w *WebhookController) AssetUpdate(ctx shared.Context) error {
+	return w.Update(ctx)
+}
 func (w *WebhookController) Update(ctx shared.Context) error {
 	var data dtos.WebhookUpdateRequest
 	if err := ctx.Bind(&data); err != nil {
@@ -147,6 +178,7 @@ func (w *WebhookController) Update(ctx shared.Context) error {
 		VulnEnabled: data.VulnEnabled,
 		OrgID:       oldWebhookIntegration.OrgID,
 		ProjectID:   oldWebhookIntegration.ProjectID,
+		AssetID:     oldWebhookIntegration.AssetID,
 	}
 
 	if err := w.webhookRepository.Save(ctx.Request().Context(), nil, webhookIntegration); err != nil {
@@ -189,6 +221,21 @@ func (w *WebhookController) OrgSave(ctx shared.Context) error {
 func (w *WebhookController) ProjectSave(ctx shared.Context) error {
 	return w.Save(ctx)
 }
+
+// @Summary Create webhook integration (asset)
+// @Tags Webhooks
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param body body dtos.WebhookCreateRequest true "Webhook data"
+// @Success 200 {object} dtos.WebhookIntegration
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/integrations/webhook/test-and-save [post]
+func (w *WebhookController) AssetSave(ctx shared.Context) error {
+	return w.Save(ctx)
+}
 func (w *WebhookController) Save(ctx shared.Context) error {
 	var data dtos.WebhookCreateRequest
 	if err := ctx.Bind(&data); err != nil {
@@ -199,11 +246,17 @@ func (w *WebhookController) Save(ctx shared.Context) error {
 	}
 
 	var projectID *uuid.UUID
+	var assetID *uuid.UUID
 
 	ok := shared.HasProject(ctx)
 	if ok {
 		projID := shared.GetProject(ctx).GetID()
 		projectID = &projID
+	}
+
+	if shared.HasAsset(ctx) {
+		aID := shared.GetAsset(ctx).GetID()
+		assetID = &aID
 	}
 
 	webhookIntegration := &models.WebhookIntegration{
@@ -215,6 +268,7 @@ func (w *WebhookController) Save(ctx shared.Context) error {
 		VulnEnabled: data.VulnEnabled,
 		OrgID:       shared.GetOrg(ctx).GetID(),
 		ProjectID:   projectID, // Set project ID if available
+		AssetID:     assetID,
 	}
 
 	if err := w.webhookRepository.Save(ctx.Request().Context(), nil, webhookIntegration); err != nil {
@@ -255,6 +309,21 @@ func (w *WebhookController) OrgTest(ctx shared.Context) error {
 // @Success 200 {object} object{message=string,payloadType=string}
 // @Router /organizations/{organization}/projects/{projectSlug}/integrations/webhook/test [post]
 func (w *WebhookController) ProjectTest(ctx shared.Context) error {
+	return w.Test(ctx)
+}
+
+// @Summary Test webhook integration (asset)
+// @Tags Webhooks
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param body body dtos.WebhookTestRequest true "Test webhook data"
+// @Success 200 {object} object{message=string,payloadType=string}
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/integrations/webhook/test [post]
+func (w *WebhookController) AssetTest(ctx shared.Context) error {
 	return w.Test(ctx)
 }
 func (w *WebhookController) Test(ctx shared.Context) error {
@@ -311,23 +380,27 @@ func (w *WebhookController) Test(ctx shared.Context) error {
 	}
 
 	// Create example asset and asset version data for testing
-	asset = shared.AssetObject{
-		ID:                         uuid.New(),
-		Name:                       "Example Asset",
-		Slug:                       "example-asset",
-		Description:                "Example asset for webhook testing",
-		ProjectID:                  project.ID,
-		AvailabilityRequirement:    "high",
-		IntegrityRequirement:       "high",
-		ConfidentialityRequirement: "high",
-		ModifiedAttackVector:       "network",
-		ModifiedAttackComplexity:   "low",
-		ModifiedPrivilegesRequired: "none",
-		ModifiedScope:              "changed",
-		ModifiedUserInteraction:    "required",
-		ModifiedConfidentiality:    "high",
-		ModifiedIntegrity:          "high",
-		ModifiedAvailability:       "high",
+	if shared.HasAsset(ctx) {
+		asset = shared.ToAssetObject(shared.GetAsset(ctx))
+	} else {
+		asset = shared.AssetObject{
+			ID:                         uuid.New(),
+			Name:                       "Example Asset",
+			Slug:                       "example-asset",
+			Description:                "Example asset for webhook testing",
+			ProjectID:                  project.ID,
+			AvailabilityRequirement:    "high",
+			IntegrityRequirement:       "high",
+			ConfidentialityRequirement: "high",
+			ModifiedAttackVector:       "network",
+			ModifiedAttackComplexity:   "low",
+			ModifiedPrivilegesRequired: "none",
+			ModifiedScope:              "changed",
+			ModifiedUserInteraction:    "required",
+			ModifiedConfidentiality:    "high",
+			ModifiedIntegrity:          "high",
+			ModifiedAvailability:       "high",
+		}
 	}
 
 	assetVersion = shared.AssetVersionObject{
@@ -367,7 +440,7 @@ func (w *WebhookController) HandleEvent(ctx context.Context, event any, userAgen
 
 	switch event := event.(type) {
 	case shared.SBOMCreatedEvent:
-		webhooks, err := w.webhookRepository.FindByOrgIDAndProjectID(ctx, nil, event.Org.ID, event.Project.ID)
+		webhooks, err := w.webhookRepository.FindByOrgIDAndProjectIDAndAssetID(ctx, nil, event.Org.ID, event.Project.ID, event.Asset.ID)
 		if err != nil {
 			slog.Error("failed to find webhooks", "err", err)
 			return err
@@ -388,7 +461,7 @@ func (w *WebhookController) HandleEvent(ctx context.Context, event any, userAgen
 
 		vulns := event.Vulns.([]dtos.FirstPartyVuln)
 
-		webhooks, err := w.webhookRepository.FindByOrgIDAndProjectID(ctx, nil, event.Org.ID, event.Project.ID)
+		webhooks, err := w.webhookRepository.FindByOrgIDAndProjectIDAndAssetID(ctx, nil, event.Org.ID, event.Project.ID, event.Asset.ID)
 		if err != nil {
 			slog.Error("failed to find webhooks", "err", err)
 			return err
@@ -410,7 +483,7 @@ func (w *WebhookController) HandleEvent(ctx context.Context, event any, userAgen
 
 		vulns := event.Vulns.([]dtos.DependencyVuln)
 
-		webhooks, err := w.webhookRepository.FindByOrgIDAndProjectID(ctx, nil, event.Org.ID, event.Project.ID)
+		webhooks, err := w.webhookRepository.FindByOrgIDAndProjectIDAndAssetID(ctx, nil, event.Org.ID, event.Project.ID, event.Asset.ID)
 		if err != nil {
 			slog.Error("failed to find webhooks", "err", err)
 			return err

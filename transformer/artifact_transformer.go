@@ -32,6 +32,7 @@ func ArtifactInAssetVersionToDTO(artifact models.Artifact, assetVersionName stri
 		AssetVersionID:   artifact.AssetVersionID,
 		AssetVersionName: assetVersionName,
 		AssetID:          artifact.AssetID,
+		Labels:           LabelsToDTO(artifact.Labels),
 	}
 }
 

@@ -90,8 +90,7 @@ func (s *projectService) CreateProject(ctx shared.Context, project *models.Proje
 			}
 		}
 
-		// enable the default community policies
-		return s.projectRepository.EnableCommunityManagedPolicies(ctx.Request().Context(), tx, newProject.ID)
+		return nil
 	})
 	if err != nil {
 		slog.Error("could not create project", "err", err, "projectSlug", project.Slug, "projectID", project.ID)
@@ -144,6 +143,7 @@ func (s *projectService) BootstrapProject(ctx context.Context, rbac shared.Acces
 
 	if err := rbac.AllowRoleInProject(ctx, project.ID.String(), shared.RoleMember, shared.ObjectProject, []shared.Action{
 		shared.ActionRead,
+		shared.ActionWrite,
 	}); err != nil {
 		return err
 	}
