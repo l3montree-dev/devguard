@@ -113,7 +113,6 @@ func NewOrgRouter(
 	organizationRouter.DELETE("/compliance-postures/components/:statementID/", complianceComponentController.OrgDeleteStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionWrite))
 
 	organizationRouter.GET("/members/", orgController.Members)
-	organizationRouter.GET("/integrations/finish-installation/", integrationController.FinishInstallation)
 	organizationRouter.GET("/projects/", projectController.List)
 	organizationRouter.GET("/projects/search/", projectController.SearchProjectsWithSubProjectsAndAssets)
 	organizationRouter.GET("/integrations/repositories/", integrationController.OrgListRepositories)
@@ -142,6 +141,7 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.PUT("/integrations/redmine/:redmine_integration_id/settings/", integrationController.UpdateRedmineIntegrationSettings)
 	organizationUpdateAccessControlRequired.POST("/integrations/webhook/test-and-save/", webhookIntegration.OrgSave)
 	organizationUpdateAccessControlRequired.POST("/integrations/webhook/test/", webhookIntegration.OrgTest)
+	organizationUpdateAccessControlRequired.POST("/integrations/finish-installation/", integrationController.FinishInstallation)
 	organizationUpdateAccessControlRequired.POST("/integrations/gitlab/test-and-save/", integrationController.TestAndSaveGitlabIntegration)
 	organizationUpdateAccessControlRequired.POST("/pats/", patController.CreateForOrg)
 	organizationUpdateAccessControlRequired.POST("/labels/", labelController.Create)

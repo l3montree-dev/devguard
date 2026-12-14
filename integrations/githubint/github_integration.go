@@ -75,10 +75,11 @@ type GithubIntegration struct {
 	assetVersionRepository          shared.AssetVersionRepository
 	licenseRiskRepository           shared.LicenseRiskRepository
 
-	orgRepository       shared.OrganizationRepository
-	projectRepository   shared.ProjectRepository
-	githubClientFactory func(repoID string) (shared.GithubClientFacade, error)
-	broker              events.Broker
+	orgRepository         shared.OrganizationRepository
+	projectRepository     shared.ProjectRepository
+	githubClientFactory   func(repoID string) (shared.GithubClientFacade, error)
+	listUserInstallations func(ctx context.Context, code string) (string, []*github.Installation, error)
+	broker                events.Broker
 	utils.FireAndForgetSynchronizer
 }
 
@@ -105,6 +106,9 @@ func NewGithubIntegration(
 	if frontendURL == "" {
 		panic("FRONTEND_URL is not set")
 	}
+	if os.Getenv("GITHUB_WEBHOOK_SECRET") == "" {
+		slog.Warn("GITHUB_WEBHOOK_SECRET is not set, all GitHub webhooks are rejected")
+	}
 
 	return &GithubIntegration{
 		githubAppInstallationRepository: githubAppInstallationRepository,
@@ -125,6 +129,7 @@ func NewGithubIntegration(
 		githubClientFactory: func(repoID string) (shared.GithubClientFacade, error) {
 			return NewGithubClient(InstallationIDFromRepositoryID(repoID))
 		},
+		listUserInstallations: listUserInstallations,
 	}
 }
 
@@ -311,14 +316,21 @@ func (githubIntegration *GithubIntegration) ListRepositories(ctx shared.Context)
 }
 
 func (githubIntegration *GithubIntegration) WantsToHandleWebhook(ctx shared.Context) bool {
-	return true
+	return strings.TrimSpace(ctx.Request().Header.Get(github.EventTypeHeader)) != ""
 }
 
 func (githubIntegration *GithubIntegration) HandleWebhook(ctx shared.Context) error {
 	req := ctx.Request()
 	reqCtx := req.Context()
-	payload, err := github.ValidatePayload(req, []byte(os.Getenv("GITHUB_WEBHOOK_SECRET")))
+	// go-github skips the signature check for an empty secret - never accept unsigned events
+	secret := os.Getenv("GITHUB_WEBHOOK_SECRET")
+	if secret == "" {
+		slog.Warn("rejected github webhook, GITHUB_WEBHOOK_SECRET is not set", "event", github.WebHookType(req))
+		return nil
+	}
+	payload, err := github.ValidatePayload(req, []byte(secret))
 	if err != nil {
+		slog.Warn("rejected github webhook with invalid signature", "event", github.WebHookType(req), "err", err)
 		return nil
 	}
 
@@ -521,25 +533,11 @@ func (githubIntegration *GithubIntegration) HandleWebhook(ctx shared.Context) er
 		}
 
 	case *github.InstallationEvent:
-		// check what type of action is being performed
 		switch *event.Action {
 		case "created":
-			slog.Info("new app installation", "installationId", *event.Installation.ID, "senderId", *event.Sender.ID)
-
-			githubAppInstallation := models.GithubAppInstallation{
-				InstallationID:                         int(*event.Installation.ID),
-				InstallationCreatedWebhookReceivedTime: time.Now(),
-				SettingsURL:                            *event.Installation.HTMLURL,
-				TargetType:                             *event.Installation.TargetType,
-				TargetLogin:                            *event.Installation.Account.Login,
-				TargetAvatarURL:                        *event.Installation.Account.AvatarURL,
-			}
-			// save the new installation to the database
-			err := githubIntegration.githubAppInstallationRepository.Save(reqCtx, nil, &githubAppInstallation)
-			if err != nil {
-				slog.Error("could not save github app installation", "err", err)
-				return err
-			}
+			// deliberately not stored: FinishInstallation stores the installation once the user
+			// proved access via oauth. An unbound row would only be something to claim.
+			slog.Info("app installation created, waiting for finish-installation", "installationId", event.GetInstallation().GetID(), "senderId", event.GetSender().GetID())
 		case "deleted":
 			slog.Info("app installation deleted", "installationId", *event.Installation.ID, "senderId", *event.Sender.ID)
 			// delete the installation from the database
@@ -574,44 +572,53 @@ func (githubIntegration *GithubIntegration) WantsToFinishInstallation(ctx shared
 }
 
 func (githubIntegration *GithubIntegration) FinishInstallation(ctx shared.Context) error {
-	// get the installation id from the request
-	installationID := ctx.QueryParam("installationId")
-	if installationID == "" {
-		return echo.NewHTTPError(400, "installationId is required")
+	var installationReq dtos.FinishInstallationRequest
+	if err := ctx.Bind(&installationReq); err != nil {
+		return echo.NewHTTPError(400, "could not bind context").WithInternal(err)
 	}
+
+	if err := dtos.V.Struct(&installationReq); err != nil {
+		return echo.NewHTTPError(400, "could not parse request body").WithInternal(err)
+	}
+
 	reqCtx := ctx.Request().Context()
+	org := shared.GetOrg(ctx)
+	session := shared.GetSession(ctx)
+	log := slog.With("installationId", installationReq.InstallationID, "org", org.Slug, "actorID", session.GetActorID(), "actorType", session.GetSessionActorType())
 
-	// check if the org id does match the current organization id, thus the user has access to the organization
-	organization := shared.GetOrg(ctx)
-	// convert the installation id to an integer
-	installationIDInt, err := strconv.Atoi(installationID)
+	// the installation id comes from the client - only trust it if github lists it for the
+	// user who authorized the oauth code
+	githubUser, installations, err := githubIntegration.listUserInstallations(reqCtx, installationReq.Code)
 	if err != nil {
-		return echo.NewHTTPError(400, "could not convert installationId to int").WithInternal(err)
+		log.Warn("github installation: could not verify the oauth code", "err", err)
+		return echo.NewHTTPError(400, "could not verify github integration").WithInternal(err)
 	}
-
-	// check if the installation id exists in the database
-	appInstallation, err := githubIntegration.githubAppInstallationRepository.Read(reqCtx, nil, installationIDInt)
-	if err != nil {
-		return echo.NewHTTPError(400, "could not finish github app installation").WithInternal(err)
+	ghInstallation, ok := utils.Find(installations, func(i *github.Installation) bool {
+		return i.GetID() == int64(installationReq.InstallationID)
+	})
+	if !ok {
+		log.Warn("github installation: github user has no access to the installation", "githubUser", githubUser, "accessibleInstallations", len(installations))
+		return echo.NewHTTPError(403, "could not find installation id")
 	}
+	log.Info("github installation: github user has access to the installation", "githubUser", githubUser, "account", ghInstallation.GetAccount().GetLogin(), "targetType", ghInstallation.GetTargetType())
 
-	// check if app installation is already associated with an organization
-	if appInstallation.OrgID != nil && *appInstallation.OrgID != organization.GetID() {
-		return echo.NewHTTPError(400, "could not finish github app installation")
-	} else if appInstallation.OrgID != nil && *appInstallation.OrgID == organization.GetID() {
-		slog.Info("github app installation already associated with the organization")
-		return nil
-	}
-
-	// add the organization id to the installation
-	orgID := organization.GetID()
-	appInstallation.OrgID = &orgID
-	// save the installation to the database
-	err = githubIntegration.githubAppInstallationRepository.Save(reqCtx, nil, &appInstallation)
+	bound, err := githubIntegration.githubAppInstallationRepository.Bind(reqCtx, nil, &models.GithubAppInstallation{
+		InstallationID:                         installationReq.InstallationID,
+		OrgID:                                  &org.ID,
+		InstallationCreatedWebhookReceivedTime: time.Now(),
+		SettingsURL:                            ghInstallation.GetHTMLURL(),
+		TargetType:                             ghInstallation.GetTargetType(),
+		TargetLogin:                            ghInstallation.GetAccount().GetLogin(),
+		TargetAvatarURL:                        ghInstallation.GetAccount().GetAvatarURL(),
+	})
 	if err != nil {
 		return echo.NewHTTPError(500, "could not save github app installation").WithInternal(err)
 	}
-
+	if !bound {
+		log.Warn("github installation: installation already belongs to another organization", "githubUser", githubUser)
+		return echo.NewHTTPError(409, "github app installation is already associated with another organization")
+	}
+	log.Info("github installation: bound to organization", "githubUser", githubUser)
 	return nil
 }
 

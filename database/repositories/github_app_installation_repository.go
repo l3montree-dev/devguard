@@ -22,6 +22,7 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/utils"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type githubAppInstallationRepository struct {
@@ -42,6 +43,25 @@ func (r *githubAppInstallationRepository) FindByOrganizationID(ctx context.Conte
 		return nil, err
 	}
 	return installations, nil
+}
+
+// Bind inserts the installation or binds an existing row to installation.OrgID, unless the row
+// already belongs to a different org - then it reports false. A single statement, so concurrent
+// calls cannot overwrite each other's binding.
+func (r *githubAppInstallationRepository) Bind(ctx context.Context, tx *gorm.DB, installation *models.GithubAppInstallation) (bool, error) {
+	res := r.GetDB(ctx, tx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "installation_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"org_id"}),
+		Where:     clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "github_app_installations.org_id IS NULL OR github_app_installations.org_id = excluded.org_id"}}},
+	}).Create(installation)
+	return res.RowsAffected == 1, res.Error
+}
+
+// Delete overrides the generic one, which filters on an "id" column this table does not have.
+// Deleting an unknown installation is not an error: the uninstall webhook also arrives for
+// installations that were never bound to an org.
+func (r *githubAppInstallationRepository) Delete(ctx context.Context, tx *gorm.DB, installationID int) error {
+	return r.GetDB(ctx, tx).Delete(&models.GithubAppInstallation{}, "installation_id = ?", installationID).Error
 }
 
 func (r *githubAppInstallationRepository) Read(ctx context.Context, tx *gorm.DB, id int) (models.GithubAppInstallation, error) {

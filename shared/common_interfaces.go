@@ -621,7 +621,7 @@ type VulnEventRepository interface {
 }
 
 type GithubAppInstallationRepository interface {
-	Save(ctx context.Context, tx DB, model *models.GithubAppInstallation) error
+	Bind(ctx context.Context, tx DB, installation *models.GithubAppInstallation) (bool, error)
 	Read(ctx context.Context, tx DB, installationID int) (models.GithubAppInstallation, error)
 	FindByOrganizationID(ctx context.Context, tx DB, orgID uuid.UUID) ([]models.GithubAppInstallation, error)
 	Delete(ctx context.Context, tx DB, installationID int) error

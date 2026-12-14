@@ -3,8 +3,13 @@ package githubint
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/go-github/v62/github"
@@ -18,6 +23,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGithubIntegrationHandleEvent(t *testing.T) {
@@ -533,32 +539,119 @@ func TestIsGithubUserAuthorized(t *testing.T) {
 	})
 }
 
-func TestFinishInstallationDoesNotLeakInstallationState(t *testing.T) {
-	foreignOrgID := uuid.New()
-
-	cases := map[string]struct {
-		installation models.GithubAppInstallation
-		readErr      error
-	}{
-		"unknown installation":        {readErr: fmt.Errorf("record not found")},
-		"installation of another org": {installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &foreignOrgID}},
+func TestFinishInstallation(t *testing.T) {
+	orgID := uuid.New()
+	ownInstallation := &github.Installation{
+		ID:         new(int64(222)),
+		HTMLURL:    new("https://github.com/settings/installations/222"),
+		TargetType: new("Organization"),
+		Account:    &github.User{Login: new("acme"), AvatarURL: new("https://avatars/acme")},
 	}
 
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			ctx := echo.New().NewContext(httptest.NewRequest("GET", "/?installationId=222", nil), httptest.NewRecorder())
-			shared.SetOrg(ctx, models.Org{Model: models.Model{ID: uuid.New()}})
+	cases := []struct {
+		name          string
+		installations []*github.Installation
+		listErr       error
+		bound         *bool // nil: Bind must not be called
+		wantCode      int   // 0: success
+	}{
+		{name: "rejects an invalid oauth code", listErr: fmt.Errorf("bad_verification_code"), wantCode: 400},
+		{name: "rejects an installation the user has no access to on github", installations: []*github.Installation{{ID: new(int64(333))}}, wantCode: 403},
+		{name: "rejects an installation bound to another org", installations: []*github.Installation{ownInstallation}, bound: new(false), wantCode: 409},
+		{name: "binds an installation the user has access to", installations: []*github.Installation{ownInstallation}, bound: new(true)},
+	}
 
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
 			installationRepository := mocks.NewGithubAppInstallationRepository(t)
-			installationRepository.On("Read", mock.Anything, mock.Anything, 222).Return(tc.installation, tc.readErr).Once()
+			if tc.bound != nil {
+				installationRepository.On("Bind", mock.Anything, mock.Anything, mock.MatchedBy(func(i *models.GithubAppInstallation) bool {
+					return i.InstallationID == 222 && *i.OrgID == orgID && i.TargetLogin == "acme"
+				})).Return(*tc.bound, nil).Once()
+			}
+			githubIntegration := GithubIntegration{
+				githubAppInstallationRepository: installationRepository,
+				listUserInstallations: func(_ context.Context, code string) (string, []*github.Installation, error) {
+					assert.Equal(t, "oauth-code", code)
+					return "octocat", tc.installations, tc.listErr
+				},
+			}
 
-			githubIntegration := GithubIntegration{githubAppInstallationRepository: installationRepository}
+			req := httptest.NewRequest("POST", "/", bytes.NewBufferString(`{"installationId":222,"code":"oauth-code"}`))
+			req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+			ctx := echo.New().NewContext(req, httptest.NewRecorder())
+			shared.SetOrg(ctx, models.Org{Model: models.Model{ID: orgID}})
+			session := mocks.NewAuthSession(t)
+			session.On("GetActorID").Return("user-1")
+			session.On("GetSessionActorType").Return(shared.SessionActorUser)
+			shared.SetSession(ctx, session)
+
 			err := githubIntegration.FinishInstallation(ctx)
 
-			httpErr, ok := err.(*echo.HTTPError)
-			assert.True(t, ok)
-			assert.Equal(t, 400, httpErr.Code)
-			assert.Equal(t, "could not finish github app installation", httpErr.Message)
+			if tc.wantCode == 0 {
+				assert.NoError(t, err)
+				return
+			}
+			var httpErr *echo.HTTPError
+			require.ErrorAs(t, err, &httpErr)
+			assert.Equal(t, tc.wantCode, httpErr.Code)
 		})
 	}
+}
+
+func TestHandleWebhookRejectsUnsignedRequests(t *testing.T) {
+	const secret = "webhook-secret"
+	payload := []byte(`{"action":"deleted","installation":{"id":222},"sender":{"id":1}}`)
+	sign := func(key string) string {
+		mac := hmac.New(sha256.New, []byte(key))
+		mac.Write(payload)
+		return "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	}
+
+	cases := []struct {
+		name       string
+		secret     string
+		signature  string
+		wantDelete bool
+	}{
+		{name: "rejects an unsigned request if no secret is configured"},
+		{name: "rejects an unsigned request", secret: secret},
+		{name: "rejects a request signed with another secret", secret: secret, signature: sign("attacker")},
+		{name: "deletes the installation for a correctly signed request", secret: secret, signature: sign(secret), wantDelete: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GITHUB_WEBHOOK_SECRET", tc.secret)
+			var logs bytes.Buffer
+			defaultLogger := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+			t.Cleanup(func() { slog.SetDefault(defaultLogger) })
+
+			// strict mocks: any repository call without an expectation fails the test
+			installationRepository := mocks.NewGithubAppInstallationRepository(t)
+			assetRepository := mocks.NewAssetRepository(t)
+			if tc.wantDelete {
+				assetRepository.EXPECT().Transaction(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, fn func(tx shared.DB) error) error { return fn(nil) })
+				installationRepository.On("Delete", mock.Anything, mock.Anything, 222).Return(nil).Once()
+				assetRepository.EXPECT().RemoveRepositoryConnectionByPrefix(mock.Anything, mock.Anything, "github:222:").Return(nil)
+			}
+			githubIntegration := GithubIntegration{githubAppInstallationRepository: installationRepository, assetRepository: assetRepository}
+
+			req := httptest.NewRequest("POST", "/webhook", bytes.NewReader(payload))
+			req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+			req.Header.Set(github.EventTypeHeader, "installation")
+			if tc.signature != "" {
+				req.Header.Set(github.SHA256SignatureHeader, tc.signature)
+			}
+
+			assert.NoError(t, githubIntegration.HandleWebhook(echo.New().NewContext(req, httptest.NewRecorder())))
+			assert.Equal(t, !tc.wantDelete, strings.Contains(logs.String(), "rejected github webhook"))
+		})
+	}
+
+	t.Run("ignores webhooks of other providers", func(t *testing.T) {
+		ctx := echo.New().NewContext(httptest.NewRequest("POST", "/webhook", nil), httptest.NewRecorder())
+		assert.False(t, (&GithubIntegration{}).WantsToHandleWebhook(ctx))
+	})
 }

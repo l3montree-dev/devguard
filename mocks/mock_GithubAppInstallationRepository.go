@@ -49,6 +49,78 @@ func (_m *GithubAppInstallationRepository) EXPECT() *GithubAppInstallationReposi
 	return &GithubAppInstallationRepository_Expecter{mock: &_m.Mock}
 }
 
+// Bind provides a mock function for the type GithubAppInstallationRepository
+func (_mock *GithubAppInstallationRepository) Bind(ctx context.Context, tx shared.DB, installation *models.GithubAppInstallation) (bool, error) {
+	ret := _mock.Called(ctx, tx, installation)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Bind")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *models.GithubAppInstallation) (bool, error)); ok {
+		return returnFunc(ctx, tx, installation)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *models.GithubAppInstallation) bool); ok {
+		r0 = returnFunc(ctx, tx, installation)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, *models.GithubAppInstallation) error); ok {
+		r1 = returnFunc(ctx, tx, installation)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// GithubAppInstallationRepository_Bind_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Bind'
+type GithubAppInstallationRepository_Bind_Call struct {
+	*mock.Call
+}
+
+// Bind is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - installation *models.GithubAppInstallation
+func (_e *GithubAppInstallationRepository_Expecter) Bind(ctx any, tx any, installation any) *GithubAppInstallationRepository_Bind_Call {
+	return &GithubAppInstallationRepository_Bind_Call{Call: _e.mock.On("Bind", ctx, tx, installation)}
+}
+
+func (_c *GithubAppInstallationRepository_Bind_Call) Run(run func(ctx context.Context, tx shared.DB, installation *models.GithubAppInstallation)) *GithubAppInstallationRepository_Bind_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 *models.GithubAppInstallation
+		if args[2] != nil {
+			arg2 = args[2].(*models.GithubAppInstallation)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *GithubAppInstallationRepository_Bind_Call) Return(b bool, err error) *GithubAppInstallationRepository_Bind_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *GithubAppInstallationRepository_Bind_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, installation *models.GithubAppInstallation) (bool, error)) *GithubAppInstallationRepository_Bind_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Delete provides a mock function for the type GithubAppInstallationRepository
 func (_mock *GithubAppInstallationRepository) Delete(ctx context.Context, tx shared.DB, installationID int) error {
 	ret := _mock.Called(ctx, tx, installationID)
@@ -254,69 +326,6 @@ func (_c *GithubAppInstallationRepository_Read_Call) Return(githubAppInstallatio
 }
 
 func (_c *GithubAppInstallationRepository_Read_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, installationID int) (models.GithubAppInstallation, error)) *GithubAppInstallationRepository_Read_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// Save provides a mock function for the type GithubAppInstallationRepository
-func (_mock *GithubAppInstallationRepository) Save(ctx context.Context, tx shared.DB, model *models.GithubAppInstallation) error {
-	ret := _mock.Called(ctx, tx, model)
-
-	if len(ret) == 0 {
-		panic("no return value specified for Save")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *models.GithubAppInstallation) error); ok {
-		r0 = returnFunc(ctx, tx, model)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// GithubAppInstallationRepository_Save_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Save'
-type GithubAppInstallationRepository_Save_Call struct {
-	*mock.Call
-}
-
-// Save is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - model *models.GithubAppInstallation
-func (_e *GithubAppInstallationRepository_Expecter) Save(ctx any, tx any, model any) *GithubAppInstallationRepository_Save_Call {
-	return &GithubAppInstallationRepository_Save_Call{Call: _e.mock.On("Save", ctx, tx, model)}
-}
-
-func (_c *GithubAppInstallationRepository_Save_Call) Run(run func(ctx context.Context, tx shared.DB, model *models.GithubAppInstallation)) *GithubAppInstallationRepository_Save_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 *models.GithubAppInstallation
-		if args[2] != nil {
-			arg2 = args[2].(*models.GithubAppInstallation)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *GithubAppInstallationRepository_Save_Call) Return(err error) *GithubAppInstallationRepository_Save_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *GithubAppInstallationRepository_Save_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, model *models.GithubAppInstallation) error) *GithubAppInstallationRepository_Save_Call {
 	_c.Call.Return(run)
 	return _c
 }
