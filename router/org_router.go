@@ -18,7 +18,6 @@ package router
 import (
 	"github.com/l3montree-dev/devguard/controllers"
 	"github.com/l3montree-dev/devguard/controllers/dependencyfirewall"
-	"github.com/l3montree-dev/devguard/integrations/gitlabint"
 	"github.com/l3montree-dev/devguard/middlewares"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
@@ -47,7 +46,6 @@ func NewOrgRouter(
 	externalEntityProviderController *controllers.ExternalEntityProviderController,
 	logController *controllers.LogController,
 	orgService shared.OrgService,
-	gitlabOauth2Integrations map[string]*gitlabint.GitlabOauth2Config,
 	casbinRBACProvider shared.RBACProvider,
 	statisticsController *controllers.StatisticsController,
 	patController *controllers.PatController,

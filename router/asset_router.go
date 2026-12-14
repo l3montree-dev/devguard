@@ -37,7 +37,6 @@ func NewAssetRouter(
 	intotoController *controllers.InToToController,
 	integrationController *controllers.IntegrationController,
 	scanController *controllers.ScanController,
-	assetRepository shared.AssetRepository,
 	patController *controllers.PatController,
 	logController *controllers.LogController,
 	complianceComponentController *controllers.ComplianceComponentController,

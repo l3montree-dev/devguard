@@ -3,7 +3,6 @@ package router
 import (
 	"github.com/l3montree-dev/devguard/cmd/devguard/api"
 	"github.com/l3montree-dev/devguard/controllers"
-	"github.com/l3montree-dev/devguard/integrations/gitlabint"
 	"github.com/l3montree-dev/devguard/middlewares"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
@@ -27,7 +26,6 @@ func NewAPIV2Router(
 	casbinRBACProvider shared.RBACProvider,
 	orgService shared.OrgService,
 	configService shared.ConfigService,
-	gitlabOauth2Integrations map[string]*gitlabint.GitlabOauth2Config,
 ) APIV2Router {
 
 	v2 := srv.Echo.Group("/api/v2",

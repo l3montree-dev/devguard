@@ -226,7 +226,7 @@ func (c *GitlabOauth2Config) client(ctx context.Context, token models.GitLabOaut
 	return client
 }
 
-func NewGitLabOauth2Integrations(db shared.DB, gitlabOauth2TokenRepository shared.GitLabOauth2TokenRepository) map[string]*GitlabOauth2Config {
+func NewGitLabOauth2Integrations(gitlabOauth2TokenRepository shared.GitLabOauth2TokenRepository) map[string]*GitlabOauth2Config {
 	envs := parseGitlabEnvs()
 	gitlabIntegrations := make(map[string]*GitlabOauth2Config)
 	for id, env := range envs {

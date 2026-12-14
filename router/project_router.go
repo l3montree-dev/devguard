@@ -40,7 +40,6 @@ func NewProjectRouter(
 	statisticsController *controllers.StatisticsController,
 	webhookIntegration *controllers.WebhookController,
 	secretController *controllers.SecretController,
-	projectRepository shared.ProjectRepository,
 	componentController *controllers.ComponentController,
 	gitlabIntegrations map[string]*gitlabint.GitlabOauth2Config,
 	patController *controllers.PatController,
