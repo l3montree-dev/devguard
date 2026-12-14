@@ -71,10 +71,10 @@ func NewPurlComparer(db shared.DB, eventBroker events.Broker, cacheSize *int, op
 		opt(comparer)
 	}
 
-	if err := eventBroker.Subscribe(events.VulnDBUpdated, func(ctx context.Context, _payload json.RawMessage) {
+	if err := eventBroker.Subscribe(events.VulnDBUpdated, events.NewSubscriptionHandler(func(ctx context.Context, _payload json.RawMessage) {
 		comparer.cache.Flush()
 		slog.Info("flushed purl comparer cache due to VulnDBUpdated event")
-	}); err != nil {
+	}, nil)); err != nil {
 		panic("could not subscribe to vulndb updated events (pub/sub)y")
 	}
 

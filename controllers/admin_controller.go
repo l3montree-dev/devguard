@@ -81,6 +81,7 @@ func NewAdminController(
 		statisticsService: statisticsService,
 		configService:     configService,
 		logService:        logService,
+		gitlabOAuth2:      gitlabOAuth2,
 	}
 }
 

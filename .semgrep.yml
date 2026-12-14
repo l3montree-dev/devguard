@@ -740,3 +740,29 @@ rules:
       - metavariable-regex:
           metavariable: $CTX
           regex: (?i)^(\w*ctx|.*\.Context\(\)|context\.\w+\(\))$
+
+  - id: unused-constructor-parameter
+    message: |
+      Constructor parameter $P is never used. Either drop it or assign it to the struct it is meant for.
+    severity: ERROR
+    languages: [go]
+    patterns:
+      - pattern-either:
+          - pattern: |
+              func $F(..., $P $T, ...) $R { ... }
+          - pattern: |
+              func $F(..., $P ...$T) $R { ... }
+      # focus first so the negation below is evaluated per parameter instead of per function
+      - focus-metavariable: $P
+      - pattern-not-inside: |
+          func $F(...) $R {
+            ...
+            <... $P ...>;
+            ...
+          }
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^New
+      - metavariable-regex:
+          metavariable: $P
+          regex: ^[^_]
