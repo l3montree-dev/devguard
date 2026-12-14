@@ -533,9 +533,11 @@ func (githubIntegration *GithubIntegration) HandleWebhook(ctx shared.Context) er
 		}
 
 	case *github.InstallationEvent:
-		// "created" is deliberately not handled: FinishInstallation stores the installation once
-		// the user proved access via oauth. An unbound row would only be something to claim.
 		switch *event.Action {
+		case "created":
+			// deliberately not stored: FinishInstallation stores the installation once the user
+			// proved access via oauth. An unbound row would only be something to claim.
+			slog.Info("app installation created, waiting for finish-installation", "installationId", event.GetInstallation().GetID(), "senderId", event.GetSender().GetID())
 		case "deleted":
 			slog.Info("app installation deleted", "installationId", *event.Installation.ID, "senderId", *event.Sender.ID)
 			// delete the installation from the database
