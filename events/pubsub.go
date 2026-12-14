@@ -45,6 +45,10 @@ func NewSubscriptionHandler(handle func(ctx context.Context, payload json.RawMes
 	}
 }
 
+func (h SubscribeHandler) Handle(ctx context.Context, payload json.RawMessage) {
+	h.handle(ctx, payload)
+}
+
 type PostgreSQLMessage struct {
 	ID        string          `json:"id"`
 	Topic     PubSubTopic     `json:"topic"`
