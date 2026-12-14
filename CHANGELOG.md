@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Security
+
+- **GitHub App installations can only be connected by users with access on GitHub** — finishing an installation trusted the installation id from the request, so any organization member could connect an installation that no organization had connected yet and then see its repositories. DevGuard now checks the id against the installations of the GitHub user who authorized the OAuth code. Connecting requires the admin role.
+
+### Changed
+
+- **Breaking for self-hosted GitHub Apps** — enable `Request user authorization (OAuth) during installation` in your GitHub App, generate a client secret and set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on the API. Without them, connecting a GitHub App installation fails. With Helm, set `api.github.clientId` and `api.github.existingClientSecretSecretName`. See [Create a GitHub App for Self-Hosted DevGuard](https://docs.devguard.org/how-to-guides/integrations/github/self-hosted-github-app/)
+
+### Fixed
+
+- **Uninstalling the GitHub App** — the `installation.deleted` webhook failed with `column "id" does not exist`, so uninstalled installations and their repository connections stayed in DevGuard
+
+---
+
 ## [v1.20.2] - 2026-12-04
 
 ### Added

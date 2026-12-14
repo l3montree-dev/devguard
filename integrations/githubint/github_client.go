@@ -18,6 +18,7 @@ package githubint
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -175,7 +176,9 @@ func NewGithubClient(installationID int) (githubClient, error) {
 	}, nil
 }
 
-func ListUserInstallations(ctx context.Context, code string) ([]*github.Installation, error) {
+// listUserInstallations exchanges the oauth code of the GitHub App for a user token and returns
+// the installations that user can access.
+func listUserInstallations(ctx context.Context, code string) ([]*github.Installation, error) {
 	clientID := os.Getenv("GITHUB_CLIENT_ID")
 	clientSecret := os.Getenv("GITHUB_CLIENT_SECRET")
 	if clientID == "" || clientSecret == "" {
@@ -191,7 +194,7 @@ func ListUserInstallations(ctx context.Context, code string) ([]*github.Installa
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, &utils.EgressClient)
 	token, err := conf.Exchange(ctx, code)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("could not exchange github oauth code: %w", err)
 	}
 
 	client := github.NewClient(conf.Client(ctx, token))
@@ -200,7 +203,7 @@ func ListUserInstallations(ctx context.Context, code string) ([]*github.Installa
 	for {
 		page, resp, err := client.Apps.ListUserInstallations(ctx, opts)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("could not list github user installations: %w", err)
 		}
 		installations = append(installations, page...)
 		if resp.NextPage == 0 {
