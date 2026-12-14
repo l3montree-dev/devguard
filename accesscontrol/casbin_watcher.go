@@ -37,9 +37,11 @@ func newCasbinPubSubWatcher(broker events.Broker) *casbinPubSubWatcher {
 	watcher := &casbinPubSubWatcher{
 		broker: broker,
 	}
-	if err := broker.Subscribe(events.PolicyChange, func(ctx context.Context, msg json.RawMessage) {
+	if err := broker.Subscribe(events.PolicyChange, events.NewSubscriptionHandler(func(ctx context.Context, msg json.RawMessage) {
 		watcher.callback("policy updated")
-	}); err != nil {
+	}, &events.SubscriptionOptions{
+		DisableSelfDelivery: true,
+	})); err != nil {
 		log.Fatalf("could not subscribe to policy change topic: %v", err)
 	}
 

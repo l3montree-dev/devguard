@@ -90,7 +90,7 @@ func (EventBrokerStub) Publish(ctx context.Context, topic PubSubTopic, payload a
 	return nil
 }
 
-func (EventBrokerStub) Subscribe(topic PubSubTopic, handler func(ctx context.Context, payload json.RawMessage)) error {
+func (EventBrokerStub) Subscribe(topic PubSubTopic, handler SubscribeHandler) error {
 	return nil
 }
 
