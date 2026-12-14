@@ -571,9 +571,9 @@ func TestFinishInstallation(t *testing.T) {
 			}
 			githubIntegration := GithubIntegration{
 				githubAppInstallationRepository: installationRepository,
-				listUserInstallations: func(_ context.Context, code string) ([]*github.Installation, error) {
+				listUserInstallations: func(_ context.Context, code string) (string, []*github.Installation, error) {
 					assert.Equal(t, "oauth-code", code)
-					return tc.installations, tc.listErr
+					return "octocat", tc.installations, tc.listErr
 				},
 			}
 
@@ -581,6 +581,9 @@ func TestFinishInstallation(t *testing.T) {
 			req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 			ctx := echo.New().NewContext(req, httptest.NewRecorder())
 			shared.SetOrg(ctx, models.Org{Model: models.Model{ID: orgID}})
+			session := mocks.NewAuthSession(t)
+			session.On("GetActorID").Return("user-1")
+			shared.SetSession(ctx, session)
 
 			err := githubIntegration.FinishInstallation(ctx)
 

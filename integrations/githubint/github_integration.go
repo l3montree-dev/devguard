@@ -78,7 +78,7 @@ type GithubIntegration struct {
 	orgRepository         shared.OrganizationRepository
 	projectRepository     shared.ProjectRepository
 	githubClientFactory   func(repoID string) (shared.GithubClientFacade, error)
-	listUserInstallations func(ctx context.Context, code string) ([]*github.Installation, error)
+	listUserInstallations func(ctx context.Context, code string) (string, []*github.Installation, error)
 	broker                events.Broker
 	utils.FireAndForgetSynchronizer
 }
@@ -582,24 +582,28 @@ func (githubIntegration *GithubIntegration) FinishInstallation(ctx shared.Contex
 	}
 
 	reqCtx := ctx.Request().Context()
+	org := shared.GetOrg(ctx)
+	log := slog.With("installationId", installationReq.InstallationID, "org", org.Slug, "actor", shared.GetSession(ctx).GetActorID())
 
 	// the installation id comes from the client - only trust it if github lists it for the
 	// user who authorized the oauth code
-	installations, err := githubIntegration.listUserInstallations(reqCtx, installationReq.Code)
+	githubUser, installations, err := githubIntegration.listUserInstallations(reqCtx, installationReq.Code)
 	if err != nil {
+		log.Warn("github installation: could not verify the oauth code", "err", err)
 		return echo.NewHTTPError(400, "could not verify github integration").WithInternal(err)
 	}
 	ghInstallation, ok := utils.Find(installations, func(i *github.Installation) bool {
 		return i.GetID() == int64(installationReq.InstallationID)
 	})
 	if !ok {
+		log.Warn("github installation: github user has no access to the installation", "githubUser", githubUser, "accessibleInstallations", len(installations))
 		return echo.NewHTTPError(403, "could not find installation id")
 	}
+	log.Info("github installation: github user has access to the installation", "githubUser", githubUser, "account", ghInstallation.GetAccount().GetLogin(), "targetType", ghInstallation.GetTargetType())
 
-	orgID := shared.GetOrg(ctx).GetID()
 	bound, err := githubIntegration.githubAppInstallationRepository.Bind(reqCtx, nil, &models.GithubAppInstallation{
 		InstallationID:                         installationReq.InstallationID,
-		OrgID:                                  &orgID,
+		OrgID:                                  &org.ID,
 		InstallationCreatedWebhookReceivedTime: time.Now(),
 		SettingsURL:                            ghInstallation.GetHTMLURL(),
 		TargetType:                             ghInstallation.GetTargetType(),
@@ -610,8 +614,10 @@ func (githubIntegration *GithubIntegration) FinishInstallation(ctx shared.Contex
 		return echo.NewHTTPError(500, "could not save github app installation").WithInternal(err)
 	}
 	if !bound {
+		log.Warn("github installation: installation already belongs to another organization", "githubUser", githubUser)
 		return echo.NewHTTPError(409, "github app installation is already associated with another organization")
 	}
+	log.Info("github installation: bound to organization", "githubUser", githubUser)
 	return nil
 }
 

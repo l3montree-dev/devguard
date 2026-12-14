@@ -177,12 +177,12 @@ func NewGithubClient(installationID int) (githubClient, error) {
 }
 
 // listUserInstallations exchanges the oauth code of the GitHub App for a user token and returns
-// the installations that user can access.
-func listUserInstallations(ctx context.Context, code string) ([]*github.Installation, error) {
+// the login of that user and the installations they can access.
+func listUserInstallations(ctx context.Context, code string) (string, []*github.Installation, error) {
 	clientID := os.Getenv("GITHUB_CLIENT_ID")
 	clientSecret := os.Getenv("GITHUB_CLIENT_SECRET")
 	if clientID == "" || clientSecret == "" {
-		return nil, errors.New("GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must be set")
+		return "", nil, errors.New("GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must be set")
 	}
 
 	conf := &oauth2.Config{
@@ -194,20 +194,25 @@ func listUserInstallations(ctx context.Context, code string) ([]*github.Installa
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, &utils.EgressClient)
 	token, err := conf.Exchange(ctx, code)
 	if err != nil {
-		return nil, fmt.Errorf("could not exchange github oauth code: %w", err)
+		return "", nil, fmt.Errorf("could not exchange github oauth code: %w", err)
 	}
 
 	client := github.NewClient(conf.Client(ctx, token))
+	user, _, err := client.Users.Get(ctx, "")
+	if err != nil {
+		return "", nil, fmt.Errorf("could not read github user: %w", err)
+	}
+
 	opts := &github.ListOptions{PerPage: 100}
 	var installations []*github.Installation
 	for {
 		page, resp, err := client.Apps.ListUserInstallations(ctx, opts)
 		if err != nil {
-			return nil, fmt.Errorf("could not list github user installations: %w", err)
+			return "", nil, fmt.Errorf("could not list github user installations: %w", err)
 		}
 		installations = append(installations, page...)
 		if resp.NextPage == 0 {
-			return installations, nil
+			return user.GetLogin(), installations, nil
 		}
 		opts.Page = resp.NextPage
 	}
