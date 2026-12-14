@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Security
 
 - **GitHub App installations can only be connected by users with access on GitHub** — finishing an installation trusted the installation id from the request, so any organization member could connect an installation that no organization had connected yet and then see its repositories. DevGuard now checks the id against the installations of the GitHub user who authorized the OAuth code. Connecting requires the admin role.
+- **Unsigned GitHub webhooks are rejected** — without `GITHUB_WEBHOOK_SECRET`, the webhook endpoint skipped the signature check, so anyone could send GitHub events, for example to delete installations or to accept vulnerabilities via forged comments. Webhooks are now rejected if the secret is missing or the signature is invalid, rejections are logged, and the API warns at startup if `GITHUB_WEBHOOK_SECRET` is not set.
 
 ### Changed
 

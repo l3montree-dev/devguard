@@ -3,8 +3,13 @@ package githubint
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/go-github/v62/github"
@@ -588,4 +593,61 @@ func TestFinishInstallation(t *testing.T) {
 			assert.Equal(t, tc.wantCode, httpErr.Code)
 		})
 	}
+}
+
+func TestHandleWebhookRejectsUnsignedRequests(t *testing.T) {
+	const secret = "webhook-secret"
+	payload := []byte(`{"action":"deleted","installation":{"id":222},"sender":{"id":1}}`)
+	sign := func(key string) string {
+		mac := hmac.New(sha256.New, []byte(key))
+		mac.Write(payload)
+		return "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	}
+
+	cases := []struct {
+		name       string
+		secret     string
+		signature  string
+		wantDelete bool
+	}{
+		{name: "rejects an unsigned request if no secret is configured"},
+		{name: "rejects an unsigned request", secret: secret},
+		{name: "rejects a request signed with another secret", secret: secret, signature: sign("attacker")},
+		{name: "deletes the installation for a correctly signed request", secret: secret, signature: sign(secret), wantDelete: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GITHUB_WEBHOOK_SECRET", tc.secret)
+			var logs bytes.Buffer
+			defaultLogger := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+			t.Cleanup(func() { slog.SetDefault(defaultLogger) })
+
+			// strict mocks: any repository call without an expectation fails the test
+			installationRepository := mocks.NewGithubAppInstallationRepository(t)
+			assetRepository := mocks.NewAssetRepository(t)
+			if tc.wantDelete {
+				assetRepository.EXPECT().Transaction(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, fn func(tx shared.DB) error) error { return fn(nil) })
+				installationRepository.On("Delete", mock.Anything, mock.Anything, 222).Return(nil).Once()
+				assetRepository.EXPECT().RemoveRepositoryConnectionByPrefix(mock.Anything, mock.Anything, "github:222:").Return(nil)
+			}
+			githubIntegration := GithubIntegration{githubAppInstallationRepository: installationRepository, assetRepository: assetRepository}
+
+			req := httptest.NewRequest("POST", "/webhook", bytes.NewReader(payload))
+			req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+			req.Header.Set(github.EventTypeHeader, "installation")
+			if tc.signature != "" {
+				req.Header.Set(github.SHA256SignatureHeader, tc.signature)
+			}
+
+			assert.NoError(t, githubIntegration.HandleWebhook(echo.New().NewContext(req, httptest.NewRecorder())))
+			assert.Equal(t, !tc.wantDelete, strings.Contains(logs.String(), "rejected github webhook"))
+		})
+	}
+
+	t.Run("ignores webhooks of other providers", func(t *testing.T) {
+		ctx := echo.New().NewContext(httptest.NewRequest("POST", "/webhook", nil), httptest.NewRecorder())
+		assert.False(t, (&GithubIntegration{}).WantsToHandleWebhook(ctx))
+	})
 }

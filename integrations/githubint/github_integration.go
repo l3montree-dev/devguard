@@ -106,6 +106,9 @@ func NewGithubIntegration(
 	if frontendURL == "" {
 		panic("FRONTEND_URL is not set")
 	}
+	if os.Getenv("GITHUB_WEBHOOK_SECRET") == "" {
+		slog.Warn("GITHUB_WEBHOOK_SECRET is not set, all GitHub webhooks are rejected")
+	}
 
 	return &GithubIntegration{
 		githubAppInstallationRepository: githubAppInstallationRepository,
@@ -313,14 +316,21 @@ func (githubIntegration *GithubIntegration) ListRepositories(ctx shared.Context)
 }
 
 func (githubIntegration *GithubIntegration) WantsToHandleWebhook(ctx shared.Context) bool {
-	return true
+	return strings.TrimSpace(ctx.Request().Header.Get(github.EventTypeHeader)) != ""
 }
 
 func (githubIntegration *GithubIntegration) HandleWebhook(ctx shared.Context) error {
 	req := ctx.Request()
 	reqCtx := req.Context()
-	payload, err := github.ValidatePayload(req, []byte(os.Getenv("GITHUB_WEBHOOK_SECRET")))
+	// go-github skips the signature check for an empty secret - never accept unsigned events
+	secret := os.Getenv("GITHUB_WEBHOOK_SECRET")
+	if secret == "" {
+		slog.Warn("rejected github webhook, GITHUB_WEBHOOK_SECRET is not set", "event", github.WebHookType(req))
+		return nil
+	}
+	payload, err := github.ValidatePayload(req, []byte(secret))
 	if err != nil {
+		slog.Warn("rejected github webhook with invalid signature", "event", github.WebHookType(req), "err", err)
 		return nil
 	}
 
