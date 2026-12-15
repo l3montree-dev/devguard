@@ -12,7 +12,7 @@ now lives on our docs site:
 ## Quick reference
 
 * [Code of Conduct](./CODE_OF_CONDUCT.md) — please read this before contributing.
-* [Security policy](./SECURITY.md) — please report vulnerabilities privately rather than opening a public issue.
+* [Security policy](./SECURITY.md) — read it before reporting a vulnerability. High and Critical issues are reported privately via GitHub Security Advisories, Medium and lower as public bug issues.
 * [License](./LICENSE.txt) — all contributed source code must be released under the AGPL-3.0 license.
 * [Developer Certificate of Origin](./docs/dco.txt) — all contributions must be signed off (`git commit --signoff`), certifying you have the right to submit the patch.
 
