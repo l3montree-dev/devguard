@@ -292,9 +292,12 @@ func benchmarkVEXRuleRecommendationDaemonRun(b *testing.B, runner *listeners.Dae
 	b.ReportMetric(float64(queryCounter.Calls())/float64(iterations), "db_calls/op")
 	b.ReportMetric(float64(queryCounter.Duration().Milliseconds())/float64(iterations), "db_ms/op")
 	for _, stat := range queryCounter.TopStats(0) {
-		// the paged soft-match query that took 22-24s per page in production
-		if strings.Contains(stat.SQL, "DISTINCT ON (signature)") && strings.Contains(stat.SQL, "NOT EXISTS") {
-			b.ReportMetric(float64(stat.Duration.Milliseconds())/float64(stat.Calls), "softmatch_ms/page")
+		// the paged open vulns, their artifacts are loaded per page by the next query
+		if strings.Contains(stat.SQL, `FROM "dependency_vulns"`) && strings.Contains(stat.SQL, "ORDER BY id LIMIT") {
+			b.ReportMetric(float64(stat.Duration.Milliseconds())/float64(stat.Calls), "vuln_page_ms/page")
+		}
+		if strings.Contains(stat.SQL, `FROM "artifact_dependency_vulns"`) {
+			b.ReportMetric(float64(stat.Duration.Milliseconds())/float64(stat.Calls), "artifact_page_ms/page")
 		}
 	}
 

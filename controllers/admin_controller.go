@@ -81,6 +81,7 @@ func NewAdminController(
 		statisticsService: statisticsService,
 		configService:     configService,
 		logService:        logService,
+		gitlabOAuth2:      gitlabOAuth2,
 	}
 }
 
@@ -317,6 +318,21 @@ func (controller *AdminController) GetInstanceVulnStatistics(ctx shared.Context)
 		return echo.NewHTTPError(500, "could not get instance statistics").WithInternal(err)
 	}
 	return ctx.JSON(200, instanceStatistics)
+}
+
+// @Summary Get malicious packages across the instance
+// @Tags Admin
+// @Security AdminSignedAuth
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Success 200 {object} shared.Paged[dtos.MaliciousPackage]
+// @Router /admin/statistics/malicious-packages/ [get]
+func (controller *AdminController) GetInstanceMaliciousPackages(ctx shared.Context) error {
+	packages, err := controller.adminService.GetInstanceMaliciousPackages(ctx.Request().Context(), shared.GetPageInfo(ctx))
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get malicious packages").WithInternal(err)
+	}
+	return ctx.JSON(200, packages)
 }
 
 func evaluateInstanceStatisticsParams(ctx shared.Context) (topCVEsLimit, topComponentsLimit, topProjectsLimit int) {

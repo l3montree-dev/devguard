@@ -5,6 +5,7 @@ package repositories
 
 import (
 	"context"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
@@ -46,9 +47,52 @@ func (r *artifactRepository) GetByAssetIDs(ctx context.Context, tx *gorm.DB, ass
 	return artifacts, nil
 }
 
+func (r *artifactRepository) GetArtifactIDsByLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, labels []string) ([]uuid.UUID, error) {
+	labels = utils.UniqBy(labels, func(label string) string { return label })
+
+	contacts := []string{}
+	artifactLabels := []string{}
+	for _, label := range labels {
+		if strings.HasPrefix(label, contactPrefix) {
+			contacts = append(contacts, label)
+		} else {
+			artifactLabels = append(artifactLabels, label)
+		}
+	}
+
+	var artifactIDs []uuid.UUID
+	query := r.GetDB(ctx, tx).Model(&models.Artifact{}).
+		Joins("JOIN assets a ON a.id = artifacts.asset_id").
+		Joins("JOIN projects p ON p.id = a.project_id").
+		Where("p.organization_id = ?", orgID)
+
+	if projectID != nil {
+		query = query.Where("p.id IN ("+descendantProjectIDsSQL+")", *projectID)
+	}
+
+	if len(artifactLabels) > 0 {
+		query = query.Where(`artifacts.id IN (
+			SELECT pal.artifact_id FROM projects_assets_artifacts_labels pal
+			JOIN labels l ON l.id = pal.label_id
+			WHERE l.label = ANY (?) AND l.organization_id = ?
+			GROUP BY pal.artifact_id
+			HAVING COUNT(DISTINCT l.label) = ?
+		)`, pq.Array(artifactLabels), orgID, len(artifactLabels))
+	}
+
+	for _, contact := range contacts {
+		query = query.Where("EXISTS (SELECT 1 FROM ("+assetContactSQL("a", "p")+") ct WHERE ct.label = ?)", contact)
+	}
+
+	if err := query.Pluck("artifacts.id", &artifactIDs).Error; err != nil {
+		return nil, err
+	}
+	return artifactIDs, nil
+}
+
 func (r *artifactRepository) GetByAssetVersionID(ctx context.Context, tx *gorm.DB, assetVersionID uuid.UUID) ([]models.Artifact, error) {
 	var artifacts []models.Artifact
-	err := r.GetDB(ctx, tx).Where("asset_version_id = ?", assetVersionID).Find(&artifacts).Error
+	err := r.GetDB(ctx, tx).Preload("Labels").Where("asset_version_id = ?", assetVersionID).Find(&artifacts).Error
 	if err != nil {
 		return nil, err
 	}

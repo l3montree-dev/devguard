@@ -29,7 +29,6 @@ type AdvisoryRouter struct {
 func NewAdvisoryRouter(
 	assetVersionGroup AssetVersionRouter,
 	advisoryController *controllers.AdvisoryController,
-	assetRepository shared.AssetRepository,
 ) AdvisoryRouter {
 	advisoryRouter := assetVersionGroup.Group.Group("/advisory")
 

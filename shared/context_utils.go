@@ -716,6 +716,10 @@ type SortQuery struct {
 	Operator string // asc or desc
 }
 
+func GetLabelsQuery(ctx Context) []string {
+	return utils.Filter(ctx.QueryParams()["labels"], func(label string) bool { return label != "" })
+}
+
 func GetSortQuery(ctx Context) []SortQuery {
 	// get all query params, which start with filterQuery
 	query := ctx.QueryParams()

@@ -4,8 +4,8 @@
 # OpenSSF Security Insights: https://github.com/ossf/security-insights
 header:
   schema-version: 2.2.0
-  last-updated: '2026-11-19'
-  last-reviewed: '2026-11-19'
+  last-updated: '2026-12-15'
+  last-reviewed: '2026-12-15'
   url: https://raw.githubusercontent.com/l3montree-dev/devguard/main/security-insights.yml
 
 project:
@@ -38,9 +38,10 @@ project:
       email: developer@l3montree.com
       primary: true
     comment: |
-      Report vulnerabilities via GitHub's Private Vulnerability Reporting:
+      Report High and Critical vulnerabilities only via GitHub's Private Vulnerability Reporting:
       https://github.com/l3montree-dev/devguard/security/advisories/new
-      or by email, encrypted with https://l3montree.com/developer@l3montree.com-0xA71508222B6168D5-pub.asc
+      Medium and lower severity issues go to public bug issues.
+      See SECURITY.md for the advisory requirements.
 
 repository:
   url: https://github.com/l3montree-dev/devguard

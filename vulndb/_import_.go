@@ -19,6 +19,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/l3montree-dev/devguard-central-vex-exchange/artifact"
 )
 
 // this is just for debugging purposes.
@@ -27,10 +29,10 @@ func TestX(t *testing.T) {
 	// extract the vulndb.tar.gz
 
 	if _, err := os.Stat("vulndb-temp"); os.IsNotExist(err) {
-		untarZstd("vulndb.tar.zst", "vulndb-temp")
+		artifact.UntarZst("vulndb.tar.zst", "vulndb-temp")
 	}
 
-	entries, _ := readAllGobItems[OSVEntry]("vulndb-temp/osv.gob")
+	entries, _ := artifact.ReadAllGobItems[OSVEntry]("vulndb-temp/osv.gob")
 	// check for the fake package ids
 	for _, entry := range entries {
 		if strings.HasPrefix(entry.OSV.ID, "MAL-FAKE") {

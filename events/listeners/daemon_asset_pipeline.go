@@ -535,7 +535,7 @@ func (runner *DaemonRunner) applyVEXRules(ctx context.Context, asset models.Asse
 			slog.Error("failed to fetch existing vulns for asset", "error", err, "assetID", asset.ID, "state", state)
 			continue
 		}
-		groupEvents, err := services.ComputeGroupVEXRuleEvents(ctx, rulesForState, representativeVulns)
+		groupEvents, err := services.ComputeGroupVEXRuleEvents(ctx, rulesForState, representativeVulns, services.ArtifactLoaderOf(runner.dependencyVulnRepository, runner.db))
 		if err != nil {
 			slog.Error("failed to apply VEX rules to vulns", "error", err, "assetID", asset.ID, "state", state)
 			continue

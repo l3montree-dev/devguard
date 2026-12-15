@@ -196,13 +196,13 @@ func (c *componentRepository) FindByIDs(ctx context.Context, tx *gorm.DB, ids []
 	return components, err
 }
 
-func (c *componentRepository) SearchComponentOccurrencesByProject(ctx context.Context, tx *gorm.DB, projectIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[models.ComponentOccurrence], error) {
+func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error) {
 	occurrences := []models.ComponentOccurrence{}
 	search = strings.TrimSpace(search)
 
 	db := c.GetDB(ctx, tx)
 
-	args := []any{pq.Array(projectIDs)}
+	args := []any{pq.Array(artifactIDs)}
 
 	// omit the LIKE if we have no search string
 	searchFilter := ""
@@ -211,7 +211,7 @@ func (c *componentRepository) SearchComponentOccurrencesByProject(ctx context.Co
 		args = append(args, "%"+search+"%")
 	}
 
-	// Walk every SBOM of the projects in scope, carrying only hashes. Stepping to
+	// Walk every SBOM of the artifacts in scope, carrying only hashes. Stepping to
 	// the child hash rather than the parent's is what reaches leaves: a leaf has
 	// no outgoing edge, so it never appears as a subtree_hash. It also drops the
 	// root, which is the artifact rather than one of its dependencies.
@@ -225,8 +225,7 @@ func (c *componentRepository) SearchComponentOccurrencesByProject(ctx context.Co
 			FROM sboms s
 			JOIN artifacts ar ON ar.id = s.artifact_id
 			JOIN asset_versions av ON av.id = ar.asset_version_id
-			JOIN assets a ON a.id = s.asset_id
-			WHERE a.project_id = ANY (?)
+			WHERE s.artifact_id = ANY (?)
 		), roots AS (
 			SELECT DISTINCT root_subtree_hash FROM project_sboms
 		), walk AS (
@@ -258,12 +257,19 @@ func (c *componentRepository) SearchComponentOccurrencesByProject(ctx context.Co
 	}
 	var rows []rowWithCount
 
-	// the window count is free here
+	order := searchOrder(sort, map[string]string{
+		"dependencyPurl": "component_id",
+		"artifactName":   "artifact_name",
+		"contact":        "contact",
+	}, "component_id ASC, asset_version_name ASC, artifact_name ASC, asset_id ASC")
+
 	if err := db.Raw(matches+`
-        , page AS (
-            SELECT *, COUNT(*) OVER () AS total_count
+        , contacts AS (`+assetContactsSQL("SELECT asset_id FROM matches")+`
+        ), page AS (
+            SELECT *, COUNT(*) OVER () AS total_count, ROW_NUMBER() OVER (ORDER BY `+order+`) AS position
             FROM matches
-            ORDER BY component_id ASC, asset_version_name ASC, artifact_name ASC, asset_id ASC
+            LEFT JOIN contacts USING (asset_id)
+            ORDER BY position
             LIMIT NULLIF(?, -1) OFFSET ?
         )
         SELECT
@@ -278,12 +284,14 @@ func (c *componentRepository) SearchComponentOccurrencesByProject(ctx context.Co
             page.component_id AS dependency_id,
             page.artifact_name AS artifact_name,
             page.asset_version_name AS artifact_asset_version_name,
+            page.contact,
+            page.contact_description,
             page.total_count
         FROM page
         JOIN assets ON page.asset_id = assets.id
         JOIN projects ON assets.project_id = projects.id
         JOIN asset_versions ON asset_versions.id = page.asset_version_id
-        ORDER BY dependency_id ASC, asset_version_name ASC, artifact_name ASC, asset_id ASC`,
+        ORDER BY page.position`,
 		append(args, limit, offset)...,
 	).Scan(&rows).Error; err != nil {
 		return shared.Paged[models.ComponentOccurrence]{}, err
@@ -295,7 +303,6 @@ func (c *componentRepository) SearchComponentOccurrencesByProject(ctx context.Co
 			occurrences = append(occurrences, r.ComponentOccurrence)
 		}
 	} else if offset > 0 {
-		// overflow, calculate the count explicitly
 		if err := db.Raw(matches+`SELECT COUNT(*) FROM matches`, args...).Scan(&total).Error; err != nil {
 			return shared.Paged[models.ComponentOccurrence]{}, err
 		}

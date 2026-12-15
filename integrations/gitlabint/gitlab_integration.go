@@ -20,6 +20,7 @@ import (
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/integrations/commonint"
+	"github.com/l3montree-dev/devguard/monitoring"
 
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
@@ -1587,7 +1588,7 @@ func (g *GitlabIntegration) CreateLabels(ctx context.Context, asset models.Asset
 				labelsToUpdate = append(labelsToUpdate, label)
 				continue
 			}
-			slog.Error("failed to create label", "err", err, "label", label)
+			monitoring.Alert("failed to create label", err)
 			return err
 		}
 	}

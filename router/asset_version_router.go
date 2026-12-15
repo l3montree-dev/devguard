@@ -30,17 +30,14 @@ func NewAssetVersionRouter(
 	assetGroup AssetRouter,
 	assetVersionController *controllers.AssetVersionController,
 	firstPartyVulnController *controllers.FirstPartyVulnController,
-	complianceController *controllers.ComplianceController,
 	componentController *controllers.ComponentController,
 	statisticsController *controllers.StatisticsController,
 	attestationController *controllers.AttestationController,
 	intotoController *controllers.InToToController,
 	vulnEventController *controllers.VulnEventController,
 	artifactController *controllers.ArtifactController,
-	externalReferenceController *controllers.ExternalReferenceController,
 	assetVersionRepository shared.AssetVersionRepository,
 	artifactRepository shared.ArtifactRepository,
-	assetRepository shared.AssetRepository,
 	vulnEventRepository shared.VulnEventRepository,
 ) AssetVersionRouter {
 
@@ -50,8 +47,6 @@ func NewAssetVersionRouter(
 	assetVersionRouter.GET("/vex.json/", assetVersionController.CycloneDXVexJSON)
 	assetVersionRouter.GET("/sbom.json/", assetVersionController.SBOMJSON)
 	assetVersionRouter.GET("/", assetVersionController.Read)
-	assetVersionRouter.GET("/compliance/", complianceController.AssetVersionCompliance)
-	assetVersionRouter.GET("/compliance/:policy/", complianceController.AssetVersionDetails)
 	assetVersionRouter.GET("/metrics/", assetVersionController.Metrics)
 	assetVersionRouter.GET("/components/licenses/", componentController.AssetVersionLicenseDistribution)
 	// these routes can be scoped to an artifact by the artifactName query parameter

@@ -70,7 +70,7 @@ func buildFakePackages() ([]models.MaliciousPackage, []models.MaliciousAffectedC
 			purl := normalize.OCIPurlFromImageReference(pkgName)
 			return purl.ToString()
 		}
-		return fmt.Sprintf("pkg:%s/%s", ecosystem, pkgName)
+		return fmt.Sprintf("pkg:%s/%s", purlTypeForProxyEcosystem(ecosystem), pkgName)
 	}
 
 	packages := make([]models.MaliciousPackage, 0)
@@ -186,6 +186,16 @@ func insertMaliciousPackagesBulk(ctx context.Context, tx pgx.Tx, pkgs []models.M
 	return nil
 }
 
+// The Go proxy identifies itself as "go" (routing, cache keys, config), but OSV
+// entries are stored with the canonical purl type "golang"; without this mapping
+// no imported Go malicious package would ever match.
+func purlTypeForProxyEcosystem(ecosystem string) string {
+	if ecosystem == "go" {
+		return packageurl.TypeGolang
+	}
+	return ecosystem
+}
+
 func (c *MaliciousPackageChecker) GetMaliciousComponents(ctx context.Context, ecosystem, packageName string) ([]models.MaliciousAffectedComponent, error) {
 	if packageName == "" {
 		return nil, fmt.Errorf("packageName is required to check if a package is malicious")
@@ -202,7 +212,7 @@ func (c *MaliciousPackageChecker) GetMaliciousComponents(ctx context.Context, ec
 			packageName = strings.ToLower(packageName)
 		}
 
-		purl := fmt.Sprintf("pkg:%s/%s", ecosystem, packageName)
+		purl := fmt.Sprintf("pkg:%s/%s", purlTypeForProxyEcosystem(ecosystem), packageName)
 
 		// Parse to normalize
 		var err error

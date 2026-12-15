@@ -19,17 +19,16 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/crowdsourcevexing"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/statemachine"
-	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
-	"github.com/pkg/errors"
-	"go.opentelemetry.io/otel/attribute"
 )
 
 func createVulnEventFromVEXRule(vuln models.DependencyVuln, rule *models.VEXRule) (models.VulnEvent, error) {
@@ -60,6 +59,16 @@ func createVulnEventFromVEXRule(vuln models.DependencyVuln, rule *models.VEXRule
 
 	case dtos.EventTypeAccepted:
 		ev, err = models.NewAcceptedEvent(
+			vuln.CalculateHash(),
+			dtos.VulnTypeDependencyVuln,
+			rule.CreatedByID,
+			rule.Justification,
+			true,
+			nil,
+		), nil
+
+	case dtos.EventTypeComment:
+		ev, err = models.NewCommentEvent(
 			vuln.CalculateHash(),
 			dtos.VulnTypeDependencyVuln,
 			rule.CreatedByID,
@@ -120,67 +129,11 @@ func shouldApplyVexEvent(vuln models.DependencyVuln, event models.VulnEvent) boo
 	return true
 }
 
-func MatchRulesToVulns(ctx context.Context, rules []models.UpstreamVEXRule, vulns []models.DependencyVuln) (map[string][]models.DependencyVuln, error) {
-	ctx, span := servicesTracer.Start(ctx, "services.MatchRulesToVulns")
-	defer span.End()
-
-	lookupMap := make(map[uuid.UUID]models.DependencyVuln, len(vulns))
-	for _, vuln := range vulns {
-		lookupMap[vuln.ID] = vuln
-	}
-
-	// prepare the vulns for evaluation by converting them to CEL-compatible maps
-	vulnMaps, err := celrules.PrepareVulnsForEval(ctx, vulns)
-	if err != nil {
-		return nil, fmt.Errorf("failed to prepare vulns for evaluation: %w", err)
-	}
-
-	compiledRules, err := celrules.CompileVEXRules(ctx, rules)
-	if err != nil {
-		return nil, fmt.Errorf("failed to compile VEX rules: %w", err)
-	}
-
-	// matches is keyed by vulnID and value is a list of ruleIDs that match that vuln
-	// we need to convert it to a map keyed by ruleID and value is a list of matching vulns
-	matches, err := celrules.EvalCompiledVEXRules(ctx, compiledRules, vulnMaps)
-	if err != nil {
-		return nil, fmt.Errorf("failed to evaluate CEL expressions for VEX rules: %w", err)
-	}
-
-	result := make(map[string][]models.DependencyVuln)
-
-	span.SetAttributes(
-		attribute.Int("rules.cel_total", len(rules)),
-		attribute.Int("vulns.total", len(vulns)),
-		attribute.Int("evaluations.total", len(rules)*len(vulns)),
-	)
-
-	for vulnID, matchingRuleIDs := range matches {
-		parsedID, err := uuid.Parse(vulnID)
-		if err != nil {
-			continue
-		}
-
-		vuln, ok := lookupMap[parsedID]
-		if !ok {
-			continue
-		}
-		for _, ruleID := range matchingRuleIDs {
-			result[ruleID] = append(result[ruleID], vuln)
-		}
-	}
-	return result, nil
-}
-
-func ApplyVEXRulesToVulns(ctx context.Context, rules []models.VEXRule, vulns []models.DependencyVuln) (updatedVulns []models.DependencyVuln, events []models.VulnEvent, err error) {
-	vulnsByRule, err := MatchRulesToVulns(ctx, transformer.VEXRulesToUpstreamVEXRules(utils.Filter(rules, func(r models.VEXRule) bool { return r.Enabled })), vulns)
+func ApplyVEXRulesToVulns(ctx context.Context, rules []models.VEXRule, vulns []models.DependencyVuln, loadArtifacts ArtifactLoader) (updatedVulns []models.DependencyVuln, events []models.VulnEvent, err error) {
+	rulesByVuln, err := MatchVEXRules(ctx, vulns, utils.Filter(rules, func(r models.VEXRule) bool { return r.Enabled }), loadArtifacts)
 	if err != nil {
 		slog.Error("failed to match VEX rules to existing vulnerabilities", "error", err)
 		return nil, nil, err
-	}
-	ruleMap := make(map[string]*models.VEXRule)
-	for i := range rules {
-		ruleMap[rules[i].ID] = &rules[i]
 	}
 
 	type vexCandidate struct {
@@ -189,10 +142,9 @@ func ApplyVEXRulesToVulns(ctx context.Context, rules []models.VEXRule, vulns []m
 	}
 	candidates := make(map[uuid.UUID]vexCandidate)
 
-	for ruleID, matchingVulns := range vulnsByRule {
-		rule := ruleMap[ruleID]
-		for _, vuln := range matchingVulns {
-			ev, err := createVulnEventFromVEXRule(vuln, rule)
+	for _, vuln := range vulns {
+		for _, rule := range rulesByVuln[vuln.ID] {
+			ev, err := createVulnEventFromVEXRule(vuln, &rule)
 			if err != nil {
 				slog.Error("failed to create event from VEX rule", "error", err)
 				return nil, nil, err
@@ -248,8 +200,8 @@ func VulnStateForVEXRuleEventType(eventType dtos.VulnEventType) dtos.VulnState {
 	return dtos.VulnStateOpen
 }
 
-func ComputeGroupVEXRuleEvents(ctx context.Context, rules []models.VEXRule, representativeVulns []models.DependencyVuln) ([]models.VulnEvent, error) {
-	_, events, err := ApplyVEXRulesToVulns(ctx, rules, representativeVulns)
+func ComputeGroupVEXRuleEvents(ctx context.Context, rules []models.VEXRule, representativeVulns []models.DependencyVuln, loadArtifacts ArtifactLoader) ([]models.VulnEvent, error) {
+	_, events, err := ApplyVEXRulesToVulns(ctx, rules, representativeVulns, loadArtifacts)
 	if err != nil {
 		return nil, err
 	}
@@ -321,44 +273,110 @@ func DiffVEXRulesForSource(newRules []models.VEXRule, existingRules []models.VEX
 	return result.OnlyInA, result.OnlyInB
 }
 
-// MatchingRules evaluates vexRules against vulns and returns, per vuln, every
-// rule that matched. Callers are responsible for scoping vexRules to whatever
-// session/access rules apply beforehand.
-func MatchingRules(ctx context.Context, vulns []models.DependencyVuln, vexRules []models.VEXRule) (map[uuid.UUID][]models.VEXRule, error) {
-	ruleByID := make(map[string]models.VEXRule, len(vexRules))
-	for _, rule := range vexRules {
-		ruleByID[rule.ID] = rule
+type ArtifactLoader func(ctx context.Context, vulnIDs []uuid.UUID) (map[uuid.UUID][]models.Artifact, error)
+
+func ArtifactLoaderOf(dependencyVulnRepository shared.DependencyVulnRepository, tx shared.DB) ArtifactLoader {
+	return func(ctx context.Context, vulnIDs []uuid.UUID) (map[uuid.UUID][]models.Artifact, error) {
+		return dependencyVulnRepository.GetArtifactsByVulnIDs(ctx, tx, vulnIDs)
+	}
+}
+
+// Returns every matching rule per vuln. A path pattern rule is only matched against the vulns of its vulnerability. The
+// artifacts are loaded only for the vulns a CEL rule is evaluated against and the ones a path pattern needs them for,
+// without loader the artifacts the vulns have are used. Callers scope the rules to the session beforehand.
+func MatchVEXRules(ctx context.Context, vulns []models.DependencyVuln, rules []models.VEXRule, loadArtifacts ArtifactLoader) (map[uuid.UUID][]models.VEXRule, error) {
+	pathPatternRules := make(map[string][]models.VEXRule)
+	var celRules []models.VEXRule
+	celScopes := make(map[string]struct{})
+	hasUnscopedCELRule := false
+	for _, rule := range rules {
+		switch {
+		case rule.IsPathPattern():
+			pathPatternRules[utils.SafeDereference(rule.Vulnerability)] = append(pathPatternRules[utils.SafeDereference(rule.Vulnerability)], rule)
+		case rule.Vulnerability != nil:
+			celRules = append(celRules, rule)
+			celScopes[*rule.Vulnerability] = struct{}{}
+		default:
+			celRules = append(celRules, rule)
+			hasUnscopedCELRule = true
+		}
 	}
 
-	compiledRules, err := celrules.CompileVEXRules(ctx, utils.Map(vexRules, transformer.VEXRuleToUpstreamVEXRule))
+	type undecided struct {
+		vuln int
+		rule models.VEXRule
+	}
+	var undecidedMatches []undecided
+	needsArtifacts := make(map[uuid.UUID]struct{})
+	result := make(map[uuid.UUID][]models.VEXRule)
+	for i, vuln := range vulns {
+		for _, rule := range pathPatternRules[vuln.CVEID] {
+			matches, artifactsDecide := celrules.PathPatternOf(*rule.PathPattern).MatchesWithoutArtifacts(vuln.VulnerabilityPath)
+			if artifactsDecide {
+				undecidedMatches = append(undecidedMatches, undecided{vuln: i, rule: rule})
+				needsArtifacts[vuln.ID] = struct{}{}
+			} else if matches {
+				result[vuln.ID] = append(result[vuln.ID], rule)
+			}
+		}
+		if _, scoped := celScopes[vuln.CVEID]; hasUnscopedCELRule || scoped {
+			needsArtifacts[vuln.ID] = struct{}{}
+		}
+	}
+
+	if loadArtifacts != nil && len(needsArtifacts) > 0 {
+		artifacts, err := loadArtifacts(ctx, utils.Keys(needsArtifacts))
+		if err != nil {
+			return nil, fmt.Errorf("failed to load the artifacts of the vulns: %w", err)
+		}
+		// a copy, the caller may save its vulns and must not save the artifacts with them
+		vulns = slices.Clone(vulns)
+		for i := range vulns {
+			if _, ok := needsArtifacts[vulns[i].ID]; ok {
+				vulns[i].Artifacts = artifacts[vulns[i].ID]
+			}
+		}
+	}
+
+	for _, match := range undecidedMatches {
+		vuln := vulns[match.vuln]
+		if celrules.PathPatternOf(*match.rule.PathPattern).Matches(vuln.VulnerabilityPath, vuln.ArtifactPurls()) {
+			result[vuln.ID] = append(result[vuln.ID], match.rule)
+		}
+	}
+
+	if len(celRules) == 0 {
+		return result, nil
+	}
+	celRuleByID := make(map[string]models.VEXRule, len(celRules))
+	for _, rule := range celRules {
+		celRuleByID[rule.ID] = rule
+	}
+	compiledRules, err := celrules.CompileVEXRules(ctx, celRules)
 	if err != nil {
 		return nil, fmt.Errorf("failed to compile VEX rules: %w", err)
 	}
-	vulnMaps, err := celrules.PrepareVulnsForEval(ctx, vulns)
+	celVulns := utils.Filter(vulns, func(vuln models.DependencyVuln) bool {
+		_, ok := needsArtifacts[vuln.ID]
+		return ok
+	})
+	vulnMaps, err := celrules.PrepareVulnsForEval(ctx, celVulns)
 	if err != nil {
 		return nil, fmt.Errorf("failed to prepare vulns for evaluation: %w", err)
 	}
-
 	matches, err := celrules.EvalCompiledVEXRules(ctx, compiledRules, vulnMaps)
 	if err != nil {
 		return nil, fmt.Errorf("failed to evaluate CEL expressions for VEX rules: %w", err)
 	}
-
-	// a single vuln can match more than one vex rule - keep all of them, instead of
-	// arbitrarily picking one as "the" recommendation.
-	result := make(map[uuid.UUID][]models.VEXRule)
 	for vulnID, matchingRuleIDs := range matches {
-		// parse the vulnid back to uuid.UUID
 		parsedVulnID, err := uuid.Parse(vulnID)
 		if err != nil {
-			// this should never happen
 			return nil, fmt.Errorf("failed to parse vulnID %s: %w", vulnID, err)
 		}
 		for _, ruleID := range matchingRuleIDs {
-			result[parsedVulnID] = append(result[parsedVulnID], ruleByID[ruleID])
+			result[parsedVulnID] = append(result[parsedVulnID], celRuleByID[ruleID])
 		}
 	}
-
 	return result, nil
 }
 
@@ -402,103 +420,6 @@ func BuildCrowdsourcedVexingContext(
 		}),
 		Assets: utils.Map(vexRules, func(r models.VEXRule) models.Asset { return r.Asset }),
 	}
-}
-
-func ComputeVEXRuleRecommendations(
-	ctx context.Context,
-	allVulns []models.DependencyVuln,
-	allRules []models.VEXRule,
-	upstreamRules []models.UpstreamVEXRule,
-	crowdsourcedCtx CrowdsourcedVexingContext,
-) ([]models.VEXRuleRecommendation, error) {
-	mapOfRules := make(map[string]models.VEXRule, len(allRules))
-
-	for _, rule := range allRules {
-		mapOfRules[rule.ID] = rule
-	}
-
-	compiledVexRules, err := celrules.CompileVEXRules(ctx, transformer.VEXRulesToUpstreamVEXRules(allRules))
-	if err != nil {
-		return nil, fmt.Errorf("failed to compile all VEX rules: %w", err)
-	}
-	compiledUpstreamRules, err := celrules.CompileVEXRules(ctx, upstreamRules)
-	if err != nil {
-		return nil, fmt.Errorf("failed to compile all upstream VEX rules: %w", err)
-	}
-
-	vulnMaps, err := celrules.PrepareVulnsForEval(ctx, allVulns)
-	if err != nil {
-		return nil, fmt.Errorf("failed to prepare vulns for evaluation: %w", err)
-	}
-
-	vexRuleResults, err := celrules.EvalCompiledVEXRules(ctx, compiledVexRules, vulnMaps)
-	if err != nil {
-		return nil, fmt.Errorf("failed to evaluate VEX rules: %w", err)
-	}
-	upstreamRuleResults, err := celrules.EvalCompiledVEXRules(ctx, compiledUpstreamRules, vulnMaps)
-	if err != nil {
-		return nil, fmt.Errorf("failed to evaluate upstream VEX rules: %w", err)
-	}
-
-	// at most one recommendation per dependency vuln - an upstream rule match takes
-	// priority over a crowdsourced recommendation for the same vuln.
-	recommendationsByVulnID := make(map[uuid.UUID]models.VEXRuleRecommendation, len(upstreamRuleResults))
-	for vulnID, matchingRules := range upstreamRuleResults {
-		if len(matchingRules) == 0 {
-			continue
-		}
-		parsedID, err := uuid.Parse(vulnID)
-		if err != nil {
-			continue
-		}
-		upstreamRuleID := matchingRules[0]
-		recommendationsByVulnID[parsedID] = models.VEXRuleRecommendation{
-			UpstreamVEXRuleID: &upstreamRuleID,
-			DependencyVulnID:  parsedID,
-		}
-	}
-
-	for vulnID, matchingRules := range vexRuleResults {
-		parsedID, err := uuid.Parse(vulnID)
-		if err != nil {
-			continue
-		}
-		if _, ok := recommendationsByVulnID[parsedID]; ok {
-			// a
-			continue
-		}
-
-		recommendedRule, confidence, votes, err := crowdsourcevexing.CrowdsourcedVexing(
-			utils.Map(matchingRules, func(el string) models.VEXRule {
-				return mapOfRules[el]
-			}),
-			crowdsourcedCtx.CrowdSourceVexingOrgs,
-			crowdsourcedCtx.CrowdSourceVexingProj,
-			crowdsourcedCtx.Assets,
-		)
-		if err != nil {
-			if !errors.Is(err, crowdsourcevexing.ErrNoRecommendation) {
-				slog.Error("failed to execute crowdsourced vexing", "err", err)
-			}
-			continue
-		}
-
-		vexRuleID := recommendedRule.ID
-		recommendationsByVulnID[parsedID] = models.VEXRuleRecommendation{
-			VEXRuleID:        &vexRuleID,
-			DependencyVulnID: parsedID,
-			Confidence:       confidence,
-			VerifiedVotes:    votes.Verified,
-			TotalVotes:       votes.Total,
-		}
-	}
-
-	ruleRecommendations := make([]models.VEXRuleRecommendation, 0, len(recommendationsByVulnID))
-	for _, recommendation := range recommendationsByVulnID {
-		ruleRecommendations = append(ruleRecommendations, recommendation)
-	}
-
-	return ruleRecommendations, nil
 }
 
 func mapOrg(org models.Org, orgTrustscore float64, ownerID string, organizationMemberIDs []string) crowdsourcevexing.Organization {

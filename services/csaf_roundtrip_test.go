@@ -17,35 +17,31 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
-	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// evalRule reports whether rule matches vuln, mirroring the removed celrules.EvalRules helper.
-func evalRule(t *testing.T, rule models.UpstreamVEXRule, vuln models.DependencyVuln) bool {
+func evalRule(t *testing.T, rule models.VEXRule, vuln models.DependencyVuln) bool {
 	t.Helper()
-	compiled, err := celrules.CompileVEXRules(context.Background(), []models.UpstreamVEXRule{rule})
+	matches, err := MatchVEXRules(context.Background(), []models.DependencyVuln{vuln}, []models.VEXRule{rule}, nil)
 	require.NoError(t, err)
-	vulnMaps, err := celrules.PrepareVulnsForEval(context.Background(), []models.DependencyVuln{vuln})
+	return len(matches[vuln.ID]) > 0
+}
+
+func rulesOfDocument(t *testing.T, document any, source string) []models.VEXRule {
+	t.Helper()
+	body, err := json.Marshal(document)
 	require.NoError(t, err)
-	matches, err := celrules.EvalCompiledVEXRules(context.Background(), compiled, vulnMaps)
+	rules, _, err := VexRulesFromDocument(body, source)
 	require.NoError(t, err)
-	for _, matchingRuleIDs := range matches {
-		for _, matchingRuleID := range matchingRuleIDs {
-			if matchingRuleID == rule.ID {
-				return true
-			}
-		}
-	}
-	return false
+	return rules
 }
 
 // TestAggregatedCSAFRoundTrip verifies that an aggregated CSAF advisory covering multiple
@@ -101,8 +97,7 @@ func TestAggregatedCSAFRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, advisory.Vulnerabilities, 2, "one CSAF vulnerability object per CVE")
 
-	rules, err := transformer.CSAFVEXToRules(&advisory, "aggregated")
-	require.NoError(t, err)
+	rules := rulesOfDocument(t, advisory, "aggregated")
 
 	// exactly the two false-positive paths become rules, each with its exact (non-wildcard) path,
 	// prefixed with the artifact product since CSAF's product tree is rooted at the artifact
@@ -191,8 +186,7 @@ func TestCSAFRoundTripMultiplePathsToSharedComponent(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, advisory.Vulnerabilities, 1, "one CSAF vulnerability object for the single CVE")
 
-	rules, err := transformer.CSAFVEXToRules(&advisory, "test")
-	require.NoError(t, err)
+	rules := rulesOfDocument(t, advisory, "test")
 
 	// each of the 4 distinct paths must round-trip into its own exact-path rule, each prefixed
 	// with the artifact product since CSAF's product tree is rooted at the artifact

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,14 +22,16 @@ type StatisticsController struct {
 	statisticsRepository          shared.StatisticsRepository
 	assetVersionRepository        shared.AssetVersionRepository
 	artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository
+	artifactRepository            shared.ArtifactRepository
 }
 
-func NewStatisticsController(statisticsService shared.StatisticsService, statisticsRepository shared.StatisticsRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository) *StatisticsController {
+func NewStatisticsController(statisticsService shared.StatisticsService, statisticsRepository shared.StatisticsRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository, artifactRepository shared.ArtifactRepository) *StatisticsController {
 	return &StatisticsController{
 		statisticsService:             statisticsService,
 		statisticsRepository:          statisticsRepository,
 		assetVersionRepository:        assetVersionRepository,
 		artifactRiskHistoryRepository: artifactRiskHistoryRepository,
+		artifactRepository:            artifactRepository,
 	}
 }
 
@@ -92,23 +94,240 @@ func (c *StatisticsController) GetArtifactRiskHistory(ctx shared.Context) error 
 }
 
 func (c *StatisticsController) getArtifactRiskHistory(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID, start, end string) ([]models.ArtifactRiskHistory, error) {
-
-	if start == "" || end == "" {
-		return nil, fmt.Errorf("start and end query parameters are required")
+	beginTime, endTime, err := parseDateRange(start, end)
+	if err != nil {
+		return nil, err
 	}
 
-	// parse the dates
+	return c.statisticsService.GetArtifactRiskHistory(ctx, artifactID, assetVersionID, beginTime, endTime)
+}
+
+func parseDateRange(start, end string) (time.Time, time.Time, error) {
+	if start == "" || end == "" {
+		return time.Time{}, time.Time{}, fmt.Errorf("start and end query parameters are required")
+	}
+
 	beginTime, err := time.Parse(time.DateOnly, start)
 	if err != nil {
-		return nil, errors.Wrap(err, "error parsing begin date")
+		return time.Time{}, time.Time{}, errors.Wrap(err, "error parsing begin date")
 	}
 
 	endTime, err := time.Parse(time.DateOnly, end)
 	if err != nil {
-		return nil, errors.Wrap(err, "error parsing end date")
+		return time.Time{}, time.Time{}, errors.Wrap(err, "error parsing end date")
 	}
 
-	return c.statisticsService.GetArtifactRiskHistory(ctx, artifactID, assetVersionID, beginTime, endTime)
+	return beginTime, endTime, nil
+}
+
+// @Summary Get statistics of all artifacts with the given labels in an organization
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param start query string true "Start date (YYYY-MM-DD)"
+// @Param end query string true "End date (YYYY-MM-DD)"
+// @Success 200 {object} dtos.LabelStatistics
+// @Router /organizations/{organization}/stats/label-statistics/ [get]
+func (c *StatisticsController) GetOrgLabelStatistics(ctx shared.Context) error {
+	return c.getLabelStatistics(ctx, nil)
+}
+
+// @Summary Get statistics of all artifacts with the given labels in a project
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param start query string true "Start date (YYYY-MM-DD)"
+// @Param end query string true "End date (YYYY-MM-DD)"
+// @Success 200 {object} dtos.LabelStatistics
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/ [get]
+func (c *StatisticsController) GetProjectLabelStatistics(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return c.getLabelStatistics(ctx, &project.ID)
+}
+
+func (c *StatisticsController) getLabelStatistics(ctx shared.Context, projectID *uuid.UUID) error {
+	org := shared.GetOrg(ctx)
+	labels := shared.GetLabelsQuery(ctx)
+	if len(labels) == 0 {
+		return echo.NewHTTPError(400, "at least one label is required")
+	}
+
+	start, end, err := parseDateRange(ctx.QueryParam("start"), ctx.QueryParam("end"))
+	if err != nil {
+		return echo.NewHTTPError(400, fmt.Sprintf("invalid time range: %s", err.Error())).WithInternal(err)
+	}
+
+	statistics, err := c.statisticsService.GetLabelStatistics(ctx.Request().Context(), org.ID, projectID, labels, start, end)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not calculate label statistics").WithInternal(err)
+	}
+
+	return ctx.JSON(200, statistics)
+}
+
+// @Summary List the artifacts with the given labels in an organization and their open vulnerabilities
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.ArtifactStatistics]
+// @Router /organizations/{organization}/stats/label-statistics/artifacts/ [get]
+func (c *StatisticsController) GetOrgLabelArtifacts(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.statisticsRepository.GetArtifactStatistics)
+}
+
+// @Summary List the artifacts with the given labels in a project and their open vulnerabilities
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.ArtifactStatistics]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/artifacts/ [get]
+func (c *StatisticsController) GetProjectLabelArtifacts(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetArtifactStatistics)
+}
+
+// @Summary List the open known exploited vulnerabilities of the artifacts with the given labels in an organization
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "CVE id, package or artifact name"
+// @Success 200 {object} shared.Paged[dtos.KnownExploitedVuln]
+// @Router /organizations/{organization}/stats/label-statistics/known-exploited-vulns/ [get]
+func (c *StatisticsController) GetOrgLabelKnownExploitedVulns(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.statisticsRepository.GetKnownExploitedVulnsForArtifacts)
+}
+
+// @Summary List the open known exploited vulnerabilities of the artifacts with the given labels in a project
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "CVE id, package or artifact name"
+// @Success 200 {object} shared.Paged[dtos.KnownExploitedVuln]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/ [get]
+func (c *StatisticsController) GetProjectLabelKnownExploitedVulns(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetKnownExploitedVulnsForArtifacts)
+}
+
+// @Summary List the malicious packages in the dependencies of the artifacts with the given labels in an organization
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Package, malicious package id or repository name"
+// @Success 200 {object} shared.Paged[dtos.MaliciousPackageInOrg]
+// @Router /organizations/{organization}/stats/label-statistics/malicious-packages/ [get]
+func (c *StatisticsController) GetOrgLabelMaliciousPackages(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.statisticsRepository.GetMaliciousPackagesForArtifacts)
+}
+
+// @Summary List the malicious packages in the dependencies of the artifacts with the given labels in a project
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Package, malicious package id or repository name"
+// @Success 200 {object} shared.Paged[dtos.MaliciousPackageInOrg]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/malicious-packages/ [get]
+func (c *StatisticsController) GetProjectLabelMaliciousPackages(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetMaliciousPackagesForArtifacts)
+}
+
+// @Summary List the artifacts with the given labels in an organization without an SBOM in the last 30 days
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.OutdatedArtifact]
+// @Router /organizations/{organization}/stats/label-statistics/outdated-artifacts/ [get]
+func (c *StatisticsController) GetOrgLabelOutdatedArtifacts(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.statisticsRepository.GetOutdatedArtifacts)
+}
+
+// @Summary List the artifacts with the given labels in a project without an SBOM in the last 30 days
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.OutdatedArtifact]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/outdated-artifacts/ [get]
+func (c *StatisticsController) GetProjectLabelOutdatedArtifacts(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetOutdatedArtifacts)
+}
+
+func listForLabels[T any](c *StatisticsController, ctx shared.Context, projectID *uuid.UUID, list func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[T], error)) error {
+	labels := shared.GetLabelsQuery(ctx)
+	if len(labels) == 0 {
+		return echo.NewHTTPError(400, "at least one label is required")
+	}
+
+	pageInfo := shared.GetPageInfo(ctx)
+	artifactIDs, err := c.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, labels)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
+	}
+	if len(artifactIDs) == 0 {
+		return ctx.JSON(200, shared.NewPaged(pageInfo, 0, []T{}))
+	}
+
+	paged, err := list(ctx.Request().Context(), nil, artifactIDs, pageInfo, strings.TrimSpace(ctx.QueryParam("search")))
+	if err != nil {
+		return echo.NewHTTPError(500, "could not list label statistics").WithInternal(err)
+	}
+	return ctx.JSON(200, paged)
 }
 
 // @Summary Get risk history for an asset across all asset versions
@@ -126,21 +345,9 @@ func (c *StatisticsController) getArtifactRiskHistory(ctx context.Context, artif
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/risk-history/ [get]
 func (c *StatisticsController) GetAssetRiskHistory(ctx shared.Context) error {
 	artifact := ctx.QueryParam("artifactName")
-	start := ctx.QueryParam("start")
-	end := ctx.QueryParam("end")
-
 	asset := shared.GetAsset(ctx)
 
-	if start == "" || end == "" {
-		return ctx.JSON(400, nil)
-	}
-
-	beginTime, err := time.Parse(time.DateOnly, start)
-	if err != nil {
-		return ctx.JSON(400, nil)
-	}
-
-	endTime, err := time.Parse(time.DateOnly, end)
+	beginTime, endTime, err := parseDateRange(ctx.QueryParam("start"), ctx.QueryParam("end"))
 	if err != nil {
 		return ctx.JSON(400, nil)
 	}
@@ -212,54 +419,4 @@ func (c *StatisticsController) GetComponentRisk(ctx shared.Context) error {
 	}
 
 	return ctx.JSON(200, results)
-}
-
-// @Summary Get organization statistics overview
-// @Description Returns aggregated security statistics for an organization, including vulnerability distribution, top vulnerable projects/assets/artifacts, most used components, common CVEs, risk history, remediation metrics, and ecosystem usage. All queries are executed in parallel.
-// @Tags Organizations
-// @Produce json
-// @Param organization path string true "Organization slug"
-// @Param orgComponentsLimit query int false "Max number of top vulnerable projects/assets/artifacts to return (default: 5)"
-// @Param topCVEsLimit query int false "Max number of top CVEs to return (default: 5)"
-// @Param topComponentsLimit query int false "Max number of top components to return (default: 5)"
-// @Param topEcosystemsLimit query int false "Max number of top ecosystems to return (default: 5)"
-// @Param forceRefresh query bool false "Bypass the 15 minute statistics cache"
-// @Success 200 {object} dtos.OrgOverview
-// @Router /organizations/{organization}/stats/vuln-statistics/ [get]
-func (c *StatisticsController) GetOrgStatistics(ctx shared.Context) error {
-	org := shared.GetOrg(ctx)
-
-	orgComponentsLimit, topCVEsLimit, topComponentsLimit, _ := evaluateOrgStatisticsParams(ctx)
-
-	forceRefresh, _ := strconv.ParseBool(ctx.QueryParam("forceRefresh")) // nolint
-
-	orgStatistics, err := c.statisticsService.GetOrgStatistics(ctx.Request().Context(), org.ID, orgComponentsLimit, topCVEsLimit, topComponentsLimit, forceRefresh)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not calculate organization statistics").WithInternal(err)
-	}
-
-	return ctx.JSON(200, orgStatistics)
-}
-
-func evaluateOrgStatisticsParams(ctx shared.Context) (orgComponentsLimit, topCVEsLimit, topComponentsLimit, topEcosystemsLimit int) {
-	// currently we use the same default value for all query params, if we want to specify the default for each param we can do that with a map
-	defaultValue := 5
-	queryParams := []string{"orgComponentsLimit", "topCVEsLimit", "topComponentsLimit", "topEcosystemsLimit"}
-	queryValues := []int{}
-	for _, paramName := range queryParams {
-		if ctx.QueryParam(paramName) != "" {
-			limit, err := strconv.Atoi(ctx.QueryParam(paramName))
-			if err == nil {
-				queryValues = append(queryValues, limit)
-			} else {
-				slog.Warn("invalid value for query param detected, using default value", "param", paramName)
-				queryValues = append(queryValues, defaultValue)
-			}
-		} else {
-			// use default value
-			queryValues = append(queryValues, defaultValue)
-		}
-
-	}
-	return queryValues[0], queryValues[1], queryValues[2], queryValues[3]
 }

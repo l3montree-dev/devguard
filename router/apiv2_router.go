@@ -3,7 +3,6 @@ package router
 import (
 	"github.com/l3montree-dev/devguard/cmd/devguard/api"
 	"github.com/l3montree-dev/devguard/controllers"
-	"github.com/l3montree-dev/devguard/integrations/gitlabint"
 	"github.com/l3montree-dev/devguard/middlewares"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
@@ -27,7 +26,6 @@ func NewAPIV2Router(
 	casbinRBACProvider shared.RBACProvider,
 	orgService shared.OrgService,
 	configService shared.ConfigService,
-	gitlabOauth2Integrations map[string]*gitlabint.GitlabOauth2Config,
 ) APIV2Router {
 
 	v2 := srv.Echo.Group("/api/v2",
@@ -51,12 +49,12 @@ func NewAPIV2Router(
 		middlewares.ResourceFetchMiddleware(casbinRBACProvider, orgService, projectRepository, assetRepository),
 		middlewares.MultiOrganizationMiddlewareRBAC(),
 		middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionRead),
-		middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionRead),
+		middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite),
 		middlewares.ScanMiddleware(assetVersionRepository),
 	)
 
-	v2.POST("/scan/", scanController.ScanSbomFileVex, middlewares.DisallowPublicRequests)
-	v2.POST("/sarif-scan/", scanController.ScanSarifFile, middlewares.DisallowPublicRequests)
+	v2.POST("/scan/", scanController.ScanSbomFileVex)
+	v2.POST("/sarif-scan/", scanController.ScanSarifFile)
 
 	srv.Echo.POST("/api/v2/scan-unauthenticated/", scanController.ScanDependencyVulnUnauthenticatedVex)
 	srv.Echo.POST("/api/v2/sarif-scan-unauthenticated/", scanController.SarifScanUnauthenticated)

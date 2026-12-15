@@ -49,6 +49,8 @@ type TestApp struct {
 	Broker events.Broker
 
 	// Services
+	ComplianceCatalogService shared.ComplianceCatalogService
+	CompliancePostureService shared.CompliancePostureService
 	ConfigService            shared.ConfigService
 	LicenseRiskService       shared.LicenseRiskService
 	StatisticsService        shared.StatisticsService
@@ -111,8 +113,10 @@ type TestApp struct {
 	VexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
 	TrustedEntityRepository         shared.TrustedEntityRepository
 	ExternalReferenceRepository     shared.ExternalReferenceRepository
-	UpstreamVEXRuleRepository       shared.UpstreamVEXRuleRepository
 	LogRepository                   shared.LogRepository
+	FrameworkControlRepository      shared.FrameworkControlRepository
+	CompliancePostureRepository     shared.CompliancePostureRepository
+	ComplianceComponentRepository   shared.ComplianceComponentRepository
 
 	// Access Control
 	RBACProvider shared.RBACProvider
@@ -127,6 +131,7 @@ type TestApp struct {
 	FixedVersionResolver          shared.FixedVersionResolver
 	DebReleaseTimeService         shared.DebReleaseTimeService
 	ExternalEntityProviderService shared.ExternalEntityProviderService
+	ExploitabilityExchangeClient  shared.ExploitabilityExchangeClient
 }
 
 // TestAppOptions configures the test application

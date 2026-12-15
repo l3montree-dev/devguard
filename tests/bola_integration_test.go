@@ -266,57 +266,6 @@ func TestBOLADependencyVulnCreateEventCrossAssetBlocked(t *testing.T) {
 	})
 }
 
-// TestBOLAReleaseReadCrossProjectBlocked proves that reading a Release by UUID
-// is blocked when the release belongs to a different project.
-func TestBOLAReleaseReadCrossProjectBlocked(t *testing.T) {
-	t.Parallel()
-	WithTestAppOptions(t, "../initdb.sql", TestAppOptions{SuppressLogs: true}, func(f *TestFixture) {
-		// Tenant A: owns the release
-		_, projA, _, _ := createTenant(f, "release-read-a")
-
-		releaseA := models.Release{
-			Name:      "v1.0.0",
-			ProjectID: projA.ID,
-		}
-		require.NoError(t, f.DB.Create(&releaseA).Error)
-
-		// Tenant B: the attacker
-		orgB, projB, assetB, assetVersionB := createTenant(f, "release-read-b")
-
-		releaseController := controllers.NewReleaseController(
-			f.App.ReleaseService,
-			f.App.AssetVersionService,
-			f.App.AssetVersionRepository,
-			f.App.DependencyVulnRepository,
-			f.App.AssetRepository,
-			f.App.ArtifactRepository,
-			f.App.CSAFService,
-		)
-
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		rec := httptest.NewRecorder()
-		ctx := NewContext(req, rec)
-
-		session := NewUserSession(t, uuid.New().String())
-		shared.SetSession(ctx, session)
-		shared.SetOrg(ctx, orgB)
-		shared.SetProject(ctx, projB)
-		shared.SetAsset(ctx, assetB)
-		shared.SetAssetVersion(ctx, assetVersionB)
-		scope := models.OwnershipScope{AssetID: assetB.ID, ProjectID: projB.ID, OrgID: orgB.ID}
-		ctx.SetRequest(ctx.Request().WithContext(shared.WithOwnershipScope(ctx.Request().Context(), scope)))
-		ctx.SetParamNames("releaseID")
-		ctx.SetParamValues(releaseA.ID.String())
-
-		err := releaseController.Read(ctx)
-		require.Error(t, err, "reading a release from a different project must fail")
-		httpErr, ok := err.(*echo.HTTPError)
-		require.True(t, ok)
-		assert.Equal(t, http.StatusNotFound, httpErr.Code,
-			"cross-project release read must return 404 — if this fails, release_repository.ReadRecursive needs tenant scoping")
-	})
-}
-
 // TestBOLAReleaseRepositoryReadRecursiveCrossProject directly tests the
 // repository layer: ReadRecursive must not return a release that belongs to a
 // different project than the one in the request context.

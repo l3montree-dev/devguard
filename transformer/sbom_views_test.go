@@ -1,8 +1,9 @@
 package transformer
 
 import (
-	"github.com/l3montree-dev/devguard/normalize"
 	"testing"
+
+	"github.com/l3montree-dev/devguard/normalize"
 
 	"github.com/stretchr/testify/assert"
 )

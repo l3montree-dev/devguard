@@ -1,4 +1,4 @@
-name: VulnDB Workflow v5.1
+name: VulnDB Workflow v5.2
 
 on:
   workflow_dispatch:
@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FRONTEND_URL: "doesntmatter"
+      ERROR_TRACKING_DSN: ${{ secrets.ERROR_TRACKING_DSN }}
+      ENVIRONMENT: "vulndb-workflow"
     services:
       postgres:
         image: ghcr.io/l3montree-dev/devguard/postgresql:16.16@sha256:95d38573cd3fddf47309f53c57f36b1e82fb6130de9c20f9912f7aeb909f9845
@@ -77,9 +79,9 @@ jobs:
 
       - name: Push the database archive to GitHub Container Registry
         run: |
-          oras push ghcr.io/l3montree-dev/devguard/vulndb/v5.1:latest \
+          oras push ghcr.io/l3montree-dev/devguard/vulndb/v5.2:latest \
             vulndb.tar.zst
       - name: Push the archive signature to the GitHub Container Registry
         run: |
-          oras push ghcr.io/l3montree-dev/devguard/vulndb/v5.1:latest.sig \
+          oras push ghcr.io/l3montree-dev/devguard/vulndb/v5.2:latest.sig \
             vulndb.tar.zst.sig
