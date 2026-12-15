@@ -7,14 +7,14 @@
 
 let
   pname = "trivy";
-  version = "0.75.0";
+  version = "0.77.0";
   modulePurl = "pkg:golang/github.com/aquasecurity/trivy";
 
   src = pkgs.fetchFromGitHub {
     owner = "aquasecurity";
     repo = "trivy";
     rev = "v${version}";
-    hash = "sha256-z0QMnaHSoHR2eHFFWOFHn7EJV0QfQYSSTQ4Q7Q31QbQ=";
+    hash = "sha256-ukyrvDvjTu9SZeP9dAX0EVPy/xwpcwg5mf5Os0Jzyi0=";
   };
 
   package = buildGo127Module {
@@ -23,7 +23,7 @@ let
     # vendor hash differs across Linux and Darwin builds — bypass the source
     # vendor dir entirely and fetch modules via the Go module proxy.
     proxyVendor = true;
-    vendorHash = "sha256-idc2wjjPVTRW9cImD/o40I+xdSzDwO7vEv2SB03FYl0=";
+    vendorHash = "sha256-khUhBngLiZwt1/BAe/55hodjbkRzvdued6FHdB6+uF8=";
 
     subPackages = [ "cmd/trivy" ];
 
