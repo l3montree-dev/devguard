@@ -4547,6 +4547,7 @@ components:
           - gitlab
           type: string
         ticketRangeCelExpression:
+          maxLength: 4000
           type: string
       required:
       - availabilityRequirement
@@ -4641,6 +4642,8 @@ components:
           type: string
         state:
           type: string
+        ticketRangeCelExpression:
+          type: string
         webhooks:
           items:
             $ref: '#/components/schemas/dtos.WebhookIntegration'
@@ -4680,6 +4683,7 @@ components:
       - signingPubKey
       - slug
       - state
+      - ticketRangeCelExpression
       - webhooks
       type: object
     dtos.AssetDetailsWithSecrets:
@@ -4886,6 +4890,7 @@ components:
         sharesInformation:
           type: boolean
         ticketRangeCelExpression:
+          maxLength: 4000
           type: string
         webhookSecret:
           maxLength: 1024
@@ -6391,6 +6396,7 @@ components:
     dtos.FinishInstallationRequest:
       properties:
         code:
+          maxLength: 256
           type: string
         installationId:
           type: integer
@@ -11205,8 +11211,12 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
       - 1
       - 1000
       - 1000000
@@ -11247,8 +11257,12 @@ components:
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
       - Nanosecond
       - Microsecond
       - Millisecond
