@@ -122,23 +122,23 @@ func TestArtifactLinkDoesNotFlapBetweenScanAndDaemon(t *testing.T) {
 
 type pubSubInlineBroker struct {
 	*events.InlineBroker
-	subscribers map[events.PubSubTopic][]func(context.Context, json.RawMessage)
+	subscribers map[events.PubSubTopic][]events.SubscribeHandler
 }
 
-func (b *pubSubInlineBroker) Subscribe(topic events.PubSubTopic, handler func(context.Context, json.RawMessage)) error {
+func (b *pubSubInlineBroker) Subscribe(topic events.PubSubTopic, handler events.SubscribeHandler) error {
 	b.subscribers[topic] = append(b.subscribers[topic], handler)
 	return nil
 }
 
 func (b *pubSubInlineBroker) Publish(ctx context.Context, topic events.PubSubTopic, _ any) error {
 	for _, handler := range b.subscribers[topic] {
-		handler(ctx, nil)
+		handler.Handle(ctx, nil)
 	}
 	return nil
 }
 
 func TestArtifactLinkDoesNotFlapForAliasedCVEs(t *testing.T) {
-	broker := &pubSubInlineBroker{InlineBroker: events.NewInlineBroker(), subscribers: map[events.PubSubTopic][]func(context.Context, json.RawMessage){}}
+	broker := &pubSubInlineBroker{InlineBroker: events.NewInlineBroker(), subscribers: map[events.PubSubTopic][]events.SubscribeHandler{}}
 	WithTestAppOptions(t, "../initdb.sql", TestAppOptions{Broker: broker}, func(f *TestFixture) {
 		app := echo.New()
 		org, project, asset, _ := f.CreateOrgProjectAssetAndVersion()

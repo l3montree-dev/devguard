@@ -81,7 +81,7 @@ func NewScanService(
 	purlComparer *scan.PurlComparer,
 	broker events.Broker,
 ) *scanService {
-	scanner := scan.NewSBOMScanner(purlComparer, cveRepository)
+	scanner := scan.NewSBOMScanner(purlComparer)
 	return &scanService{
 		sbomScanner:                 scanner,
 		dependencyVulnService:       dependencyVulnService,

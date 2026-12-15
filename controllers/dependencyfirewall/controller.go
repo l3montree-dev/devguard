@@ -142,7 +142,7 @@ func NewDependencyProxyController(
 		},
 	}
 
-	if err := broker.Subscribe(events.DependencyProxyConfigChanged, controller.invalidateConfigCache); err != nil {
+	if err := broker.Subscribe(events.DependencyProxyConfigChanged, events.NewSubscriptionHandler(controller.invalidateConfigCache, nil)); err != nil {
 		panic("could not subscribe to dependency proxy config changed events (pub/sub)")
 	}
 

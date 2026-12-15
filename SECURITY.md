@@ -1,37 +1,72 @@
 # Security Policy
 
-## Reporting a Vulnerability
+This policy covers all DevGuard components: the backend, the scanner CLI, the vulnerability database, the [web frontend](https://github.com/l3montree-dev/devguard-web) and the [Helm chart](https://github.com/l3montree-dev/devguard-helm-chart). Please report everything in **this repository**, even if the issue is in the web frontend or the Helm chart.
 
-When reporting a vulnerability, you can use GitHub's "Private Vulnerability Reporting". Just navigate to the [Report a vulnerability](https://github.com/l3montree-dev/devguard/security/advisories/new) page. This way, maintainers will privately notified first. Afterwards, in a best-case scenario, if the vulnerability is fixed, the report will be made public.
+## Why this policy is strict
 
-Alternatively, you can report a vulnerability or anomaly to the L3montree development team. This initiates the procedure of a Coordinated Vulnerability Disclosure. The team will then endeavour to develop security patches within a week if possible. The vulnerability is then made public in the course of their publication. If you wish, you can also be published as a reporter.
+We love the open source spirit and are grateful for every report that makes DevGuard more secure. Your feedback matters to us.
 
-```asciiarmor
------BEGIN PGP SIGNED MESSAGE-----
-Hash: SHA256
+At the same time, we are a small team. Lately we receive more and more security advisories that were generated entirely by AI tools and submitted without anyone checking them. Many describe issues that do not exist, cannot be reproduced or are not exploitable. Triaging them takes hours we would rather spend fixing real problems.
 
-Contact: mailto:developer@l3montree.com
-Expires: 2026-12-31T23:00:00.000Z
-Encryption: https://l3montree.com/developer@l3montree.com-0xA71508222B6168D5-pub.asc
-Preferred-Languages: en, de
-Canonical: https://l3montree.com/.well-known/security.txt
------BEGIN PGP SIGNATURE-----
+So we have to weigh the effort. We do **not** ban AI. Use it as an assistant to find, understand and write up an issue. But a human must have verified the issue and must stand behind the report. Fully automated reports from bots farming advisories are not welcome and will be closed.
 
-iQJMBAEBCAA2FiEEg2Cvc8K1bPr9yFM3pxUIIithaNUFAmWz2RIYHGRldmVsb3Bl
-ckBsM21vbnRyZWUuY29tAAoJEKcVCCIrYWjVFeIQALn6RPOJaUhnIG7i1woTq6fq
-Xi1RrHwT6x0m0+RfERuYyOklUnx131VFrfa/axRri6v+gajFTcNrCEObZyjp2KTC
-CvTGUKM26w1wbrz1pgmPc7NZV/M/XTzV+yr4Qhh237v0YxVRKkeKuUAJpeVJ8OPq
-TcJoZrRRmIZ1stLk6IpNH/GBmcjcQRlOZQK+oIOlRVRR8j66Ko3M6hkCO3AUYw6e
-bhjVJ4WbaWSVhT853QAsgZy9hhI8Ug9aeR5/ytC5C1ZWu6D/MiURJLYfRLS9OeKQ
-Za3Jm1R/1iizNfQ4bMke/+zbAe2Qy5D53r+hMX/hOkBrbmzDtxqYBaEkRMy9bTcY
-18O+81/tqhEfVcfLnXnMuqFqL1v6SG3oH2mhn5GWzdE9ihKhSJiqK/apdmJccTa2
-64Pwvbn96fNOxO5rVSJH+nRVedmGnkKRKkTKio/DNNy4JdUzM5HvYgc2BOxGHcSp
-K1+JJPx+LwTZ0b+M5kpJ0OImPdziSYa6uLM30tZ97LapIM70KIJD9yKOLVykAo8J
-di+uAwE2HG9DZx+2QR9qhypm6NZflVHXPfNdKSVleCb0H1iO4jRtAlwaiuqcoVuW
-DZ3ISTStXalb96Xbf3A5cVY/IMqeXaTZ/hwcK3icNvokSVgG9EqhvLVSZmrt6XJb
-2B2IVNof3KEgRt3kQsvg
-=FPOy
------END PGP SIGNATURE-----
+## Advisory or bug issue?
+
+Rate the issue with [CVSS 3.1](https://www.first.org/cvss/calculator/3.1) or [CVSS 4.0](https://www.first.org/cvss/calculator/4.0).
+
+| Severity                  | Where to report                                                                                                                  |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **High or Critical** (≥ 7.0) | Private [GitHub Security Advisory](https://github.com/l3montree-dev/devguard/security/advisories/new)                       |
+| **Medium or lower** (< 7.0)  | Public [bug issue](https://github.com/l3montree-dev/devguard/issues/new?template=bug_report.md)                              |
+
+## Test locally only
+
+Only test against a DevGuard instance running on your own machine (`localhost`), set up the same way as for development. Follow the [local setup guide](https://docs.devguard.org/contributing/getting-started/).
+
+**Do not test against any deployed instance.** This includes our public instances and any instance operated by someone else.
+
+## Requirements for an advisory
+
+Keep it short and straightforward. The goal is a report a reviewer can understand and reproduce in a few minutes.
+
+1. **Human verified.** You reproduced the issue yourself on a local DevGuard setup before submitting.
+2. **Deterministic steps to reproduce.** Numbered steps that lead to the same result every time on a fresh local development setup (`localhost`). Start from the local setup guide, state the tag you tested and include the exact requests, commands, configuration and payloads.
+3. **Self-contained.** Everything is written in Markdown inside the advisory. No external links, attachments, videos or hosted proof-of-concepts.
+4. **Concrete impact.** One or two sentences on what an attacker gains and under which preconditions.
+5. **CVSS vector.** A CVSS 3.1 or 4.0 vector string matching the described impact.
+6. **Versioning rules:**
+   - **Affected versions:** a released tag, either a single version (`v1.20.3`) or a range ending in a tag (`<= v1.20.3`). Do not use free text, branch names or commit hashes.
+   - **Patched versions:** leave this field **empty**. We fill it in once a fix is released.
+
+Advisories that do not meet these requirements may be closed without a detailed review.
+
+### Template
+
+```markdown
+### Summary
+One or two sentences describing the vulnerability.
+
+### Affected component
+Backend / scanner CLI / web frontend / Helm chart, plus file or endpoint if known.
+
+### Steps to reproduce
+Tested on: local development setup (localhost), tag v1.20.3
+
+1. ...
+2. ...
+3. ...
+
+### Expected vs. actual behavior
+What should happen and what happens instead.
+
+### Impact
+What an attacker can achieve and which preconditions are required.
+
+### Suggested fix (optional)
 ```
 
-*Text based on: [DMS](https://github.com/docker-mailserver/docker-mailserver/blob/master/SECURITY.md)*
+## What happens next
+
+Once we have confirmed a report, we start a Coordinated Vulnerability Disclosure. We aim to provide a fix as soon as possible and publish the advisory together with the patched release. If you wish, we credit you as the reporter.
+
+Thank you for helping keep DevGuard and its users safe.

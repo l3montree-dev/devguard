@@ -35,7 +35,7 @@ type SecretController struct {
 	broker           events.Broker
 }
 
-func NewSecretController(secretRepository shared.SecretRepository, projectRepository shared.ProjectRepository, secretService shared.SecretService, broker events.Broker) *SecretController {
+func NewSecretController(secretRepository shared.SecretRepository, secretService shared.SecretService, broker events.Broker) *SecretController {
 	return &SecretController{
 		secretRepository: secretRepository,
 		secretService:    secretService,

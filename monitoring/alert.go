@@ -19,10 +19,12 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/getsentry/sentry-go"
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/config"
 	"github.com/pkg/errors"
 	"gorm.io/gorm"
 )
@@ -107,5 +109,30 @@ func RecoverAndAlertAndSaveInErrorLog(ctx context.Context, tx *gorm.DB, opts Ale
 func RecoverPanicAndSaveInErrorLog(ctx context.Context, tx *gorm.DB, opts AlertContext, msg string) {
 	if r := recover(); r != nil {
 		AlertAndSaveInErrorLog(ctx, tx, opts, msg, fmt.Errorf("panic recovered: %v", r))
+	}
+}
+
+func InitSentry() {
+	environment := os.Getenv("ENVIRONMENT")
+	if environment == "" {
+		environment = "dev"
+	}
+
+	err := sentry.Init(sentry.ClientOptions{
+		Dsn:         os.Getenv("ERROR_TRACKING_DSN"),
+		Environment: environment,
+		Release:     config.Version,
+
+		// Configures whether SDK should generate and attach stack traces to pure
+		// capture message calls.
+		AttachStacktrace: true,
+
+		// If this flag is enabled, certain personally identifiable information (PII) is added by active integrations.
+		// By default, no such data is sent.
+		SendDefaultPII: false,
+	})
+
+	if err != nil {
+		slog.Error("Failed to init logger", "err", err)
 	}
 }
