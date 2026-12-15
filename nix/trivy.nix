@@ -7,7 +7,7 @@
 
 let
   pname = "trivy";
-  version = "0.75.0";
+  version = "0.77.0";
   modulePurl = "pkg:golang/github.com/aquasecurity/trivy";
 
   src = pkgs.fetchFromGitHub {
