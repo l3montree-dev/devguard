@@ -722,7 +722,10 @@ func (i *JiraIntegration) updateDependencyVulnTicket(ctx context.Context, depend
 		return fmt.Errorf("failed to edit Jira issue: %w", err)
 	}
 
-	expectedIssueState := commonint.GetExpectedIssueState(asset, dependencyVuln)
+	expectedIssueState, err := commonint.LoadExpectedIssueState(ctx, i.assetVersionRepository, asset, dependencyVuln)
+	if err != nil {
+		return err
+	}
 
 	slog.Info("updating jira ticket", "assetID", asset.ID, "vulnID", dependencyVuln.ID, "ticketURL", utils.SafeDereference(dependencyVuln.TicketURL), "expectedState", string(expectedIssueState))
 

@@ -39,15 +39,14 @@ type Asset struct {
 	Project       Project        `json:"project" gorm:"foreignKey:ProjectID;references:ID;constraint:OnDelete:CASCADE;"`
 	Importance    int            `json:"importance" gorm:"default:1;"`
 	dtos.Environmental
-	RepositoryID                 *string             `json:"repositoryId" gorm:"type:text;"` // the id will be prefixed with the provider name, e.g. github:<github app installation id>:123456
-	RepositoryName               *string             `json:"repositoryName" gorm:"type:text;"`
-	CVSSAutomaticTicketThreshold *float64            `json:"cvssAutomaticTicketThreshold" gorm:"type:decimal(4,2);"`
-	RiskAutomaticTicketThreshold *float64            `json:"riskAutomaticTicketThreshold" gorm:"type:decimal(4,2);"`
-	SigningPubKey                *string             `json:"signingPubKey" gorm:"type:text;"`
-	ConfigFiles                  databasetypes.JSONB `json:"configFiles" gorm:"type:jsonb"`
-	WebhookSecret                *uuid.UUID          `json:"webhookSecret" gorm:"type:uuid;default:gen_random_uuid();"`
-	ExternalEntityID             *string             `json:"externalEntityId" gorm:"uniqueIndex:asset_unique_external_entity;type:text"`
-	ExternalEntityProviderID     *string             `json:"externalEntityProviderId" gorm:"uniqueIndex:asset_unique_external_entity;type:text"`
+	RepositoryID             *string             `json:"repositoryId" gorm:"type:text;"` // the id will be prefixed with the provider name, e.g. github:<github app installation id>:123456
+	RepositoryName           *string             `json:"repositoryName" gorm:"type:text;"`
+	TicketRangeCelExpression *string             `json:"ticketRangeCelExpression" gorm:"type:text;"`
+	SigningPubKey            *string             `json:"signingPubKey" gorm:"type:text;"`
+	ConfigFiles              databasetypes.JSONB `json:"configFiles" gorm:"type:jsonb"`
+	WebhookSecret            *uuid.UUID          `json:"webhookSecret" gorm:"type:uuid;default:gen_random_uuid();"`
+	ExternalEntityID         *string             `json:"externalEntityId" gorm:"uniqueIndex:asset_unique_external_entity;type:text"`
+	ExternalEntityProviderID *string             `json:"externalEntityProviderId" gorm:"uniqueIndex:asset_unique_external_entity;type:text"`
 	// recommendations reaching it are applied automatically, a recommendation without confidence always does. Without
 	// a threshold none is applied.
 	RecommendationConfidenceThreshold *float64             `json:"recommendationConfidenceThreshold" gorm:"default:1;"`
