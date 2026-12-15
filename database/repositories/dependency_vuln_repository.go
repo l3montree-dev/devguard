@@ -899,27 +899,6 @@ func (repository *dependencyVulnRepository) GetDependencyVulnByCVEIDAndAssetID(c
 	}
 	return vuln, nil
 }
-
-func (repository *dependencyVulnRepository) GetDirectDependencyFixedVersionByPackageName(ctx context.Context, tx *gorm.DB, packageName string) (*string, error) {
-	var directDependencyFixedVersion *string
-
-	err := repository.GetDB(ctx, tx).
-		WithContext(ctx).
-		Table("dependency_vulns").
-		Where("direct_dependency_fixed_version IS NOT NULL AND direct_dependency_fixed_version != ''").
-		Where("vulnerability_path ->> 0 LIKE '%/' || ? || '@%'", packageName).
-		Select("direct_dependency_fixed_version").
-		Order("last_state_change DESC").
-		Limit(1).
-		Scan(&directDependencyFixedVersion).Error
-
-	if err != nil {
-		return nil, err
-	}
-
-	return directDependencyFixedVersion, nil
-}
-
 func (repository *dependencyVulnRepository) GetArtifactsByVulnIDs(ctx context.Context, tx *gorm.DB, vulnIDs []uuid.UUID) (map[uuid.UUID][]models.Artifact, error) {
 	type artifactOfVuln struct {
 		DependencyVulnID uuid.UUID

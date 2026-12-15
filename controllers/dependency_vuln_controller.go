@@ -17,7 +17,6 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
-	"github.com/package-url/packageurl-go"
 )
 
 type dependencyVulnsByPackage struct {
@@ -495,49 +494,4 @@ func (controller *DependencyVulnController) BatchCreateEvent(ctx shared.Context)
 	}
 
 	return ctx.JSON(200, updatedVulns)
-}
-
-// @Summary Get recommended fixed version for a package
-// @Tags Vulnerabilities
-// @Param packageName query string true "Package name"
-// @Param currentValue query string true "Current version value"
-// @Success 200 {object} dtos.Recommendation
-// @Router /renovate/recommendation [get]
-func (controller *DependencyVulnController) GetRecommendation(ctx echo.Context) error {
-	packageName := ctx.QueryParam("packageName")
-
-	if packageName == "" {
-		return echo.NewHTTPError(400, "missing packageName or depName")
-	}
-
-	currentValue := ctx.QueryParam("currentValue")
-
-	if currentValue == "" {
-		return echo.NewHTTPError(400, "missing packageValue or currentValue")
-	}
-
-	recommendedVersion, err := controller.dependencyVulnRepository.GetDirectDependencyFixedVersionByPackageName(ctx.Request().Context(), nil, packageName)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get recommendation").WithInternal(err)
-	}
-	if recommendedVersion == nil || *recommendedVersion == "" {
-		return ctx.JSON(200, dtos.Recommendation{RecommendedVersion: ""})
-	}
-
-	version, err := extractVersionFromPURL(*recommendedVersion)
-	if err != nil {
-		slog.Error("could not extract version from purl", "err", err, "recommendedVersion", *recommendedVersion)
-		return echo.NewHTTPError(500, "could not get recommendation").WithInternal(err)
-	}
-
-	return ctx.JSON(200, dtos.Recommendation{RecommendedVersion: version})
-}
-
-func extractVersionFromPURL(input string) (string, error) {
-	parsed, err := packageurl.FromString(input)
-	if err != nil {
-		return "", err
-	}
-
-	return parsed.Version, nil
 }
