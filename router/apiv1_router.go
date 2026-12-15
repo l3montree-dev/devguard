@@ -37,7 +37,6 @@ func NewAPIV1Router(srv api.Server,
 	intotoController *controllers.InToToController,
 	csafController *controllers.CSAFController,
 	scanController *controllers.ScanController,
-	dependencyVulnController *controllers.DependencyVulnController,
 	slsaController *controllers.SLSAController,
 	orgRepository shared.OrganizationRepository,
 	projectRepository shared.ProjectRepository,
@@ -72,7 +71,6 @@ func NewAPIV1Router(srv api.Server,
 	apiV1Router.POST("/webhook/", integrationController.HandleWebhook)
 	apiV1Router.POST("/scan-unauthenticated/", scanController.ScanDependencyVulnUnauthenticated)
 	apiV1Router.POST("/sarif-scan-unauthenticated/", scanController.FirstPartyVulnScanUnauthenticated)
-	apiV1Router.GET("/renovate/recommendation/", dependencyVulnController.GetRecommendation)
 	apiV1Router.GET("/instance-settings/", adminController.InstanceSettingsPublic)
 
 	// csaf routes

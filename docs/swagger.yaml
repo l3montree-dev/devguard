@@ -8242,13 +8242,6 @@ components:
       - repo
       - type
       type: object
-    dtos.Recommendation:
-      properties:
-        recommendedVersion:
-          type: string
-      required:
-      - recommendedVersion
-      type: object
     dtos.RedmineIntegration:
       properties:
         closeStatusId:
@@ -23353,31 +23346,6 @@ paths:
       summary: Get VEX in JSON format
       tags:
       - Artifacts
-  /renovate/recommendation:
-    get:
-      parameters:
-      - description: Package name
-        in: query
-        name: packageName
-        required: true
-        schema:
-          type: string
-      - description: Current version value
-        in: query
-        name: currentValue
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/dtos.Recommendation'
-          description: OK
-      summary: Get recommended fixed version for a package
-      tags:
-      - Vulnerabilities
   /resolve:
     get:
       description: Resolves an organization, project or asset UUID to the slugs the

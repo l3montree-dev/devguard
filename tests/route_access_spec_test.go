@@ -194,7 +194,6 @@ var routeAccess = []routeSpec{
 	route("GET", "/api/v1/public/:assetID/refs/:assetVersionSlug/artifacts/:artifactName/openvex.json/", Public, NoScope),
 	route("GET", "/api/v1/public/:assetID/refs/:assetVersionSlug/artifacts/:artifactName/sbom.json/", Public, NoScope),
 	route("GET", "/api/v1/public/:assetID/refs/:assetVersionSlug/artifacts/:artifactName/vex.json/", Public, NoScope),
-	route("GET", "/api/v1/renovate/recommendation/", Public, NoScope),
 	route("GET", "/api/v1/resolve/", Public, NoScope),
 	route("POST", "/api/v1/sarif-scan-unauthenticated/", Public, NoScope),
 	route("POST", "/api/v1/sarif-scan/", Write, ScanScope).onAsset(),
