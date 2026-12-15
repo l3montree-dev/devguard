@@ -38,9 +38,12 @@ import (
 	"runtime/pprof"
 	"sync"
 	"syscall"
+	"time"
 
+	"github.com/getsentry/sentry-go"
 	"github.com/joho/godotenv"
 	"github.com/l3montree-dev/devguard/cmd/devguard-cli/commands"
+	"github.com/l3montree-dev/devguard/monitoring"
 	"github.com/l3montree-dev/devguard/shared"
 )
 
@@ -50,6 +53,8 @@ func Execute() {
 	// os.Exit skips deferred calls, so the profile has to be flushed before it
 	stopProfile()
 	maybeWriteHeapProfile()
+
+	sentry.Flush(5 * time.Second)
 	if err != nil {
 		slog.Error("Error executing command", "err", err)
 		os.Exit(1)
@@ -123,5 +128,8 @@ func init() {
 func main() {
 	godotenv.Load() // nolint: errcheck
 	shared.InitLogger()
+	if os.Getenv("ERROR_TRACKING_DSN") != "" {
+		monitoring.InitSentry()
+	}
 	Execute()
 }
