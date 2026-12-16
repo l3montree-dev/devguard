@@ -2,10 +2,13 @@ package controllers
 
 import (
 	"fmt"
+	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
@@ -14,11 +17,45 @@ import (
 
 type LabelController struct {
 	labelRepository shared.LabelRepository
+	assetRepository shared.AssetRepository
+	broker          events.Broker
 }
 
-func NewLabelController(labelRepository shared.LabelRepository) *LabelController {
+func NewLabelController(labelRepository shared.LabelRepository, assetRepository shared.AssetRepository, broker events.Broker) *LabelController {
 	return &LabelController{
 		labelRepository: labelRepository,
+		assetRepository: assetRepository,
+		broker:          broker,
+	}
+}
+
+func validateCelExpression(req dtos.LabelRequest) error {
+	if req.CelExpression == nil || *req.CelExpression == "" {
+		return nil
+	}
+	if _, err := celrules.CompileArtifactLabelRule(*req.CelExpression); err != nil {
+		return echo.NewHTTPError(400, fmt.Sprintf("invalid cel expression: %s", err.Error()))
+	}
+	return nil
+}
+
+func (l *LabelController) enqueueArtifactLabelRules(ctx shared.Context, label models.Label) {
+	reqCtx := ctx.Request().Context()
+	assetIDs := []uuid.UUID{}
+	if label.AssetID != nil {
+		assetIDs = append(assetIDs, *label.AssetID)
+	} else {
+		var err error
+		assetIDs, err = l.assetRepository.GetAssetIDs(reqCtx, nil, label.OrganizationID, label.ProjectID)
+		if err != nil {
+			slog.Error("could not fetch assets of label", "labelID", label.ID, "err", err)
+			return
+		}
+	}
+	for _, assetID := range assetIDs {
+		if err := l.broker.Notify(reqCtx, nil, events.TopicPipelineApplyArtifactLabelRules, events.AssetPipelinePayload{AssetID: assetID}, nil); err != nil {
+			slog.Error("could not enqueue artifact label rules", "assetID", assetID, "err", err)
+		}
 	}
 }
 
@@ -70,11 +107,19 @@ func (l *LabelController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
 
-	label := models.Label{Label: req.Label, BackgroundColor: req.BackgroundColor, Description: req.Description}
+	if err := validateCelExpression(req); err != nil {
+		return err
+	}
+
+	label := models.Label{Label: req.Label, BackgroundColor: req.BackgroundColor, Description: req.Description, CelExpression: utils.EmptyThenNil(utils.SafeDereference(req.CelExpression))}
 	label.OrganizationID, label.ProjectID, label.AssetID = scopeIDs(ctx)
 
 	if err := l.labelRepository.Create(ctx.Request().Context(), nil, &label); err != nil {
 		return saveLabelError(err, "could not save label")
+	}
+
+	if label.CelExpression != nil {
+		l.enqueueArtifactLabelRules(ctx, label)
 	}
 
 	return ctx.JSON(200, transformer.LabelToDTO(label))
@@ -107,6 +152,9 @@ func (l *LabelController) Update(ctx shared.Context) error {
 	if err := dtos.V.Struct(req); err != nil {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
+	if err := validateCelExpression(req); err != nil {
+		return err
+	}
 
 	label := models.Label{
 		ID:              existing.ID,
@@ -117,10 +165,15 @@ func (l *LabelController) Update(ctx shared.Context) error {
 		Label:           req.Label,
 		BackgroundColor: req.BackgroundColor,
 		Description:     req.Description,
+		CelExpression:   utils.EmptyThenNil(utils.SafeDereference(req.CelExpression)),
 	}
 
 	if err := l.labelRepository.Save(ctx.Request().Context(), nil, &label); err != nil {
 		return saveLabelError(err, "could not update label")
+	}
+
+	if utils.SafeDereference(existing.CelExpression) != utils.SafeDereference(label.CelExpression) {
+		l.enqueueArtifactLabelRules(ctx, label)
 	}
 
 	return ctx.JSON(200, transformer.LabelToDTO(label))

@@ -73,7 +73,7 @@ func newLabelFixture(t *testing.T, db shared.DB) *labelFixture {
 	f.artifactOnAsset1, f.artifactOnAsset2, f.artifactOnAsset3 = newArtifact(f.a1), newArtifact(f.a2), newArtifact(f.a3)
 
 	f.repo = repositories.NewLabelRepository(db)
-	f.controller = controllers.NewLabelController(f.repo)
+	f.controller = controllers.NewLabelController(f.repo, nil, nil)
 
 	ptr := func(id uuid.UUID) *uuid.UUID { return &id }
 	add := func(name string, org models.Org, project *models.Project, asset *models.Asset) {
