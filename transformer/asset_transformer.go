@@ -249,7 +249,7 @@ func ApplyAssetPatchRequestToModel(assetPatch dtos.AssetPatchRequest, asset *mod
 		}
 	}
 
-	if assetPatch.RepositoryProvider != nil && *assetPatch.RepositoryProvider != "" {
+	if assetPatch.RepositoryProvider != nil {
 		updated = true
 		if *assetPatch.RepositoryProvider == "" {
 			asset.RepositoryProvider = nil

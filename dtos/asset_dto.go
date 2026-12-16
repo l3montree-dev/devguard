@@ -214,7 +214,7 @@ type AssetPatchRequest struct {
 
 	WebhookSecret *string `json:"webhookSecret" validate:"omitempty,max=1024"`
 
-	RepositoryProvider *string `json:"repositoryProvider" validate:"omitempty,oneof=github gitlab"` // either null or github or gitlab, etc.
+	RepositoryProvider *string `json:"repositoryProvider" validate:"omitempty,oneof='' github gitlab"` // either null or github or gitlab, etc.
 	IsPublic           *bool   `json:"isPublic"`
 	ParanoidMode       *bool   `json:"paranoidMode"`
 
