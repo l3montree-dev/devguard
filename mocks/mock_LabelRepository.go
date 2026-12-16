@@ -308,6 +308,69 @@ func (_c *LabelRepository_Delete_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// DeleteAllLabelAttachments provides a mock function for the type LabelRepository
+func (_mock *LabelRepository) DeleteAllLabelAttachments(ctx context.Context, tx *gorm.DB, labelID uuid.UUID) error {
+	ret := _mock.Called(ctx, tx, labelID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteAllLabelAttachments")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, tx, labelID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// LabelRepository_DeleteAllLabelAttachments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteAllLabelAttachments'
+type LabelRepository_DeleteAllLabelAttachments_Call struct {
+	*mock.Call
+}
+
+// DeleteAllLabelAttachments is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx *gorm.DB
+//   - labelID uuid.UUID
+func (_e *LabelRepository_Expecter) DeleteAllLabelAttachments(ctx any, tx any, labelID any) *LabelRepository_DeleteAllLabelAttachments_Call {
+	return &LabelRepository_DeleteAllLabelAttachments_Call{Call: _e.mock.On("DeleteAllLabelAttachments", ctx, tx, labelID)}
+}
+
+func (_c *LabelRepository_DeleteAllLabelAttachments_Call) Run(run func(ctx context.Context, tx *gorm.DB, labelID uuid.UUID)) *LabelRepository_DeleteAllLabelAttachments_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *LabelRepository_DeleteAllLabelAttachments_Call) Return(err error) *LabelRepository_DeleteAllLabelAttachments_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *LabelRepository_DeleteAllLabelAttachments_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, labelID uuid.UUID) error) *LabelRepository_DeleteAllLabelAttachments_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteLabelAttachmentBatch provides a mock function for the type LabelRepository
 func (_mock *LabelRepository) DeleteLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error {
 	ret := _mock.Called(ctx, tx, labelIDs, artifactID)
@@ -919,12 +982,12 @@ func (_c *LabelRepository_Save_Call) RunAndReturn(run func(ctx context.Context, 
 	return _c
 }
 
-// SyncAutomaticArtifactLabels provides a mock function for the type LabelRepository
-func (_mock *LabelRepository) SyncAutomaticArtifactLabels(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error {
+// SyncRuleLabels provides a mock function for the type LabelRepository
+func (_mock *LabelRepository) SyncRuleLabels(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error {
 	ret := _mock.Called(ctx, tx, assetID, labelIDs)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SyncAutomaticArtifactLabels")
+		panic("no return value specified for SyncRuleLabels")
 	}
 
 	var r0 error
@@ -936,21 +999,21 @@ func (_mock *LabelRepository) SyncAutomaticArtifactLabels(ctx context.Context, t
 	return r0
 }
 
-// LabelRepository_SyncAutomaticArtifactLabels_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SyncAutomaticArtifactLabels'
-type LabelRepository_SyncAutomaticArtifactLabels_Call struct {
+// LabelRepository_SyncRuleLabels_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SyncRuleLabels'
+type LabelRepository_SyncRuleLabels_Call struct {
 	*mock.Call
 }
 
-// SyncAutomaticArtifactLabels is a helper method to define mock.On call
+// SyncRuleLabels is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx *gorm.DB
 //   - assetID uuid.UUID
 //   - labelIDs map[uuid.UUID][]uuid.UUID
-func (_e *LabelRepository_Expecter) SyncAutomaticArtifactLabels(ctx any, tx any, assetID any, labelIDs any) *LabelRepository_SyncAutomaticArtifactLabels_Call {
-	return &LabelRepository_SyncAutomaticArtifactLabels_Call{Call: _e.mock.On("SyncAutomaticArtifactLabels", ctx, tx, assetID, labelIDs)}
+func (_e *LabelRepository_Expecter) SyncRuleLabels(ctx any, tx any, assetID any, labelIDs any) *LabelRepository_SyncRuleLabels_Call {
+	return &LabelRepository_SyncRuleLabels_Call{Call: _e.mock.On("SyncRuleLabels", ctx, tx, assetID, labelIDs)}
 }
 
-func (_c *LabelRepository_SyncAutomaticArtifactLabels_Call) Run(run func(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID)) *LabelRepository_SyncAutomaticArtifactLabels_Call {
+func (_c *LabelRepository_SyncRuleLabels_Call) Run(run func(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID)) *LabelRepository_SyncRuleLabels_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -978,12 +1041,12 @@ func (_c *LabelRepository_SyncAutomaticArtifactLabels_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *LabelRepository_SyncAutomaticArtifactLabels_Call) Return(err error) *LabelRepository_SyncAutomaticArtifactLabels_Call {
+func (_c *LabelRepository_SyncRuleLabels_Call) Return(err error) *LabelRepository_SyncRuleLabels_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *LabelRepository_SyncAutomaticArtifactLabels_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error) *LabelRepository_SyncAutomaticArtifactLabels_Call {
+func (_c *LabelRepository_SyncRuleLabels_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error) *LabelRepository_SyncRuleLabels_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -13,9 +13,8 @@
 -- You should have received a copy of the GNU Affero General Public License
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
--- gives every existing root project the default labels new root projects get on creation.
--- a project which already has a label with the same name keeps it.
--- keep in sync with defaultProjectLabels in services/project_service.go
+ALTER TABLE public.labels ADD COLUMN IF NOT EXISTS cel_expression text;
+
 INSERT INTO public.labels (organization_id, project_id, label, description, background_color, cel_expression)
 SELECT p.organization_id, p.id, d.label, d.description, d.background_color, d.cel_expression
 FROM public.projects p
