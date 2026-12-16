@@ -174,6 +174,7 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicAssetVersionDeleted, runner.enqueueCleanup()},
 		{events.TopicArtifactDeleted, runner.enqueueStep(events.TopicPipelineApplyArtifactLabelRules)},
 		{events.TopicAssetVersionDeleted, runner.enqueueStep(events.TopicPipelineApplyArtifactLabelRules)},
+		{events.TopicLabelRuleChanged, runner.enqueueLabelRules()},
 	}
 	for _, listener := range listeners {
 		if err := runner.broker.Listen(listener.topic, listener.handler); err != nil {

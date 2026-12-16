@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"fmt"
-	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/celrules"
@@ -13,18 +12,17 @@ import (
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
+	"gorm.io/gorm"
 )
 
 type LabelController struct {
 	labelRepository shared.LabelRepository
-	assetRepository shared.AssetRepository
 	broker          events.Broker
 }
 
-func NewLabelController(labelRepository shared.LabelRepository, assetRepository shared.AssetRepository, broker events.Broker) *LabelController {
+func NewLabelController(labelRepository shared.LabelRepository, broker events.Broker) *LabelController {
 	return &LabelController{
 		labelRepository: labelRepository,
-		assetRepository: assetRepository,
 		broker:          broker,
 	}
 }
@@ -39,24 +37,21 @@ func validateCelExpression(req dtos.LabelRequest) error {
 	return nil
 }
 
-func (l *LabelController) enqueueArtifactLabelRules(ctx shared.Context, label models.Label) {
-	reqCtx := ctx.Request().Context()
-	assetIDs := []uuid.UUID{}
-	if label.AssetID != nil {
-		assetIDs = append(assetIDs, *label.AssetID)
-	} else {
-		var err error
-		assetIDs, err = l.assetRepository.GetAssetIDs(reqCtx, nil, label.OrganizationID, label.ProjectID)
-		if err != nil {
-			slog.Error("could not fetch assets of label", "labelID", label.ID, "err", err)
-			return
+func (l *LabelController) notifyLabelRuleChanged(ctx shared.Context, label models.Label) {
+	events.NotifyLabelRuleChanged(ctx.Request().Context(), l.broker, events.LabelRuleChangedPayload{
+		OrganizationID: label.OrganizationID,
+		ProjectID:      label.ProjectID,
+		AssetID:        label.AssetID,
+	})
+}
+
+func rejectRuleLabels(labels []models.Label) error {
+	for _, label := range labels {
+		if label.CelExpression != nil {
+			return echo.NewHTTPError(400, fmt.Sprintf("label %s is attached by its cel rule and can not be changed manually", label.Label))
 		}
 	}
-	for _, assetID := range assetIDs {
-		if err := l.broker.Notify(reqCtx, nil, events.TopicPipelineApplyArtifactLabelRules, events.AssetPipelinePayload{AssetID: assetID}, nil); err != nil {
-			slog.Error("could not enqueue artifact label rules", "assetID", assetID, "err", err)
-		}
-	}
+	return nil
 }
 
 func saveLabelError(err error, msg string) error {
@@ -119,7 +114,7 @@ func (l *LabelController) Create(ctx shared.Context) error {
 	}
 
 	if label.CelExpression != nil {
-		l.enqueueArtifactLabelRules(ctx, label)
+		l.notifyLabelRuleChanged(ctx, label)
 	}
 
 	return ctx.JSON(200, transformer.LabelToDTO(label))
@@ -168,12 +163,23 @@ func (l *LabelController) Update(ctx shared.Context) error {
 		CelExpression:   utils.EmptyThenNil(utils.SafeDereference(req.CelExpression)),
 	}
 
-	if err := l.labelRepository.Save(ctx.Request().Context(), nil, &label); err != nil {
-		return saveLabelError(err, "could not update label")
+	err = l.labelRepository.GetDB(ctx.Request().Context(), nil).Transaction(func(tx *gorm.DB) error {
+		if err := l.labelRepository.Save(ctx.Request().Context(), tx, &label); err != nil {
+			return saveLabelError(err, "could not update label")
+		}
+		if existing.CelExpression != nil && label.CelExpression == nil {
+			if err := l.labelRepository.DeleteAllLabelAttachments(ctx.Request().Context(), tx, label.ID); err != nil {
+				return echo.NewHTTPError(500, "could not detach label from artifacts").WithInternal(err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 
 	if utils.SafeDereference(existing.CelExpression) != utils.SafeDereference(label.CelExpression) {
-		l.enqueueArtifactLabelRules(ctx, label)
+		l.notifyLabelRuleChanged(ctx, label)
 	}
 
 	return ctx.JSON(200, transformer.LabelToDTO(label))
@@ -334,6 +340,9 @@ func (l *LabelController) AttachLabel(ctx shared.Context) error {
 	if len(existingLabels) != len(parsedLabels) {
 		return echo.NewHTTPError(400, "could not find all labels, labelID list might contain invalid IDs")
 	}
+	if err := rejectRuleLabels(existingLabels); err != nil {
+		return err
+	}
 
 	err = l.labelRepository.CreateLabelAttachmentBatch(requestCtx, tx, parsedLabels, artifact.ID)
 	if err != nil {
@@ -361,10 +370,21 @@ func (l *LabelController) DetachLabel(ctx shared.Context) error {
 		return err
 	}
 
-	if !shared.HasArtifact(ctx) {
-		return echo.NewHTTPError(400, "artifact is required to detach labels")
+	if !shared.HasOrganization(ctx) || !shared.HasProject(ctx) || !shared.HasAsset(ctx) || !shared.HasArtifact(ctx) {
+		return echo.NewHTTPError(400, "organization, project, asset and artifact are required to detach labels")
 	}
+	org := shared.GetOrg(ctx)
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
 	artifact := shared.GetArtifact(ctx)
+
+	labels, err := l.labelRepository.FindLabelsByIDsThroughHierarchy(ctx.Request().Context(), nil, parsedLabels, &org.ID, &project.ID, &asset.ID)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not read labels").WithInternal(err)
+	}
+	if err := rejectRuleLabels(labels); err != nil {
+		return err
+	}
 
 	err = l.labelRepository.DeleteLabelAttachmentBatch(ctx.Request().Context(), nil, parsedLabels, artifact.ID)
 	if err != nil {
