@@ -126,6 +126,20 @@ func (c *casbinRBAC) GetAllMembersOfOrganization() ([]string, error) {
 	}), nil
 }
 
+func (c *casbinRBAC) GetAllInvitationsOfOrganization() ([]string, error) {
+	subjects, err := withRLock(func() ([]string, error) {
+		return c.enforcer.GetAllUsersByDomain("domain::" + c.domain)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return utils.Map(utils.Filter(subjects, func(s string) bool {
+		return strings.HasPrefix(s, "invitation::")
+	}), func(s string) string {
+		return strings.TrimPrefix(s, "invitation::")
+	}), nil
+}
+
 func (c *casbinRBAC) GetAllMembersOfProject(projectID string) ([]string, error) {
 	users, err := withRLock(func() ([]string, error) {
 		return c.enforcer.GetImplicitUsersForRole("project::"+projectID+"|role::member", "domain::"+c.domain)
@@ -344,53 +358,84 @@ func (c *casbinRBAC) getAssetRoleName(role shared.Role, asset string) string {
 	return "asset::" + asset + "|role::" + string(role)
 }
 
-func (c *casbinRBAC) GrantRole(ctx context.Context, session shared.AuthSession, role shared.Role) error {
+func userSubject(session shared.AuthSession) (string, error) {
 	if session.GetSessionActorType() != shared.SessionActorUser {
-		return fmt.Errorf("only user sessions can be granted roles")
+		return "", fmt.Errorf("only user sessions can hold roles")
 	}
-	user := session.GetActorID()
+	return "user::" + session.GetActorID(), nil
+}
+
+// Invitations live under their own prefix so an invitation ID can never address the roles of a real user.
+func invitationSubject(invitation string) string {
+	return "invitation::" + invitation
+}
+
+func (c *casbinRBAC) addRole(ctx context.Context, subject string, role string) error {
 	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "user::"+user, "role::"+string(role), "domain::"+c.domain)
+		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, subject, role, "domain::"+c.domain)
 		return struct{}{}, err
 	})
 	return err
+}
+
+func (c *casbinRBAC) deleteRole(ctx context.Context, subject string, role string) error {
+	_, err := withLock(func() (struct{}, error) {
+		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, subject, role, "domain::"+c.domain)
+		return struct{}{}, err
+	})
+	return err
+}
+
+func (c *casbinRBAC) addUserRole(ctx context.Context, session shared.AuthSession, role string) error {
+	subject, err := userSubject(session)
+	if err != nil {
+		return err
+	}
+	return c.addRole(ctx, subject, role)
+}
+
+func (c *casbinRBAC) deleteUserRole(ctx context.Context, session shared.AuthSession, role string) error {
+	subject, err := userSubject(session)
+	if err != nil {
+		return err
+	}
+	return c.deleteRole(ctx, subject, role)
+}
+
+func (c *casbinRBAC) GrantRole(ctx context.Context, session shared.AuthSession, role shared.Role) error {
+	return c.addUserRole(ctx, session, "role::"+string(role))
 }
 
 func (c *casbinRBAC) RevokeRole(ctx context.Context, session shared.AuthSession, role shared.Role) error {
-	if session.GetSessionActorType() != shared.SessionActorUser {
-		return fmt.Errorf("only user sessions can be revoked roles")
-	}
-	user := session.GetActorID()
-	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "user::"+user, "role::"+string(role), "domain::"+c.domain)
-		return struct{}{}, err
-	})
-	return err
+	return c.deleteUserRole(ctx, session, "role::"+string(role))
 }
 
 func (c *casbinRBAC) GrantRoleInProject(ctx context.Context, session shared.AuthSession, role shared.Role, project string) error {
-	if session.GetSessionActorType() != shared.SessionActorUser {
-		return fmt.Errorf("only user sessions can be granted roles")
-	}
-	user := session.GetActorID()
-
-	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "user::"+user, c.getProjectRoleName(role, project), "domain::"+c.domain)
-		return struct{}{}, err
-	})
-	return err
+	return c.addUserRole(ctx, session, c.getProjectRoleName(role, project))
 }
 
 func (c *casbinRBAC) GrantRoleInAsset(ctx context.Context, session shared.AuthSession, role shared.Role, asset string) error {
-	if session.GetSessionActorType() != shared.SessionActorUser {
-		return fmt.Errorf("only user sessions can be granted roles")
-	}
-	user := session.GetActorID()
-	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.AddRoleForUserInDomainCtx(ctx, "user::"+user, c.getAssetRoleName(role, asset), "domain::"+c.domain)
-		return struct{}{}, err
-	})
-	return err
+	return c.addUserRole(ctx, session, c.getAssetRoleName(role, asset))
+}
+
+func (c *casbinRBAC) GrantRoleToInvitation(ctx context.Context, invitation string, role shared.Role) error {
+	return c.addRole(ctx, invitationSubject(invitation), "role::"+string(role))
+}
+
+func (c *casbinRBAC) GrantInvitationRoleInProject(ctx context.Context, invitation string, role shared.Role, project string) error {
+	return c.addRole(ctx, invitationSubject(invitation), c.getProjectRoleName(role, project))
+}
+
+func (c *casbinRBAC) GrantInvitationRoleInAsset(ctx context.Context, invitation string, role shared.Role, asset string) error {
+	return c.addRole(ctx, invitationSubject(invitation), c.getAssetRoleName(role, asset))
+}
+
+func (c *casbinRBAC) RevokeInvitationRoleInProject(ctx context.Context, invitation string, role shared.Role, project string) error {
+	return c.deleteRole(ctx, invitationSubject(invitation), c.getProjectRoleName(role, project))
+}
+
+func (c *casbinRBAC) RevokeInvitationRoleInAsset(ctx context.Context, invitation string, role shared.Role, asset string) error {
+	return c.deleteRole(ctx, invitationSubject(invitation), c.getAssetRoleName(role, asset))
 }
 
 func (c *casbinRBAC) GrantTeamRoleInProject(ctx context.Context, team string, role shared.Role, project string) error {
@@ -426,27 +471,11 @@ func (c *casbinRBAC) RemoveUserFromTeam(ctx context.Context, user string, team s
 }
 
 func (c *casbinRBAC) RevokeRoleInProject(ctx context.Context, session shared.AuthSession, role shared.Role, project string) error {
-	if session.GetSessionActorType() != shared.SessionActorUser {
-		return fmt.Errorf("only user sessions can be revoked roles")
-	}
-	user := session.GetActorID()
-	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "user::"+user, c.getProjectRoleName(role, project), "domain::"+c.domain)
-		return struct{}{}, err
-	})
-	return err
+	return c.deleteUserRole(ctx, session, c.getProjectRoleName(role, project))
 }
 
 func (c *casbinRBAC) RevokeRoleInAsset(ctx context.Context, session shared.AuthSession, role shared.Role, asset string) error {
-	if session.GetSessionActorType() != shared.SessionActorUser {
-		return fmt.Errorf("only user sessions can be revoked roles")
-	}
-	user := session.GetActorID()
-	_, err := withLock(func() (struct{}, error) {
-		_, err := c.enforcer.DeleteRoleForUserInDomainCtx(ctx, "user::"+user, c.getAssetRoleName(role, asset), "domain::"+c.domain)
-		return struct{}{}, err
-	})
-	return err
+	return c.deleteUserRole(ctx, session, c.getAssetRoleName(role, asset))
 }
 
 func (c *casbinRBAC) RevokeTeamRoleInProject(ctx context.Context, team string, role shared.Role, project string) error {
@@ -480,28 +509,40 @@ func (c *casbinRBAC) GetTeamMembers(team string) ([]string, error) {
 }
 
 func (c *casbinRBAC) GetTeamsOfProject(project string) (map[string]shared.Role, error) {
-	return c.getTeamsWithRole(func(role shared.Role) string {
+	return c.getSubjectsWithRole("team::", func(role shared.Role) string {
 		return c.getProjectRoleName(role, project)
 	})
 }
 
 func (c *casbinRBAC) GetTeamsOfAsset(asset string) (map[string]shared.Role, error) {
-	return c.getTeamsWithRole(func(role shared.Role) string {
+	return c.getSubjectsWithRole("team::", func(role shared.Role) string {
 		return c.getAssetRoleName(role, asset)
 	})
 }
 
-func (c *casbinRBAC) getTeamsWithRole(roleName func(shared.Role) string) (map[string]shared.Role, error) {
+func (c *casbinRBAC) GetInvitationsOfProject(project string) (map[string]shared.Role, error) {
+	return c.getSubjectsWithRole("invitation::", func(role shared.Role) string {
+		return c.getProjectRoleName(role, project)
+	})
+}
+
+func (c *casbinRBAC) GetInvitationsOfAsset(asset string) (map[string]shared.Role, error) {
+	return c.getSubjectsWithRole("invitation::", func(role shared.Role) string {
+		return c.getAssetRoleName(role, asset)
+	})
+}
+
+func (c *casbinRBAC) getSubjectsWithRole(prefix string, roleName func(shared.Role) string) (map[string]shared.Role, error) {
 	return withRLock(func() (map[string]shared.Role, error) {
-		teams := map[string]shared.Role{}
+		subjects := map[string]shared.Role{}
 		for _, role := range []shared.Role{shared.RoleMember, shared.RoleAdmin} {
 			for _, subject := range c.enforcer.GetUsersForRoleInDomain(roleName(role), "domain::"+c.domain) {
-				if team, ok := strings.CutPrefix(subject, "team::"); ok {
-					teams[team] = role
+				if id, ok := strings.CutPrefix(subject, prefix); ok {
+					subjects[id] = role
 				}
 			}
 		}
-		return teams, nil
+		return subjects, nil
 	})
 }
 
@@ -636,15 +677,15 @@ func (c *casbinRBAC) RevokeAllRolesInAsset(ctx context.Context, asset string) er
 	return c.revokeAllRolesForPrefix(ctx, "asset::"+asset+"|")
 }
 
-func (c *casbinRBAC) TransferUser(ctx context.Context, from, to string) error {
+func (c *casbinRBAC) TransferInvitation(ctx context.Context, invitation, user string) error {
 	_, err := withLock(func() (struct{}, error) {
-		entries, err := c.enforcer.GetFilteredNamedGroupingPolicy("g", 0, "user::"+from, "", "domain::"+c.domain)
+		entries, err := c.enforcer.GetFilteredNamedGroupingPolicy("g", 0, invitationSubject(invitation), "", "domain::"+c.domain)
 		if err != nil || len(entries) == 0 {
 			return struct{}{}, err
 		}
 		newEntries := utils.Map(entries, func(entry []string) []string {
 			newEntry := slices.Clone(entry)
-			newEntry[0] = "user::" + to
+			newEntry[0] = "user::" + user
 			return newEntry
 		})
 		if _, err := c.enforcer.AddGroupingPoliciesExCtx(ctx, newEntries); err != nil {
@@ -656,8 +697,8 @@ func (c *casbinRBAC) TransferUser(ctx context.Context, from, to string) error {
 	return err
 }
 
-func (c *casbinRBAC) RevokeAllRolesOfUser(ctx context.Context, user string) error {
-	return c.revokeAllRolesForPrefix(ctx, "user::"+user)
+func (c *casbinRBAC) RevokeAllRolesOfInvitation(ctx context.Context, invitation string) error {
+	return c.revokeAllRolesForPrefix(ctx, invitationSubject(invitation))
 }
 
 func (c *casbinRBAC) InheritRole(ctx context.Context, roleWhichGetsPermissions, roleWhichProvidesPermissions shared.Role) error {

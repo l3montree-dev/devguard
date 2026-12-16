@@ -270,7 +270,7 @@ func (controller *OrgController) AcceptInvitation(ctx shared.Context) error {
 	rbac := controller.rbacProvider.GetDomainRBAC((invitation.OrganizationID).String())
 
 	// grant the user the role of member through the transfer of invitation
-	err = rbac.TransferUser(reqCtx, invitation.ID.String(), ownerID)
+	err = rbac.TransferInvitation(reqCtx, invitation.ID.String(), ownerID)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not transfer role").WithInternal(err)
 	}
@@ -334,7 +334,7 @@ func (controller *OrgController) InviteMember(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "could not save invitation").WithInternal(err)
 	}
 
-	err = shared.GetRBAC(ctx).GrantRole(ctx.Request().Context(), shared.NewSession(model.ID.String(), shared.SessionActorUser, nil, false), shared.RoleMember)
+	err = shared.GetRBAC(ctx).GrantRoleToInvitation(ctx.Request().Context(), model.ID.String(), shared.RoleMember)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not grant role to invitation").WithInternal(err)
 	}
@@ -673,12 +673,6 @@ func (controller *OrgController) RevokeInvitation(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "could not parse invitation ID").WithInternal(err)
 	}
 
-	err = shared.GetRBAC(ctx).RevokeAllRolesOfUser(reqCtx, invitationID.String())
-	if err != nil {
-		return echo.NewHTTPError(500, "could not revoke roles of user").WithInternal(err)
-	}
-	shared.InvalidateMembersCache(shared.GetOrg(ctx).ID)
-
 	err = controller.invitationRepository.Delete(reqCtx, nil, invitationID)
 	if err != nil {
 		if shared.IsNotFound(err) {
@@ -686,6 +680,12 @@ func (controller *OrgController) RevokeInvitation(ctx shared.Context) error {
 		}
 		return echo.NewHTTPError(500, "could not delete invitation").WithInternal(err)
 	}
+
+	err = shared.GetRBAC(ctx).RevokeAllRolesOfInvitation(reqCtx, invitationID.String())
+	if err != nil {
+		return echo.NewHTTPError(500, "could not revoke roles of invitation").WithInternal(err)
+	}
+	shared.InvalidateMembersCache(shared.GetOrg(ctx).ID)
 
 	return ctx.NoContent(200)
 }

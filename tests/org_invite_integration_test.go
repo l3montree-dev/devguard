@@ -294,50 +294,69 @@ func TestOrgInviteWorkflow(t *testing.T) {
 			rbac := f.App.RBACProvider.GetDomainRBAC(org.ID.String())
 			invitation := f.InviteMember(t, e, org, userAID, "pending@example.com")
 			invitationID := invitation.ID.String()
-			team := uuid.NewString()
 			project := uuid.NewString()
 
+			invitations, err := rbac.GetAllInvitationsOfOrganization()
+			require.NoError(t, err)
+			assert.Contains(t, invitations, invitationID)
 			orgMembers, err := rbac.GetAllMembersOfOrganization()
 			require.NoError(t, err)
-			assert.Contains(t, orgMembers, invitationID)
+			assert.NotContains(t, orgMembers, invitationID)
 
-			require.NoError(t, rbac.AddUserToTeam(ctx, invitationID, team))
-			require.NoError(t, rbac.GrantRoleInProject(ctx, shared.NewSession(invitationID, shared.SessionActorUser, nil, false), shared.RoleAdmin, project))
+			require.NoError(t, rbac.GrantInvitationRoleInProject(ctx, invitationID, shared.RoleAdmin, project))
 
 			f.AcceptInvitation(t, e, invitation.Code, "pending-user-id", "pending@example.com")
 
-			teamMembers, err := rbac.GetTeamMembers(team)
-			require.NoError(t, err)
-			assert.Equal(t, []string{"pending-user-id"}, teamMembers)
 			role, err := rbac.GetProjectRole("pending-user-id", project)
 			require.NoError(t, err)
 			assert.Equal(t, shared.RoleAdmin, role)
 			orgMembers, err = rbac.GetAllMembersOfOrganization()
 			require.NoError(t, err)
 			assert.Contains(t, orgMembers, "pending-user-id")
-			assert.NotContains(t, orgMembers, invitationID)
+			invitations, err = rbac.GetAllInvitationsOfOrganization()
+			require.NoError(t, err)
+			assert.NotContains(t, invitations, invitationID)
 		})
+
+		revokeInvitation := func(id string) error {
+			req := httptest.NewRequest("DELETE", "/", nil)
+			ctx := e.NewContext(req, httptest.NewRecorder())
+			ctx.SetParamNames("ID")
+			ctx.SetParamValues(id)
+			shared.SetOrg(ctx, org)
+			shared.SetRBAC(ctx, f.App.RBACProvider.GetDomainRBAC(org.ID.String()))
+			return f.App.OrgController.RevokeInvitation(ctx)
+		}
 
 		t.Run("revoking an invitation removes its roles", func(t *testing.T) {
 			rbac := f.App.RBACProvider.GetDomainRBAC(org.ID.String())
 			invitation := f.InviteMember(t, e, org, userAID, "revoked@example.com")
 			invitationID := invitation.ID.String()
-			team := uuid.NewString()
-			require.NoError(t, rbac.AddUserToTeam(context.Background(), invitationID, team))
+			project := uuid.NewString()
+			require.NoError(t, rbac.GrantInvitationRoleInProject(context.Background(), invitationID, shared.RoleMember, project))
 
-			req := httptest.NewRequest("DELETE", "/", nil)
-			ctx := e.NewContext(req, httptest.NewRecorder())
-			ctx.SetParamNames("ID")
-			ctx.SetParamValues(invitationID)
-			shared.SetOrg(ctx, org)
-			shared.SetRBAC(ctx, rbac)
+			require.NoError(t, revokeInvitation(invitationID))
 
-			require.NoError(t, f.App.OrgController.RevokeInvitation(ctx))
-
-			assert.Empty(t, rbac.GetAllRoles(invitationID))
-			teamMembers, err := rbac.GetTeamMembers(team)
+			invitations, err := rbac.GetAllInvitationsOfOrganization()
 			require.NoError(t, err)
-			assert.Empty(t, teamMembers)
+			assert.NotContains(t, invitations, invitationID)
+			projectInvitations, err := rbac.GetInvitationsOfProject(project)
+			require.NoError(t, err)
+			assert.Empty(t, projectInvitations)
+		})
+
+		t.Run("revoking an invitation with the id of a real user keeps the roles of that user", func(t *testing.T) {
+			rbac := f.App.RBACProvider.GetDomainRBAC(org.ID.String())
+			userID := uuid.NewString()
+			require.NoError(t, rbac.GrantRole(context.Background(), shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleAdmin))
+
+			err := revokeInvitation(userID)
+			require.Error(t, err)
+			assert.Equal(t, 404, err.(*echo.HTTPError).Code)
+
+			role, err := rbac.GetDomainRole(userID)
+			require.NoError(t, err)
+			assert.Equal(t, shared.RoleAdmin, role)
 		})
 
 		t.Run("org still exists after all operations", func(t *testing.T) {

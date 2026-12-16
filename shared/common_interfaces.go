@@ -874,8 +874,13 @@ type AccessControl interface {
 	RevokeAllRolesInAsset(ctx context.Context, asset string) error
 	RevokeAllRolesOfTeam(ctx context.Context, team string) error
 
-	TransferUser(ctx context.Context, from, to string) error
-	RevokeAllRolesOfUser(ctx context.Context, user string) error
+	GrantRoleToInvitation(ctx context.Context, invitation string, role Role) error
+	GrantInvitationRoleInProject(ctx context.Context, invitation string, role Role, project string) error
+	GrantInvitationRoleInAsset(ctx context.Context, invitation string, role Role, asset string) error
+	RevokeInvitationRoleInProject(ctx context.Context, invitation string, role Role, project string) error
+	RevokeInvitationRoleInAsset(ctx context.Context, invitation string, role Role, asset string) error
+	TransferInvitation(ctx context.Context, invitation, user string) error
+	RevokeAllRolesOfInvitation(ctx context.Context, invitation string) error
 
 	InheritProjectRole(ctx context.Context, roleWhichGetsPermissions, roleWhichProvidesPermissions Role, project string) error
 	InheritAssetRole(ctx context.Context, roleWhichGetsPermissions, roleWhichProvidesPermissions Role, asset string) error
@@ -903,6 +908,7 @@ type AccessControl interface {
 	GetAdminsOfOrganization() ([]string, error)
 
 	GetAllMembersOfOrganization() ([]string, error)
+	GetAllInvitationsOfOrganization() ([]string, error)
 
 	GetAllMembersOfProject(projectID string) ([]string, error)
 	GetAllMembersOfAsset(projectID string) ([]string, error)
@@ -916,6 +922,8 @@ type AccessControl interface {
 	GetTeamMembers(team string) ([]string, error)
 	GetTeamsOfProject(project string) (map[string]Role, error)
 	GetTeamsOfAsset(asset string) (map[string]Role, error)
+	GetInvitationsOfProject(project string) (map[string]Role, error)
+	GetInvitationsOfAsset(asset string) (map[string]Role, error)
 	IsManagedViaTeamInProject(user string, project string) (bool, error)
 	IsManagedViaTeamInAsset(user string, asset string) (bool, error)
 }

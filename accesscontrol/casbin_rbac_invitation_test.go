@@ -25,38 +25,34 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTransferUserMovesAllRolesToRealUser(t *testing.T) {
+func TestTransferInvitationMovesAllRolesToRealUser(t *testing.T) {
 	ctx := context.Background()
 	rbac := newTestCasbinRBAC(t, "org-1")
 	project := bootstrapTestProject(t, rbac, nil)
 	asset := bootstrapTestAsset(t, rbac, bootstrapTestProject(t, rbac, nil))
 	invitation := uuid.NewString()
-	invitationSession := shared.NewSession(invitation, shared.SessionActorUser, nil, false)
-	team := uuid.NewString()
 
-	require.NoError(t, rbac.GrantRole(ctx, invitationSession, shared.RoleMember))
-	require.NoError(t, rbac.AddUserToTeam(ctx, invitation, team))
-	require.NoError(t, rbac.GrantRoleInProject(ctx, invitationSession, shared.RoleAdmin, project.ID.String()))
-	require.NoError(t, rbac.GrantRoleInAsset(ctx, invitationSession, shared.RoleMember, asset.ID.String()))
+	require.NoError(t, rbac.GrantRoleToInvitation(ctx, invitation, shared.RoleMember))
+	require.NoError(t, rbac.GrantInvitationRoleInProject(ctx, invitation, shared.RoleAdmin, project.ID.String()))
+	require.NoError(t, rbac.GrantInvitationRoleInAsset(ctx, invitation, shared.RoleMember, asset.ID.String()))
 
-	require.NoError(t, rbac.TransferUser(ctx, invitation, "alice"))
+	require.NoError(t, rbac.TransferInvitation(ctx, invitation, "alice"))
 
 	role, err := rbac.GetDomainRole("alice")
 	require.NoError(t, err)
 	assert.Equal(t, shared.RoleMember, role)
-	members, err := rbac.GetTeamMembers(team)
-	require.NoError(t, err)
-	assert.Equal(t, []string{"alice"}, members)
 	assert.True(t, allowedInProject(t, rbac, "alice", project, shared.ActionUpdate))
 	assert.True(t, allowedInAsset(t, rbac, "alice", asset, shared.ActionRead))
 
-	assert.Empty(t, rbac.GetAllRoles(invitation))
-	orgMembers, err := rbac.GetAllMembersOfOrganization()
+	invitations, err := rbac.GetAllInvitationsOfOrganization()
 	require.NoError(t, err)
-	assert.NotContains(t, orgMembers, invitation)
+	assert.NotContains(t, invitations, invitation)
+	projectInvitations, err := rbac.GetInvitationsOfProject(project.ID.String())
+	require.NoError(t, err)
+	assert.Empty(t, projectInvitations)
 }
 
-func TestTransferUserKeepsExistingRolesOfTarget(t *testing.T) {
+func TestTransferInvitationKeepsExistingRolesOfTarget(t *testing.T) {
 	ctx := context.Background()
 	rbac := newTestCasbinRBAC(t, "org-1")
 	project := bootstrapTestProject(t, rbac, nil)
@@ -65,42 +61,85 @@ func TestTransferUserKeepsExistingRolesOfTarget(t *testing.T) {
 
 	require.NoError(t, rbac.AddUserToTeam(ctx, "alice", team))
 	require.NoError(t, rbac.GrantRoleInProject(ctx, shared.NewSession("alice", shared.SessionActorUser, nil, false), shared.RoleMember, project.ID.String()))
-	require.NoError(t, rbac.AddUserToTeam(ctx, invitation, team))
+	require.NoError(t, rbac.GrantRoleToInvitation(ctx, invitation, shared.RoleMember))
 
-	require.NoError(t, rbac.TransferUser(ctx, invitation, "alice"))
+	require.NoError(t, rbac.TransferInvitation(ctx, invitation, "alice"))
 
 	members, err := rbac.GetTeamMembers(team)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"alice"}, members)
 	assert.True(t, allowedInProject(t, rbac, "alice", project, shared.ActionRead))
-	assert.Empty(t, rbac.GetAllRoles(invitation))
 }
 
-func TestTransferUserWithoutRolesIsNoop(t *testing.T) {
+func TestTransferInvitationWithoutRolesIsNoop(t *testing.T) {
 	rbac := newTestCasbinRBAC(t, "org-1")
 
-	require.NoError(t, rbac.TransferUser(context.Background(), uuid.NewString(), "alice"))
+	require.NoError(t, rbac.TransferInvitation(context.Background(), uuid.NewString(), "alice"))
 	assert.Empty(t, rbac.GetAllRoles("alice"))
 }
 
-func TestRevokeAllRolesOfUserRemovesPlaceholderOnly(t *testing.T) {
+func TestRevokeAllRolesOfInvitationRemovesInvitationOnly(t *testing.T) {
 	ctx := context.Background()
 	rbac := newTestCasbinRBAC(t, "org-1")
 	project := bootstrapTestProject(t, rbac, nil)
 	invitation := uuid.NewString()
-	invitationSession := shared.NewSession(invitation, shared.SessionActorUser, nil, false)
-	team := uuid.NewString()
 
-	require.NoError(t, rbac.GrantRole(ctx, invitationSession, shared.RoleMember))
-	require.NoError(t, rbac.AddUserToTeam(ctx, invitation, team))
-	require.NoError(t, rbac.GrantRoleInProject(ctx, invitationSession, shared.RoleMember, project.ID.String()))
-	require.NoError(t, rbac.AddUserToTeam(ctx, "alice", team))
+	require.NoError(t, rbac.GrantRoleToInvitation(ctx, invitation, shared.RoleMember))
+	require.NoError(t, rbac.GrantInvitationRoleInProject(ctx, invitation, shared.RoleMember, project.ID.String()))
+	require.NoError(t, rbac.GrantRoleInProject(ctx, shared.NewSession("alice", shared.SessionActorUser, nil, false), shared.RoleMember, project.ID.String()))
 
-	require.NoError(t, rbac.RevokeAllRolesOfUser(ctx, invitation))
+	require.NoError(t, rbac.RevokeAllRolesOfInvitation(ctx, invitation))
 
-	assert.Empty(t, rbac.GetAllRoles(invitation))
-	assert.False(t, allowedInProject(t, rbac, invitation, project, shared.ActionRead))
-	members, err := rbac.GetTeamMembers(team)
+	invitations, err := rbac.GetAllInvitationsOfOrganization()
 	require.NoError(t, err)
-	assert.Equal(t, []string{"alice"}, members)
+	assert.NotContains(t, invitations, invitation)
+	projectInvitations, err := rbac.GetInvitationsOfProject(project.ID.String())
+	require.NoError(t, err)
+	assert.Empty(t, projectInvitations)
+	assert.True(t, allowedInProject(t, rbac, "alice", project, shared.ActionRead))
+}
+
+func TestInvitationIDCannotAddressRolesOfRealUser(t *testing.T) {
+	ctx := context.Background()
+	rbac := newTestCasbinRBAC(t, "org-1")
+	project := bootstrapTestProject(t, rbac, nil)
+	id := uuid.NewString()
+	user := shared.NewSession(id, shared.SessionActorUser, nil, false)
+
+	require.NoError(t, rbac.GrantRole(ctx, user, shared.RoleOwner))
+	require.NoError(t, rbac.GrantRoleInProject(ctx, user, shared.RoleAdmin, project.ID.String()))
+
+	require.NoError(t, rbac.RevokeAllRolesOfInvitation(ctx, id))
+	require.NoError(t, rbac.RevokeInvitationRoleInProject(ctx, id, shared.RoleAdmin, project.ID.String()))
+
+	role, err := rbac.GetDomainRole(id)
+	require.NoError(t, err)
+	assert.Equal(t, shared.RoleOwner, role)
+	projectRole, err := rbac.GetProjectRole(id, project.ID.String())
+	require.NoError(t, err)
+	assert.Equal(t, shared.RoleAdmin, projectRole)
+}
+
+func TestInvitationsAreNotListedAsMembers(t *testing.T) {
+	ctx := context.Background()
+	rbac := newTestCasbinRBAC(t, "org-1")
+	project := bootstrapTestProject(t, rbac, nil)
+	invitation := uuid.NewString()
+
+	require.NoError(t, rbac.GrantRoleToInvitation(ctx, invitation, shared.RoleMember))
+	require.NoError(t, rbac.GrantInvitationRoleInProject(ctx, invitation, shared.RoleAdmin, project.ID.String()))
+
+	orgMembers, err := rbac.GetAllMembersOfOrganization()
+	require.NoError(t, err)
+	assert.NotContains(t, orgMembers, invitation)
+	projectMembers, err := rbac.GetAllMembersOfProject(project.ID.String())
+	require.NoError(t, err)
+	assert.NotContains(t, projectMembers, invitation)
+
+	invitations, err := rbac.GetAllInvitationsOfOrganization()
+	require.NoError(t, err)
+	assert.Equal(t, []string{invitation}, invitations)
+	projectInvitations, err := rbac.GetInvitationsOfProject(project.ID.String())
+	require.NoError(t, err)
+	assert.Equal(t, map[string]shared.Role{invitation: shared.RoleAdmin}, projectInvitations)
 }

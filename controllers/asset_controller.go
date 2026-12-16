@@ -684,9 +684,13 @@ func (a *AssetController) InviteMembers(c shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get members of asset").WithInternal(err)
 	}
+	invitations, err := projectInvitationIDs(rbac, asset.ProjectID.String())
+	if err != nil {
+		return err
+	}
 
 	for _, newMemberID := range req.Ids {
-		if !utils.Contains(members, newMemberID) {
+		if !utils.Contains(members, newMemberID) && !utils.Contains(invitations, newMemberID) {
 			return echo.NewHTTPError(400, "user is not a member of the asset")
 		}
 
@@ -698,7 +702,7 @@ func (a *AssetController) InviteMembers(c shared.Context) error {
 			"addedUser", newMemberID,
 			"assetID", asset.ID.String())
 
-		if err := rbac.GrantRoleInAsset(c.Request().Context(), shared.NewSession(newMemberID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String()); err != nil {
+		if err := grantAssetRole(c.Request().Context(), rbac, newMemberID, invitations, shared.RoleMember, asset.ID.String()); err != nil {
 			return err
 		}
 	}
@@ -738,9 +742,14 @@ func (a *AssetController) RemoveMember(c shared.Context) error {
 		"removedUser", userID,
 		"assetID", asset.ID.String())
 
+	invitations, err := rbac.GetAllInvitationsOfOrganization()
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get invitations of organization").WithInternal(err)
+	}
+
 	// revoke admin and member role
-	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
-	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the user is not a member
+	revokeAssetRole(reqCtx, rbac, userID, invitations, shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
+	revokeAssetRole(reqCtx, rbac, userID, invitations, shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the user is not a member
 
 	return c.NoContent(200)
 }
@@ -798,7 +807,12 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 		return echo.NewHTTPError(500, "could not get members of project").WithInternal(err)
 	}
 
-	if !utils.Contains(members, userID) {
+	invitations, err := projectInvitationIDs(rbac, asset.ProjectID.String())
+	if err != nil {
+		return err
+	}
+
+	if !utils.Contains(members, userID) && !utils.Contains(invitations, userID) {
 		return echo.NewHTTPError(400, "user is not a member of the project")
 	}
 
@@ -810,10 +824,10 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 		"assetID", asset.ID.String(),
 		"newRole", req.Role)
 
-	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
-	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the user is not a member
+	revokeAssetRole(reqCtx, rbac, userID, invitations, shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
+	revokeAssetRole(reqCtx, rbac, userID, invitations, shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the user is not a member
 
-	if err := rbac.GrantRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.Role(req.Role), asset.ID.String()); err != nil {
+	if err := grantAssetRole(reqCtx, rbac, userID, invitations, shared.Role(req.Role), asset.ID.String()); err != nil {
 		return err
 	}
 

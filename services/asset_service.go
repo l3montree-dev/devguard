@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 
 	"github.com/google/uuid"
 	"github.com/gosimple/slug"
@@ -209,8 +208,12 @@ func FetchMembersOfAsset(ctx shared.Context) ([]dtos.User, error) {
 		managed, err := rbac.IsManagedViaTeamInAsset(user, asset.ID.String())
 		return err != nil || !managed
 	})
+	invitations, err := rbac.GetInvitationsOfAsset(asset.ID.String())
+	if err != nil {
+		return nil, echo.NewHTTPError(500, "could not get invitations of asset").WithInternal(err)
+	}
 	if len(members) == 0 {
-		return []dtos.User{}, nil
+		return shared.PendingInvitationUsers(invitations), nil
 	}
 
 	// get the auth admin client from the context
@@ -238,15 +241,7 @@ func FetchMembersOfAsset(ctx shared.Context) ([]dtos.User, error) {
 		}
 	})
 
-	for _, id := range members {
-		if slices.ContainsFunc(users, func(u dtos.User) bool { return u.ID == id }) {
-			continue
-		}
-		role, _ := rbac.GetAssetRole(id, asset.ID.String())
-		users = append(users, dtos.User{ID: id, Role: string(role), Pending: true})
-	}
-
-	return users, nil
+	return append(users, shared.PendingInvitationUsers(invitations)...), nil
 }
 
 func (s *assetService) UpdateAssetSlug(ctx context.Context, assetID uuid.UUID, newSlug string) error {
