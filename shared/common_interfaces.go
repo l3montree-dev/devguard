@@ -452,6 +452,7 @@ type InvitationRepository interface {
 	FindByCode(ctx context.Context, tx DB, code string) (models.Invitation, error)
 	Delete(ctx context.Context, tx DB, id uuid.UUID) error
 	FindByOrgID(ctx context.Context, tx *gorm.DB, orgID string) ([]models.Invitation, error)
+	FindExpired(ctx context.Context, tx *gorm.DB, now time.Time) ([]models.Invitation, error)
 }
 
 type ExternalReferenceRepository interface {

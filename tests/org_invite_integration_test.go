@@ -20,7 +20,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
@@ -369,6 +371,37 @@ func TestOrgInviteWorkflow(t *testing.T) {
 			role, err := rbac.GetDomainRole(userID)
 			require.NoError(t, err)
 			assert.Equal(t, shared.RoleAdmin, role)
+		})
+
+		t.Run("expired invitations lose their roles but stay listed", func(t *testing.T) {
+			ctx := context.Background()
+			rbac := f.App.RBACProvider.GetDomainRBAC(org.ID.String())
+			expired := f.InviteMember(t, e, org, userAID, "expired@example.com")
+			fresh := f.InviteMember(t, e, org, userAID, "fresh@example.com")
+			project := uuid.NewString()
+			team := uuid.NewString()
+			for _, inv := range []models.Invitation{expired, fresh} {
+				require.NoError(t, rbac.GrantInvitationRoleInProject(ctx, inv.ID.String(), shared.RoleMember, project))
+				require.NoError(t, rbac.AddInvitationToTeam(ctx, inv.ID.String(), team))
+			}
+			require.NoError(t, f.DB.Model(&models.Invitation{}).Where("id = ?", expired.ID).Update("created_at", time.Now().Add(-models.InvitationExpiryDuration-time.Hour)).Error)
+
+			require.NoError(t, f.CreateDaemonRunner().RevokeExpiredInvitations(ctx))
+
+			invitations, err := rbac.GetAllInvitationsOfOrganization()
+			require.NoError(t, err)
+			assert.NotContains(t, invitations, expired.ID.String())
+			assert.Contains(t, invitations, fresh.ID.String())
+			projectInvitations, err := rbac.GetInvitationsOfProject(project)
+			require.NoError(t, err)
+			assert.Equal(t, map[string]shared.Role{fresh.ID.String(): shared.RoleMember}, projectInvitations)
+			teamInvitations, err := rbac.GetTeamInvitations(team)
+			require.NoError(t, err)
+			assert.Equal(t, []string{fresh.ID.String()}, teamInvitations)
+
+			rows, err := f.App.InvitationRepository.FindByOrgID(ctx, nil, org.ID.String())
+			require.NoError(t, err)
+			assert.True(t, slices.ContainsFunc(rows, func(inv models.Invitation) bool { return inv.ID == expired.ID }))
 		})
 
 		t.Run("org still exists after all operations", func(t *testing.T) {

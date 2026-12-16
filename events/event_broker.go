@@ -58,6 +58,7 @@ const (
 	TopicDirectDependencyFixedVersion NotifyTopic = "daemon.directDependencyFixedVersion"
 	TopicCollectDebReleaseTimes       NotifyTopic = "daemon.collectDebReleaseTimes"
 	TopicTelemetry                    NotifyTopic = "daemon.telemetry"
+	TopicRevokeExpiredInvitations     NotifyTopic = "daemon.revokeExpiredInvitations"
 	TopicSyncComponents               NotifyTopic = "daemon.syncComponents"
 	TopicEnrichComponents             NotifyTopic = "daemon.enrichComponents"
 

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/config"
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/monitoring"
@@ -78,6 +80,38 @@ func (runner *DaemonRunner) CollectDebReleaseTimes(ctx context.Context) error {
 	return runner.debReleaseTimeService.Collect(ctx)
 }
 
+// The invitation rows are kept so admins still see them as expired; only their casbin roles go,
+// which would otherwise keep them listed as pending members of projects, assets and teams.
+func (runner *DaemonRunner) RevokeExpiredInvitations(ctx context.Context) error {
+	expired, err := runner.invitationRepository.FindExpired(ctx, nil, time.Now())
+	if err != nil {
+		return err
+	}
+	byOrg := map[uuid.UUID][]string{}
+	for _, invitation := range expired {
+		byOrg[invitation.OrganizationID] = append(byOrg[invitation.OrganizationID], invitation.ID.String())
+	}
+	revoked := 0
+	for orgID, invitationIDs := range byOrg {
+		rbac := runner.rbacProvider.GetDomainRBAC(orgID.String())
+		withRoles, err := rbac.GetAllInvitationsOfOrganization()
+		if err != nil {
+			return err
+		}
+		for _, invitationID := range invitationIDs {
+			if !slices.Contains(withRoles, invitationID) {
+				continue
+			}
+			if err := rbac.RevokeAllRolesOfInvitation(ctx, invitationID); err != nil {
+				return err
+			}
+			revoked++
+		}
+	}
+	slog.Info("revoked roles of expired invitations", "revoked", revoked)
+	return nil
+}
+
 func (runner *DaemonRunner) SendTelemetry(ctx context.Context) error {
 	telemetry.SendAPIStartup(ctx, telemetry.ConfigFromEnv(), &utils.EgressClient, telemetry.NewGormAPIStatsCollector(runner.db), telemetry.RuntimeVersion(config.Version))
 	return nil
@@ -131,6 +165,7 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicSyncComponents, "25 * * * *", "could not sync components", runner.SyncComponents, new(events.TopicEnrichComponents)},
 		{events.TopicEnrichComponents, "", "could not enrich components", runner.EnrichComponents, nil},
 		{events.TopicCollectDebReleaseTimes, "40 */12 * * *", "could not collect debian release times", runner.CollectDebReleaseTimes, nil},
+		{events.TopicRevokeExpiredInvitations, "45 * * * *", "could not revoke roles of expired invitations", runner.RevokeExpiredInvitations, nil},
 		// the sweep only enqueues the due steps of every asset, see assetPipelineSteps
 		{events.TopicAssetPipeline, "*/5 * * * *", "could not sweep asset pipeline", runner.sweepAssetPipeline, nil},
 

@@ -34,10 +34,6 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-const (
-	expiryDuration = 48 * time.Hour
-)
-
 type OrgController struct {
 	organizationRepository shared.OrganizationRepository
 	orgService             shared.OrgService
@@ -52,8 +48,7 @@ type OrgController struct {
 }
 
 func isInvitationExpired(invite models.Invitation) bool {
-	now := time.Now()
-	return now.After(invite.CreatedAt.Add(expiryDuration))
+	return time.Now().After(invite.ExpiresAt())
 }
 
 func NewOrganizationController(repository shared.OrganizationRepository, orgService shared.OrgService, rbacProvider shared.RBACProvider, projectService shared.ProjectService, invitationRepository shared.InvitationRepository, adminService shared.AdminService, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, dataTransferService shared.DataTransferService, broker events.Broker) *OrgController {
@@ -607,7 +602,7 @@ func (controller *OrgController) readDetails(ctx shared.Context) error {
 		invitedUsers = append(invitedUsers, dtos.InvitedUser{
 			ID:               inv.ID.String(),
 			Email:            inv.Email,
-			ExpiryDate:       inv.CreatedAt.Add(expiryDuration),
+			ExpiryDate:       inv.ExpiresAt(),
 			InvitationStatus: invitationStatus,
 		})
 	}
