@@ -682,21 +682,38 @@ func (a *AssetController) InviteMembers(c shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get members of asset").WithInternal(err)
 	}
+	invitations, err := projectInvitationIDs(rbac, asset.ProjectID.String())
+	if err != nil {
+		return err
+	}
 
-	for _, newMemberID := range req.Ids {
-		if !utils.Contains(members, newMemberID) {
-			return echo.NewHTTPError(400, "user is not a member of the asset")
+	session := shared.GetSession(c)
+	for _, newMember := range req.Members {
+		switch newMember.Type {
+		case dtos.MemberTypeUser:
+			if !utils.Contains(members, newMember.ID) {
+				return echo.NewHTTPError(400, "user is not a member of the project")
+			}
+		case dtos.MemberTypeInvitation:
+			if !utils.Contains(invitations, newMember.ID) {
+				return echo.NewHTTPError(400, "invitation is not a member of the project")
+			}
 		}
 
 		// log the invitation for audit
-		session := shared.GetSession(c)
 		slog.Info("adding member to asset",
 			"addedBy", session.GetActorID(),
 			"addedByType", string(session.GetSessionActorType()),
-			"addedUser", newMemberID,
+			"addedUser", newMember.ID,
+			"addedUserType", string(newMember.Type),
 			"assetID", asset.ID.String())
 
-		if err := rbac.GrantRoleInAsset(c.Request().Context(), shared.NewSession(newMemberID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String()); err != nil {
+		if newMember.Type == dtos.MemberTypeInvitation {
+			err = rbac.GrantInvitationRoleInAsset(c.Request().Context(), newMember.ID, shared.RoleMember, asset.ID.String())
+		} else {
+			err = rbac.GrantRoleInAsset(c.Request().Context(), shared.NewSession(newMember.ID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String())
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -725,6 +742,9 @@ func (a *AssetController) RemoveMember(c shared.Context) error {
 	if userID == "" {
 		return echo.NewHTTPError(400, "userID is required")
 	}
+	if err := ensureNotManagedViaTeamInAsset(rbac, userID, asset.ID.String()); err != nil {
+		return err
+	}
 	// Log the removal for audit
 	session := shared.GetSession(c)
 	slog.Info("removing member from asset",
@@ -736,6 +756,40 @@ func (a *AssetController) RemoveMember(c shared.Context) error {
 	// revoke admin and member role
 	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
 	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the user is not a member
+
+	return c.NoContent(200)
+}
+
+// @Summary Remove pending invitation from asset
+// @Tags Assets
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param invitationID path string true "Invitation ID"
+// @Success 200
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/members/invitations/{invitationID}/ [delete]
+func (a *AssetController) RemoveInvitation(c shared.Context) error {
+	reqCtx := c.Request().Context()
+	asset := shared.GetAsset(c)
+	rbac := shared.GetRBAC(c)
+
+	invitationID := c.Param("invitationID")
+	if invitationID == "" {
+		return echo.NewHTTPError(400, "invitationID is required")
+	}
+
+	session := shared.GetSession(c)
+	slog.Info("removing invitation from asset",
+		"removedBy", session.GetActorID(),
+		"removedByType", string(session.GetSessionActorType()),
+		"removedInvitation", invitationID,
+		"assetID", asset.ID.String())
+
+	rbac.RevokeInvitationRoleInAsset(reqCtx, invitationID, shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the invitation is not an admin
+	rbac.RevokeInvitationRoleInAsset(reqCtx, invitationID, shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the invitation is not a member
 
 	return c.NoContent(200)
 }
@@ -764,6 +818,10 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 	userID := c.Param("userID")
 	if userID == "" {
 		return echo.NewHTTPError(400, "userID is required")
+	}
+
+	if err := ensureNotManagedViaTeamInAsset(rbac, userID, asset.ID.String()); err != nil {
+		return err
 	}
 
 	session := shared.GetSession(c)
@@ -805,6 +863,59 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the user is not a member
 
 	if err := rbac.GrantRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.Role(req.Role), asset.ID.String()); err != nil {
+		return err
+	}
+
+	return c.NoContent(200)
+}
+
+// @Summary Change role of pending invitation in asset
+// @Tags Assets
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param invitationID path string true "Invitation ID"
+// @Param body body dtos.AssetChangeRoleRequest true "Request body"
+// @Success 200
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/members/invitations/{invitationID}/ [put]
+func (a *AssetController) ChangeInvitationRole(c shared.Context) error {
+	reqCtx := c.Request().Context()
+	asset := shared.GetAsset(c)
+	rbac := shared.GetRBAC(c)
+
+	invitationID := c.Param("invitationID")
+	if invitationID == "" {
+		return echo.NewHTTPError(400, "invitationID is required")
+	}
+
+	role, err := bindMemberRoleRequest(c)
+	if err != nil {
+		return err
+	}
+
+	invitations, err := projectInvitationIDs(rbac, asset.ProjectID.String())
+	if err != nil {
+		return err
+	}
+	if !utils.Contains(invitations, invitationID) {
+		return echo.NewHTTPError(400, "invitation is not a member of the project")
+	}
+
+	session := shared.GetSession(c)
+	slog.Info("changing role of invitation in asset",
+		"changedBy", session.GetActorID(),
+		"changedByType", string(session.GetSessionActorType()),
+		"changedInvitation", invitationID,
+		"assetID", asset.ID.String(),
+		"newRole", string(role))
+
+	rbac.RevokeInvitationRoleInAsset(reqCtx, invitationID, shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the invitation is not an admin
+	rbac.RevokeInvitationRoleInAsset(reqCtx, invitationID, shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the invitation is not a member
+
+	if err := rbac.GrantInvitationRoleInAsset(reqCtx, invitationID, role, asset.ID.String()); err != nil {
 		return err
 	}
 

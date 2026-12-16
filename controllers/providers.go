@@ -151,4 +151,5 @@ var ControllerModule = fx.Options(
 	fx.Provide(NewSLSAController),
 
 	fx.Provide(NewLabelController),
+	fx.Provide(NewTeamController),
 )

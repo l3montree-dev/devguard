@@ -1,4 +1,4 @@
-// Copyright (C) 2024 Tim Bastin, l3montree GmbH
+// Copyright (C) 2026 Tim Bastin, l3montree GmbH
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -52,6 +52,7 @@ func NewOrgRouter(
 	projectRepository shared.ProjectRepository,
 	assetRepository shared.AssetRepository,
 	labelController *controllers.LabelController,
+	teamController *controllers.TeamController,
 ) OrgRouter {
 	/**
 	Organization router
@@ -115,6 +116,9 @@ func NewOrgRouter(
 	organizationRouter.GET("/projects/search/", projectController.SearchProjectsWithSubProjectsAndAssets)
 	organizationRouter.GET("/integrations/repositories/", integrationController.OrgListRepositories)
 	organizationRouter.GET("/labels/", labelController.ListOnOrgLevel)
+	organizationRouter.GET("/teams/", teamController.List)
+	organizationRouter.GET("/teams/:teamID/", teamController.Read)
+	organizationRouter.GET("/teams/:teamID/members/", teamController.ListMembers)
 
 	organizationRouter.POST("/projects/", projectController.Create, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectProject, shared.ActionCreate))
 
@@ -143,6 +147,8 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.POST("/integrations/gitlab/test-and-save/", integrationController.TestAndSaveGitlabIntegration)
 	organizationUpdateAccessControlRequired.POST("/pats/", patController.CreateForOrg)
 	organizationUpdateAccessControlRequired.POST("/labels/", labelController.Create)
+	organizationUpdateAccessControlRequired.POST("/teams/", teamController.Create)
+	organizationUpdateAccessControlRequired.POST("/teams/:teamID/members/", teamController.AddMembers)
 
 	organizationUpdateAccessControlRequired.DELETE("/integrations/gitlab/:gitlab_integration_id/", integrationController.DeleteGitLabAccessToken)
 	organizationUpdateAccessControlRequired.DELETE("/members/:userID/", orgController.RemoveMember)
@@ -152,11 +158,15 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.OrgDelete)
 	organizationUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByOrg)
 	organizationUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
+	organizationUpdateAccessControlRequired.DELETE("/teams/:teamID/", teamController.Delete)
+	organizationUpdateAccessControlRequired.DELETE("/teams/:teamID/members/:userID/", teamController.RemoveMember)
+	organizationUpdateAccessControlRequired.DELETE("/teams/:teamID/members/invitations/:invitationID/", teamController.RemoveInvitation)
 
 	organizationUpdateAccessControlRequired.PATCH("/", orgController.Update)
 	organizationUpdateAccessControlRequired.PUT("/members/:userID/", orgController.ChangeRole)
 	organizationUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.OrgUpdate)
 	organizationUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
+	organizationUpdateAccessControlRequired.PUT("/teams/:teamID/", teamController.Update)
 
 	return OrgRouter{Group: organizationRouter}
 }

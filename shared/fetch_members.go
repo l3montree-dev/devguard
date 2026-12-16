@@ -18,6 +18,7 @@ package shared
 import (
 	"context"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/l3montree-dev/devguard/dtos"
@@ -189,4 +190,12 @@ func fetchMembersOfOrganization(ctx context.Context, organization models.Org, ac
 	// fetch all members from third party integrations
 	users = append(users, thirdPartyIntegrations.GetUsers(organization)...)
 	return users, nil
+}
+
+func PendingInvitationUsers(invitations map[string]Role) []dtos.User {
+	users := make([]dtos.User, 0, len(invitations))
+	for _, id := range slices.Sorted(maps.Keys(invitations)) {
+		users = append(users, dtos.User{ID: id, Role: string(invitations[id]), Pending: true})
+	}
+	return users
 }

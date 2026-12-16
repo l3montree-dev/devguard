@@ -100,6 +100,7 @@ type TestApp struct {
 	AffectedComponentRepository     shared.AffectedComponentRepository
 	ProjectRepository               shared.ProjectRepository
 	OrgRepository                   shared.OrganizationRepository
+	InvitationRepository            shared.InvitationRepository
 	ArtifactRepository              shared.ArtifactRepository
 	VulnEventRepository             shared.VulnEventRepository
 	ComponentProjectRepository      shared.ComponentProjectRepository

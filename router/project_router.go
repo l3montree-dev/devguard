@@ -45,6 +45,7 @@ func NewProjectRouter(
 	patController *controllers.PatController,
 	logController *controllers.LogController,
 	labelController *controllers.LabelController,
+	teamController *controllers.TeamController,
 ) ProjectRouter {
 	/**
 	Project scoped router
@@ -81,6 +82,7 @@ func NewProjectRouter(
 	projectRouter.GET("/components/", componentController.SearchComponentOccurrences, middlewares.ProjectAccessControl(shared.ObjectAsset, shared.ActionCreate))
 	projectRouter.GET("/labels/", labelController.ListOnProjectLevel)
 	projectRouter.GET("/external/:providerID/", projectController.ListExternalSubprojects, middlewares.ProviderIDMiddleware(gitlabIntegrations), middlewares.NeededScope([]string{"manage"}))
+	projectRouter.GET("/teams/", teamController.ListOfProject)
 
 	projectRouter.POST("/external/:providerID/", projectController.HandleExternalSubprojectRequest, middlewares.ProviderIDMiddleware(gitlabIntegrations), middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionWrite))
 
@@ -110,13 +112,17 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.ProjectDelete)
 	projectUpdateAccessControlRequired.DELETE("/", projectController.Delete)
 	projectUpdateAccessControlRequired.DELETE("/members/:userID/", projectController.RemoveMember)
+	projectUpdateAccessControlRequired.DELETE("/members/invitations/:invitationID/", projectController.RemoveInvitation)
 	projectUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByProject)
 	projectUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
+	projectUpdateAccessControlRequired.DELETE("/teams/:teamID/", teamController.RemoveFromProject)
 
 	projectUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.ProjectUpdate)
 	projectUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
 	projectUpdateAccessControlRequired.PATCH("/", projectController.Update)
 	projectUpdateAccessControlRequired.PUT("/members/:userID/", projectController.ChangeRole)
+	projectUpdateAccessControlRequired.PUT("/members/invitations/:invitationID/", projectController.ChangeInvitationRole)
+	projectUpdateAccessControlRequired.PUT("/teams/:teamID/", teamController.SetRoleInProject)
 
 	return ProjectRouter{Group: projectRouter}
 }

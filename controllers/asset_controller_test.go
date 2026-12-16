@@ -146,6 +146,8 @@ func TestHTTPControllerMembers(t *testing.T) {
 
 		userID := "user-123"
 		mockRBAC.On("GetAllMembersOfAsset", assetID.String()).Return([]string{userID}, nil)
+		mockRBAC.On("IsManagedViaTeamInAsset", mock.Anything, assetID.String()).Return(false, nil)
+		mockRBAC.On("GetInvitationsOfAsset", assetID.String()).Return(map[string]shared.Role{}, nil)
 
 		identities := []client.Identity{
 			{
@@ -184,7 +186,7 @@ func TestHTTPControllerInviteMembers(t *testing.T) {
 
 	t.Run("successfully invites members", func(t *testing.T) {
 		reqBody := dtos.AssetInviteToAssetRequest{
-			Ids: []string{"user-123", "user-456"},
+			Members: []dtos.MemberRef{{ID: "user-123", Type: dtos.MemberTypeUser}, {ID: "user-456", Type: dtos.MemberTypeUser}},
 		}
 		body, _ := json.Marshal(reqBody)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(body))
@@ -203,6 +205,7 @@ func TestHTTPControllerInviteMembers(t *testing.T) {
 
 		// Mock getting project members
 		mockRBAC.On("GetAllMembersOfProject", projectID.String()).Return([]string{"user-123", "user-456", "user-789"}, nil)
+		mockRBAC.On("GetInvitationsOfProject", projectID.String()).Return(map[string]shared.Role{}, nil)
 
 		// Mock granting roles
 		mockRBAC.On("GrantRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleMember, assetID.String()).Return(nil)
@@ -223,7 +226,7 @@ func TestHTTPControllerInviteMembers(t *testing.T) {
 
 	t.Run("returns error when user is not project member", func(t *testing.T) {
 		reqBody := dtos.AssetInviteToAssetRequest{
-			Ids: []string{"user-123"},
+			Members: []dtos.MemberRef{{ID: "user-123", Type: dtos.MemberTypeUser}},
 		}
 		body, _ := json.Marshal(reqBody)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(body))
@@ -240,6 +243,7 @@ func TestHTTPControllerInviteMembers(t *testing.T) {
 
 		mockRBAC := mocks.NewAccessControl(t)
 		mockRBAC.On("GetAllMembersOfProject", projectID.String()).Return([]string{"user-789"}, nil)
+		mockRBAC.On("GetInvitationsOfProject", projectID.String()).Return(map[string]shared.Role{}, nil)
 
 		session := mocks.NewAuthSession(t)
 		// 	session.On("GetUserID").Return("user-000")
@@ -255,12 +259,12 @@ func TestHTTPControllerInviteMembers(t *testing.T) {
 		httpErr, ok := err.(*echo.HTTPError)
 		assert.True(t, ok)
 		assert.Equal(t, http.StatusBadRequest, httpErr.Code)
-		assert.Contains(t, httpErr.Message, "not a member of the asset")
+		assert.Contains(t, httpErr.Message, "not a member of the project")
 	})
 
 	t.Run("returns error when RBAC fails", func(t *testing.T) {
 		reqBody := dtos.AssetInviteToAssetRequest{
-			Ids: []string{"user-123"},
+			Members: []dtos.MemberRef{{ID: "user-123", Type: dtos.MemberTypeUser}},
 		}
 		body, _ := json.Marshal(reqBody)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(body))
@@ -304,6 +308,7 @@ func TestHTTPControllerRemoveMember(t *testing.T) {
 		}
 
 		mockRBAC := mocks.NewAccessControl(t)
+		mockRBAC.On("IsManagedViaTeamInAsset", "user-123", assetID.String()).Return(false, nil)
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleAdmin, assetID.String()).Return(nil)
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleMember, assetID.String()).Return(nil)
 
@@ -357,6 +362,7 @@ func TestHTTPControllerRemoveMember(t *testing.T) {
 		}
 
 		mockRBAC := mocks.NewAccessControl(t)
+		mockRBAC.On("IsManagedViaTeamInAsset", "user-123", assetID.String()).Return(false, nil)
 		// Even if revoke fails, the function should succeed (as per nolint comment)
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleAdmin, assetID.String()).Return(errors.New("not an admin"))
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleMember, assetID.String()).Return(errors.New("not a member"))
