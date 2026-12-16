@@ -134,7 +134,7 @@ type Asset struct {
 	ExternalEntityID         *string `json:"externalEntityId,omitempty"`
 	ExternalBotUserLink      *string `json:"externalBotUserLink,omitempty"`
 
-	RepositoryProvider                *string  `json:"repositoryProvider,omitempty"`
+	RepositoryProvider                *string  `json:"repositoryProvider"`
 	IsPublic                          bool     `json:"isPublic"`
 	ParanoidMode                      bool     `json:"paranoidMode"`
 	SharesInformation                 bool     `json:"sharesInformation"`
