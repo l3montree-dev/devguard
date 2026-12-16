@@ -148,3 +148,30 @@ func (l *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, org
 	}
 	return labels, nil
 }
+
+func (l *LabelRepository) SyncAutomaticArtifactLabels(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error {
+	artifactIDs := make([]uuid.UUID, 0, len(labelIDs))
+	flatLabelIDs := make([]uuid.UUID, 0, len(labelIDs))
+	for artifactID, ids := range labelIDs {
+		for _, labelID := range ids {
+			artifactIDs = append(artifactIDs, artifactID)
+			flatLabelIDs = append(flatLabelIDs, labelID)
+		}
+	}
+
+	db := l.GetDB(ctx, tx)
+	err := db.Exec(`DELETE FROM public.projects_assets_artifacts_labels
+	WHERE automatic AND artifact_id IN (SELECT id FROM public.artifacts WHERE asset_id = ?)
+	AND (artifact_id, label_id) NOT IN (SELECT a, l FROM unnest(CAST(? AS uuid[]), CAST(? AS uuid[])) AS t(a, l))`,
+		assetID, pq.Array(artifactIDs), pq.Array(flatLabelIDs)).Error
+	if err != nil {
+		return err
+	}
+	if len(artifactIDs) == 0 {
+		return nil
+	}
+
+	return db.Exec(`INSERT INTO public.projects_assets_artifacts_labels (artifact_id, label_id, automatic)
+	SELECT a, l, true FROM unnest(CAST(? AS uuid[]), CAST(? AS uuid[])) AS t(a, l) ON CONFLICT DO NOTHING`,
+		pq.Array(artifactIDs), pq.Array(flatLabelIDs)).Error
+}

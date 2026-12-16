@@ -76,6 +76,7 @@ const (
 	TopicPipelineSyncTickets              NotifyTopic = "pipeline.syncTickets"
 	TopicPipelineResolveTicketDifferences NotifyTopic = "pipeline.resolveTicketDifferences"
 	TopicPipelineCollectStats             NotifyTopic = "pipeline.collectStats"
+	TopicPipelineApplyArtifactLabelRules  NotifyTopic = "pipeline.applyArtifactLabelRules"
 )
 
 type EventBrokerImpl struct {

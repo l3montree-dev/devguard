@@ -113,6 +113,69 @@ func (_c *LabelRepository_Create_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// CreateBatch provides a mock function for the type LabelRepository
+func (_mock *LabelRepository) CreateBatch(ctx context.Context, tx shared.DB, labels []models.Label) error {
+	ret := _mock.Called(ctx, tx, labels)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateBatch")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.Label) error); ok {
+		r0 = returnFunc(ctx, tx, labels)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// LabelRepository_CreateBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateBatch'
+type LabelRepository_CreateBatch_Call struct {
+	*mock.Call
+}
+
+// CreateBatch is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - labels []models.Label
+func (_e *LabelRepository_Expecter) CreateBatch(ctx any, tx any, labels any) *LabelRepository_CreateBatch_Call {
+	return &LabelRepository_CreateBatch_Call{Call: _e.mock.On("CreateBatch", ctx, tx, labels)}
+}
+
+func (_c *LabelRepository_CreateBatch_Call) Run(run func(ctx context.Context, tx shared.DB, labels []models.Label)) *LabelRepository_CreateBatch_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []models.Label
+		if args[2] != nil {
+			arg2 = args[2].([]models.Label)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *LabelRepository_CreateBatch_Call) Return(err error) *LabelRepository_CreateBatch_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *LabelRepository_CreateBatch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, labels []models.Label) error) *LabelRepository_CreateBatch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateLabelAttachmentBatch provides a mock function for the type LabelRepository
 func (_mock *LabelRepository) CreateLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error {
 	ret := _mock.Called(ctx, tx, labelIDs, artifactID)
@@ -852,6 +915,75 @@ func (_c *LabelRepository_Save_Call) Return(err error) *LabelRepository_Save_Cal
 }
 
 func (_c *LabelRepository_Save_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, label *models.Label) error) *LabelRepository_Save_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SyncAutomaticArtifactLabels provides a mock function for the type LabelRepository
+func (_mock *LabelRepository) SyncAutomaticArtifactLabels(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error {
+	ret := _mock.Called(ctx, tx, assetID, labelIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SyncAutomaticArtifactLabels")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID, map[uuid.UUID][]uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, tx, assetID, labelIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// LabelRepository_SyncAutomaticArtifactLabels_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SyncAutomaticArtifactLabels'
+type LabelRepository_SyncAutomaticArtifactLabels_Call struct {
+	*mock.Call
+}
+
+// SyncAutomaticArtifactLabels is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx *gorm.DB
+//   - assetID uuid.UUID
+//   - labelIDs map[uuid.UUID][]uuid.UUID
+func (_e *LabelRepository_Expecter) SyncAutomaticArtifactLabels(ctx any, tx any, assetID any, labelIDs any) *LabelRepository_SyncAutomaticArtifactLabels_Call {
+	return &LabelRepository_SyncAutomaticArtifactLabels_Call{Call: _e.mock.On("SyncAutomaticArtifactLabels", ctx, tx, assetID, labelIDs)}
+}
+
+func (_c *LabelRepository_SyncAutomaticArtifactLabels_Call) Run(run func(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID)) *LabelRepository_SyncAutomaticArtifactLabels_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 map[uuid.UUID][]uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(map[uuid.UUID][]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *LabelRepository_SyncAutomaticArtifactLabels_Call) Return(err error) *LabelRepository_SyncAutomaticArtifactLabels_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *LabelRepository_SyncAutomaticArtifactLabels_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error) *LabelRepository_SyncAutomaticArtifactLabels_Call {
 	_c.Call.Return(run)
 	return _c
 }

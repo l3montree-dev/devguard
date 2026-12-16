@@ -113,6 +113,7 @@ type TestApp struct {
 	VexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
 	TrustedEntityRepository         shared.TrustedEntityRepository
 	ExternalReferenceRepository     shared.ExternalReferenceRepository
+	LabelRepository                 shared.LabelRepository
 	LogRepository                   shared.LogRepository
 	FrameworkControlRepository      shared.FrameworkControlRepository
 	CompliancePostureRepository     shared.CompliancePostureRepository

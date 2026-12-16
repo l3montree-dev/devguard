@@ -177,6 +177,7 @@ type AssetRepository interface {
 	GetAllowedAssetsByProjectID(ctx context.Context, tx DB, allowedAssetIDs []string, projectID uuid.UUID) ([]models.Asset, error)
 	GetByProjectID(ctx context.Context, tx DB, projectID uuid.UUID) ([]models.Asset, error)
 	GetByProjectIDs(ctx context.Context, tx DB, projectIDs []uuid.UUID) ([]models.Asset, error)
+	GetAssetIDs(ctx context.Context, tx DB, orgID uuid.UUID, projectID *uuid.UUID) ([]uuid.UUID, error)
 	GetByProjectIDsWithProviderID(ctx context.Context, tx DB, projectIDs []uuid.UUID, providerID string) ([]models.Asset, error)
 	GetByOrgID(ctx context.Context, tx DB, organizationID uuid.UUID) ([]models.Asset, error)
 	FindByName(ctx context.Context, tx DB, name string) (models.Asset, error)
@@ -1046,6 +1047,7 @@ type InstanceSettings struct {
 type LabelRepository interface {
 	GetDB(ctx context.Context, db DB) DB
 	Create(ctx context.Context, tx DB, label *models.Label) error
+	CreateBatch(ctx context.Context, tx DB, labels []models.Label) error
 	Save(ctx context.Context, tx DB, label *models.Label) error
 	Delete(ctx context.Context, tx DB, labelID uuid.UUID) error
 	Read(ctx context.Context, tx DB, labelID uuid.UUID) (models.Label, error)
@@ -1055,4 +1057,5 @@ type LabelRepository interface {
 	DeleteLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error
 	ListThroughHierarchy(ctx context.Context, tx *gorm.DB, orgID, projectID, assetID *uuid.UUID) ([]models.Label, error)
 	ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error)
+	SyncAutomaticArtifactLabels(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error
 }
