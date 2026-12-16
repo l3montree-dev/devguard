@@ -37,7 +37,7 @@ func NewTeamRepository(db *gorm.DB) *teamRepository {
 }
 
 func (g *teamRepository) GetByOrgID(ctx context.Context, tx *gorm.DB, orgID uuid.UUID) ([]models.Team, error) {
-	var teams []models.Team
+	teams := []models.Team{}
 	err := g.GetDB(ctx, tx).Where("organization_id = ?", orgID).Find(&teams).Error
 	return teams, err
 }

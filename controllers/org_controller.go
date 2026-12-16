@@ -264,7 +264,6 @@ func (controller *OrgController) AcceptInvitation(ctx shared.Context) error {
 	// get the rbac from the context
 	rbac := controller.rbacProvider.GetDomainRBAC((invitation.OrganizationID).String())
 
-	// grant the user the role of member through the transfer of invitation
 	err = rbac.TransferInvitation(reqCtx, invitation.ID.String(), ownerID)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not transfer role").WithInternal(err)
