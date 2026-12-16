@@ -14,13 +14,15 @@ type Label struct {
 	Label           string     `json:"label"`
 	Description     string     `json:"description"`
 	BackgroundColor string     `json:"backgroundColor"`
+	CelExpression   *string    `json:"celExpression"`
 	CreatedAt       time.Time  `json:"createdAt"`
 }
 
 type LabelRequest struct {
-	Label           string `json:"label" validate:"required,max=256"`
-	Description     string `json:"description" validate:"max=2000"`
-	BackgroundColor string `json:"backgroundColor" validate:"required,hexcolor,max=7"`
+	Label           string  `json:"label" validate:"required,max=256"`
+	Description     string  `json:"description" validate:"max=2000"`
+	BackgroundColor string  `json:"backgroundColor" validate:"required,hexcolor,max=7"`
+	CelExpression   *string `json:"celExpression" validate:"omitempty,max=4000"`
 }
 
 type AttachLabelRequest struct {

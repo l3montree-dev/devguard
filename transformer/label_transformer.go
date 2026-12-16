@@ -30,6 +30,7 @@ func LabelToDTO(label models.Label) dtos.Label {
 		Label:           label.Label,
 		Description:     label.Description,
 		BackgroundColor: label.BackgroundColor,
+		CelExpression:   label.CelExpression,
 		CreatedAt:       label.CreatedAt,
 	}
 }
