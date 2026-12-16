@@ -26,6 +26,7 @@ type externalEntityProviderService struct {
 	singleFlightGroup      *singleflight.Group
 	organizationRepository shared.OrganizationRepository
 	assetService           shared.AssetService
+	labelRepository        shared.LabelRepository
 }
 
 var _ shared.ExternalEntityProviderService = (*externalEntityProviderService)(nil) // Ensure externalEntityProviderService implements shared.ExternalEntityProviderService interface
@@ -37,7 +38,7 @@ func NewExternalEntityProviderService(
 	projectRepository shared.ProjectRepository,
 	rbacProvider shared.RBACProvider,
 	organizationRepository shared.OrganizationRepository,
-
+	labelRepository shared.LabelRepository,
 ) externalEntityProviderService {
 	return externalEntityProviderService{
 		projectService:         projectService,
@@ -47,6 +48,7 @@ func NewExternalEntityProviderService(
 		singleFlightGroup:      &singleflight.Group{},
 		organizationRepository: organizationRepository,
 		assetService:           assetService,
+		labelRepository:        labelRepository,
 	}
 }
 
@@ -147,6 +149,12 @@ func (s externalEntityProviderService) RefreshExternalEntityProviderProjects(ctx
 		created, updated, err := s.upsertProjects(ctx.Request().Context(), org, projects, *org.ExternalEntityProviderID)
 		if err != nil {
 			return nil, err
+		}
+
+		for _, project := range created {
+			if err := createDefaultProjectLabels(ctx.Request().Context(), nil, s.labelRepository, project); err != nil {
+				slog.Error("could not create default labels", "projectSlug", project.Slug, "projectID", project.ID, "err", err)
+			}
 		}
 
 		projectsMap := s.createProjectsMap(ctx.Request().Context(), created, updated)

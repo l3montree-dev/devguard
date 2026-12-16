@@ -10,21 +10,52 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
+	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
 )
 
 type projectService struct {
 	projectRepository shared.ProjectRepository
 	assetRepository   shared.AssetRepository
+	labelRepository   shared.LabelRepository
 }
 
 var _ shared.ProjectService = (*projectService)(nil) // Ensure projectService implements shared.ProjectService interface
 
-func NewProjectService(projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository) *projectService {
+func NewProjectService(projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, labelRepository shared.LabelRepository) *projectService {
 	return &projectService{
 		projectRepository: projectRepository,
 		assetRepository:   assetRepository,
+		labelRepository:   labelRepository,
 	}
+}
+
+var defaultProjectLabels = []models.Label{
+	{
+		Label:           "latest",
+		Description:     "The artifacts of the most recently created tag",
+		BackgroundColor: "#2563eb",
+		CelExpression:   utils.Ptr("ref.isLatestByCreatedAt"),
+	},
+	{
+		Label:           "default-branch",
+		Description:     "The artifacts of the default branch",
+		BackgroundColor: "#16a34a",
+		CelExpression:   utils.Ptr("ref.defaultBranch"),
+	},
+}
+
+func createDefaultProjectLabels(ctx context.Context, tx shared.DB, labelRepository shared.LabelRepository, project models.Project) error {
+	if (project.ParentID != nil && *project.ParentID != uuid.Nil) || len(defaultProjectLabels) == 0 {
+		return nil
+	}
+	labels := make([]models.Label, len(defaultProjectLabels))
+	for i, label := range defaultProjectLabels {
+		label.OrganizationID = project.OrganizationID
+		label.ProjectID = &project.ID
+		labels[i] = label
+	}
+	return labelRepository.CreateBatch(ctx, tx, labels)
 }
 
 func (s *projectService) ReadBySlug(ctx shared.Context, organizationID uuid.UUID, slug string) (models.Project, error) {
@@ -84,13 +115,14 @@ func (s *projectService) CreateProject(ctx shared.Context, project *models.Proje
 
 				slog.Info("project activated", "projectSlug", project.Slug, "projectID", project.GetID())
 				newProject = &project
-
+				// a reactivated project still has its labels
+				return nil
 			} else {
 				return echo.NewHTTPError(500, "could not create project").WithInternal(err)
 			}
 		}
 
-		return nil
+		return createDefaultProjectLabels(ctx.Request().Context(), tx, s.labelRepository, *newProject)
 	})
 	if err != nil {
 		slog.Error("could not create project", "err", err, "projectSlug", project.Slug, "projectID", project.ID)
