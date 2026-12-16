@@ -10,7 +10,6 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
-	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
 )
 
@@ -35,13 +34,13 @@ var defaultProjectLabels = []models.Label{
 		Label:           "latest",
 		Description:     "The artifacts of the most recently created tag",
 		BackgroundColor: "#2563eb",
-		CelExpression:   utils.Ptr("ref.isLatestByCreatedAt"),
+		CelExpression:   new("ref.isLatestByCreatedAt"),
 	},
 	{
 		Label:           "default-branch",
 		Description:     "The artifacts of the default branch",
 		BackgroundColor: "#16a34a",
-		CelExpression:   utils.Ptr("ref.defaultBranch"),
+		CelExpression:   new("ref.defaultBranch"),
 	},
 }
 
