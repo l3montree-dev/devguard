@@ -193,18 +193,30 @@ func (t *TeamController) Delete(ctx shared.Context) error {
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param teamID path string true "Team ID"
-// @Success 200 {array} string
+// @Success 200 {array} dtos.MemberRef
 // @Router /organizations/{organization}/teams/{teamID}/members/ [get]
 func (t *TeamController) ListMembers(ctx shared.Context) error {
 	team, err := t.readTeam(ctx)
 	if err != nil {
 		return err
 	}
-	members, err := shared.GetRBAC(ctx).GetTeamMembers(team.ID.String())
+	rbac := shared.GetRBAC(ctx)
+	members, err := rbac.GetTeamMembers(team.ID.String())
 	if err != nil {
 		return echo.NewHTTPError(500, "could not list team members").WithInternal(err)
 	}
-	return ctx.JSON(200, members)
+	invitations, err := rbac.GetTeamInvitations(team.ID.String())
+	if err != nil {
+		return echo.NewHTTPError(500, "could not list team invitations").WithInternal(err)
+	}
+	refs := make([]dtos.MemberRef, 0, len(members)+len(invitations))
+	for _, id := range members {
+		refs = append(refs, dtos.MemberRef{ID: id, Type: dtos.MemberTypeUser})
+	}
+	for _, id := range invitations {
+		refs = append(refs, dtos.MemberRef{ID: id, Type: dtos.MemberTypeInvitation})
+	}
+	return ctx.JSON(200, refs)
 }
 
 // @Summary Add members to team
@@ -232,14 +244,29 @@ func (t *TeamController) AddMembers(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get members of organization").WithInternal(err)
 	}
-	for _, userID := range req.Ids {
-		if !utils.Contains(orgMembers, userID) {
-			return echo.NewHTTPError(400, "user is not a member of the organization")
+	invitations, err := rbac.GetAllInvitationsOfOrganization()
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get invitations of organization").WithInternal(err)
+	}
+	for _, member := range req.Members {
+		switch member.Type {
+		case dtos.MemberTypeUser:
+			if !utils.Contains(orgMembers, member.ID) {
+				return echo.NewHTTPError(400, "user is not a member of the organization")
+			}
+		case dtos.MemberTypeInvitation:
+			if !utils.Contains(invitations, member.ID) {
+				return echo.NewHTTPError(400, "invitation is not pending in the organization")
+			}
 		}
 	}
-	for _, userID := range req.Ids {
-		if err := rbac.AddUserToTeam(ctx.Request().Context(), userID, team.ID.String()); err != nil {
-			return echo.NewHTTPError(500, "could not add user to team").WithInternal(err)
+	for _, member := range req.Members {
+		add := rbac.AddUserToTeam
+		if member.Type == dtos.MemberTypeInvitation {
+			add = rbac.AddInvitationToTeam
+		}
+		if err := add(ctx.Request().Context(), member.ID, team.ID.String()); err != nil {
+			return echo.NewHTTPError(500, "could not add member to team").WithInternal(err)
 		}
 	}
 	return ctx.NoContent(200)
@@ -266,6 +293,31 @@ func (t *TeamController) RemoveMember(ctx shared.Context) error {
 	}
 	if err := shared.GetRBAC(ctx).RemoveUserFromTeam(ctx.Request().Context(), userID, team.ID.String()); err != nil {
 		return echo.NewHTTPError(500, "could not remove user from team").WithInternal(err)
+	}
+	return ctx.NoContent(200)
+}
+
+// @Summary Remove pending invitation from team
+// @Tags Teams
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param teamID path string true "Team ID"
+// @Param invitationID path string true "Invitation ID"
+// @Success 200
+// @Router /organizations/{organization}/teams/{teamID}/members/invitations/{invitationID}/ [delete]
+func (t *TeamController) RemoveInvitation(ctx shared.Context) error {
+	team, err := t.readTeam(ctx)
+	if err != nil {
+		return err
+	}
+	invitationID := ctx.Param("invitationID")
+	if invitationID == "" {
+		return echo.NewHTTPError(400, "invitation id is required")
+	}
+	if err := shared.GetRBAC(ctx).RemoveInvitationFromTeam(ctx.Request().Context(), invitationID, team.ID.String()); err != nil {
+		return echo.NewHTTPError(500, "could not remove invitation from team").WithInternal(err)
 	}
 	return ctx.NoContent(200)
 }

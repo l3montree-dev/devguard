@@ -118,6 +118,7 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.DELETE("/policies/:policyID/", policyController.DisablePolicyForProject)
 	projectUpdateAccessControlRequired.DELETE("/", projectController.Delete)
 	projectUpdateAccessControlRequired.DELETE("/members/:userID/", projectController.RemoveMember)
+	projectUpdateAccessControlRequired.DELETE("/members/invitations/:invitationID/", projectController.RemoveInvitation)
 	projectUpdateAccessControlRequired.DELETE("/releases/:releaseID/", releaseController.Delete)
 	projectUpdateAccessControlRequired.DELETE("/releases/:releaseID/items/:itemID/", releaseController.RemoveItem)
 	projectUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByProject)
@@ -129,6 +130,7 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.PUT("/policies/:policyID/", policyController.EnablePolicyForProject)
 	projectUpdateAccessControlRequired.PATCH("/", projectController.Update)
 	projectUpdateAccessControlRequired.PUT("/members/:userID/", projectController.ChangeRole)
+	projectUpdateAccessControlRequired.PUT("/members/invitations/:invitationID/", projectController.ChangeInvitationRole)
 	projectUpdateAccessControlRequired.PATCH("/releases/:releaseID/", releaseController.Update)
 	projectUpdateAccessControlRequired.PUT("/teams/:teamID/", teamController.SetRoleInProject)
 

@@ -16,7 +16,6 @@
 package controllers
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -160,32 +159,23 @@ func projectInvitationIDs(rbac shared.AccessControl, project string) ([]string, 
 	return slices.Collect(maps.Keys(invitations)), nil
 }
 
-func grantProjectRole(ctx context.Context, rbac shared.AccessControl, id string, invitations []string, role shared.Role, project string) error {
-	if slices.Contains(invitations, id) {
-		return rbac.GrantInvitationRoleInProject(ctx, id, role, project)
+func orgInvitationIDs(rbac shared.AccessControl) ([]string, error) {
+	invitations, err := rbac.GetAllInvitationsOfOrganization()
+	if err != nil {
+		return nil, echo.NewHTTPError(500, "could not get invitations of organization").WithInternal(err)
 	}
-	return rbac.GrantRoleInProject(ctx, shared.NewSession(id, shared.SessionActorUser, nil, false), role, project)
+	return invitations, nil
 }
 
-func revokeProjectRole(ctx context.Context, rbac shared.AccessControl, id string, invitations []string, role shared.Role, project string) error {
-	if slices.Contains(invitations, id) {
-		return rbac.RevokeInvitationRoleInProject(ctx, id, role, project)
+func bindMemberRoleRequest(c shared.Context) (shared.Role, error) {
+	var req dtos.ProjectChangeRoleRequest
+	if err := c.Bind(&req); err != nil {
+		return "", echo.NewHTTPError(400, "unable to process request").WithInternal(err)
 	}
-	return rbac.RevokeRoleInProject(ctx, shared.NewSession(id, shared.SessionActorUser, nil, false), role, project)
-}
-
-func grantAssetRole(ctx context.Context, rbac shared.AccessControl, id string, invitations []string, role shared.Role, asset string) error {
-	if slices.Contains(invitations, id) {
-		return rbac.GrantInvitationRoleInAsset(ctx, id, role, asset)
+	if err := dtos.V.Struct(req); err != nil {
+		return "", echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
-	return rbac.GrantRoleInAsset(ctx, shared.NewSession(id, shared.SessionActorUser, nil, false), role, asset)
-}
-
-func revokeAssetRole(ctx context.Context, rbac shared.AccessControl, id string, invitations []string, role shared.Role, asset string) error {
-	if slices.Contains(invitations, id) {
-		return rbac.RevokeInvitationRoleInAsset(ctx, id, role, asset)
-	}
-	return rbac.RevokeRoleInAsset(ctx, shared.NewSession(id, shared.SessionActorUser, nil, false), role, asset)
+	return shared.Role(req.Role), nil
 }
 
 // @Summary List project members
@@ -235,17 +225,25 @@ func (projectController *ProjectController) InviteMembers(c shared.Context) erro
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get members of organization").WithInternal(err)
 	}
-	invitations, err := rbac.GetAllInvitationsOfOrganization()
+	invitations, err := orgInvitationIDs(rbac)
 	if err != nil {
-		return echo.NewHTTPError(500, "could not get invitations of organization").WithInternal(err)
+		return err
 	}
 
-	for _, newMemberID := range req.Ids {
-		if !utils.Contains(members, newMemberID) && !utils.Contains(invitations, newMemberID) {
-			return echo.NewHTTPError(400, "user is not a member of the organization")
+	for _, newMember := range req.Members {
+		switch newMember.Type {
+		case dtos.MemberTypeUser:
+			if !utils.Contains(members, newMember.ID) {
+				return echo.NewHTTPError(400, "user is not a member of the organization")
+			}
+			err = rbac.GrantRoleInProject(c.Request().Context(), shared.NewSession(newMember.ID, shared.SessionActorUser, nil, false), shared.RoleMember, project.ID.String())
+		case dtos.MemberTypeInvitation:
+			if !utils.Contains(invitations, newMember.ID) {
+				return echo.NewHTTPError(400, "invitation is not pending in the organization")
+			}
+			err = rbac.GrantInvitationRoleInProject(c.Request().Context(), newMember.ID, shared.RoleMember, project.ID.String())
 		}
-
-		if err := grantProjectRole(c.Request().Context(), rbac, newMemberID, invitations, shared.RoleMember, project.ID.String()); err != nil {
+		if err != nil {
 			return err
 		}
 	}
@@ -278,14 +276,35 @@ func (projectController *ProjectController) RemoveMember(c shared.Context) error
 		return err
 	}
 
-	invitations, err := rbac.GetAllInvitationsOfOrganization()
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get invitations of organization").WithInternal(err)
+	// revoke admin and member role
+	rbac.RevokeRoleInProject(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleAdmin, project.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
+	rbac.RevokeRoleInProject(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleMember, project.ID.String()) // nolint:errcheck // we don't care if the user is not a member
+
+	return c.NoContent(200)
+}
+
+// @Summary Remove pending invitation from project
+// @Tags Projects
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param invitationID path string true "Invitation ID"
+// @Success 200
+// @Router /organizations/{organization}/projects/{projectSlug}/members/invitations/{invitationID}/ [delete]
+func (projectController *ProjectController) RemoveInvitation(c shared.Context) error {
+	reqCtx := c.Request().Context()
+	project := shared.GetProject(c)
+	rbac := shared.GetRBAC(c)
+
+	invitationID := c.Param("invitationID")
+	if invitationID == "" {
+		return echo.NewHTTPError(400, "invitationID is required")
 	}
 
-	// revoke admin and member role
-	revokeProjectRole(reqCtx, rbac, userID, invitations, shared.RoleAdmin, project.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
-	revokeProjectRole(reqCtx, rbac, userID, invitations, shared.RoleMember, project.ID.String()) // nolint:errcheck // we don't care if the user is not a member
+	rbac.RevokeInvitationRoleInProject(reqCtx, invitationID, shared.RoleAdmin, project.ID.String())  // nolint:errcheck // we don't care if the invitation is not an admin
+	rbac.RevokeInvitationRoleInProject(reqCtx, invitationID, shared.RoleMember, project.ID.String()) // nolint:errcheck // we don't care if the invitation is not a member
 
 	return c.NoContent(200)
 }
@@ -308,8 +327,6 @@ func (projectController *ProjectController) ChangeRole(c shared.Context) error {
 	// get rbac
 	rbac := shared.GetRBAC(c)
 
-	var req dtos.ProjectChangeRoleRequest
-
 	userID := c.Param("userID")
 	if userID == "" {
 		return echo.NewHTTPError(400, "userID is required")
@@ -323,12 +340,9 @@ func (projectController *ProjectController) ChangeRole(c shared.Context) error {
 		return err
 	}
 
-	if err := c.Bind(&req); err != nil {
-		return echo.NewHTTPError(400, "unable to process request").WithInternal(err)
-	}
-
-	if err := dtos.V.Struct(req); err != nil {
-		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
+	role, err := bindMemberRoleRequest(c)
+	if err != nil {
+		return err
 	}
 
 	members, err := rbac.GetAllMembersOfOrganization()
@@ -336,20 +350,59 @@ func (projectController *ProjectController) ChangeRole(c shared.Context) error {
 		return echo.NewHTTPError(500, "could not get members of organization").WithInternal(err)
 	}
 
-	invitations, err := rbac.GetAllInvitationsOfOrganization()
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get invitations of organization").WithInternal(err)
-	}
-
-	if !utils.Contains(members, userID) && !utils.Contains(invitations, userID) {
+	if !utils.Contains(members, userID) {
 		return echo.NewHTTPError(400, "user is not a member of the organization")
 	}
 
-	revokeProjectRole(reqCtx, rbac, userID, invitations, shared.RoleAdmin, project.ID.String()) // nolint:errcheck // we don't care if the user is not an admin
+	session := shared.NewSession(userID, shared.SessionActorUser, nil, false)
+	rbac.RevokeRoleInProject(reqCtx, session, shared.RoleAdmin, project.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
+	rbac.RevokeRoleInProject(reqCtx, session, shared.RoleMember, project.ID.String()) // nolint:errcheck // we don't care if the user is not a member
 
-	revokeProjectRole(reqCtx, rbac, userID, invitations, shared.RoleMember, project.ID.String()) // nolint:errcheck // we don't care if the user is not a member
+	if err := rbac.GrantRoleInProject(reqCtx, session, role, project.ID.String()); err != nil {
+		return err
+	}
 
-	if err := grantProjectRole(reqCtx, rbac, userID, invitations, shared.Role(req.Role), project.ID.String()); err != nil {
+	return c.NoContent(200)
+}
+
+// @Summary Change role of pending invitation in project
+// @Tags Projects
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param invitationID path string true "Invitation ID"
+// @Param body body dtos.ProjectChangeRoleRequest true "Request body"
+// @Success 200
+// @Router /organizations/{organization}/projects/{projectSlug}/members/invitations/{invitationID}/ [put]
+func (projectController *ProjectController) ChangeInvitationRole(c shared.Context) error {
+	reqCtx := c.Request().Context()
+	project := shared.GetProject(c)
+	rbac := shared.GetRBAC(c)
+
+	invitationID := c.Param("invitationID")
+	if invitationID == "" {
+		return echo.NewHTTPError(400, "invitationID is required")
+	}
+
+	role, err := bindMemberRoleRequest(c)
+	if err != nil {
+		return err
+	}
+
+	invitations, err := orgInvitationIDs(rbac)
+	if err != nil {
+		return err
+	}
+	if !utils.Contains(invitations, invitationID) {
+		return echo.NewHTTPError(400, "invitation is not pending in the organization")
+	}
+
+	rbac.RevokeInvitationRoleInProject(reqCtx, invitationID, shared.RoleAdmin, project.ID.String())  // nolint:errcheck // we don't care if the invitation is not an admin
+	rbac.RevokeInvitationRoleInProject(reqCtx, invitationID, shared.RoleMember, project.ID.String()) // nolint:errcheck // we don't care if the invitation is not a member
+
+	if err := rbac.GrantInvitationRoleInProject(reqCtx, invitationID, role, project.ID.String()); err != nil {
 		return err
 	}
 

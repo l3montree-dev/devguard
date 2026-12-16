@@ -147,6 +147,7 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
 	organizationUpdateAccessControlRequired.DELETE("/teams/:teamID/", teamController.Delete)
 	organizationUpdateAccessControlRequired.DELETE("/teams/:teamID/members/:userID/", teamController.RemoveMember)
+	organizationUpdateAccessControlRequired.DELETE("/teams/:teamID/members/invitations/:invitationID/", teamController.RemoveInvitation)
 
 	organizationUpdateAccessControlRequired.PATCH("/", orgController.Update)
 	organizationUpdateAccessControlRequired.PUT("/policies/:policyID/", policyController.UpdatePolicy)

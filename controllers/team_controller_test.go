@@ -108,11 +108,30 @@ func TestTeamControllerAddMembersRejectsNonOrgMembers(t *testing.T) {
 	repo.On("Read", mock.Anything, mock.Anything, teamID).Return(models.Team{Model: models.Model{ID: teamID}, OrganizationID: org.ID}, nil)
 	rbac := mocks.NewAccessControl(t)
 	rbac.On("GetAllMembersOfOrganization").Return([]string{"alice"}, nil)
-	ctx, _ := newTeamTestContext(http.MethodPost, `{"ids":["alice","mallory"]}`, org, map[string]string{"teamID": teamID.String()})
+	rbac.On("GetAllInvitationsOfOrganization").Return([]string{}, nil)
+	ctx, _ := newTeamTestContext(http.MethodPost, `{"members":[{"id":"alice","type":"user"},{"id":"mallory","type":"user"}]}`, org, map[string]string{"teamID": teamID.String()})
 	shared.SetRBAC(ctx, rbac)
 
 	assertHTTPStatus(t, NewTeamController(repo).AddMembers(ctx), http.StatusBadRequest)
 	rbac.AssertNotCalled(t, "AddUserToTeam", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestTeamControllerAddMembersAddsInvitationsAsInvitations(t *testing.T) {
+	org := models.Org{Model: models.Model{ID: uuid.New()}}
+	teamID := uuid.New()
+	invitationID := uuid.NewString()
+	repo := mocks.NewTeamRepository(t)
+	repo.On("Read", mock.Anything, mock.Anything, teamID).Return(models.Team{Model: models.Model{ID: teamID}, OrganizationID: org.ID}, nil)
+	rbac := mocks.NewAccessControl(t)
+	rbac.On("GetAllMembersOfOrganization").Return([]string{"alice"}, nil)
+	rbac.On("GetAllInvitationsOfOrganization").Return([]string{invitationID}, nil)
+	rbac.On("AddUserToTeam", mock.Anything, "alice", teamID.String()).Return(nil)
+	rbac.On("AddInvitationToTeam", mock.Anything, invitationID, teamID.String()).Return(nil)
+	ctx, _ := newTeamTestContext(http.MethodPost, `{"members":[{"id":"alice","type":"user"},{"id":"`+invitationID+`","type":"invitation"}]}`, org, map[string]string{"teamID": teamID.String()})
+	shared.SetRBAC(ctx, rbac)
+
+	require.NoError(t, NewTeamController(repo).AddMembers(ctx))
+	rbac.AssertNotCalled(t, "AddUserToTeam", mock.Anything, invitationID, mock.Anything)
 }
 
 func TestTeamControllerDeleteRevokesCasbinRoles(t *testing.T) {
@@ -193,4 +212,28 @@ func TestAssetRemoveMemberRejectsTeamManagedUser(t *testing.T) {
 
 	assertHTTPStatus(t, (&AssetController{}).RemoveMember(ctx), http.StatusBadRequest)
 	rbac.AssertNotCalled(t, "RevokeRoleInAsset", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestTeamControllerAddMembersRejectsMismatchedMemberType(t *testing.T) {
+	invitationID := uuid.NewString()
+	for name, body := range map[string]string{
+		"user claimed as invitation": `{"members":[{"id":"alice","type":"invitation"}]}`,
+		"invitation claimed as user": `{"members":[{"id":"` + invitationID + `","type":"user"}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			org := models.Org{Model: models.Model{ID: uuid.New()}}
+			teamID := uuid.New()
+			repo := mocks.NewTeamRepository(t)
+			repo.On("Read", mock.Anything, mock.Anything, teamID).Return(models.Team{Model: models.Model{ID: teamID}, OrganizationID: org.ID}, nil)
+			rbac := mocks.NewAccessControl(t)
+			rbac.On("GetAllMembersOfOrganization").Return([]string{"alice"}, nil)
+			rbac.On("GetAllInvitationsOfOrganization").Return([]string{invitationID}, nil)
+			ctx, _ := newTeamTestContext(http.MethodPost, body, org, map[string]string{"teamID": teamID.String()})
+			shared.SetRBAC(ctx, rbac)
+
+			assertHTTPStatus(t, NewTeamController(repo).AddMembers(ctx), http.StatusBadRequest)
+			rbac.AssertNotCalled(t, "AddUserToTeam", mock.Anything, mock.Anything, mock.Anything)
+			rbac.AssertNotCalled(t, "AddInvitationToTeam", mock.Anything, mock.Anything, mock.Anything)
+		})
+	}
 }

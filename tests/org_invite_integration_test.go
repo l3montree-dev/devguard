@@ -295,6 +295,7 @@ func TestOrgInviteWorkflow(t *testing.T) {
 			invitation := f.InviteMember(t, e, org, userAID, "pending@example.com")
 			invitationID := invitation.ID.String()
 			project := uuid.NewString()
+			team := uuid.NewString()
 
 			invitations, err := rbac.GetAllInvitationsOfOrganization()
 			require.NoError(t, err)
@@ -303,9 +304,14 @@ func TestOrgInviteWorkflow(t *testing.T) {
 			require.NoError(t, err)
 			assert.NotContains(t, orgMembers, invitationID)
 
+			require.NoError(t, rbac.AddInvitationToTeam(ctx, invitationID, team))
 			require.NoError(t, rbac.GrantInvitationRoleInProject(ctx, invitationID, shared.RoleAdmin, project))
 
 			f.AcceptInvitation(t, e, invitation.Code, "pending-user-id", "pending@example.com")
+
+			teamMembers, err := rbac.GetTeamMembers(team)
+			require.NoError(t, err)
+			assert.Equal(t, []string{"pending-user-id"}, teamMembers)
 
 			role, err := rbac.GetProjectRole("pending-user-id", project)
 			require.NoError(t, err)
@@ -333,9 +339,15 @@ func TestOrgInviteWorkflow(t *testing.T) {
 			invitation := f.InviteMember(t, e, org, userAID, "revoked@example.com")
 			invitationID := invitation.ID.String()
 			project := uuid.NewString()
+			team := uuid.NewString()
 			require.NoError(t, rbac.GrantInvitationRoleInProject(context.Background(), invitationID, shared.RoleMember, project))
+			require.NoError(t, rbac.AddInvitationToTeam(context.Background(), invitationID, team))
 
 			require.NoError(t, revokeInvitation(invitationID))
+
+			teamInvitations, err := rbac.GetTeamInvitations(team)
+			require.NoError(t, err)
+			assert.Empty(t, teamInvitations)
 
 			invitations, err := rbac.GetAllInvitationsOfOrganization()
 			require.NoError(t, err)

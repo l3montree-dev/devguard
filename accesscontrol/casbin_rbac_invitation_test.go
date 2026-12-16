@@ -31,8 +31,10 @@ func TestTransferInvitationMovesAllRolesToRealUser(t *testing.T) {
 	project := bootstrapTestProject(t, rbac, nil)
 	asset := bootstrapTestAsset(t, rbac, bootstrapTestProject(t, rbac, nil))
 	invitation := uuid.NewString()
+	team := uuid.NewString()
 
 	require.NoError(t, rbac.GrantRoleToInvitation(ctx, invitation, shared.RoleMember))
+	require.NoError(t, rbac.AddInvitationToTeam(ctx, invitation, team))
 	require.NoError(t, rbac.GrantInvitationRoleInProject(ctx, invitation, shared.RoleAdmin, project.ID.String()))
 	require.NoError(t, rbac.GrantInvitationRoleInAsset(ctx, invitation, shared.RoleMember, asset.ID.String()))
 
@@ -41,6 +43,12 @@ func TestTransferInvitationMovesAllRolesToRealUser(t *testing.T) {
 	role, err := rbac.GetDomainRole("alice")
 	require.NoError(t, err)
 	assert.Equal(t, shared.RoleMember, role)
+	members, err := rbac.GetTeamMembers(team)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"alice"}, members)
+	teamInvitations, err := rbac.GetTeamInvitations(team)
+	require.NoError(t, err)
+	assert.Empty(t, teamInvitations)
 	assert.True(t, allowedInProject(t, rbac, "alice", project, shared.ActionUpdate))
 	assert.True(t, allowedInAsset(t, rbac, "alice", asset, shared.ActionRead))
 
@@ -62,6 +70,7 @@ func TestTransferInvitationKeepsExistingRolesOfTarget(t *testing.T) {
 	require.NoError(t, rbac.AddUserToTeam(ctx, "alice", team))
 	require.NoError(t, rbac.GrantRoleInProject(ctx, shared.NewSession("alice", shared.SessionActorUser, nil, false), shared.RoleMember, project.ID.String()))
 	require.NoError(t, rbac.GrantRoleToInvitation(ctx, invitation, shared.RoleMember))
+	require.NoError(t, rbac.AddInvitationToTeam(ctx, invitation, team))
 
 	require.NoError(t, rbac.TransferInvitation(ctx, invitation, "alice"))
 
@@ -84,11 +93,22 @@ func TestRevokeAllRolesOfInvitationRemovesInvitationOnly(t *testing.T) {
 	project := bootstrapTestProject(t, rbac, nil)
 	invitation := uuid.NewString()
 
+	team := uuid.NewString()
+
 	require.NoError(t, rbac.GrantRoleToInvitation(ctx, invitation, shared.RoleMember))
+	require.NoError(t, rbac.AddInvitationToTeam(ctx, invitation, team))
 	require.NoError(t, rbac.GrantInvitationRoleInProject(ctx, invitation, shared.RoleMember, project.ID.String()))
 	require.NoError(t, rbac.GrantRoleInProject(ctx, shared.NewSession("alice", shared.SessionActorUser, nil, false), shared.RoleMember, project.ID.String()))
+	require.NoError(t, rbac.AddUserToTeam(ctx, "alice", team))
 
 	require.NoError(t, rbac.RevokeAllRolesOfInvitation(ctx, invitation))
+
+	teamInvitations, err := rbac.GetTeamInvitations(team)
+	require.NoError(t, err)
+	assert.Empty(t, teamInvitations)
+	members, err := rbac.GetTeamMembers(team)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"alice"}, members)
 
 	invitations, err := rbac.GetAllInvitationsOfOrganization()
 	require.NoError(t, err)
@@ -142,4 +162,23 @@ func TestInvitationsAreNotListedAsMembers(t *testing.T) {
 	projectInvitations, err := rbac.GetInvitationsOfProject(project.ID.String())
 	require.NoError(t, err)
 	assert.Equal(t, map[string]shared.Role{invitation: shared.RoleAdmin}, projectInvitations)
+}
+
+func TestInvitationTeamMembershipIsSeparateFromUsers(t *testing.T) {
+	ctx := context.Background()
+	rbac := newTestCasbinRBAC(t, "org-1")
+	team := uuid.NewString()
+	id := uuid.NewString()
+
+	require.NoError(t, rbac.AddUserToTeam(ctx, id, team))
+	require.NoError(t, rbac.AddInvitationToTeam(ctx, id, team))
+
+	require.NoError(t, rbac.RemoveInvitationFromTeam(ctx, id, team))
+
+	members, err := rbac.GetTeamMembers(team)
+	require.NoError(t, err)
+	assert.Equal(t, []string{id}, members)
+	teamInvitations, err := rbac.GetTeamInvitations(team)
+	require.NoError(t, err)
+	assert.Empty(t, teamInvitations)
 }

@@ -186,7 +186,7 @@ func TestHTTPControllerInviteMembers(t *testing.T) {
 
 	t.Run("successfully invites members", func(t *testing.T) {
 		reqBody := dtos.AssetInviteToAssetRequest{
-			Ids: []string{"user-123", "user-456"},
+			Members: []dtos.MemberRef{{ID: "user-123", Type: dtos.MemberTypeUser}, {ID: "user-456", Type: dtos.MemberTypeUser}},
 		}
 		body, _ := json.Marshal(reqBody)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(body))
@@ -226,7 +226,7 @@ func TestHTTPControllerInviteMembers(t *testing.T) {
 
 	t.Run("returns error when user is not project member", func(t *testing.T) {
 		reqBody := dtos.AssetInviteToAssetRequest{
-			Ids: []string{"user-123"},
+			Members: []dtos.MemberRef{{ID: "user-123", Type: dtos.MemberTypeUser}},
 		}
 		body, _ := json.Marshal(reqBody)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(body))
@@ -259,12 +259,12 @@ func TestHTTPControllerInviteMembers(t *testing.T) {
 		httpErr, ok := err.(*echo.HTTPError)
 		assert.True(t, ok)
 		assert.Equal(t, http.StatusBadRequest, httpErr.Code)
-		assert.Contains(t, httpErr.Message, "not a member of the asset")
+		assert.Contains(t, httpErr.Message, "not a member of the project")
 	})
 
 	t.Run("returns error when RBAC fails", func(t *testing.T) {
 		reqBody := dtos.AssetInviteToAssetRequest{
-			Ids: []string{"user-123"},
+			Members: []dtos.MemberRef{{ID: "user-123", Type: dtos.MemberTypeUser}},
 		}
 		body, _ := json.Marshal(reqBody)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(body))
@@ -309,7 +309,6 @@ func TestHTTPControllerRemoveMember(t *testing.T) {
 
 		mockRBAC := mocks.NewAccessControl(t)
 		mockRBAC.On("IsManagedViaTeamInAsset", "user-123", assetID.String()).Return(false, nil)
-		mockRBAC.On("GetAllInvitationsOfOrganization").Return([]string{}, nil)
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleAdmin, assetID.String()).Return(nil)
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleMember, assetID.String()).Return(nil)
 
@@ -364,7 +363,6 @@ func TestHTTPControllerRemoveMember(t *testing.T) {
 
 		mockRBAC := mocks.NewAccessControl(t)
 		mockRBAC.On("IsManagedViaTeamInAsset", "user-123", assetID.String()).Return(false, nil)
-		mockRBAC.On("GetAllInvitationsOfOrganization").Return([]string{}, nil)
 		// Even if revoke fails, the function should succeed (as per nolint comment)
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleAdmin, assetID.String()).Return(errors.New("not an admin"))
 		mockRBAC.On("RevokeRoleInAsset", mock.Anything, shared.NewSession("user-123", shared.SessionActorUser, nil, false), shared.RoleMember, assetID.String()).Return(errors.New("not a member"))

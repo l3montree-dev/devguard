@@ -495,17 +495,33 @@ func (c *casbinRBAC) RevokeTeamRoleInAsset(ctx context.Context, team string, rol
 }
 
 func (c *casbinRBAC) GetTeamMembers(team string) ([]string, error) {
-	users, err := withRLock(func() ([]string, error) {
+	return c.getTeamSubjects(team, "user::")
+}
+
+func (c *casbinRBAC) GetTeamInvitations(team string) ([]string, error) {
+	return c.getTeamSubjects(team, "invitation::")
+}
+
+func (c *casbinRBAC) getTeamSubjects(team string, prefix string) ([]string, error) {
+	subjects, err := withRLock(func() ([]string, error) {
 		return c.enforcer.GetUsersForRoleInDomain("team::"+team, "domain::"+c.domain), nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return utils.Map(utils.Filter(users, func(u string) bool {
-		return strings.HasPrefix(u, "user::")
-	}), func(u string) string {
-		return strings.TrimPrefix(u, "user::")
+	return utils.Map(utils.Filter(subjects, func(s string) bool {
+		return strings.HasPrefix(s, prefix)
+	}), func(s string) string {
+		return strings.TrimPrefix(s, prefix)
 	}), nil
+}
+
+func (c *casbinRBAC) AddInvitationToTeam(ctx context.Context, invitation string, team string) error {
+	return c.addRole(ctx, invitationSubject(invitation), "team::"+team)
+}
+
+func (c *casbinRBAC) RemoveInvitationFromTeam(ctx context.Context, invitation string, team string) error {
+	return c.deleteRole(ctx, invitationSubject(invitation), "team::"+team)
 }
 
 func (c *casbinRBAC) GetTeamsOfProject(project string) (map[string]shared.Role, error) {

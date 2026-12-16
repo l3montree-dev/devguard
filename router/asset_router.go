@@ -96,11 +96,13 @@ func NewAssetRouter(
 	assetUpdateAccessControlRequired.POST("/labels/attach/", labelController.AttachLabel)
 
 	assetUpdateAccessControlRequired.PUT("/members/:userID/", assetController.ChangeRole)
+	assetUpdateAccessControlRequired.PUT("/members/invitations/:invitationID/", assetController.ChangeInvitationRole)
 	assetUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
 	assetUpdateAccessControlRequired.PUT("/teams/:teamID/", teamController.SetRoleInAsset)
 	assetUpdateAccessControlRequired.PATCH("/", assetController.Update)
 
 	assetUpdateAccessControlRequired.DELETE("/members/:userID/", assetController.RemoveMember)
+	assetUpdateAccessControlRequired.DELETE("/members/invitations/:invitationID/", assetController.RemoveInvitation)
 	assetUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByAsset)
 	assetUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
 	assetUpdateAccessControlRequired.DELETE("/teams/:teamID/", teamController.RemoveFromAsset)

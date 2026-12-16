@@ -868,6 +868,8 @@ type AccessControl interface {
 
 	AddUserToTeam(ctx context.Context, user string, team string) error
 	RemoveUserFromTeam(ctx context.Context, user string, team string) error
+	AddInvitationToTeam(ctx context.Context, invitation string, team string) error
+	RemoveInvitationFromTeam(ctx context.Context, invitation string, team string) error
 	RemoveUserFromAllTeams(ctx context.Context, user string) error
 
 	RevokeAllRolesInProject(ctx context.Context, project string) error
@@ -920,6 +922,7 @@ type AccessControl interface {
 	GetExternalEntityProviderID() *string
 
 	GetTeamMembers(team string) ([]string, error)
+	GetTeamInvitations(team string) ([]string, error)
 	GetTeamsOfProject(project string) (map[string]Role, error)
 	GetTeamsOfAsset(asset string) (map[string]Role, error)
 	GetInvitationsOfProject(project string) (map[string]Role, error)
