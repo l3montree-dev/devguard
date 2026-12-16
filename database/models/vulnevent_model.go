@@ -17,7 +17,7 @@ type VulnEvent struct {
 	FirstPartyVulnID         *uuid.UUID                       `json:"firstPartyVulnId" gorm:"type:uuid;column:first_party_vuln_id"`
 	CompliancePostureID      *uuid.UUID                       `json:"compliancePostureId" gorm:"type:uuid;column:compliance_posture_id"`
 	VexRuleID                *string                          `json:"vexRuleId" gorm:"type:text;column:vex_rule_id"`
-	VexRule                  *VEXRule                         `json:"vexRule,omitempty" gorm:"foreignKey:VexRuleID;references:ID"`
+	VexRule                  *VEXRule                    `json:"vexRule,omitempty" gorm:"foreignKey:VexRuleID;references:ID"`
 	SecurityAdvisoryID       *uuid.UUID                       `json:"securityAdvisoryId" gorm:"type:uuid;column:security_advisory_id"`
 	UserID                   string                           `json:"userId"`
 	Justification            *string                          `json:"justification" gorm:"type:text;"`

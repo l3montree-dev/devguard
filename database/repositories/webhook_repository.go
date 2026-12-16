@@ -87,30 +87,25 @@ func (r *webhookRepository) Read(ctx context.Context, tx *gorm.DB, id uuid.UUID)
 	return webhook, nil
 }
 
-func (r *webhookRepository) FindByOrgIDAndProjectID(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID uuid.UUID) ([]models.WebhookIntegration, error) {
-	var integrations []models.WebhookIntegration
-
-	query := r.GetDB(ctx, tx).Where("org_id = ? AND project_id IS NULL", orgID).Or("org_id = ? AND project_id = ?", orgID, projectID)
-
-	if err := query.Find(&integrations).Error; err != nil {
-		return nil, err
-	}
-
-	for i := range integrations {
-		if err := r.decryptSecretInPlace(ctx, &integrations[i]); err != nil {
-			return nil, err
-		}
-	}
-
-	return integrations, nil
+func (r *webhookRepository) FindByOrgIDAndProjectIDAndAssetID(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID uuid.UUID, assetID uuid.UUID) ([]models.WebhookIntegration, error) {
+	return r.findDecrypted(ctx, r.GetDB(ctx, tx).
+		Where("org_id = ? AND project_id IS NULL AND asset_id IS NULL", orgID).
+		Or("org_id = ? AND project_id = ? AND asset_id IS NULL", orgID, projectID).
+		Or("org_id = ? AND project_id = ? AND asset_id = ?", orgID, projectID, assetID))
 }
 
 func (r *webhookRepository) GetProjectWebhooks(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID uuid.UUID) ([]models.WebhookIntegration, error) {
+	return r.findDecrypted(ctx, r.GetDB(ctx, tx).Where("org_id = ? AND project_id = ? AND asset_id IS NULL", orgID, projectID))
+}
+
+func (r *webhookRepository) GetAssetWebhooks(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID uuid.UUID, assetID uuid.UUID) ([]models.WebhookIntegration, error) {
+	return r.findDecrypted(ctx, r.GetDB(ctx, tx).Where("org_id = ? AND project_id = ? AND asset_id = ?", orgID, projectID, assetID))
+}
+
+func (r *webhookRepository) findDecrypted(ctx context.Context, tx *gorm.DB) ([]models.WebhookIntegration, error) {
 	var integrations []models.WebhookIntegration
 
-	query := r.GetDB(ctx, tx).Where("org_id = ? AND project_id = ?", orgID, projectID)
-
-	if err := query.Find(&integrations).Error; err != nil {
+	if err := tx.Find(&integrations).Error; err != nil {
 		return nil, err
 	}
 

@@ -1,6 +1,8 @@
 package dtos
 
 import (
+	"encoding/json"
+
 	"github.com/google/uuid"
 )
 
@@ -124,23 +126,22 @@ type Asset struct {
 	RepositoryID   *string `json:"repositoryId"`
 	RepositoryName *string `json:"repositoryName"`
 
-	SigningPubKey                *string        `json:"signingPubKey"`
-	EnableTicketRange            bool           `json:"enableTicketRange"`
-	CVSSAutomaticTicketThreshold *float64       `json:"cvssAutomaticTicketThreshold"`
-	RiskAutomaticTicketThreshold *float64       `json:"riskAutomaticTicketThreshold"`
-	AssetVersions                []AssetVersion `json:"refs"`
+	SigningPubKey            *string        `json:"signingPubKey"`
+	TicketRangeCelExpression *string        `json:"ticketRangeCelExpression"`
+	AssetVersions            []AssetVersion `json:"refs"`
 
 	ExternalEntityProviderID *string `json:"externalEntityProviderId,omitempty"`
 	ExternalEntityID         *string `json:"externalEntityId,omitempty"`
 	ExternalBotUserLink      *string `json:"externalBotUserLink,omitempty"`
 
-	RepositoryProvider              *string `json:"repositoryProvider,omitempty"`
-	IsPublic                        bool    `json:"isPublic"`
-	ParanoidMode                    bool    `json:"paranoidMode"`
-	SharesInformation               bool    `json:"sharesInformation"`
-	CentralDependencyVulnManagement bool    `json:"centralDependencyVulnManagement"`
-	State                           string  `json:"state"`
-	AssetVersionRetentionPolicy     string  `json:"assetVersionRetentionPolicy"`
+	RepositoryProvider                *string  `json:"repositoryProvider,omitempty"`
+	IsPublic                          bool     `json:"isPublic"`
+	ParanoidMode                      bool     `json:"paranoidMode"`
+	SharesInformation                 bool     `json:"sharesInformation"`
+	RecommendationConfidenceThreshold *float64 `json:"recommendationConfidenceThreshold"`
+	CentralDependencyVulnManagement   bool     `json:"centralDependencyVulnManagement"`
+	State                             string   `json:"state"`
+	AssetVersionRetentionPolicy       string   `json:"assetVersionRetentionPolicy"`
 }
 
 type AssetWithSecrets struct {
@@ -150,7 +151,8 @@ type AssetWithSecrets struct {
 
 type AssetDetails struct {
 	Asset
-	Members []User `json:"members"`
+	Members  []User               `json:"members"`
+	Webhooks []WebhookIntegration `json:"webhooks"`
 }
 
 type AssetDetailsWithSecrets struct {
@@ -162,9 +164,7 @@ type AssetCreateRequest struct {
 	Name        string `json:"name" validate:"required,max=256"`
 	Description string `json:"description" validate:"max=4000"`
 
-	CVSSAutomaticTicketThreshold *float64 `json:"cvssAutomaticTicketThreshold"`
-	RiskAutomaticTicketThreshold *float64 `json:"riskAutomaticTicketThreshold"`
-	EnableTicketRange            bool     `json:"enableTicketRange"`
+	TicketRangeCelExpression *string `json:"ticketRangeCelExpression" validate:"omitempty,max=4000"`
 
 	CentralDependencyVulnManagement bool `json:"centralDependencyVulnManagement"`
 
@@ -189,9 +189,7 @@ type AssetPatchRequest struct {
 	Name        *string `json:"name" validate:"omitempty,max=256"`
 	Description *string `json:"description" validate:"omitempty,max=4000"`
 
-	CVSSAutomaticTicketThreshold *float64 `json:"cvssAutomaticTicketThreshold"`
-	RiskAutomaticTicketThreshold *float64 `json:"riskAutomaticTicketThreshold"`
-	EnableTicketRange            *bool    `json:"enableTicketRange"`
+	TicketRangeCelExpression *string `json:"ticketRangeCelExpression" validate:"omitempty,max=4000"`
 
 	CentralDependencyVulnManagement *bool `json:"centralDependencyVulnManagement"`
 
@@ -220,6 +218,9 @@ type AssetPatchRequest struct {
 
 	SharesInformation *bool `json:"sharesInformation"`
 
+	// null turns the automatic apply of recommendations off, a missing field keeps the threshold
+	RecommendationConfidenceThreshold Nullable[float64] `json:"recommendationConfidenceThreshold,omitzero" swaggertype:"number"`
+
 	// an empty string resets to the default policy
 	AssetVersionRetentionPolicy *string `json:"assetVersionRetentionPolicy" validate:"omitempty,max=4000"`
 }
@@ -231,4 +232,28 @@ type TestAssetVersionRetentionPolicyRequest struct {
 type TestAssetVersionRetentionPolicyResponse struct {
 	ToDelete []AssetVersion `json:"toDelete"`
 	Kept     []AssetVersion `json:"kept"`
+}
+
+// Tells a field set to null apart from a missing one, a pointer is nil for both.
+type Nullable[T any] struct {
+	Set   bool
+	Value *T
+}
+
+func (n Nullable[T]) MarshalJSON() ([]byte, error) {
+	return json.Marshal(n.Value)
+}
+
+func (n *Nullable[T]) UnmarshalJSON(data []byte) error {
+	n.Set = true
+	if string(data) == "null" {
+		n.Value = nil
+		return nil
+	}
+	var value T
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	n.Value = &value
+	return nil
 }

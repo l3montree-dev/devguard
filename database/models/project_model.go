@@ -42,8 +42,6 @@ type Project struct {
 
 	ConfigFiles databasetypes.JSONB `json:"configFiles" gorm:"type:jsonb"`
 
-	EnabledPolicies []Policy `json:"enabledPolicies" gorm:"many2many:project_enabled_policies;constraint:OnDelete:CASCADE;"`
-
 	ExternalEntityID         *string `json:"externalEntityId" gorm:"uniqueIndex:unique_external_entity;"`
 	ExternalEntityProviderID *string `json:"externalEntityProviderId" gorm:"uniqueIndex:unique_external_entity;"`
 	ExternalEntityParentID   *string `json:"externalEntityProviderParentId" gorm:"type:text;"`
@@ -51,8 +49,6 @@ type Project struct {
 	Webhooks []WebhookIntegration `json:"webhooks" gorm:"foreignKey:ProjectID;"`
 
 	State ProjectState `json:"state" gorm:"type:text;not null;default:'active';"`
-
-	Labels []Label `json:"labels" gorm:"many2many:projects_assets_artifacts_labels"`
 }
 
 func (m Project) TableName() string {

@@ -20,6 +20,7 @@ import (
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/integrations/commonint"
+	"github.com/l3montree-dev/devguard/monitoring"
 
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
@@ -1369,7 +1370,10 @@ func (g *GitlabIntegration) updateDependencyVulnIssue(ctx context.Context, depen
 	}
 	labels := commonint.GetLabels(dependencyVuln, orgSlug, projectSlug, asset.Slug)
 
-	expectedState := commonint.GetExpectedIssueState(asset, dependencyVuln)
+	expectedState, err := commonint.LoadExpectedIssueState(ctx, g.assetVersionRepository, asset, dependencyVuln)
+	if err != nil {
+		return err
+	}
 
 	slog.Info("updating gitlab ticket", "assetID", asset.ID, "vulnID", dependencyVuln.ID, "ticketURL", utils.SafeDereference(dependencyVuln.TicketURL), "expectedState", string(expectedState))
 
@@ -1584,7 +1588,7 @@ func (g *GitlabIntegration) CreateLabels(ctx context.Context, asset models.Asset
 				labelsToUpdate = append(labelsToUpdate, label)
 				continue
 			}
-			slog.Error("failed to create label", "err", err, "label", label)
+			monitoring.Alert("failed to create label", err)
 			return err
 		}
 	}

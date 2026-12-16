@@ -223,50 +223,50 @@ func (_c *ArtifactRiskHistoryRepository_GetRiskHistory_Call) RunAndReturn(run fu
 	return _c
 }
 
-// GetRiskHistoryForOrg provides a mock function for the type ArtifactRiskHistoryRepository
-func (_mock *ArtifactRiskHistoryRepository) GetRiskHistoryForOrg(ctx context.Context, tx shared.DB, orgID uuid.UUID, start time.Time, end time.Time) ([]dtos.OrgRiskHistory, error) {
-	ret := _mock.Called(ctx, tx, orgID, start, end)
+// GetRiskHistoryForArtifacts provides a mock function for the type ArtifactRiskHistoryRepository
+func (_mock *ArtifactRiskHistoryRepository) GetRiskHistoryForArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, start time.Time, end time.Time) ([]dtos.OrgRiskHistory, error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, start, end)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetRiskHistoryForOrg")
+		panic("no return value specified for GetRiskHistoryForArtifacts")
 	}
 
 	var r0 []dtos.OrgRiskHistory
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, time.Time, time.Time) ([]dtos.OrgRiskHistory, error)); ok {
-		return returnFunc(ctx, tx, orgID, start, end)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, time.Time, time.Time) ([]dtos.OrgRiskHistory, error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, start, end)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, time.Time, time.Time) []dtos.OrgRiskHistory); ok {
-		r0 = returnFunc(ctx, tx, orgID, start, end)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, time.Time, time.Time) []dtos.OrgRiskHistory); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, start, end)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]dtos.OrgRiskHistory)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, time.Time, time.Time) error); ok {
-		r1 = returnFunc(ctx, tx, orgID, start, end)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, time.Time, time.Time) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, start, end)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetRiskHistoryForOrg'
-type ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call struct {
+// ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetRiskHistoryForArtifacts'
+type ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call struct {
 	*mock.Call
 }
 
-// GetRiskHistoryForOrg is a helper method to define mock.On call
+// GetRiskHistoryForArtifacts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - orgID uuid.UUID
+//   - artifactIDs []uuid.UUID
 //   - start time.Time
 //   - end time.Time
-func (_e *ArtifactRiskHistoryRepository_Expecter) GetRiskHistoryForOrg(ctx any, tx any, orgID any, start any, end any) *ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call {
-	return &ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call{Call: _e.mock.On("GetRiskHistoryForOrg", ctx, tx, orgID, start, end)}
+func (_e *ArtifactRiskHistoryRepository_Expecter) GetRiskHistoryForArtifacts(ctx any, tx any, artifactIDs any, start any, end any) *ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call {
+	return &ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call{Call: _e.mock.On("GetRiskHistoryForArtifacts", ctx, tx, artifactIDs, start, end)}
 }
 
-func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, start time.Time, end time.Time)) *ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call {
+func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, start time.Time, end time.Time)) *ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -276,9 +276,9 @@ func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call) Run(run func(
 		if args[1] != nil {
 			arg1 = args[1].(shared.DB)
 		}
-		var arg2 uuid.UUID
+		var arg2 []uuid.UUID
 		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
+			arg2 = args[2].([]uuid.UUID)
 		}
 		var arg3 time.Time
 		if args[3] != nil {
@@ -299,12 +299,12 @@ func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call) Run(run func(
 	return _c
 }
 
-func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call) Return(orgRiskHistorys []dtos.OrgRiskHistory, err error) *ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call {
+func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call) Return(orgRiskHistorys []dtos.OrgRiskHistory, err error) *ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call {
 	_c.Call.Return(orgRiskHistorys, err)
 	return _c
 }
 
-func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, start time.Time, end time.Time) ([]dtos.OrgRiskHistory, error)) *ArtifactRiskHistoryRepository_GetRiskHistoryForOrg_Call {
+func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, start time.Time, end time.Time) ([]dtos.OrgRiskHistory, error)) *ArtifactRiskHistoryRepository_GetRiskHistoryForArtifacts_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -397,6 +397,102 @@ func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryWithVersion_Call) Return(a
 }
 
 func (_c *ArtifactRiskHistoryRepository_GetRiskHistoryWithVersion_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactName *string, assetID uuid.UUID, start time.Time, end time.Time) ([]models.ArtifactRiskHistoryWithVersion, error)) *ArtifactRiskHistoryRepository_GetRiskHistoryWithVersion_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetVulnFlowForArtifacts provides a mock function for the type ArtifactRiskHistoryRepository
+func (_mock *ArtifactRiskHistoryRepository) GetVulnFlowForArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, start time.Time, end time.Time) (dtos.VulnSeverityDistribution, dtos.VulnSeverityDistribution, dtos.RemediationTimeAverages, error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, start, end)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetVulnFlowForArtifacts")
+	}
+
+	var r0 dtos.VulnSeverityDistribution
+	var r1 dtos.VulnSeverityDistribution
+	var r2 dtos.RemediationTimeAverages
+	var r3 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, time.Time, time.Time) (dtos.VulnSeverityDistribution, dtos.VulnSeverityDistribution, dtos.RemediationTimeAverages, error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, start, end)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, time.Time, time.Time) dtos.VulnSeverityDistribution); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, start, end)
+	} else {
+		r0 = ret.Get(0).(dtos.VulnSeverityDistribution)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, time.Time, time.Time) dtos.VulnSeverityDistribution); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, start, end)
+	} else {
+		r1 = ret.Get(1).(dtos.VulnSeverityDistribution)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, shared.DB, []uuid.UUID, time.Time, time.Time) dtos.RemediationTimeAverages); ok {
+		r2 = returnFunc(ctx, tx, artifactIDs, start, end)
+	} else {
+		r2 = ret.Get(2).(dtos.RemediationTimeAverages)
+	}
+	if returnFunc, ok := ret.Get(3).(func(context.Context, shared.DB, []uuid.UUID, time.Time, time.Time) error); ok {
+		r3 = returnFunc(ctx, tx, artifactIDs, start, end)
+	} else {
+		r3 = ret.Error(3)
+	}
+	return r0, r1, r2, r3
+}
+
+// ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetVulnFlowForArtifacts'
+type ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call struct {
+	*mock.Call
+}
+
+// GetVulnFlowForArtifacts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - artifactIDs []uuid.UUID
+//   - start time.Time
+//   - end time.Time
+func (_e *ArtifactRiskHistoryRepository_Expecter) GetVulnFlowForArtifacts(ctx any, tx any, artifactIDs any, start any, end any) *ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call {
+	return &ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call{Call: _e.mock.On("GetVulnFlowForArtifacts", ctx, tx, artifactIDs, start, end)}
+}
+
+func (_c *ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, start time.Time, end time.Time)) *ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
+		}
+		var arg4 time.Time
+		if args[4] != nil {
+			arg4 = args[4].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call) Return(opened dtos.VulnSeverityDistribution, closed dtos.VulnSeverityDistribution, averages dtos.RemediationTimeAverages, err error) *ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call {
+	_c.Call.Return(opened, closed, averages, err)
+	return _c
+}
+
+func (_c *ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, start time.Time, end time.Time) (dtos.VulnSeverityDistribution, dtos.VulnSeverityDistribution, dtos.RemediationTimeAverages, error)) *ArtifactRiskHistoryRepository_GetVulnFlowForArtifacts_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -18,7 +18,11 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 
+	"github.com/Masterminds/semver"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/package-url/packageurl-go"
 )
@@ -96,7 +100,17 @@ func ToCELExpression(cveID string, pattern PathPattern) string {
 	return fmt.Sprintf("vuln.cveId == %s && matchesPattern(vuln, [%s])", fmt.Sprintf("%q", cveID), strings.Join(quoted, ", "))
 }
 
-func VexRuleTitle(cveID string, pattern PathPattern) string {
+func VexRuleTitle(cveID string, status schemas.Status, pattern PathPattern) string {
+	assessment := "not exploitable"
+	switch status {
+	case schemas.StatusFixed:
+		assessment = "fixed"
+	case schemas.StatusAffected:
+		assessment = "affected"
+	case schemas.StatusUnderInvestigation:
+		assessment = "under investigation"
+	}
+
 	elems := make([]string, 0, len(pattern))
 	for _, elem := range pattern {
 		if !isWildcard(elem) {
@@ -106,11 +120,11 @@ func VexRuleTitle(cveID string, pattern PathPattern) string {
 
 	switch len(elems) {
 	case 0:
-		return fmt.Sprintf("%s not exploitable", cveID)
+		return fmt.Sprintf("%s %s", cveID, assessment)
 	case 1:
-		return fmt.Sprintf("%s not exploitable in %s", cveID, elems[0])
+		return fmt.Sprintf("%s %s in %s", cveID, assessment, elems[0])
 	default:
-		return fmt.Sprintf("%s not exploitable in %s (inherited from %s)", cveID, elems[0], elems[len(elems)-1])
+		return fmt.Sprintf("%s %s in %s (inherited from %s)", cveID, assessment, elems[0], elems[len(elems)-1])
 	}
 }
 
@@ -125,20 +139,59 @@ func elementMatches(patternElem, pathElem string) bool {
 		return true
 	}
 
-	patternPurl, err := packageurl.FromString(patternElem)
-	if err != nil {
+	pattern := parsedElementOf(patternElem)
+	path := parsedElementOf(pathElem)
+	if !pattern.ok || !path.ok {
 		return false
 	}
-	pathPurl, err := packageurl.FromString(pathElem)
-	if err != nil {
+	// same result as PurlVersionMatches, on the parsed elements
+	if pattern.purl.Type != path.purl.Type || pattern.purl.Namespace != path.purl.Namespace || pattern.purl.Name != path.purl.Name {
 		return false
 	}
+	if pattern.purl.Version == "*" {
+		return true
+	}
+	if pattern.constraint == nil || path.version == nil {
+		return false
+	}
+	return pattern.constraint.Check(path.version)
+}
 
-	matches, err := PurlVersionMatches(patternPurl, pathPurl)
-	if err != nil {
-		return false
+type parsedElement struct {
+	purl       packageurl.PackageURL
+	ok         bool
+	constraint *semver.Constraints
+	version    *semver.Version
+}
+
+// The same path elements and patterns are compared again for every vuln and rule, parsing the purls and semver
+// constraints each time dominated matching VEX rules. A sync.Map since the lookups are almost only reads, an LRU's lock
+// cost a third of the matching. Cleared when full to bound it in the long running api.
+var (
+	parsedElements     sync.Map
+	parsedElementCount atomic.Int64
+)
+
+const maxParsedElements = 200_000
+
+func parsedElementOf(s string) *parsedElement {
+	if parsed, ok := parsedElements.Load(s); ok {
+		return parsed.(*parsedElement)
 	}
-	return matches
+	parsed := &parsedElement{}
+	purl, err := packageurl.FromString(s)
+	if err == nil {
+		parsed.purl = purl
+		parsed.ok = true
+		parsed.constraint, _ = semver.NewConstraint(purl.Version)
+		parsed.version, _ = semver.NewVersion(purl.Version)
+	}
+	if parsedElementCount.Add(1) > maxParsedElements {
+		parsedElements.Clear()
+		parsedElementCount.Store(0)
+	}
+	parsedElements.Store(s, parsed)
+	return parsed
 }
 
 // matchPattern checks if the pattern exactly matches the path.
@@ -242,16 +295,20 @@ func (p PathPattern) Matches(path []string, artifactPurls []string) bool {
 	return p.matchesSuffix(path)
 }
 
-// SoftMatches is Matches for callers that haven't loaded artifacts at all
-// (e.g. crowdsourced-vexing's soft-match phase, run against representative
-// vulns before their real artifacts are known). It always assumes the
-// artifact-anchor element would have matched, since a real vuln always has
-// at least one artifact and none can be ruled out here - so a "no match"
-// from SoftMatches reliably implies Matches would also not match once real
-// artifacts are loaded, but a "match" is only a candidate to confirm.
-func (p PathPattern) SoftMatches(path []string) bool {
-	if len(p) > 0 {
-		return matchPattern(p[1:], path)
+func PathPatternOf(pattern schemas.PathPattern) PathPattern {
+	elements := make(PathPattern, len(pattern))
+	for i, element := range pattern {
+		elements[i] = string(element)
 	}
-	return p.matchesSuffix(path)
+	return elements
+}
+
+// The artifacts only decide a match when the first element of the pattern may be one of them and stripping it changes
+// the result, so they only have to be loaded for those vulns. Matches decides then.
+func (p PathPattern) MatchesWithoutArtifacts(path []string) (matches bool, needsArtifacts bool) {
+	suffix := p.matchesSuffix(path)
+	if len(p) == 0 || isWildcard(p[0]) || p[0] == normalize.GraphRootNodeID {
+		return suffix, false
+	}
+	return suffix, matchPattern(p[1:], path) != suffix
 }

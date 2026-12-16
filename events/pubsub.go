@@ -30,7 +30,24 @@ import (
 	"github.com/lib/pq"
 )
 
-type SubscribeHandler = func(ctx context.Context, payload json.RawMessage)
+type SubscriptionOptions struct {
+	DisableSelfDelivery bool
+}
+type SubscribeHandler struct {
+	options *SubscriptionOptions
+	handle  func(ctx context.Context, payload json.RawMessage)
+}
+
+func NewSubscriptionHandler(handle func(ctx context.Context, payload json.RawMessage), options *SubscriptionOptions) SubscribeHandler {
+	return SubscribeHandler{
+		options: options,
+		handle:  handle,
+	}
+}
+
+func (h SubscribeHandler) Handle(ctx context.Context, payload json.RawMessage) {
+	h.handle(ctx, payload)
+}
 
 type PostgreSQLMessage struct {
 	ID        string          `json:"id"`
@@ -47,26 +64,20 @@ type ListeningConnection struct {
 
 // PostgreSQLBroker implements the Broker interface using PostgreSQL LISTEN/NOTIFY
 type PostgreSQLBroker struct {
-	db                       *pgxpool.Pool
-	subscribers              map[PubSubTopic]ListeningConnection
-	subscribeMux             sync.RWMutex
-	wg                       sync.WaitGroup
-	ID                       string      // Unique identifier for the broker instance
-	shouldReceiveOwnMessages bool        // Flag to control whether to receive own messages
-	listenerFailed           atomic.Bool // Set by a listener goroutine when its connection fails.
-}
-
-func (b *PostgreSQLBroker) SetShouldReceiveOwnMessages(should bool) {
-	b.shouldReceiveOwnMessages = should
+	db             *pgxpool.Pool
+	subscribers    map[PubSubTopic]ListeningConnection
+	subscribeMux   sync.RWMutex
+	wg             sync.WaitGroup
+	ID             string      // Unique identifier for the broker instance
+	listenerFailed atomic.Bool // Set by a listener goroutine when its connection fails.
 }
 
 // NewPostgreSQLBroker creates a new PostgreSQL broker
 func NewPostgreSQLBroker(db *pgxpool.Pool) (*PostgreSQLBroker, error) {
 	broker := &PostgreSQLBroker{
-		db:                       db,
-		subscribers:              make(map[PubSubTopic]ListeningConnection),
-		ID:                       uuid.New().String(), // Unique ID for this broker instance
-		shouldReceiveOwnMessages: false,
+		db:          db,
+		subscribers: make(map[PubSubTopic]ListeningConnection),
+		ID:          uuid.New().String(), // Unique ID for this broker instance
 	}
 
 	return broker, nil
@@ -158,12 +169,6 @@ func (b *PostgreSQLBroker) processMessages(topic PubSubTopic, conn *pgxpool.Conn
 				continue
 			}
 
-			// check if send by us
-			if message.SenderID == b.ID && !b.shouldReceiveOwnMessages {
-				slog.Debug("ignoring message sent by self", "messageID", message.ID, "topic", message.Topic)
-				continue
-			}
-
 			b.subscribeMux.RLock()
 			subscribers, exists := b.subscribers[topic]
 			b.subscribeMux.RUnlock()
@@ -176,8 +181,14 @@ func (b *PostgreSQLBroker) processMessages(topic PubSubTopic, conn *pgxpool.Conn
 			wg := sync.WaitGroup{}
 			// Send message to all subscribers
 			for _, subscriber := range subscribers.Subscribers {
+				if message.SenderID == b.ID {
+					if subscriber.options != nil && subscriber.options.DisableSelfDelivery {
+						slog.Debug("not delivering message to subscription handler since DisableSelfDeliver option is enabled")
+						continue
+					}
+				}
 				wg.Go(func() {
-					subscriber(context.TODO(), message.Payload)
+					subscriber.handle(context.TODO(), message.Payload)
 				})
 			}
 

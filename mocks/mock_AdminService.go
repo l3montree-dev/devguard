@@ -244,6 +244,72 @@ func (_c *AdminService_GetAdminsForOrg_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// GetInstanceMaliciousPackages provides a mock function for the type AdminService
+func (_mock *AdminService) GetInstanceMaliciousPackages(ctx context.Context, pageInfo shared.PageInfo) (shared.Paged[dtos.MaliciousPackage], error) {
+	ret := _mock.Called(ctx, pageInfo)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetInstanceMaliciousPackages")
+	}
+
+	var r0 shared.Paged[dtos.MaliciousPackage]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.PageInfo) (shared.Paged[dtos.MaliciousPackage], error)); ok {
+		return returnFunc(ctx, pageInfo)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.PageInfo) shared.Paged[dtos.MaliciousPackage]); ok {
+		r0 = returnFunc(ctx, pageInfo)
+	} else {
+		r0 = ret.Get(0).(shared.Paged[dtos.MaliciousPackage])
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.PageInfo) error); ok {
+		r1 = returnFunc(ctx, pageInfo)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AdminService_GetInstanceMaliciousPackages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetInstanceMaliciousPackages'
+type AdminService_GetInstanceMaliciousPackages_Call struct {
+	*mock.Call
+}
+
+// GetInstanceMaliciousPackages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - pageInfo shared.PageInfo
+func (_e *AdminService_Expecter) GetInstanceMaliciousPackages(ctx any, pageInfo any) *AdminService_GetInstanceMaliciousPackages_Call {
+	return &AdminService_GetInstanceMaliciousPackages_Call{Call: _e.mock.On("GetInstanceMaliciousPackages", ctx, pageInfo)}
+}
+
+func (_c *AdminService_GetInstanceMaliciousPackages_Call) Run(run func(ctx context.Context, pageInfo shared.PageInfo)) *AdminService_GetInstanceMaliciousPackages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.PageInfo
+		if args[1] != nil {
+			arg1 = args[1].(shared.PageInfo)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AdminService_GetInstanceMaliciousPackages_Call) Return(paged shared.Paged[dtos.MaliciousPackage], err error) *AdminService_GetInstanceMaliciousPackages_Call {
+	_c.Call.Return(paged, err)
+	return _c
+}
+
+func (_c *AdminService_GetInstanceMaliciousPackages_Call) RunAndReturn(run func(ctx context.Context, pageInfo shared.PageInfo) (shared.Paged[dtos.MaliciousPackage], error)) *AdminService_GetInstanceMaliciousPackages_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetInstanceUsageStatistics provides a mock function for the type AdminService
 func (_mock *AdminService) GetInstanceUsageStatistics(ctx context.Context, tx shared.DB, authClient shared.AdminClient) (dtos.InstanceUsageStatistics, error) {
 	ret := _mock.Called(ctx, tx, authClient)

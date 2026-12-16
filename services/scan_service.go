@@ -28,7 +28,6 @@ import (
 	"time"
 
 	"github.com/CycloneDX/cyclonedx-go"
-	gocsaf "github.com/gocsaf/csaf/v3/csaf"
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
 	databasetypes "github.com/l3montree-dev/devguard/database/types"
@@ -41,7 +40,6 @@ import (
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/l3montree-dev/devguard/vulndb/scan"
-	"github.com/openvex/go-vex/pkg/vex"
 	"github.com/pkg/errors"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -83,7 +81,7 @@ func NewScanService(
 	purlComparer *scan.PurlComparer,
 	broker events.Broker,
 ) *scanService {
-	scanner := scan.NewSBOMScanner(purlComparer, cveRepository)
+	scanner := scan.NewSBOMScanner(purlComparer)
 	return &scanService{
 		sbomScanner:                 scanner,
 		dependencyVulnService:       dependencyVulnService,
@@ -153,7 +151,7 @@ func (s *scanService) ScanNormalizedSBOM(ctx context.Context, tx shared.DB, org 
 		slog.Error("could not fetch existing VEX rules to apply to newly detected vulns", "err", rulesErr)
 	} else if len(existingRules) > 0 {
 		var applyErr error
-		if updatedVulns, events, applyErr = ApplyVEXRulesToVulns(ctx, existingRules, newState); applyErr != nil {
+		if updatedVulns, events, applyErr = ApplyVEXRulesToVulns(ctx, existingRules, newState, ArtifactLoaderOf(s.dependencyVulnRepository, tx)); applyErr != nil {
 			slog.Error("could not apply existing VEX rules to newly detected vulns", "err", applyErr)
 		} else if len(updatedVulns) > 0 {
 			// The state write and the event write have to stand or fall together. If
@@ -406,8 +404,7 @@ func (s *scanService) handleFirstPartyVulnResult(ctx context.Context, tx *gorm.D
 
 	branchDiff := statemachine.DiffVulnsBetweenBranches(utils.Map(newVulns, utils.Ptr), utils.Map(existingVulnsOnOtherBranch, utils.Ptr))
 
-	// get a transaction
-	if err := s.firstPartyVulnRepository.Transaction(ctx, func(tx shared.DB) error {
+	process := func(tx shared.DB) error {
 		// Process new vulnerabilities that exist on other branches with lifecycle management
 		if err := s.firstPartyVulnService.UserDetectedExistingFirstPartyVulnOnDifferentBranch(ctx, tx, scannerID, branchDiff.ExistingOnOtherBranches, *assetVersion, asset); err != nil {
 			slog.Error("error when trying to add events for existing first party vulnerability on different branch", "err", err)
@@ -432,7 +429,13 @@ func (s *scanService) handleFirstPartyVulnResult(ctx context.Context, tx *gorm.D
 			}
 		}
 		return nil
-	}); err != nil {
+	}
+	if tx != nil {
+		err = process(tx)
+	} else {
+		err = s.firstPartyVulnRepository.Transaction(ctx, process)
+	}
+	if err != nil {
 		slog.Error("could not save vulns", "err", err)
 		return []models.FirstPartyVuln{}, []models.FirstPartyVuln{}, []models.FirstPartyVuln{}, err
 	}
@@ -444,7 +447,7 @@ func (s *scanService) handleFirstPartyVulnResult(ctx context.Context, tx *gorm.D
 		UserAgent:        utils.OrDefault(userAgent, ""),
 	}, utils.Map(branchDiff.NewToAllBranches, func(v *models.FirstPartyVuln) uuid.UUID { return v.ID }))
 
-	v, err := s.firstPartyVulnRepository.ListUnfixedByAssetAndAssetVersionAndScanner(ctx, nil, assetVersion.ID, scannerID)
+	v, err := s.firstPartyVulnRepository.ListUnfixedByAssetAndAssetVersionAndScanner(ctx, tx, assetVersion.ID, scannerID)
 	if err != nil {
 		slog.Error("could not get existing first party vulns", "err", err)
 		return []models.FirstPartyVuln{}, []models.FirstPartyVuln{}, []models.FirstPartyVuln{}, err
@@ -542,7 +545,7 @@ func (s *scanService) attachEventsTo(ctx context.Context, tx shared.DB, vulns []
 
 func (s *scanService) HandleScanResultForVulns(ctx context.Context, tx shared.DB, userID string, userAgent *string, artifact models.Artifact, assetVersion *models.AssetVersion, forest normalize.MerkleForest, dependencyVulns []models.DependencyVuln, asset models.Asset) ([]models.DependencyVuln, []models.DependencyVuln, []models.DependencyVuln, error) {
 	artifactName := artifact.ArtifactName
-	existingDependencyVulns, err := s.dependencyVulnRepository.ListByAssetAndAssetVersionWithoutEvents(ctx, nil, assetVersion.ID)
+	existingDependencyVulns, err := s.dependencyVulnRepository.ListByAssetAndAssetVersionWithoutEvents(ctx, tx, assetVersion.ID)
 	if err != nil {
 		slog.Error("could not get existing dependencyVulns", "err", err)
 		return []models.DependencyVuln{}, []models.DependencyVuln{}, []models.DependencyVuln{}, err
@@ -724,58 +727,9 @@ func fetchUpstreamURL(ctx context.Context, url string) (cyclonedx.BOM, error) {
 	return bom, nil
 }
 
-// sniffVexFormat detects the VEX document format from top-level JSON keys.
 // nosemgrep: service-method-missing-ctx
-func (s *scanService) sniffVexFormat(body []byte) dtos.ExternalReferenceType {
-	var probe map[string]json.RawMessage
-	if err := json.Unmarshal(body, &probe); err != nil {
-		return dtos.ExternalReferenceTypeUnknown
-	}
-	if _, ok := probe["bomFormat"]; ok {
-		return dtos.ExternalReferenceTypeCycloneDX
-	}
-	if _, ok := probe["document"]; ok {
-		return dtos.ExternalReferenceTypeCSAF
-	}
-	if _, ok := probe["statements"]; ok {
-		return dtos.ExternalReferenceTypeOpenVEX
-	}
-	if _, ok := probe["@context"]; ok {
-		return dtos.ExternalReferenceTypeOpenVEX
-	}
-	return dtos.ExternalReferenceTypeUnknown
-}
-
-// vexRulesFromDocument decodes a CSAF or OpenVEX document and converts it into VEX rules.
-// nosemgrep: service-method-missing-ctx
-func (s *scanService) VexRulesFromDocument(body []byte, source string) ([]models.UpstreamVEXRule, dtos.ExternalReferenceType, error) {
-	format := s.sniffVexFormat(body)
-
-	switch format {
-	case dtos.ExternalReferenceTypeCSAF:
-		var advisory gocsaf.Advisory
-		if err := json.Unmarshal(body, &advisory); err != nil {
-			return nil, format, fmt.Errorf("could not decode vex file as CSAF advisory: %w", err)
-		}
-		rules, err := transformer.CSAFVEXToRules(&advisory, source)
-		return rules, format, err
-	case dtos.ExternalReferenceTypeOpenVEX:
-		var doc vex.VEX
-		if err := json.Unmarshal(body, &doc); err != nil {
-			return nil, format, fmt.Errorf("could not decode vex file as OpenVEX document: %w", err)
-		}
-		rules, err := transformer.OpenVEXToRules(&doc, source)
-		return rules, format, err
-	case dtos.ExternalReferenceTypeCycloneDX:
-		var doc cyclonedx.BOM
-		if err := json.Unmarshal(body, &doc); err != nil {
-			return nil, format, fmt.Errorf("could not decode vex file as CycloneDX BOM: %w", err)
-		}
-		rules, err := transformer.CycloneDXVEXToRules(&doc, source)
-		return rules, format, err
-	default:
-		return nil, format, fmt.Errorf("unsupported VEX document format")
-	}
+func (s *scanService) VexRulesFromDocument(body []byte, source string) ([]models.VEXRule, dtos.ExternalReferenceType, error) {
+	return VexRulesFromDocument(body, source)
 }
 
 // FetchVexFromUpstream downloads VEX from the given external references and converts it into
@@ -798,10 +752,10 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 			Error:   new(reason),
 		})
 	}
-	recordValid := func(url string, format dtos.ExternalReferenceType, vexRules []models.UpstreamVEXRule) {
+	recordValid := func(url string, format dtos.ExternalReferenceType, vexRules []models.VEXRule) {
 		mut.Lock()
 		defer mut.Unlock()
-		rules = append(rules, transformer.AllUpstreamVEXRulesToVEXRules(vexRules, "system", assetID)...)
+		rules = append(rules, transformer.RulesForAsset(vexRules, "system", assetID)...)
 		valid = append(valid, models.ExternalReference{
 			URL:     url,
 			AssetID: assetID,
@@ -886,7 +840,7 @@ func (s *scanService) SyncArtifactUpstreamSBOMSourcesIfChanged(ctx context.Conte
 
 // storeChangedUpstreamSBOMs refetches the upstream SBOMs of the artifact and stores the ones whose content changed
 func (s *scanService) storeChangedUpstreamSBOMs(ctx context.Context, tx shared.DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact) (changed bool, err error) {
-	sboms, err := s.assetVersionService.ListSBOMs(ctx, nil, assetVersion, artifact.ArtifactName)
+	sboms, err := s.assetVersionService.ListSBOMs(ctx, tx, assetVersion, artifact.ArtifactName)
 	if err != nil {
 		slog.Error("failed to fetch sbom sources", "error", err, "artifactName", artifact.ArtifactName)
 		return false, fmt.Errorf("failed to fetch sbom sources: %w", err)

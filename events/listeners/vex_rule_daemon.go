@@ -7,7 +7,6 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
-	"github.com/pkg/errors"
 )
 
 func (runner *DaemonRunner) ingestVEXRules(ctx context.Context, tx shared.DB, assetsByID map[uuid.UUID]models.Asset, rulesByAssetID map[uuid.UUID][]models.VEXRule) error {
@@ -25,22 +24,6 @@ func (runner *DaemonRunner) ingestVEXRules(ctx context.Context, tx shared.DB, as
 		return nil
 	}
 
-	existingRules, err := runner.vexRuleRepository.FindByAssetIDs(ctx, tx, assetIDs)
-	if err != nil {
-		return errors.Wrap(err, "failed to fetch existing VEX rules")
-	}
-
-	rulesToAdd, rulesToRemove := services.DiffVEXRules(newRules, existingRules)
-
-	if len(rulesToRemove) > 0 {
-		if err := runner.vexRuleRepository.DeleteBatch(ctx, tx, rulesToRemove); err != nil {
-			return errors.Wrap(err, "failed to remove old VEX rules")
-		}
-	}
-
-	if len(rulesToAdd) == 0 {
-		return nil
-	}
-
-	return errors.Wrap(runner.vexRuleRepository.UpsertBatch(ctx, tx, rulesToAdd), "failed to add new VEX rules")
+	_, err := services.StoreVEXRules(ctx, runner.vexRuleRepository, tx, newRules)
+	return err
 }

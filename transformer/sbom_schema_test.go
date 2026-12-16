@@ -3,10 +3,11 @@ package transformer
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/l3montree-dev/devguard/normalize"
 	"net/http"
 	"sync"
 	"testing"
+
+	"github.com/l3montree-dev/devguard/normalize"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/santhosh-tekuri/jsonschema/v6"

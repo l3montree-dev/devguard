@@ -75,7 +75,7 @@ func (c *VexRuleRecommendationController) Recommend(ctx shared.Context) error {
 		return traceErr(span, 500, "Could not calculate recommendation.", err)
 	}
 
-	matchingSessionRules, err := services.MatchingRules(reqCtx, []models.DependencyVuln{vuln}, vexRules)
+	matchingSessionRules, err := services.MatchVEXRules(reqCtx, []models.DependencyVuln{vuln}, vexRules, services.ArtifactLoaderOf(c.dependencyVulnRepository, nil))
 	if err != nil {
 		return traceErr(span, 500, "Could not calculate recommendation.", err)
 	}
@@ -149,7 +149,7 @@ func (c *VexRuleRecommendationController) RecommendForAsset(ctx shared.Context) 
 	}
 
 	idFunc := func(rule models.VEXRule) string {
-		return rule.CELExpression
+		return utils.SafeDereference(rule.CELExpression)
 	}
 
 	// dedup the session rules by cel expression
@@ -170,11 +170,11 @@ func (c *VexRuleRecommendationController) RecommendForAsset(ctx shared.Context) 
 	vulns := append(openVulns, acceptedVulns...)
 	span.SetAttributes(attribute.Int("dependencyVulns.total", len(vulns)))
 
-	matchingClosedRules, err := services.MatchingRules(reqCtx, openVulns, closedRules)
+	matchingClosedRules, err := services.MatchVEXRules(reqCtx, openVulns, closedRules, services.ArtifactLoaderOf(c.dependencyVulnRepository, nil))
 	if err != nil {
 		return traceErr(span, 500, "Could not calculate recommendation.", err)
 	}
-	matchingReopenRules, err := services.MatchingRules(reqCtx, acceptedVulns, reopenRules)
+	matchingReopenRules, err := services.MatchVEXRules(reqCtx, acceptedVulns, reopenRules, services.ArtifactLoaderOf(c.dependencyVulnRepository, nil))
 	if err != nil {
 		return traceErr(span, 500, "Could not calculate recommendation.", err)
 	}

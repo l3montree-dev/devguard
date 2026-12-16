@@ -1264,24 +1264,24 @@ func (_c *ScanService_SyncArtifactUpstreamSBOMSourcesIfChanged_Call) RunAndRetur
 }
 
 // VexRulesFromDocument provides a mock function for the type ScanService
-func (_mock *ScanService) VexRulesFromDocument(bytes []byte, s string) ([]models.UpstreamVEXRule, dtos.ExternalReferenceType, error) {
+func (_mock *ScanService) VexRulesFromDocument(bytes []byte, s string) ([]models.VEXRule, dtos.ExternalReferenceType, error) {
 	ret := _mock.Called(bytes, s)
 
 	if len(ret) == 0 {
 		panic("no return value specified for VexRulesFromDocument")
 	}
 
-	var r0 []models.UpstreamVEXRule
+	var r0 []models.VEXRule
 	var r1 dtos.ExternalReferenceType
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func([]byte, string) ([]models.UpstreamVEXRule, dtos.ExternalReferenceType, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func([]byte, string) ([]models.VEXRule, dtos.ExternalReferenceType, error)); ok {
 		return returnFunc(bytes, s)
 	}
-	if returnFunc, ok := ret.Get(0).(func([]byte, string) []models.UpstreamVEXRule); ok {
+	if returnFunc, ok := ret.Get(0).(func([]byte, string) []models.VEXRule); ok {
 		r0 = returnFunc(bytes, s)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]models.UpstreamVEXRule)
+			r0 = ret.Get(0).([]models.VEXRule)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func([]byte, string) dtos.ExternalReferenceType); ok {
@@ -1327,12 +1327,12 @@ func (_c *ScanService_VexRulesFromDocument_Call) Run(run func(bytes []byte, s st
 	return _c
 }
 
-func (_c *ScanService_VexRulesFromDocument_Call) Return(upstreamVEXRules []models.UpstreamVEXRule, externalReferenceType dtos.ExternalReferenceType, err error) *ScanService_VexRulesFromDocument_Call {
-	_c.Call.Return(upstreamVEXRules, externalReferenceType, err)
+func (_c *ScanService_VexRulesFromDocument_Call) Return(vEXRules []models.VEXRule, externalReferenceType dtos.ExternalReferenceType, err error) *ScanService_VexRulesFromDocument_Call {
+	_c.Call.Return(vEXRules, externalReferenceType, err)
 	return _c
 }
 
-func (_c *ScanService_VexRulesFromDocument_Call) RunAndReturn(run func(bytes []byte, s string) ([]models.UpstreamVEXRule, dtos.ExternalReferenceType, error)) *ScanService_VexRulesFromDocument_Call {
+func (_c *ScanService_VexRulesFromDocument_Call) RunAndReturn(run func(bytes []byte, s string) ([]models.VEXRule, dtos.ExternalReferenceType, error)) *ScanService_VexRulesFromDocument_Call {
 	_c.Call.Return(run)
 	return _c
 }

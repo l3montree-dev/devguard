@@ -85,11 +85,36 @@ func (s *SystemController) pingDedicatedHealthConn(ctx context.Context) error {
 	return nil
 }
 
-// @Summary Runtime, build and database diagnostics
+func (s *SystemController) vulnDBVersion() *string {
+	var cfg models.Config
+	if err := s.db.Where("key = ?", "vulndb.lastRCImport").First(&cfg).Error; err != nil {
+		return nil
+	}
+	var last string
+	if err := json.Unmarshal([]byte(cfg.Val), &last); err == nil {
+		return &last
+	}
+	raw := cfg.Val
+	return &raw
+}
+
+// @Summary Public build and vulndb version
 // @Tags System
-// @Success 200 {object} dtos.InfoResponse
+// @Success 200 {object} dtos.PublicInfoResponse
 // @Router /info [get]
 func (s *SystemController) Info(c shared.Context) error {
+	return c.JSON(200, dtos.PublicInfoResponse{
+		Build:    dtos.PublicBuildInfo{Version: config.Version},
+		Database: dtos.PublicDatabaseInfo{VulnDBVersion: s.vulnDBVersion()},
+	})
+}
+
+// @Summary Runtime, build and database diagnostics
+// @Tags Admin
+// @Security AdminSignedAuth
+// @Success 200 {object} dtos.InfoResponse
+// @Router /admin/info/ [get]
+func (s *SystemController) AdminInfo(c shared.Context) error {
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 
@@ -162,18 +187,9 @@ func (s *SystemController) Info(c shared.Context) error {
 			dbInfo.MigrationError = &errStr
 		}
 
-		var cfg models.Config
-		if err := s.db.Where("key = ?", "vulndb.lastRCImport").First(&cfg).Error; err == nil {
-			var last string
-			if err := json.Unmarshal([]byte(cfg.Val), &last); err == nil {
-				dbInfo.VulnDBVersion = &last
-			} else {
-				copy := cfg.Val
-				dbInfo.VulnDBVersion = &copy
-			}
-		}
+		dbInfo.VulnDBVersion = s.vulnDBVersion()
 	}
-	resp.Database.Pool = &poolInfo
+	dbInfo.Pool = &poolInfo
 	resp.Database = dbInfo
 
 	return c.JSON(200, resp)

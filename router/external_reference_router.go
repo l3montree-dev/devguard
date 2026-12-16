@@ -29,7 +29,6 @@ type ExternalReferenceRouter struct {
 func NewExternalReferenceRouter(
 	assetRouter AssetRouter,
 	externalReferenceController *controllers.ExternalReferenceController,
-	assetRepository shared.AssetRepository,
 ) ExternalReferenceRouter {
 	// External references are scoped to asset versions
 	// Read access - anyone who can read the asset version can list references

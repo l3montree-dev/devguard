@@ -16,65 +16,110 @@
 package models
 
 import (
+	"fmt"
+	"time"
+
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/normalize"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
+	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/utils"
 )
 
-// VEXRule represents a rule for automatically marking vulnerabilities based on VEX statements.
-// Rules are scoped to an asset and apply to all matching dependency vulnerabilities.
-// Path patterns support wildcards: "*" matches any single path element, "**" matches any number of elements.
-// Primary key: Hash(AssetID, CVEID, PathPattern, VexSource)
+// A rule is either a CEL expression or a path pattern, never both. A rule that can be a path pattern is stored as one: it
+// is looked up by its vulnerability and the purl of a vuln, then matched by suffix, which needs the artifacts of a vuln
+// only when its first element may be one. A CEL rule has to be evaluated against every vuln.
 type VEXRule struct {
-	UpstreamVEXRule
-	// Composite key components (for indexing and queries)
-	AssetID uuid.UUID `json:"assetId" gorm:"type:uuid;not null;index:,composite:vex_composite_key"`
-	// Relationships
-	Asset       Asset  `json:"asset" gorm:"foreignKey:AssetID;references:ID;constraint:OnDelete:CASCADE;"`
-	CreatedByID string `json:"createdById" gorm:"type:text;not null"`
-	// Enabled indicates whether this rule should be applied to matching vulnerabilities.
-	// When false, the rule exists but does not create events or modify vulnerability state.
+	ID        string `json:"id" gorm:"primaryKey;not null;"`
+	VexSource string `json:"vexSource" gorm:"type:text;not null;index:,composite:vex_composite_key"`
+
+	Title                   string                           `json:"title" gorm:"type:text;not null"`
+	Justification           string                           `json:"justification" gorm:"type:text;not null"`
+	MechanicalJustification dtos.MechanicalJustificationType `json:"mechanicalJustification" gorm:"type:text;"`
+	EventType               dtos.VulnEventType               `json:"eventType" gorm:"type:text;not null;"`
+
+	CELExpression *string `json:"celExpression" gorm:"type:text;"`
+	// a CEL rule checking a single vulnerability is only evaluated for its vulns
+	Vulnerability *string              `json:"vulnerability" gorm:"type:text;index"`
+	PathPattern   *schemas.PathPattern `json:"pathPattern" gorm:"type:text"`
+	// the purl index of schemas.PurlIndex, nil for a CEL rule and for the pattern [*]
+	Ecosystem          *string `gorm:"type:text"`
+	PurlWithoutVersion *string `gorm:"type:text"`
+	Version            *string `gorm:"type:text"`
+
+	CreatedAt time.Time `json:"createdAt" gorm:"not null;default:now();"`
+
+	// a rule of a VEX document has no asset until it is stored for one
+	AssetID     uuid.UUID `json:"assetId" gorm:"type:uuid;not null;index:,composite:vex_composite_key"`
+	Asset       Asset     `json:"asset" gorm:"foreignKey:AssetID;references:ID;constraint:OnDelete:CASCADE;"`
+	CreatedByID string    `json:"createdById" gorm:"type:text;not null"`
 	// Rules are disabled when uploaded in ParanoidMode, requiring manual review/enabling.
 	Enabled bool `json:"enabled" gorm:"default:true;not null;"`
 
-	// this will be set, when the rule was recommended by the crowdsourced vexing algorithm.
+	// copied from a recommendation, deleting it only disables it, the next run would copy it again
 	WasRecommended bool `json:"recommendedRule" gorm:"default:false;not null;"`
 }
 
 func (VEXRule) TableName() string {
-	return "vex_rules"
+	return "asset_vex_rules"
 }
 
-// SetCELExpression sets the CELExpression, recalculates the ID, and re-derives
-// CVEScope - mirrors UpstreamVEXRule.SetCELExpression, but with the ID formula
-// VEXRule actually uses (asset-scoped, not a content hash), which is why this
-// method exists instead of relying on the embedded one.
-func (r *VEXRule) SetCELExpression(expression string) {
-	r.CELExpression = expression
-	r.ID = CalculateVEXRuleID(r.AssetID, r.CELExpression, r.VexSource)
-	r.CVEScope = ExtractCVEScopeFromCELExpression(r.CELExpression)
+func (r VEXRule) IsPathPattern() bool {
+	return r.PathPattern != nil
 }
 
-// EnsureID calculates the ID if it hasn't been set yet.
-func (r *VEXRule) EnsureID() {
-	if r.ID == "" {
-		r.ID = CalculateVEXRuleID(r.AssetID, r.CELExpression, r.VexSource)
+// what the rule matches, rules of different assets with the same matcher make the same statement
+func (r VEXRule) Matcher() string {
+	if r.PathPattern == nil {
+		return utils.SafeDereference(r.CELExpression)
 	}
+	pathPattern, _ := r.PathPattern.Value()
+	return fmt.Sprintf("path_pattern/%s/%s", utils.SafeDereference(r.Vulnerability), pathPattern)
 }
 
-// VEXRuleRecommendation is either an upstream-rule match (UpstreamVEXRuleID set) or a
-// crowdsourced match against an existing local rule (VEXRuleID set) - never both.
+// A changed rule is a new rule, so a sync replaces its row by comparing ids. Hashed twice, the ids of existing rules
+// were calculated like this.
+func (r *VEXRule) EnsureID() {
+	content := utils.HashString(fmt.Sprintf("%s/%s/%s/%s/%s/%s", r.Matcher(), r.VexSource, r.Title, r.Justification, r.MechanicalJustification, r.EventType))
+	r.ID = utils.HashString(fmt.Sprintf("%s/%s", r.AssetID.String(), content))
+}
+
+// a path pattern rule keeps its vulnerability
+func (r *VEXRule) SetVulnerabilityFromCELExpression() {
+	if r.CELExpression == nil {
+		return
+	}
+	r.Vulnerability = normalize.VulnerabilityOfCELExpression(*r.CELExpression)
+}
+
+func (r *VEXRule) SetPurlIndex(pathPattern schemas.PathPattern) {
+	purlIndex, ok := schemas.NewPurlIndex(pathPattern)
+	if !ok {
+		r.Ecosystem, r.PurlWithoutVersion, r.Version = nil, nil, nil
+		return
+	}
+	r.Ecosystem = &purlIndex.Ecosystem
+	r.PurlWithoutVersion = &purlIndex.PurlWithoutVersion
+	r.Version = &purlIndex.Version
+}
+
+// A dataset rule matching a vuln of the asset. Accepting it copies the rule into the asset rules, only those change
+// the state of a vuln.
 type VEXRuleRecommendation struct {
-	DependencyVulnID uuid.UUID `json:"dependencyVulnerabilityId" gorm:"type:uuid;primaryKey;not null;"`
-	VEXRuleID        *string   `json:"vexRuleId" gorm:"type:text;"`
-	VEXRule          VEXRule   `json:"vexRule" gorm:"foreignKey:VEXRuleID;references:ID;constraint:OnDelete:CASCADE;"`
+	ID                      string    `json:"id" gorm:"primaryKey"`
+	AssetID                 uuid.UUID `json:"assetId" gorm:"type:uuid;not null"`
+	DependencyVulnID        uuid.UUID `json:"dependencyVulnerabilityId" gorm:"type:uuid;not null"`
+	DependencyVulnSignature int64     `json:"dependencyVulnSignature" gorm:"type:bigint;not null"`
 
-	UpstreamVEXRuleID *string         `json:"upstreamVexRuleId" gorm:"type:text;"`
-	UpstreamVEXRule   UpstreamVEXRule `json:"upstreamVexRule" gorm:"foreignKey:UpstreamVEXRuleID;references:ID;constraint:OnDelete:CASCADE;"`
+	// nil on the rows of a session rule the recommendation query adds
+	DatasetVEXRuleID *string         `json:"datasetVexRuleId" gorm:"type:text"`
+	DatasetVEXRule   *DatasetVEXRule `json:"datasetVexRule,omitempty" gorm:"foreignKey:DatasetVEXRuleID;references:ID"`
+	// the one of the dataset rule, without confidence it is authoritative
+	Confidence *float64 `json:"confidence"`
 
-	VerifiedVotes int     `json:"verifiedVotes" gorm:"default:0;not null;"`
-	TotalVotes    int     `json:"totalVotes" gorm:"default:0;not null;"`
-	Confidence    float64 `json:"confidence" gorm:"default:0;not null;"`
-
-	DependencyVulnSignature int64 `json:"dependencyVulnSignature" gorm:"type:bigint;not null;index;primaryKey"`
+	// only set on the rows of a session rule the recommendation query adds, never stored
+	VEXRuleID *string `json:"vexRuleId" gorm:"->;column:vex_rule_id;type:text"`
+	VEXRule   VEXRule `json:"vexRule" gorm:"foreignKey:VEXRuleID;references:ID"`
 }
 
 func (VEXRuleRecommendation) TableName() string {

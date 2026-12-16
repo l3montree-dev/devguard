@@ -2,11 +2,40 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Security
+
+- **GitHub App installations can only be connected by users with access on GitHub** — finishing an installation trusted the installation id from the request, so any organization member could connect an installation that no organization had connected yet and then see its repositories. DevGuard now checks the id against the installations of the GitHub user who authorized the OAuth code. Connecting requires the admin role.
+- **Unsigned GitHub webhooks are rejected** — without `GITHUB_WEBHOOK_SECRET`, the webhook endpoint skipped the signature check, so anyone could send GitHub events, for example to delete installations or to accept vulnerabilities via forged comments. Webhooks are now rejected if the secret is missing or the signature is invalid, rejections are logged, and the API warns at startup if `GITHUB_WEBHOOK_SECRET` is not set.
+
+### Changed
+
+- **Breaking for self-hosted GitHub Apps** — enable `Request user authorization (OAuth) during installation` in your GitHub App, generate a client secret and set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on the API. Without them, connecting a GitHub App installation fails. With Helm, set `api.github.clientId` and `api.github.existingClientSecretSecretName`. See [Create a GitHub App for Self-Hosted DevGuard](https://docs.devguard.org/how-to-guides/integrations/github/self-hosted-github-app/)
+
+### Fixed
+
+- **Uninstalling the GitHub App** — the `installation.deleted` webhook failed with `column "id" does not exist`, so uninstalled installations and their repository connections stayed in DevGuard
+
+---
+
+## [v1.20.3] - 2026-12-07
+
+### Fixed
+
+- **Artifact labels migration on upgraded instances** — the migration creating the label tables had a timestamp older than migrations which were already released in v1.20.0, so instances upgraded from v1.20.0 skipped it. It now runs with a current timestamp. The migration is idempotent, so instances which already have the tables are not affected
+- **Ticket sync for closed vulnerabilities** — closed vulnerabilities with a ticket are selected for the issue sync by their last state change instead of their last update, so tickets of recently closed vulnerabilities are closed reliably. Open vulnerabilities are still synced if they were updated within the sync window
+- **Scanner no longer panics on invalid config** — an invalid `--assetName` or `--path` returns an error instead of a panic. The error for an invalid asset name shows the expected formats (`<organization>/<project>/<asset>` or `<organization>/projects/<project>/assets/<asset>`)
+- **Scanner release binaries report their version** — the binaries attached to GitHub releases reported version `dev`, because the build injected the version into the wrong package. `devguard-scanner version` and the API version check now see the released version
+- `devguard-cli verify-digests` expects the PostgreSQL upstream version 16.16
+
+---
+
 ## [v1.20.2] - 2026-12-04
 
 ### Added
 
-- **Data transfer between DevGuard instances** — `devguard-cli data-transfer export` writes an org, project or asset including everything below it (sub projects, assets, vulnerabilities, events, SBOM data, labels) into a tar archive, and `devguard-cli data-transfer import` imports it into another instance in a single transaction. Project archives are imported below a target org or project, asset archives below a target project, and the passed `--owner` gets the highest role on the imported entity. Both instances must run the same DevGuard version, the import is rejected if the database schema versions differ
+- **Data transfer between DevGuard instances (preview)** — `devguard-cli data-transfer export` writes an org, project or asset including everything below it (sub projects, assets, vulnerabilities, events, SBOM data, labels) into a tar archive, and `devguard-cli data-transfer import` imports it into another instance in a single transaction. Project archives are imported below a target org or project, asset archives below a target project, and the passed `--owner` gets the highest role on the imported entity. Both instances must run the same DevGuard version, the import is rejected if the database schema versions differ
 - **Export endpoints** — `GET .../export/` on organizations, projects and assets streams the same archive. Requires the `manage` scope and the owner or admin role of the entity
 
 ### Changed

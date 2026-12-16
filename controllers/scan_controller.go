@@ -101,7 +101,7 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 	defer tx.Rollback()
 
 	systemVexRules, format, err := s.VexRulesFromDocument(body, origin)
-	rules := transformer.AllUpstreamVEXRulesToVEXRules(systemVexRules, shared.GetSession(ctx).GetActorName(), asset.ID)
+	rules := transformer.RulesForAsset(systemVexRules, shared.GetSession(ctx).GetActorName(), asset.ID)
 
 	switch format {
 	case dtos.ExternalReferenceTypeCycloneDX:

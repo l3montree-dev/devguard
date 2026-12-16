@@ -165,28 +165,21 @@ func (service AdminService) GetInstanceVulnStatistics(ctx context.Context, topCV
 			}
 			return results, nil
 		},
-		func() (any, error) { // 2: maliciousPackages
-			results, err := service.statisticsRepository.FindMaliciousPackagesAcrossInstance(ctx, nil)
-			if err != nil {
-				return results, fmt.Errorf("could not get malicious packages across instance: %w", err)
-			}
-			return results, nil
-		},
-		func() (any, error) { // 3: averageOpenCodeRisks
+		func() (any, error) { // 2: averageOpenCodeRisks
 			results, err := service.statisticsRepository.GetAvgOpenCodeRisksAcrossInstance(ctx, nil)
 			if err != nil {
 				return results, fmt.Errorf("could not get average open code risks across instance: %w", err)
 			}
 			return results, nil
 		},
-		func() (any, error) { // 4: topVulnerableProjects
+		func() (any, error) { // 3: topVulnerableProjects
 			results, err := service.statisticsRepository.GetMostVulnerableProjectsAcrossInstance(ctx, nil, topProjectsLimit)
 			if err != nil {
 				return results, fmt.Errorf("could not get most vulnerable projects across instance: %w", err)
 			}
 			return results, nil
 		},
-		func() (any, error) { // 5: averageOpenVulnsPerOrg
+		func() (any, error) { // 4: averageOpenVulnsPerOrg
 			results, err := service.statisticsRepository.GetAverageOpenVulnsPerOrgAcrossInstance(ctx, nil)
 			if err != nil {
 				return results, fmt.Errorf("could not get average open vulns per org across instance: %w", err)
@@ -203,9 +196,12 @@ func (service AdminService) GetInstanceVulnStatistics(ctx context.Context, topCV
 	return dtos.InstanceOverview{
 		TopCVEs:                res.GetValue(0).([]dtos.CVEOccurrence),
 		TopComponents:          res.GetValue(1).([]dtos.ComponentOccurrenceAcrossInstance),
-		MaliciousPackages:      res.GetValue(2).([]dtos.MaliciousPackage),
-		AverageOpenCodeRisks:   res.GetValue(3).(float32),
-		TopVulnerableProjects:  res.GetValue(4).([]dtos.ProjectVulnDistribution),
-		AverageOpenVulnsPerOrg: res.GetValue(5).(dtos.OrgVulnAverage),
+		AverageOpenCodeRisks:   res.GetValue(2).(float32),
+		TopVulnerableProjects:  res.GetValue(3).([]dtos.ProjectVulnDistribution),
+		AverageOpenVulnsPerOrg: res.GetValue(4).(dtos.OrgVulnAverage),
 	}, nil
+}
+
+func (service AdminService) GetInstanceMaliciousPackages(ctx context.Context, pageInfo shared.PageInfo) (shared.Paged[dtos.MaliciousPackage], error) {
+	return service.statisticsRepository.FindMaliciousPackagesAcrossInstance(ctx, nil, pageInfo)
 }

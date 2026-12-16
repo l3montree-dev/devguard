@@ -226,7 +226,7 @@ func AssetName(assetName string) (string, error) {
 		}
 	}
 	if len(assetParts) != 3 {
-		return "", fmt.Errorf("invalid asset name: %s", assetName)
+		return "", fmt.Errorf("invalid asset name %q: expected format <organization>/<project>/<asset> or <organization>/projects/<project>/assets/<asset> (e.g. my-org/my-project/my-asset)", assetName)
 	}
 
 	return fmt.Sprintf("%s/%s/%s", assetParts[0], assetParts[1], assetParts[2]), nil

@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/l3montree-dev/devguard/database/models"
-	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/package-url/packageurl-go"
 )
 
@@ -355,9 +355,9 @@ func TestIsUnmatchableRedHatEcosystem(t *testing.T) {
 		"Red Hat:jboss_core_services:1::el8",    // add-on product, "elN" suffix
 		"Red Hat:openstack:18.0::el9",           // add-on product, "elN" suffix
 		"Red Hat:enterprise_mrg:2:server:el6",   // "elN" suffix in a different field position
-		"Red Hat:enterprise_linux:11::baseos",  // bare major, RHEL 11 (future major)
-		"Red Hat:rhel_eus:11.4::baseos",        // EUS, RHEL 11
-		"Red Hat:jboss_core_services:1::el11",  // add-on product, "elN" suffix, RHEL 11
+		"Red Hat:enterprise_linux:11::baseos",   // bare major, RHEL 11 (future major)
+		"Red Hat:rhel_eus:11.4::baseos",         // EUS, RHEL 11
+		"Red Hat:jboss_core_services:1::el11",   // add-on product, "elN" suffix, RHEL 11
 	}
 	for _, ecosystem := range matchable {
 		if isUnmatchableRedHatEcosystem(ecosystem) {

@@ -119,10 +119,10 @@ var RuntimeAttestationConfig AttestationConfig
 // forwarded verbatim to the underlying scanner binary (trivy, semgrep, checkov, gitleaks).
 var RuntimeExtraArgs []string
 
-func ParseBaseConfig(runningCMD string) {
+func ParseBaseConfig(runningCMD string) error {
 	err := viper.Unmarshal(&RuntimeBaseConfig)
 	if err != nil {
-		panic(err)
+		return err
 	}
 
 	if RuntimeBaseConfig.APIURL != "" {
@@ -131,7 +131,7 @@ func ParseBaseConfig(runningCMD string) {
 
 	if RuntimeBaseConfig.Path != "" {
 		if err := isValidPathList(RuntimeBaseConfig.Path); err != nil {
-			panic(err)
+			return fmt.Errorf("invalid --path: %w", err)
 		}
 	}
 
@@ -166,7 +166,7 @@ func ParseBaseConfig(runningCMD string) {
 		// normalize the asset name. We allow two different formats.
 		RuntimeBaseConfig.AssetName, err = normalize.AssetName(RuntimeBaseConfig.AssetName)
 		if err != nil {
-			panic(err)
+			return fmt.Errorf("invalid --assetName: %w", err)
 		}
 	}
 
@@ -183,6 +183,7 @@ func ParseBaseConfig(runningCMD string) {
 	if RuntimeBaseConfig.Timeout <= 0 {
 		RuntimeBaseConfig.Timeout = 300
 	}
+	return nil
 }
 
 func StoreTokenInKeyring(apiURL, assetName, token string) error {
