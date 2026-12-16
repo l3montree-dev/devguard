@@ -6759,6 +6759,8 @@ components:
           type: string
         backgroundColor:
           type: string
+        celExpression:
+          type: string
         createdAt:
           type: string
         description:
@@ -6774,6 +6776,7 @@ components:
       required:
       - assetID
       - backgroundColor
+      - celExpression
       - createdAt
       - description
       - id
@@ -6786,6 +6789,9 @@ components:
         backgroundColor:
           maxLength: 7
           type: string
+        celExpression:
+          maxLength: 4000
+          type: string
         description:
           maxLength: 2000
           type: string
@@ -6794,6 +6800,7 @@ components:
           type: string
       required:
       - backgroundColor
+      - celExpression
       - description
       - label
       type: object
@@ -10227,6 +10234,8 @@ components:
           type: string
         backgroundColor:
           type: string
+        celExpression:
+          type: string
         createdAt:
           type: string
         description:
@@ -10243,6 +10252,7 @@ components:
       - artifacts
       - assetID
       - backgroundColor
+      - celExpression
       - createdAt
       - description
       - id
@@ -11211,12 +11221,24 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
       - 1
       - 1000
       - 1000000
       - 1000000000
       - 60000000000
       - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
       - 1
       - 1000
       - 1000000
@@ -11257,12 +11279,24 @@ components:
       - Second
       - Minute
       - Hour
+      - minDuration
+      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
       - Second
       - Minute
       - Hour
+      - minDuration
+      - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
+      - minDuration
+      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
