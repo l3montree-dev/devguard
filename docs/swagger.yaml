@@ -4847,14 +4847,14 @@ components:
       type: object
     dtos.AssetInviteToAssetRequest:
       properties:
-        ids:
+        members:
           items:
-            type: string
+            $ref: '#/components/schemas/dtos.MemberRef'
           maxItems: 100
           type: array
           uniqueItems: false
       required:
-      - ids
+      - members
       type: object
     dtos.AssetPatchRequest:
       properties:
@@ -6908,6 +6908,25 @@ components:
       - sys
       - totalAlloc
       type: object
+    dtos.MemberRef:
+      properties:
+        id:
+          maxLength: 256
+          type: string
+        type:
+          $ref: '#/components/schemas/dtos.MemberType'
+      required:
+      - id
+      - type
+      type: object
+    dtos.MemberType:
+      enum:
+      - user
+      - invitation
+      type: string
+      x-enum-varnames:
+      - MemberTypeUser
+      - MemberTypeInvitation
     dtos.ModifiedAttackComplexity:
       enum:
       - low
@@ -8079,14 +8098,14 @@ components:
       type: object
     dtos.ProjectInviteRequest:
       properties:
-        ids:
+        members:
           items:
-            type: string
+            $ref: '#/components/schemas/dtos.MemberRef'
           maxItems: 100
           type: array
           uniqueItems: false
       required:
-      - ids
+      - members
       type: object
     dtos.ProjectPatchRequest:
       properties:
@@ -8863,14 +8882,14 @@ components:
       type: object
     dtos.TeamMemberRequest:
       properties:
-        ids:
+        members:
           items:
-            type: string
+            $ref: '#/components/schemas/dtos.MemberRef'
           maxItems: 100
           type: array
           uniqueItems: false
       required:
-      - ids
+      - members
       type: object
     dtos.TeamRequest:
       properties:
@@ -11236,25 +11255,6 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - 1
-      - 1000
-      - 1000000
       type: integer
       x-enum-varnames:
       - minDuration
@@ -11289,25 +11289,6 @@ components:
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - Nanosecond
-      - Microsecond
-      - Millisecond
     transformer.MinimalTree:
       properties:
         dependencies:
@@ -16062,6 +16043,88 @@ paths:
       - PATAuth: []
       - BearerAuth: []
       summary: Change role of asset member
+      tags:
+      - Assets
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/members/invitations/{invitationID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Invitation ID
+        in: path
+        name: invitationID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Remove pending invitation from asset
+      tags:
+      - Assets
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Invitation ID
+        in: path
+        name: invitationID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.AssetChangeRoleRequest'
+              description: Request body
+              summary: body
+        description: Request body
+        required: true
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Change role of pending invitation in asset
       tags:
       - Assets
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/number-of-exploits/:
@@ -21635,6 +21698,76 @@ paths:
       summary: Change member role in project
       tags:
       - Projects
+  /organizations/{organization}/projects/{projectSlug}/members/invitations/{invitationID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Invitation ID
+        in: path
+        name: invitationID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Remove pending invitation from project
+      tags:
+      - Projects
+    put:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Invitation ID
+        in: path
+        name: invitationID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dtos.ProjectChangeRoleRequest'
+              description: Request body
+              summary: body
+        description: Request body
+        required: true
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Change role of pending invitation in project
+      tags:
+      - Projects
   /organizations/{organization}/projects/{projectSlug}/pats:
     get:
       parameters:
@@ -22761,7 +22894,7 @@ paths:
             application/json:
               schema:
                 items:
-                  type: string
+                  $ref: '#/components/schemas/dtos.MemberRef'
                 type: array
           description: OK
       security:
@@ -22833,6 +22966,37 @@ paths:
       - PATAuth: []
       - BearerAuth: []
       summary: Remove member from team
+      tags:
+      - Teams
+  /organizations/{organization}/teams/{teamID}/members/invitations/{invitationID}/:
+    delete:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Team ID
+        in: path
+        name: teamID
+        required: true
+        schema:
+          type: string
+      - description: Invitation ID
+        in: path
+        name: invitationID
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: Remove pending invitation from team
       tags:
       - Teams
   /organizations/{organization}/trigger-sync:

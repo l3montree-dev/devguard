@@ -6505,9 +6505,9 @@
             },
             "dtos.AssetInviteToAssetRequest": {
                 "properties": {
-                    "ids": {
+                    "members": {
                         "items": {
-                            "type": "string"
+                            "$ref": "#/components/schemas/dtos.MemberRef"
                         },
                         "maxItems": 100,
                         "type": "array",
@@ -6515,7 +6515,7 @@
                     }
                 },
                 "required": [
-                    "ids"
+                    "members"
                 ],
                 "type": "object"
             },
@@ -9327,6 +9327,33 @@
                 ],
                 "type": "object"
             },
+            "dtos.MemberRef": {
+                "properties": {
+                    "id": {
+                        "maxLength": 256,
+                        "type": "string"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/dtos.MemberType"
+                    }
+                },
+                "required": [
+                    "id",
+                    "type"
+                ],
+                "type": "object"
+            },
+            "dtos.MemberType": {
+                "enum": [
+                    "user",
+                    "invitation"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "MemberTypeUser",
+                    "MemberTypeInvitation"
+                ]
+            },
             "dtos.ModifiedAttackComplexity": {
                 "enum": [
                     "low",
@@ -10916,9 +10943,9 @@
             },
             "dtos.ProjectInviteRequest": {
                 "properties": {
-                    "ids": {
+                    "members": {
                         "items": {
-                            "type": "string"
+                            "$ref": "#/components/schemas/dtos.MemberRef"
                         },
                         "maxItems": 100,
                         "type": "array",
@@ -10926,7 +10953,7 @@
                     }
                 },
                 "required": [
-                    "ids"
+                    "members"
                 ],
                 "type": "object"
             },
@@ -12000,9 +12027,9 @@
             },
             "dtos.TeamMemberRequest": {
                 "properties": {
-                    "ids": {
+                    "members": {
                         "items": {
-                            "type": "string"
+                            "$ref": "#/components/schemas/dtos.MemberRef"
                         },
                         "maxItems": 100,
                         "type": "array",
@@ -12010,7 +12037,7 @@
                     }
                 },
                 "required": [
-                    "ids"
+                    "members"
                 ],
                 "type": "object"
             },
@@ -15173,26 +15200,7 @@
                     1000000,
                     1000000000,
                     60000000000,
-                    3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    1,
-                    1000,
-                    1000000
+                    3600000000000
                 ],
                 "type": "integer",
                 "x-enum-varnames": [
@@ -15227,26 +15235,7 @@
                     "Millisecond",
                     "Second",
                     "Minute",
-                    "Hour",
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond"
+                    "Hour"
                 ]
             },
             "transformer.MinimalTree": {
@@ -23275,6 +23264,141 @@
                     }
                 ],
                 "summary": "Invite members to asset",
+                "tags": [
+                    "Assets"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/members/invitations/{invitationID}/": {
+            "delete": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Invitation ID",
+                        "in": "path",
+                        "name": "invitationID",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Remove pending invitation from asset",
+                "tags": [
+                    "Assets"
+                ]
+            },
+            "put": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Invitation ID",
+                        "in": "path",
+                        "name": "invitationID",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/dtos.AssetChangeRoleRequest",
+                                "summary": "body",
+                                "description": "Request body"
+                            }
+                        }
+                    },
+                    "description": "Request body",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Change role of pending invitation in asset",
                 "tags": [
                     "Assets"
                 ]
@@ -32558,6 +32682,123 @@
                 ]
             }
         },
+        "/organizations/{organization}/projects/{projectSlug}/members/invitations/{invitationID}/": {
+            "delete": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Invitation ID",
+                        "in": "path",
+                        "name": "invitationID",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Remove pending invitation from project",
+                "tags": [
+                    "Projects"
+                ]
+            },
+            "put": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Invitation ID",
+                        "in": "path",
+                        "name": "invitationID",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/dtos.ProjectChangeRoleRequest",
+                                "summary": "body",
+                                "description": "Request body"
+                            }
+                        }
+                    },
+                    "description": "Request body",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Change role of pending invitation in project",
+                "tags": [
+                    "Projects"
+                ]
+            }
+        },
         "/organizations/{organization}/projects/{projectSlug}/members/{userID}/": {
             "delete": {
                 "parameters": [
@@ -34507,7 +34748,7 @@
                             "application/json": {
                                 "schema": {
                                     "items": {
-                                        "type": "string"
+                                        "$ref": "#/components/schemas/dtos.MemberRef"
                                     },
                                     "type": "array"
                                 }
@@ -34583,6 +34824,59 @@
                     }
                 ],
                 "summary": "Add members to team",
+                "tags": [
+                    "Teams"
+                ]
+            }
+        },
+        "/organizations/{organization}/teams/{teamID}/members/invitations/{invitationID}/": {
+            "delete": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Team ID",
+                        "in": "path",
+                        "name": "teamID",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Invitation ID",
+                        "in": "path",
+                        "name": "invitationID",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Remove pending invitation from team",
                 "tags": [
                     "Teams"
                 ]
