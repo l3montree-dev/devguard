@@ -637,6 +637,59 @@ func (c *casbinRBAC) reaches(subject string, targets map[string]bool, skipTeams 
 	return false
 }
 
+func (c *casbinRBAC) GetInheritedProjectRole(user string, project string) (shared.Role, error) {
+	return c.getInheritedRole(user, func(role shared.Role) string {
+		return c.getProjectRoleName(role, project)
+	})
+}
+
+func (c *casbinRBAC) GetInheritedAssetRole(user string, asset string) (shared.Role, error) {
+	return c.getInheritedRole(user, func(role shared.Role) string {
+		return c.getAssetRoleName(role, asset)
+	})
+}
+
+func (c *casbinRBAC) getInheritedRole(user string, roleName func(shared.Role) string) (shared.Role, error) {
+	return withRLock(func() (shared.Role, error) {
+		dom := "domain::" + c.domain
+		targets := map[string]shared.Role{}
+		for _, role := range []shared.Role{shared.RoleOwner, shared.RoleAdmin, shared.RoleMember} {
+			targets[roleName(role)] = role
+		}
+
+		subject := "user::" + user
+		visited := map[string]bool{subject: true}
+		queue := []string{}
+		// skip the direct edges to the target roles - only those can be changed by the caller
+		for _, role := range c.enforcer.GetRolesForUserInDomain(subject, dom) {
+			if _, ok := targets[role]; !ok {
+				visited[role] = true
+				queue = append(queue, role)
+			}
+		}
+
+		reached := []shared.Role{}
+		for len(queue) > 0 {
+			node := queue[0]
+			queue = queue[1:]
+			for _, role := range c.enforcer.GetRolesForUserInDomain(node, dom) {
+				if visited[role] {
+					continue
+				}
+				visited[role] = true
+				if r, ok := targets[role]; ok {
+					reached = append(reached, r)
+				}
+				queue = append(queue, role)
+			}
+		}
+		if len(reached) == 0 {
+			return "", nil
+		}
+		return getMostPowerfulRole(reached)
+	})
+}
+
 func (c *casbinRBAC) RemoveUserFromAllTeams(ctx context.Context, user string) error {
 	_, err := withLock(func() (struct{}, error) {
 		dom := "domain::" + c.domain

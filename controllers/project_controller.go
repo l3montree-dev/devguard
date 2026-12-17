@@ -141,10 +141,13 @@ func FetchMembersOfProject(ctx shared.Context) ([]dtos.User, error) {
 				Name: name,
 			}
 		}
+
+		inherited, _ := rbac.GetInheritedProjectRole(i.Id, project.ID.String())
 		return dtos.User{
-			ID:   i.Id,
-			Name: name,
-			Role: string(role),
+			ID:            i.Id,
+			Name:          name,
+			Role:          string(role),
+			InheritedRole: string(inherited),
 		}
 	})
 
@@ -275,6 +278,9 @@ func (projectController *ProjectController) RemoveMember(c shared.Context) error
 	if err := ensureNotManagedViaTeamInProject(rbac, userID, project.ID.String()); err != nil {
 		return err
 	}
+	if err := ensureRoleNotInheritedInProject(rbac, userID, project.ID.String(), ""); err != nil {
+		return err
+	}
 
 	// revoke admin and member role
 	rbac.RevokeRoleInProject(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleAdmin, project.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
@@ -342,6 +348,9 @@ func (projectController *ProjectController) ChangeRole(c shared.Context) error {
 
 	role, err := bindMemberRoleRequest(c)
 	if err != nil {
+		return err
+	}
+	if err := ensureRoleNotInheritedInProject(rbac, userID, project.ID.String(), role); err != nil {
 		return err
 	}
 

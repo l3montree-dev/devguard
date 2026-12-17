@@ -547,6 +547,35 @@ func isDirect(direct map[string]shared.Role, team string) bool {
 	return ok
 }
 
+func ensureRoleNotInheritedInProject(rbac shared.AccessControl, user string, project string, newRole shared.Role) error {
+	inherited, err := rbac.GetInheritedProjectRole(user, project)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not check inherited role").WithInternal(err)
+	}
+	return checkInheritedRole(inherited, newRole)
+}
+
+func ensureRoleNotInheritedInAsset(rbac shared.AccessControl, user string, asset string, newRole shared.Role) error {
+	inherited, err := rbac.GetInheritedAssetRole(user, asset)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not check inherited role").WithInternal(err)
+	}
+	return checkInheritedRole(inherited, newRole)
+}
+
+func checkInheritedRole(inherited shared.Role, newRole shared.Role) error {
+	if inherited == "" {
+		return nil
+	}
+	if newRole == "" {
+		return echo.NewHTTPError(400, "user inherits a role and can not be removed here")
+	}
+	if inherited != shared.RoleMember && newRole == shared.RoleMember {
+		return echo.NewHTTPError(400, fmt.Sprintf("user inherits the role %s and can not be downgraded here", inherited))
+	}
+	return nil
+}
+
 func ensureNotManagedViaTeamInProject(rbac shared.AccessControl, user string, project string) error {
 	managed, err := rbac.IsManagedViaTeamInProject(user, project)
 	if err != nil {

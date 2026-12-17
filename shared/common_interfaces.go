@@ -929,6 +929,8 @@ type AccessControl interface {
 	GetInvitationsOfAsset(asset string) (map[string]Role, error)
 	IsManagedViaTeamInProject(user string, project string) (bool, error)
 	IsManagedViaTeamInAsset(user string, asset string) (bool, error)
+	GetInheritedProjectRole(user string, project string) (Role, error)
+	GetInheritedAssetRole(user string, asset string) (Role, error)
 }
 type CompliancePostureRepository interface {
 	utils.Repository[uuid.UUID, models.CompliancePosture, DB]
