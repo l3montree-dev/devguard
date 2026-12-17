@@ -6546,6 +6546,7 @@
                     "repositoryProvider": {
                         "description": "either null or github or gitlab, etc.",
                         "enum": [
+                            "",
                             "github",
                             "gitlab"
                         ],
@@ -12106,22 +12107,49 @@
             },
             "dtos.VEXDataset": {
                 "properties": {
+                    "error": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/dtos.VEXDatasetKind"
+                    },
                     "name": {
                         "type": "string"
                     },
                     "ruleCount": {
                         "type": "integer"
                     },
+                    "type": {
+                        "$ref": "#/components/schemas/dtos.ExternalReferenceType",
+                        "description": "only set for kind url"
+                    },
                     "updatedAt": {
+                        "description": "nil for an upstream URL that never yielded a rule",
                         "type": "string"
                     }
                 },
                 "required": [
+                    "error",
+                    "kind",
                     "name",
                     "ruleCount",
+                    "type",
                     "updatedAt"
                 ],
                 "type": "object"
+            },
+            "dtos.VEXDatasetKind": {
+                "enum": [
+                    "url",
+                    "upload",
+                    "instance"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "VEXDatasetKindURL",
+                    "VEXDatasetKindUpload",
+                    "VEXDatasetKindInstance"
+                ]
             },
             "dtos.VEXRule": {
                 "properties": {
@@ -15216,26 +15244,10 @@
                     1000000,
                     1000000000,
                     60000000000,
-                    3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
                     3600000000000
                 ],
                 "type": "integer",
                 "x-enum-varnames": [
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
                     "minDuration",
                     "maxDuration",
                     "Nanosecond",
@@ -22030,6 +22042,26 @@
                 "summary": "Get CSAF directory index HTML",
                 "tags": [
                     "CSAF"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/csaf.json/": {
+            "get": {
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "CSAF advisory in JSON format"
+                    }
+                },
+                "summary": "Get an aggregated CSAF VEX for the vulnerabilities of all artifacts in all versions of the asset",
+                "tags": [
+                    "Assets"
                 ]
             }
         },
@@ -36180,6 +36212,26 @@
                 "summary": "Delete personal access token",
                 "tags": [
                     "Authentication"
+                ]
+            }
+        },
+        "/public/{assetID}/csaf.json": {
+            "get": {
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "CSAF advisory in JSON format"
+                    }
+                },
+                "summary": "Get an aggregated CSAF VEX for the vulnerabilities of all artifacts in all versions of the asset",
+                "tags": [
+                    "Assets"
                 ]
             }
         },
