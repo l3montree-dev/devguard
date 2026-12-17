@@ -228,6 +228,20 @@ func (repository *assetRepository) GetByProjectIDs(ctx context.Context, tx *gorm
 	return apps, nil
 }
 
+func (repository *assetRepository) GetAssetIDs(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]uuid.UUID, error) {
+	var assetIDs []uuid.UUID
+	query := repository.GetDB(ctx, tx).Model(&models.Asset{}).
+		Joins("JOIN projects p ON p.id = assets.project_id").
+		Where("p.organization_id = ?", orgID)
+	if projectID != nil {
+		query = query.Where("p.id IN ("+descendantProjectIDsSQL+")", *projectID)
+	}
+	if err := query.Pluck("assets.id", &assetIDs).Error; err != nil {
+		return nil, err
+	}
+	return assetIDs, nil
+}
+
 func (repository *assetRepository) GetByProjectIDsWithProviderID(ctx context.Context, tx *gorm.DB, projectIDs []uuid.UUID, providerID string) ([]models.Asset, error) {
 	var apps []models.Asset
 	err := repository.GetDB(ctx, tx).Where("project_id = ANY (?) AND external_entity_provider_id = ?", pq.Array(projectIDs), providerID).Find(&apps).Error

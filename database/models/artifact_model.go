@@ -26,3 +26,9 @@ type Artifact struct {
 func (a Artifact) TableName() string {
 	return "artifacts"
 }
+
+func (a Artifact) ToCELMap() map[string]any {
+	return map[string]any{
+		"name": a.ArtifactName,
+	}
+}

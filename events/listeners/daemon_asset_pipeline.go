@@ -78,6 +78,7 @@ func (runner *DaemonRunner) assetPipelineSteps() []assetPipelineStep {
 		{events.TopicPipelineSyncTickets, StageSyncTickets, "pipeline.sync-tickets", runner.syncTickets},
 		{events.TopicPipelineResolveTicketDifferences, StageResolveDifferencesInTicketState, "pipeline.resolve-ticket-differences", runner.resolveDifferencesInTicketState},
 		{events.TopicPipelineCollectStats, StageCollectStats, "pipeline.collect-stats", runner.collectStats},
+		{events.TopicPipelineApplyArtifactLabelRules, StageApplyArtifactLabelRules, "pipeline.apply-artifact-label-rules", runner.applyArtifactLabelRules},
 	}
 }
 
@@ -696,5 +697,27 @@ func (runner *DaemonRunner) collectStats(ctx context.Context, a *assetWithProjec
 	}
 	runner.finishTx(tx)
 	slog.Info("recalculated risk history for asset", "assetID", a.asset.ID)
+	return nil
+}
+
+func (runner *DaemonRunner) applyArtifactLabelRules(ctx context.Context, a *assetWithProjectAndOrg) error {
+	if runner.debugOptions.LimitToAssetVersionSlug != "" {
+		slog.Warn("skipping artifact label rules, they can not be applied to a single asset version", "assetID", a.asset.ID, "assetVersionSlug", runner.debugOptions.LimitToAssetVersionSlug)
+		return nil
+	}
+
+	labels, err := runner.labelRepository.ListThroughHierarchy(ctx, nil, &a.org.ID, &a.project.ID, &a.asset.ID)
+	if err != nil {
+		return fmt.Errorf("could not fetch labels: %w", err)
+	}
+	labelIDs := celrules.ArtifactLabels(a.assetVersions, labels)
+
+	tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
+	if err := runner.labelRepository.SyncRuleLabels(ctx, tx, a.asset.ID, labelIDs); err != nil {
+		tx.Rollback()
+		return fmt.Errorf("could not sync artifact labels: %w", err)
+	}
+	runner.finishTx(tx)
+	slog.Info("applied artifact label rules", "assetID", a.asset.ID, "labeledArtifacts", len(labelIDs))
 	return nil
 }

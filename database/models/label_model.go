@@ -14,6 +14,7 @@ type Label struct {
 	Label           string     `json:"label"`
 	Description     string     `json:"description"`
 	BackgroundColor string     `json:"backgroundColor"`
+	CelExpression   *string    `json:"celExpression" gorm:"type:text;"`
 	CreatedAt       time.Time  `json:"createdAt"`
 	Artifacts       []Artifact `json:"artifacts" gorm:"many2many:projects_assets_artifacts_labels"`
 }
