@@ -456,7 +456,11 @@ func (c *VEXRuleController) ListDatasets(ctx shared.Context) error {
 // @Success 200 {object} object{pageSize=int,page=int,total=int64,data=[]dtos.DatasetVEXRule}
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset} [get]
 func (c *VEXRuleController) ListDatasetRules(ctx shared.Context) error {
-	pagedRules, err := c.vexRuleRepository.FindDatasetRulesPaged(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID, ctx.Param("dataset"), shared.GetPageInfo(ctx), ctx.QueryParam("search"))
+	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
+	if err != nil {
+		return echo.NewHTTPError(400, "invalid dataset").WithInternal(err)
+	}
+	pagedRules, err := c.vexRuleRepository.FindDatasetRulesPaged(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID, dataset, shared.GetPageInfo(ctx), ctx.QueryParam("search"))
 	if err != nil {
 		return echo.NewHTTPError(500, "failed to list the rules of the VEX dataset").WithInternal(err)
 	}

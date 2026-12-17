@@ -105,7 +105,8 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
 
-	_, valid, invalid := c.FetchVexFromUpstream(ctx.Request().Context(), asset.ID, []string{req.URL})
+	reqCtx := ctx.Request().Context()
+	rules, valid, invalid := c.FetchVexFromUpstream(reqCtx, asset.ID, []string{req.URL})
 	if len(valid) == 0 {
 		reason := "could not detect the VEX format of the url"
 		if len(invalid) > 0 && invalid[0].Error != nil {
@@ -120,15 +121,29 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 		Type:    valid[0].Type,
 	}
 
-	if err := c.externalReferenceRepository.Create(ctx.Request().Context(), nil, &ref); err != nil {
+	tx := c.artifactRepository.Begin(reqCtx)
+	defer tx.Rollback()
+
+	if err := c.externalReferenceRepository.Create(reqCtx, tx, &ref); err != nil {
 		slog.Error("failed to create external reference", "error", err)
 		return echo.NewHTTPError(500, "failed to create external reference").WithInternal(err)
 	}
 
+	if err := c.IngestVEXDocuments(reqCtx, tx, asset, []string{ref.URL}, rules); err != nil {
+		slog.Error("could not ingest the rules of the external reference", "err", err, "assetID", asset.ID, "url", ref.URL)
+		return echo.NewHTTPError(500, "could not ingest the rules of the external reference").WithInternal(err)
+	}
+
+	if commitResult := tx.Commit(); commitResult.Error != nil {
+		slog.Error("could not commit the external reference", "err", commitResult.Error, "assetID", asset.ID)
+		return echo.NewHTTPError(500, "could not persist the external reference").WithInternal(commitResult.Error)
+	}
+
 	return ctx.JSON(201, dtos.ExternalReference{
-		AssetID: ref.AssetID.String(),
-		URL:     ref.URL,
-		Type:    ref.Type,
+		AssetID:      ref.AssetID.String(),
+		URL:          ref.URL,
+		Type:         ref.Type,
+		VexRuleCount: len(rules),
 	})
 }
 

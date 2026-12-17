@@ -100,10 +100,24 @@ type CreateVEXRuleRequest struct {
 	EventType               VulnEventType               `json:"eventType" validate:"required,oneof=accepted falsePositive reopened comment"`
 }
 
+type VEXDatasetKind string
+
+const (
+	VEXDatasetKindURL    VEXDatasetKind = "url"
+	VEXDatasetKindUpload VEXDatasetKind = "upload"
+	// not scoped to an asset, e.g. synced from the exploitability exchange
+	VEXDatasetKindInstance VEXDatasetKind = "instance"
+)
+
 type VEXDataset struct {
-	Name      string    `json:"name"`
-	RuleCount int64     `json:"ruleCount"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Name      string         `json:"name"`
+	Kind      VEXDatasetKind `json:"kind" enums:"url,upload,instance"`
+	RuleCount int64          `json:"ruleCount"`
+	// nil for an upstream URL that never yielded a rule
+	UpdatedAt *time.Time `json:"updatedAt"`
+	// only set for kind url
+	Type  *ExternalReferenceType `json:"type,omitempty"`
+	Error *string                `json:"error,omitempty"`
 }
 
 // a dataset rule in the shape of an asset rule, without confidence it is authoritative
