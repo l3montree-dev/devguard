@@ -420,10 +420,12 @@ func (runner *DaemonRunner) syncUpstream(ctx context.Context, a *assetWithProjec
 	if err := runner.externalReferenceRepository.SaveBatch(ctx, tx, append(valid, invalid...)); err != nil {
 		slog.Error("could not store vex external reference", "err", err)
 	}
-	if err := runner.ingestVEXRules(ctx, tx, map[uuid.UUID]models.Asset{asset.ID: asset}, map[uuid.UUID][]models.VEXRule{asset.ID: rules}); err != nil {
-		slog.Error("could not ingest vex rules", "err", err)
+	if err := runner.scanService.IngestVEXDocuments(ctx, tx, asset, services.ExternalReferenceURLs(valid), rules); err != nil {
+		slog.Error("could not ingest vex documents", "err", err)
+		tx.Rollback()
+	} else {
+		runner.finishTx(tx)
 	}
-	runner.finishTx(tx)
 
 	errs := make([]error, 0)
 	rescannedArtifacts := 0
@@ -517,7 +519,7 @@ func (runner *DaemonRunner) applyAssetVEXRules(ctx context.Context, a *assetWith
 }
 
 // applyVEXRules mirrors what VEXRuleController.Create does for a single
-// newly-created rule, generalized to every rule currently enabled for the asset:
+// newly-created rule, generalized to every rule of the asset:
 // group rules by the vuln state services.VulnStateForVEXRuleEventType says they
 // apply to, fetch one representative vuln per distinct signature in that state,
 // let the VEX rule service compute which group events that implies, and persist

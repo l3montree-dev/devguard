@@ -148,24 +148,24 @@ func (_c *ScanService_FetchSbomsFromUpstream_Call) RunAndReturn(run func(ctx con
 }
 
 // FetchVexFromUpstream provides a mock function for the type ScanService
-func (_mock *ScanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.VEXRule, []models.ExternalReference, []models.ExternalReference) {
+func (_mock *ScanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.DatasetVEXRule, []models.ExternalReference, []models.ExternalReference) {
 	ret := _mock.Called(ctx, assetID, upstreamURLs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FetchVexFromUpstream")
 	}
 
-	var r0 []models.VEXRule
+	var r0 []models.DatasetVEXRule
 	var r1 []models.ExternalReference
 	var r2 []models.ExternalReference
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) ([]models.VEXRule, []models.ExternalReference, []models.ExternalReference)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) ([]models.DatasetVEXRule, []models.ExternalReference, []models.ExternalReference)); ok {
 		return returnFunc(ctx, assetID, upstreamURLs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) []models.VEXRule); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) []models.DatasetVEXRule); ok {
 		r0 = returnFunc(ctx, assetID, upstreamURLs)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]models.VEXRule)
+			r0 = ret.Get(0).([]models.DatasetVEXRule)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []string) []models.ExternalReference); ok {
@@ -221,12 +221,12 @@ func (_c *ScanService_FetchVexFromUpstream_Call) Run(run func(ctx context.Contex
 	return _c
 }
 
-func (_c *ScanService_FetchVexFromUpstream_Call) Return(vEXRules []models.VEXRule, externalReferences []models.ExternalReference, externalReferences1 []models.ExternalReference) *ScanService_FetchVexFromUpstream_Call {
-	_c.Call.Return(vEXRules, externalReferences, externalReferences1)
+func (_c *ScanService_FetchVexFromUpstream_Call) Return(datasetVEXRules []models.DatasetVEXRule, externalReferences []models.ExternalReference, externalReferences1 []models.ExternalReference) *ScanService_FetchVexFromUpstream_Call {
+	_c.Call.Return(datasetVEXRules, externalReferences, externalReferences1)
 	return _c
 }
 
-func (_c *ScanService_FetchVexFromUpstream_Call) RunAndReturn(run func(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.VEXRule, []models.ExternalReference, []models.ExternalReference)) *ScanService_FetchVexFromUpstream_Call {
+func (_c *ScanService_FetchVexFromUpstream_Call) RunAndReturn(run func(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.DatasetVEXRule, []models.ExternalReference, []models.ExternalReference)) *ScanService_FetchVexFromUpstream_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -621,38 +621,39 @@ func (_c *ScanService_HandleScanResultForVulns_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
-// IngestVEXRules provides a mock function for the type ScanService
-func (_mock *ScanService) IngestVEXRules(ctx context.Context, tx shared.DB, asset models.Asset, rules []models.VEXRule) error {
-	ret := _mock.Called(ctx, tx, asset, rules)
+// IngestVEXDocuments provides a mock function for the type ScanService
+func (_mock *ScanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error {
+	ret := _mock.Called(ctx, tx, asset, datasets, rules)
 
 	if len(ret) == 0 {
-		panic("no return value specified for IngestVEXRules")
+		panic("no return value specified for IngestVEXDocuments")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, models.Asset, []models.VEXRule) error); ok {
-		r0 = returnFunc(ctx, tx, asset, rules)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, models.Asset, []string, []models.DatasetVEXRule) error); ok {
+		r0 = returnFunc(ctx, tx, asset, datasets, rules)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// ScanService_IngestVEXRules_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IngestVEXRules'
-type ScanService_IngestVEXRules_Call struct {
+// ScanService_IngestVEXDocuments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IngestVEXDocuments'
+type ScanService_IngestVEXDocuments_Call struct {
 	*mock.Call
 }
 
-// IngestVEXRules is a helper method to define mock.On call
+// IngestVEXDocuments is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
 //   - asset models.Asset
-//   - rules []models.VEXRule
-func (_e *ScanService_Expecter) IngestVEXRules(ctx any, tx any, asset any, rules any) *ScanService_IngestVEXRules_Call {
-	return &ScanService_IngestVEXRules_Call{Call: _e.mock.On("IngestVEXRules", ctx, tx, asset, rules)}
+//   - datasets []string
+//   - rules []models.DatasetVEXRule
+func (_e *ScanService_Expecter) IngestVEXDocuments(ctx any, tx any, asset any, datasets any, rules any) *ScanService_IngestVEXDocuments_Call {
+	return &ScanService_IngestVEXDocuments_Call{Call: _e.mock.On("IngestVEXDocuments", ctx, tx, asset, datasets, rules)}
 }
 
-func (_c *ScanService_IngestVEXRules_Call) Run(run func(ctx context.Context, tx shared.DB, asset models.Asset, rules []models.VEXRule)) *ScanService_IngestVEXRules_Call {
+func (_c *ScanService_IngestVEXDocuments_Call) Run(run func(ctx context.Context, tx shared.DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule)) *ScanService_IngestVEXDocuments_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -666,26 +667,31 @@ func (_c *ScanService_IngestVEXRules_Call) Run(run func(ctx context.Context, tx 
 		if args[2] != nil {
 			arg2 = args[2].(models.Asset)
 		}
-		var arg3 []models.VEXRule
+		var arg3 []string
 		if args[3] != nil {
-			arg3 = args[3].([]models.VEXRule)
+			arg3 = args[3].([]string)
+		}
+		var arg4 []models.DatasetVEXRule
+		if args[4] != nil {
+			arg4 = args[4].([]models.DatasetVEXRule)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
 }
 
-func (_c *ScanService_IngestVEXRules_Call) Return(err error) *ScanService_IngestVEXRules_Call {
+func (_c *ScanService_IngestVEXDocuments_Call) Return(err error) *ScanService_IngestVEXDocuments_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *ScanService_IngestVEXRules_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, asset models.Asset, rules []models.VEXRule) error) *ScanService_IngestVEXRules_Call {
+func (_c *ScanService_IngestVEXDocuments_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error) *ScanService_IngestVEXDocuments_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1263,76 +1269,82 @@ func (_c *ScanService_SyncArtifactUpstreamSBOMSourcesIfChanged_Call) RunAndRetur
 	return _c
 }
 
-// VexRulesFromDocument provides a mock function for the type ScanService
-func (_mock *ScanService) VexRulesFromDocument(bytes []byte, s string) ([]models.VEXRule, dtos.ExternalReferenceType, error) {
-	ret := _mock.Called(bytes, s)
+// VexDatasetFromDocument provides a mock function for the type ScanService
+func (_mock *ScanService) VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, dtos.ExternalReferenceType, error) {
+	ret := _mock.Called(body, assetID, dataset)
 
 	if len(ret) == 0 {
-		panic("no return value specified for VexRulesFromDocument")
+		panic("no return value specified for VexDatasetFromDocument")
 	}
 
-	var r0 []models.VEXRule
+	var r0 []models.DatasetVEXRule
 	var r1 dtos.ExternalReferenceType
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func([]byte, string) ([]models.VEXRule, dtos.ExternalReferenceType, error)); ok {
-		return returnFunc(bytes, s)
+	if returnFunc, ok := ret.Get(0).(func([]byte, uuid.UUID, string) ([]models.DatasetVEXRule, dtos.ExternalReferenceType, error)); ok {
+		return returnFunc(body, assetID, dataset)
 	}
-	if returnFunc, ok := ret.Get(0).(func([]byte, string) []models.VEXRule); ok {
-		r0 = returnFunc(bytes, s)
+	if returnFunc, ok := ret.Get(0).(func([]byte, uuid.UUID, string) []models.DatasetVEXRule); ok {
+		r0 = returnFunc(body, assetID, dataset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]models.VEXRule)
+			r0 = ret.Get(0).([]models.DatasetVEXRule)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func([]byte, string) dtos.ExternalReferenceType); ok {
-		r1 = returnFunc(bytes, s)
+	if returnFunc, ok := ret.Get(1).(func([]byte, uuid.UUID, string) dtos.ExternalReferenceType); ok {
+		r1 = returnFunc(body, assetID, dataset)
 	} else {
 		r1 = ret.Get(1).(dtos.ExternalReferenceType)
 	}
-	if returnFunc, ok := ret.Get(2).(func([]byte, string) error); ok {
-		r2 = returnFunc(bytes, s)
+	if returnFunc, ok := ret.Get(2).(func([]byte, uuid.UUID, string) error); ok {
+		r2 = returnFunc(body, assetID, dataset)
 	} else {
 		r2 = ret.Error(2)
 	}
 	return r0, r1, r2
 }
 
-// ScanService_VexRulesFromDocument_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'VexRulesFromDocument'
-type ScanService_VexRulesFromDocument_Call struct {
+// ScanService_VexDatasetFromDocument_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'VexDatasetFromDocument'
+type ScanService_VexDatasetFromDocument_Call struct {
 	*mock.Call
 }
 
-// VexRulesFromDocument is a helper method to define mock.On call
-//   - bytes []byte
-//   - s string
-func (_e *ScanService_Expecter) VexRulesFromDocument(bytes any, s any) *ScanService_VexRulesFromDocument_Call {
-	return &ScanService_VexRulesFromDocument_Call{Call: _e.mock.On("VexRulesFromDocument", bytes, s)}
+// VexDatasetFromDocument is a helper method to define mock.On call
+//   - body []byte
+//   - assetID uuid.UUID
+//   - dataset string
+func (_e *ScanService_Expecter) VexDatasetFromDocument(body any, assetID any, dataset any) *ScanService_VexDatasetFromDocument_Call {
+	return &ScanService_VexDatasetFromDocument_Call{Call: _e.mock.On("VexDatasetFromDocument", body, assetID, dataset)}
 }
 
-func (_c *ScanService_VexRulesFromDocument_Call) Run(run func(bytes []byte, s string)) *ScanService_VexRulesFromDocument_Call {
+func (_c *ScanService_VexDatasetFromDocument_Call) Run(run func(body []byte, assetID uuid.UUID, dataset string)) *ScanService_VexDatasetFromDocument_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 []byte
 		if args[0] != nil {
 			arg0 = args[0].([]byte)
 		}
-		var arg1 string
+		var arg1 uuid.UUID
 		if args[1] != nil {
-			arg1 = args[1].(string)
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *ScanService_VexRulesFromDocument_Call) Return(vEXRules []models.VEXRule, externalReferenceType dtos.ExternalReferenceType, err error) *ScanService_VexRulesFromDocument_Call {
-	_c.Call.Return(vEXRules, externalReferenceType, err)
+func (_c *ScanService_VexDatasetFromDocument_Call) Return(datasetVEXRules []models.DatasetVEXRule, externalReferenceType dtos.ExternalReferenceType, err error) *ScanService_VexDatasetFromDocument_Call {
+	_c.Call.Return(datasetVEXRules, externalReferenceType, err)
 	return _c
 }
 
-func (_c *ScanService_VexRulesFromDocument_Call) RunAndReturn(run func(bytes []byte, s string) ([]models.VEXRule, dtos.ExternalReferenceType, error)) *ScanService_VexRulesFromDocument_Call {
+func (_c *ScanService_VexDatasetFromDocument_Call) RunAndReturn(run func(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, dtos.ExternalReferenceType, error)) *ScanService_VexDatasetFromDocument_Call {
 	_c.Call.Return(run)
 	return _c
 }

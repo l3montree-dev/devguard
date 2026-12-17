@@ -143,6 +143,18 @@ func (r *vexRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsPa
 	return shared.NewPaged(pageInfo, total, recommendations), nil
 }
 
+func (r *vexRuleRecommendationRepository) ReplaceByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation) error {
+	return r.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("asset_id = ?", assetID).Delete(&models.VEXRuleRecommendation{}).Error; err != nil {
+			return err
+		}
+		if len(recommendations) == 0 {
+			return nil
+		}
+		return tx.CreateInBatches(recommendations, 1000).Error
+	})
+}
+
 func (r *vexRuleRecommendationRepository) ReplaceAll(ctx context.Context, tx *gorm.DB, recommendations []models.VEXRuleRecommendation) error {
 	return r.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&models.VEXRuleRecommendation{}).Error; err != nil {
@@ -207,17 +219,18 @@ func (r *vexRuleRepository) FindByAssetID(ctx context.Context, tx *gorm.DB, asse
 	return rules, err
 }
 
-// candidates only, the path pattern or the CEL expression still has to match. A path pattern is looked up by its
-// last purl, which is the vulnerable component or a path element.
+// candidates only, the path pattern or the CEL expression still has to match and a document rule only applies to its
+// own asset. A path pattern is looked up by its last purl, which is the vulnerable component or a path element.
 //
 // The purls are filtered in go: with both arrays in the query, the generic plan postgres switches to after five
 // executions probes the index for every vulnerability-purl combination, which took 12s per call instead of 30ms.
-func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *gorm.DB, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error) {
+func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error) {
 	if len(vulnerabilities) == 0 {
 		return nil, nil
 	}
 	var rules []models.DatasetVEXRule
 	if err := r.GetDB(ctx, tx).
+		Where("asset_id IS NULL OR asset_id = ANY (?)", pq.Array(assetIDs)).
 		Where("vulnerability IS NULL OR vulnerability = ANY (?)", pq.Array(vulnerabilities)).
 		Find(&rules).Error; err != nil {
 		return nil, err
@@ -238,8 +251,55 @@ func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *g
 	return candidates, nil
 }
 
-func (r *vexRuleRepository) UpdateEnabled(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, id string, enabled bool) error {
-	return r.GetDB(ctx, tx).Model(&models.VEXRule{}).Where("id = ? AND asset_id = ?", id, assetID).Update("enabled", enabled).Error
+// the dataset rules a copy in the asset rules may come from
+func (r *vexRuleRepository) FindDatasetRulesOfAssets(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error) {
+	if len(datasets) == 0 {
+		return nil, nil
+	}
+	var rules []models.DatasetVEXRule
+	err := r.GetDB(ctx, tx).
+		Where("asset_id IS NULL OR asset_id = ANY (?)", pq.Array(assetIDs)).
+		Where("dataset = ANY (?)", pq.Array(datasets)).
+		Where("vulnerability IS NULL OR vulnerability = ANY (?)", pq.Array(vulnerabilities)).
+		Find(&rules).Error
+	return rules, err
+}
+
+// Every dataset is replaced completely, a dataset without rules is deleted.
+func (r *vexRuleRepository) ReplaceDocumentDatasets(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error {
+	if len(datasets) == 0 {
+		return nil
+	}
+	db := r.GetDB(ctx, tx)
+	ids := utils.Map(rules, func(rule models.DatasetVEXRule) string { return rule.ID })
+	if err := db.Where("asset_id = ? AND dataset = ANY (?) AND NOT (id = ANY (?))", assetID, pq.Array(datasets), pq.Array(ids)).
+		Delete(&models.DatasetVEXRule{}).Error; err != nil {
+		return err
+	}
+	if len(rules) == 0 {
+		return nil
+	}
+	return db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, UpdateAll: true}).CreateInBatches(rules, 1000).Error
+}
+
+// The rules of a VEX document were stored as plain rules of the asset before the documents became datasets. Once the
+// document is stored as a dataset they are its copies, so the rules it no longer lists are deleted.
+func (r *vexRuleRepository) MarkAsRecommended(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasets []string) error {
+	if len(datasets) == 0 {
+		return nil
+	}
+	return r.GetDB(ctx, tx).Model(&models.VEXRule{}).
+		Where("asset_id = ? AND vex_source = ANY (?) AND vex_source <> ? AND was_recommended = false", assetID, pq.Array(datasets), models.AssetVEXRuleSourceManual).
+		Update("was_recommended", true).Error
+}
+
+func (r *vexRuleRepository) FindRecommendedByAssetIDs(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID) ([]models.VEXRule, error) {
+	if len(assetIDs) == 0 {
+		return nil, nil
+	}
+	var rules []models.VEXRule
+	err := r.GetDB(ctx, tx).Where("asset_id = ANY (?) AND was_recommended = true", pq.Array(assetIDs)).Find(&rules).Error
+	return rules, err
 }
 
 func (r *vexRuleRepository) CreateIfNotExists(ctx context.Context, tx *gorm.DB, rules []models.VEXRule) error {
@@ -383,31 +443,26 @@ func (r *vexRuleRepository) DeleteBatch(ctx context.Context, tx *gorm.DB, rules 
 	if len(rules) == 0 {
 		return nil
 	}
-	// Delete by ID
-	tx = r.GetDB(ctx, tx)
-	for _, rule := range rules {
-		if err := tx.Delete(&rule).Error; err != nil {
-			return err
-		}
-	}
-	return nil
+	ids := utils.Map(rules, func(rule models.VEXRule) string { return rule.ID })
+	return r.GetDB(ctx, tx).Where("id = ANY (?)", pq.Array(ids)).Delete(&models.VEXRule{}).Error
 }
 
-func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB) ([]dtos.VEXDataset, error) {
+func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]dtos.VEXDataset, error) {
 	var datasets []dtos.VEXDataset
 	err := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).
 		Select("dataset AS name, COUNT(*) AS rule_count, MAX(updated_at) AS updated_at").
+		Where("asset_id IS NULL OR asset_id = ?", assetID).
 		Group("dataset").
 		Order("dataset").
 		Scan(&datasets).Error
 	return datasets, err
 }
 
-func (r *vexRuleRepository) FindDatasetRulesPaged(ctx context.Context, tx *gorm.DB, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[models.DatasetVEXRule], error) {
+func (r *vexRuleRepository) FindDatasetRulesPaged(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[models.DatasetVEXRule], error) {
 	var rules []models.DatasetVEXRule
 	var total int64
 
-	query := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).Where("dataset = ?", dataset)
+	query := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).Where("dataset = ? AND (asset_id IS NULL OR asset_id = ?)", dataset, assetID)
 	if search != "" {
 		searchPattern := "%" + search + "%"
 		query = query.Where("vulnerability ILIKE ? OR purl_without_version ILIKE ?", searchPattern, searchPattern)

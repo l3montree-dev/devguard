@@ -136,7 +136,6 @@ type Asset struct {
 
 	RepositoryProvider                *string  `json:"repositoryProvider,omitempty"`
 	IsPublic                          bool     `json:"isPublic"`
-	ParanoidMode                      bool     `json:"paranoidMode"`
 	SharesInformation                 bool     `json:"sharesInformation"`
 	RecommendationConfidenceThreshold *float64 `json:"recommendationConfidenceThreshold"`
 	CentralDependencyVulnManagement   bool     `json:"centralDependencyVulnManagement"`
@@ -214,7 +213,6 @@ type AssetPatchRequest struct {
 
 	RepositoryProvider *string `json:"repositoryProvider" validate:"omitempty,oneof=github gitlab"` // either null or github or gitlab, etc.
 	IsPublic           *bool   `json:"isPublic"`
-	ParanoidMode       *bool   `json:"paranoidMode"`
 
 	SharesInformation *bool `json:"sharesInformation"`
 

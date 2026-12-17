@@ -37,7 +37,6 @@ func VEXRuleToDTOWithCount(rule models.VEXRule, appliesToCount int) dtos.VEXRule
 		CELExpression:                    utils.SafeDereference(rule.CELExpression),
 		CreatedByID:                      rule.CreatedByID,
 		CreatedAt:                        rule.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		Enabled:                          rule.Enabled,
 		RecommendedRule:                  rule.WasRecommended,
 		Type:                             "cel",
 		CVEID:                            utils.SafeDereference(rule.Vulnerability),

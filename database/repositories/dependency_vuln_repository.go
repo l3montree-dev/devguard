@@ -19,6 +19,7 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type dependencyVulnRepository struct {
@@ -64,6 +65,25 @@ func (repository *dependencyVulnRepository) applyAndSave(ctx context.Context, tx
 	return *ev, nil
 }
 
+// events[i] is applied to vulns[i]
+func (repository *dependencyVulnRepository) ApplyAndSaveBatch(ctx context.Context, tx *gorm.DB, vulns []models.DependencyVuln, events []models.VulnEvent) error {
+	if len(vulns) != len(events) {
+		return fmt.Errorf("got %d vulns but %d events", len(vulns), len(events))
+	}
+	if len(vulns) == 0 {
+		return nil
+	}
+	for i := range vulns {
+		statemachine.Apply(&vulns[i], events[i])
+	}
+	// the preloaded events include the group events of the signature, saving them as associations would attach them
+	// to the vuln
+	if err := repository.GetDB(ctx, tx).Omit(clause.Associations).Save(&vulns).Error; err != nil {
+		return err
+	}
+	return repository.GetDB(ctx, tx).CreateInBatches(events, 1000).Error
+}
+
 func (repository *dependencyVulnRepository) GetByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]models.DependencyVuln, error) {
 	var dependencyVulns = []models.DependencyVuln{}
 	err := repository.Repository.GetDB(ctx, tx).Preload("Events", func(db *gorm.DB) *gorm.DB {
@@ -76,10 +96,17 @@ func (repository *dependencyVulnRepository) GetByAssetID(ctx context.Context, tx
 }
 
 func (repository *dependencyVulnRepository) GetByVexRuleID(ctx context.Context, tx *gorm.DB, vexRuleID string) ([]models.DependencyVuln, error) {
+	return repository.GetByVexRuleIDs(ctx, tx, []string{vexRuleID})
+}
+
+func (repository *dependencyVulnRepository) GetByVexRuleIDs(ctx context.Context, tx *gorm.DB, vexRuleIDs []string) ([]models.DependencyVuln, error) {
+	if len(vexRuleIDs) == 0 {
+		return nil, nil
+	}
 	var dependencyVulns = []models.DependencyVuln{}
 	err := repository.Repository.GetDB(ctx, tx).Model(&models.VulnEvent{}).Select("DISTINCT dependency_vulns.*").
 		Joins("JOIN dependency_vulns ON vuln_events.dependency_vuln_id = dependency_vulns.id OR (vuln_events.asset_signature IS NOT NULL AND vuln_events.asset_signature = dependency_vulns.asset_signature)").
-		Where("vuln_events.vex_rule_id = ?", vexRuleID).Preload("Events", func(db *gorm.DB) *gorm.DB {
+		Where("vuln_events.vex_rule_id = ANY (?)", pq.Array(vexRuleIDs)).Preload("Events", func(db *gorm.DB) *gorm.DB {
 		return db.Order("created_at ASC")
 	}).Preload("Events.VexRule").Preload("Artifacts").Find(&dependencyVulns).Error
 	if err != nil {

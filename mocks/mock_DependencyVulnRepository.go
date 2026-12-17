@@ -254,6 +254,75 @@ func (_c *DependencyVulnRepository_ApplyAndSave_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// ApplyAndSaveBatch provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) ApplyAndSaveBatch(ctx context.Context, tx shared.DB, vulns []models.DependencyVuln, events []models.VulnEvent) error {
+	ret := _mock.Called(ctx, tx, vulns, events)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApplyAndSaveBatch")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.DependencyVuln, []models.VulnEvent) error); ok {
+		r0 = returnFunc(ctx, tx, vulns, events)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// DependencyVulnRepository_ApplyAndSaveBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApplyAndSaveBatch'
+type DependencyVulnRepository_ApplyAndSaveBatch_Call struct {
+	*mock.Call
+}
+
+// ApplyAndSaveBatch is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - vulns []models.DependencyVuln
+//   - events []models.VulnEvent
+func (_e *DependencyVulnRepository_Expecter) ApplyAndSaveBatch(ctx any, tx any, vulns any, events any) *DependencyVulnRepository_ApplyAndSaveBatch_Call {
+	return &DependencyVulnRepository_ApplyAndSaveBatch_Call{Call: _e.mock.On("ApplyAndSaveBatch", ctx, tx, vulns, events)}
+}
+
+func (_c *DependencyVulnRepository_ApplyAndSaveBatch_Call) Run(run func(ctx context.Context, tx shared.DB, vulns []models.DependencyVuln, events []models.VulnEvent)) *DependencyVulnRepository_ApplyAndSaveBatch_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []models.DependencyVuln
+		if args[2] != nil {
+			arg2 = args[2].([]models.DependencyVuln)
+		}
+		var arg3 []models.VulnEvent
+		if args[3] != nil {
+			arg3 = args[3].([]models.VulnEvent)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *DependencyVulnRepository_ApplyAndSaveBatch_Call) Return(err error) *DependencyVulnRepository_ApplyAndSaveBatch_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *DependencyVulnRepository_ApplyAndSaveBatch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, vulns []models.DependencyVuln, events []models.VulnEvent) error) *DependencyVulnRepository_ApplyAndSaveBatch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ApplyGroupEventsAndSave provides a mock function for the type DependencyVulnRepository
 func (_mock *DependencyVulnRepository) ApplyGroupEventsAndSave(ctx context.Context, tx shared.DB, events []models.VulnEvent) ([]int64, error) {
 	ret := _mock.Called(ctx, tx, events)
@@ -1771,6 +1840,80 @@ func (_c *DependencyVulnRepository_GetByVexRuleID_Call) Return(dependencyVulns [
 }
 
 func (_c *DependencyVulnRepository_GetByVexRuleID_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, vexRuleID string) ([]models.DependencyVuln, error)) *DependencyVulnRepository_GetByVexRuleID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetByVexRuleIDs provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) GetByVexRuleIDs(ctx context.Context, tx shared.DB, vexRuleIDs []string) ([]models.DependencyVuln, error) {
+	ret := _mock.Called(ctx, tx, vexRuleIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetByVexRuleIDs")
+	}
+
+	var r0 []models.DependencyVuln
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []string) ([]models.DependencyVuln, error)); ok {
+		return returnFunc(ctx, tx, vexRuleIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []string) []models.DependencyVuln); ok {
+		r0 = returnFunc(ctx, tx, vexRuleIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.DependencyVuln)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []string) error); ok {
+		r1 = returnFunc(ctx, tx, vexRuleIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// DependencyVulnRepository_GetByVexRuleIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByVexRuleIDs'
+type DependencyVulnRepository_GetByVexRuleIDs_Call struct {
+	*mock.Call
+}
+
+// GetByVexRuleIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - vexRuleIDs []string
+func (_e *DependencyVulnRepository_Expecter) GetByVexRuleIDs(ctx any, tx any, vexRuleIDs any) *DependencyVulnRepository_GetByVexRuleIDs_Call {
+	return &DependencyVulnRepository_GetByVexRuleIDs_Call{Call: _e.mock.On("GetByVexRuleIDs", ctx, tx, vexRuleIDs)}
+}
+
+func (_c *DependencyVulnRepository_GetByVexRuleIDs_Call) Run(run func(ctx context.Context, tx shared.DB, vexRuleIDs []string)) *DependencyVulnRepository_GetByVexRuleIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetByVexRuleIDs_Call) Return(dependencyVulns []models.DependencyVuln, err error) *DependencyVulnRepository_GetByVexRuleIDs_Call {
+	_c.Call.Return(dependencyVulns, err)
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetByVexRuleIDs_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, vexRuleIDs []string) ([]models.DependencyVuln, error)) *DependencyVulnRepository_GetByVexRuleIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }

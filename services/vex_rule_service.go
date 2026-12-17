@@ -130,7 +130,7 @@ func shouldApplyVexEvent(vuln models.DependencyVuln, event models.VulnEvent) boo
 }
 
 func ApplyVEXRulesToVulns(ctx context.Context, rules []models.VEXRule, vulns []models.DependencyVuln, loadArtifacts ArtifactLoader) (updatedVulns []models.DependencyVuln, events []models.VulnEvent, err error) {
-	rulesByVuln, err := MatchVEXRules(ctx, vulns, utils.Filter(rules, func(r models.VEXRule) bool { return r.Enabled }), loadArtifacts)
+	rulesByVuln, err := MatchVEXRules(ctx, vulns, rules, loadArtifacts)
 	if err != nil {
 		slog.Error("failed to match VEX rules to existing vulnerabilities", "error", err)
 		return nil, nil, err
@@ -228,13 +228,6 @@ func ComputeGroupVEXRuleEvents(ctx context.Context, rules []models.VEXRule, repr
 		groupEvents = append(groupEvents, ev)
 	}
 	return groupEvents, nil
-}
-
-func SetVEXRulesEnabledFromParanoidMode(rules []models.VEXRule, paranoidMode bool) {
-	enabled := !paranoidMode
-	for i := range rules {
-		rules[i].Enabled = enabled
-	}
 }
 
 type assetAndSource struct {

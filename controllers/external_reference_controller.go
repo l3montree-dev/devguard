@@ -25,6 +25,7 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
+	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
@@ -166,7 +167,7 @@ func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, ass
 		slog.Error("could not store vex external reference", "err", err, "assetID", asset.ID)
 	}
 
-	if err := c.IngestVEXRules(reqCtx, tx, asset, rules); err != nil {
+	if err := c.IngestVEXDocuments(reqCtx, tx, asset, services.ExternalReferenceURLs(valid), rules); err != nil {
 		tx.Rollback()
 		slog.Error("could not sync vex external references", "err", err, "assetID", asset.ID)
 		return echo.NewHTTPError(500, "could not sync vex external references").WithInternal(err)
@@ -255,9 +256,20 @@ func (c *ExternalReferenceController) Delete(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "invalid url path parameter").WithInternal(err)
 	}
 
-	if err := c.externalReferenceRepository.DeleteByURL(ctx.Request().Context(), nil, asset.ID, url); err != nil {
+	reqCtx := ctx.Request().Context()
+	tx := c.artifactRepository.Begin(reqCtx)
+	defer tx.Rollback()
+
+	if err := c.externalReferenceRepository.DeleteByURL(reqCtx, tx, asset.ID, url); err != nil {
 		slog.Error("failed to delete external reference", "error", err)
 		return echo.NewHTTPError(500, "failed to delete external reference").WithInternal(err)
+	}
+	// the reference no longer lists any statement
+	if err := c.IngestVEXDocuments(reqCtx, tx, asset, []string{url}, nil); err != nil {
+		return echo.NewHTTPError(500, "failed to delete the VEX rules of the external reference").WithInternal(err)
+	}
+	if err := tx.Commit().Error; err != nil {
+		return echo.NewHTTPError(500, "failed to commit the deletion of the external reference").WithInternal(err)
 	}
 
 	return ctx.NoContent(204)

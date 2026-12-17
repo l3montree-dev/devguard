@@ -52,17 +52,23 @@ func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VE
 		return nil, nil
 	}
 	vulnerabilities, purls := datasetRuleCandidateKeys(vulns)
-	datasetRules, err := vexRuleRepository.FindDatasetRuleCandidates(ctx, tx, vulnerabilities, purls)
+	assetIDs := make(map[uuid.UUID]struct{})
+	for _, vuln := range vulns {
+		assetIDs[vuln.AssetID] = struct{}{}
+	}
+	datasetRules, err := vexRuleRepository.FindDatasetRuleCandidates(ctx, tx, utils.Keys(assetIDs), vulnerabilities, purls)
 	if err != nil {
 		return nil, fmt.Errorf("could not load the dataset rule candidates: %w", err)
 	}
 
 	rules := make([]models.VEXRule, 0, len(datasetRules))
 	recommendationOf := make(map[string]models.VEXRuleRecommendation, len(datasetRules))
+	assetOf := make(map[string]*uuid.UUID, len(datasetRules))
 	for _, datasetRule := range datasetRules {
 		if rule, ok := transformer.DatasetVEXRuleToVEXRule(datasetRule); ok {
 			rules = append(rules, rule)
 			recommendationOf[rule.ID] = models.VEXRuleRecommendation{DatasetVEXRuleID: new(datasetRule.ID), Confidence: datasetRule.Confidence}
+			assetOf[rule.ID] = datasetRule.AssetID
 		}
 	}
 
@@ -73,6 +79,9 @@ func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VE
 	var recommendations []models.VEXRuleRecommendation
 	for _, vuln := range vulns {
 		for _, rule := range matches[vuln.ID] {
+			if assetID := assetOf[rule.ID]; assetID != nil && *assetID != vuln.AssetID {
+				continue
+			}
 			recommendation := recommendationOf[rule.ID]
 			recommendation.ID = utils.HashString(fmt.Sprintf("%s/%s", vuln.ID, rule.ID))
 			recommendation.AssetID = vuln.AssetID
@@ -82,47 +91,4 @@ func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VE
 		}
 	}
 	return recommendations, nil
-}
-
-type assetAndRuleSource struct {
-	assetID uuid.UUID
-	source  string
-}
-
-// Replaces the rules of every asset and source the rules come from. A rule that can be a path pattern is stored as
-// one. Returns the added rules.
-func StoreVEXRules(ctx context.Context, vexRuleRepository shared.VEXRuleRepository, tx shared.DB, rules []models.VEXRule) ([]models.VEXRule, error) {
-	if len(rules) == 0 {
-		return nil, nil
-	}
-	sources := make(map[assetAndRuleSource]struct{})
-	assetIDs := make(map[uuid.UUID]struct{})
-	for i := range rules {
-		rules[i].SetVulnerabilityFromCELExpression()
-		rules[i].EnsureID()
-		rules[i] = transformer.ToPathPatternRule(rules[i])
-		sources[assetAndRuleSource{rules[i].AssetID, rules[i].VexSource}] = struct{}{}
-		assetIDs[rules[i].AssetID] = struct{}{}
-	}
-
-	existing, err := vexRuleRepository.FindByAssetIDs(ctx, tx, utils.Keys(assetIDs))
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch the existing rules: %w", err)
-	}
-	result := utils.CompareSlices(rules, utils.Filter(existing, func(rule models.VEXRule) bool {
-		_, ok := sources[assetAndRuleSource{rule.AssetID, rule.VexSource}]
-		return ok
-	}), func(rule models.VEXRule) string { return rule.ID })
-
-	if len(result.OnlyInB) > 0 {
-		if err := vexRuleRepository.DeleteBatch(ctx, tx, result.OnlyInB); err != nil {
-			return nil, fmt.Errorf("failed to remove old rules: %w", err)
-		}
-	}
-	if len(result.OnlyInA) > 0 {
-		if err := vexRuleRepository.UpsertBatch(ctx, tx, result.OnlyInA); err != nil {
-			return nil, fmt.Errorf("failed to add new rules: %w", err)
-		}
-	}
-	return result.OnlyInA, nil
 }

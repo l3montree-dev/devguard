@@ -75,11 +75,11 @@ func (runner *DaemonRunner) computeCrowdsourcedVexingDataset(ctx context.Context
 }
 
 // Only the vulns of the rules' vulnerabilities are loaded, unless a CEL rule is not scoped to a vulnerability: it may
-// match any vuln, then all open vulns are loaded. A recommended rule does not vote, it would echo its dataset.
+// match any vuln, then all open vulns are loaded. A copy of an instance dataset does not vote, it would echo its dataset.
 func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]crowdsourcedVexingWinner, error) {
 	winners := make(map[string]crowdsourcedVexingWinner)
 	var rules []models.VEXRule
-	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ? AND was_recommended = ?", dtos.EventTypeReopened, false).Find(&rules).Error; err != nil {
+	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ?", dtos.EventTypeReopened).Where(models.AssetOwnVEXRuleCondition).Find(&rules).Error; err != nil {
 		return nil, errors.Wrap(err, "failed to fetch the asset rules")
 	}
 	if len(rules) == 0 {
