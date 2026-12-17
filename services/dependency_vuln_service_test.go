@@ -14,3 +14,39 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 package services
+
+import (
+	"context"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
+	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/mocks"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+)
+
+func TestSyncIssuesLoadsRefsOnlyOnce(t *testing.T) {
+	t.Setenv("DISABLE_TICKET_SYNC", "")
+
+	asset := models.Asset{Model: models.Model{ID: uuid.New()}}
+	assetVersionRepository := mocks.NewAssetVersionRepository(t)
+	assetVersionRepository.On("GetAssetVersionsByAssetID", mock.Anything, mock.Anything, asset.ID).
+		Return([]models.AssetVersion{{Name: "main", AssetID: asset.ID}}, nil).Once()
+
+	thirdPartyIntegration := mocks.NewIntegrationAggregate(t)
+	thirdPartyIntegration.On("UpdateIssue", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything,
+		mock.MatchedBy(func(refs *celrules.Refs) bool { return refs != nil }), mock.Anything).
+		Return(nil).Times(3)
+
+	vulns := make([]models.DependencyVuln, 3)
+	for i := range vulns {
+		vulns[i].ID = uuid.New()
+		vulns[i].TicketID = new("gitlab:1/" + vulns[i].ID.String())
+	}
+
+	s := NewDependencyVulnService(nil, nil, thirdPartyIntegration, assetVersionRepository)
+	err := s.SyncIssues(context.Background(), models.Org{}, models.Project{}, asset, models.AssetVersion{Slug: "main"}, vulns, nil)
+	assert.NoError(t, err)
+}

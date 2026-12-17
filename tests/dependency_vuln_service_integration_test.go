@@ -230,6 +230,7 @@ func TestSyncIssuesWithExistingTickets(t *testing.T) {
 		mock.Anything, // asset
 		mock.Anything, // assetVersionSlug
 		mock.Anything, // vuln
+		mock.Anything, // refs
 		mock.Anything, // userAgent
 	).Run(func(args mock.Arguments) {
 		updateIssueCallCount++

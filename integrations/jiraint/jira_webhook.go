@@ -169,7 +169,7 @@ func (i *JiraIntegration) HandleWebhook(ctx shared.Context) error {
 			return err
 		}
 
-		err = i.UpdateIssue(ctx.Request().Context(), org, project, asset, assetVersion.Slug, vuln, &userAgent)
+		err = i.UpdateIssue(ctx.Request().Context(), org, project, asset, assetVersion.Slug, vuln, nil, &userAgent)
 
 		if err != nil {
 			slog.Error("could not update issue", "err", err)
