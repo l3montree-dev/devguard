@@ -97,6 +97,7 @@ func CopyRecommendations(ctx context.Context, tx shared.DB, vexRuleRepository sh
 
 	var copied []models.VEXRule
 	for _, recommendation := range recommendations {
+		recommendation.AssetID = assetID
 		rule, ok := transformer.RecommendationToVEXRule(recommendation, createdByID)
 		if !ok {
 			continue

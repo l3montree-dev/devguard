@@ -15,6 +15,7 @@ import (
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type externalReferenceRepository struct {
@@ -46,11 +47,20 @@ func (r *externalReferenceRepository) Create(ctx context.Context, tx *gorm.DB, t
 	return r.GetDB(ctx, tx).Create(t).Error
 }
 
-func (r *externalReferenceRepository) SaveBatch(ctx context.Context, tx *gorm.DB, ts []models.ExternalReference) error {
-	if len(ts) == 0 {
+func (r *externalReferenceRepository) SaveFetched(ctx context.Context, tx *gorm.DB, fetched, failed []models.ExternalReference) error {
+	db := r.GetDB(ctx, tx)
+	if len(fetched) > 0 {
+		if err := db.Save(fetched).Error; err != nil {
+			return err
+		}
+	}
+	if len(failed) == 0 {
 		return nil
 	}
-	return r.GetDB(ctx, tx).Save(ts).Error
+	return db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "asset_id"}, {Name: "url"}},
+		DoUpdates: clause.AssignmentColumns([]string{"error"}),
+	}).Create(failed).Error
 }
 
 func (r *externalReferenceRepository) FindByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]models.ExternalReference, error) {

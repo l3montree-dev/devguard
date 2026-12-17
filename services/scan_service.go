@@ -1014,7 +1014,7 @@ func (s *scanService) IngestVexFromExternalReferences(ctx context.Context, tx sh
 
 	rules, valid, invalid := s.FetchVexFromUpstream(ctx, asset.ID, externalURLs)
 
-	if err := s.externalReferenceRepository.SaveBatch(ctx, tx, append(valid, invalid...)); err != nil {
+	if err := s.externalReferenceRepository.SaveFetched(ctx, tx, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err)
 		return err
 	}

@@ -115,11 +115,7 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not import the VEX document: %s", reason))
 	}
 
-	ref := models.ExternalReference{
-		AssetID: asset.ID,
-		URL:     req.URL,
-		Type:    valid[0].Type,
-	}
+	ref := valid[0]
 
 	tx := c.artifactRepository.Begin(reqCtx)
 	defer tx.Rollback()
@@ -187,7 +183,7 @@ func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, ass
 	tx := c.artifactRepository.Begin(reqCtx)
 	defer tx.Rollback()
 
-	if err := c.externalReferenceRepository.SaveBatch(reqCtx, tx, append(valid, invalid...)); err != nil {
+	if err := c.externalReferenceRepository.SaveFetched(reqCtx, tx, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err, "assetID", asset.ID)
 	}
 

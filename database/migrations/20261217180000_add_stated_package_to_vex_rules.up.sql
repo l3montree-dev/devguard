@@ -13,4 +13,8 @@
 -- You should have received a copy of the GNU Affero General Public License
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-CREATE INDEX IF NOT EXISTS idx_dataset_vex_rules_dataset_stated_package ON public.dataset_vex_rules (dataset, (COALESCE(substring(' ' || path_pattern from ' (pkg:[^ ]+)'), '')));
+ALTER TABLE public.dataset_vex_rules ADD COLUMN IF NOT EXISTS stated_package text NOT NULL DEFAULT '';
+ALTER TABLE public.asset_vex_rules ADD COLUMN IF NOT EXISTS stated_package text NOT NULL DEFAULT '';
+
+DROP INDEX IF EXISTS public.idx_dataset_vex_rules_dataset_stated_package;
+CREATE INDEX IF NOT EXISTS idx_dataset_vex_rules_stated_package ON public.dataset_vex_rules (dataset, stated_package);

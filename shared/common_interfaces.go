@@ -429,7 +429,7 @@ type VEXRuleRecommendationRepository interface {
 	utils.Repository[string, models.VEXRuleRecommendation, DB]
 	FindByDependencyVulnID(ctx context.Context, tx DB, dependencyVulnID uuid.UUID) (models.VEXRuleRecommendation, error)
 	FindByIDAndAssetID(ctx context.Context, tx DB, id string, assetID uuid.UUID) (models.VEXRuleRecommendation, error)
-	FindByIDsOrPackagesAndAssetID(ctx context.Context, tx DB, ids []string, packages []string, excludedIDs []string, assetID uuid.UUID) ([]models.VEXRuleRecommendation, error)
+	FindByDependencyVulnIDsAndVexRuleIDs(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, ids, packages, excludedIDs []string, search string, filterQuery []FilterQuery) ([]models.VEXRuleRecommendation, error)
 	FindByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRuleRecommendation], error)
 	FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.VEXRulePackage], error)
 	FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[models.VEXRuleRecommendation], error)
@@ -463,7 +463,7 @@ type InvitationRepository interface {
 
 type ExternalReferenceRepository interface {
 	Create(ctx context.Context, tx DB, t *models.ExternalReference) error
-	SaveBatch(ctx context.Context, tx DB, ts []models.ExternalReference) error
+	SaveFetched(ctx context.Context, tx DB, fetched, failed []models.ExternalReference) error
 	FindByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.ExternalReference, error)
 	DeleteByURL(ctx context.Context, tx DB, assetID uuid.UUID, url string) error
 	FindByAssetIDWithVexRuleCountPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[dtos.ExternalReference], error)

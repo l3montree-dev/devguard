@@ -378,48 +378,6 @@ func (c *VEXRuleController) AcceptRecommendation(ctx shared.Context) error {
 	return c.createAndApply(ctx, rule)
 }
 
-// @Summary Accept the VEX rule recommendations of an asset in bulk
-// @Tags VEXRules
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param projectSlug path string true "Project slug"
-// @Param assetSlug path string true "Asset slug"
-// @Param body body dtos.AcceptVEXRuleRecommendationsRequest true "The recommendations, a package selects all of its recommendations"
-// @Success 200 {object} dtos.AcceptVEXRuleRecommendationsResponse
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/accept [post]
-func (c *VEXRuleController) AcceptRecommendations(ctx shared.Context) error {
-	var req dtos.AcceptVEXRuleRecommendationsRequest
-	if err := ctx.Bind(&req); err != nil {
-		return echo.NewHTTPError(400, "invalid request body").WithInternal(err)
-	}
-	asset := shared.GetAsset(ctx)
-	reqCtx := ctx.Request().Context()
-
-	recommendations, err := c.vexRuleRecommendationRepository.FindByIDsOrPackagesAndAssetID(reqCtx, nil, req.RecommendationIDs, req.Packages, req.ExcludedRecommendationIDs, asset.ID)
-	if err != nil {
-		return echo.NewHTTPError(500, "failed to fetch the recommendations").WithInternal(err)
-	}
-
-	tx := c.vexRuleRepository.Begin(reqCtx)
-	defer tx.Rollback()
-	rules, err := services.CopyRecommendations(reqCtx, tx, c.vexRuleRepository, asset.ID, recommendations, shared.GetSession(ctx).GetActorName())
-	if err != nil {
-		return echo.NewHTTPError(500, "failed to accept the recommendations").WithInternal(err)
-	}
-	if err := services.ApplyVEXRulesToAsset(reqCtx, tx, c.dependencyVulnRepository, asset.ID, rules); err != nil {
-		return echo.NewHTTPError(500, "failed to apply the accepted recommendations").WithInternal(err)
-	}
-	if err := tx.Commit().Error; err != nil {
-		return echo.NewHTTPError(500, "failed to commit the accepted recommendations").WithInternal(err)
-	}
-	if len(rules) > 0 {
-		events.NotifyVEXRuleCreated(reqCtx, c.broker, asset.ID)
-	}
-	return ctx.JSON(200, dtos.AcceptVEXRuleRecommendationsResponse{CreatedRules: len(rules)})
-}
-
 func (c *VEXRuleController) createAndApply(ctx shared.Context, rule models.VEXRule) error {
 	reqCtx := ctx.Request().Context()
 	tx := c.vexRuleRepository.Begin(reqCtx)

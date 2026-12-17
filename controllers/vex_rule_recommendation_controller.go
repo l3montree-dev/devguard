@@ -4,6 +4,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/transformer"
@@ -18,14 +19,16 @@ type VexRuleRecommendationController struct {
 	vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
 	assetRepository                 shared.AssetRepository
 	dependencyVulnRepository        shared.DependencyVulnRepository
+	broker                          events.Broker
 }
 
-func NewVexRuleRecommendationController(vexRuleRepository shared.VEXRuleRepository, vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository, assetRepository shared.AssetRepository, dependencyVulnRepository shared.DependencyVulnRepository) *VexRuleRecommendationController {
+func NewVexRuleRecommendationController(vexRuleRepository shared.VEXRuleRepository, vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository, assetRepository shared.AssetRepository, dependencyVulnRepository shared.DependencyVulnRepository, broker events.Broker) *VexRuleRecommendationController {
 	return &VexRuleRecommendationController{
 		vexRuleRepository:               vexRuleRepository,
 		vexRuleRecommendationRepository: vexRuleRecommendationRepository,
 		assetRepository:                 assetRepository,
 		dependencyVulnRepository:        dependencyVulnRepository,
+		broker:                          broker,
 	}
 }
 
@@ -322,4 +325,52 @@ func (c *VexRuleRecommendationController) recommendationsForAsset(ctx shared.Con
 		return transformer.VEXRuleRecommendationToDTO(recommendation)
 	}
 	return unmatchedVulnIDs, matchingSessionRuleIDs, toDTO, nil
+}
+
+// @Summary Accept the VEX rule recommendations of an asset in bulk
+// @Tags VEXRules
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param body body dtos.AcceptVEXRuleRecommendationsRequest true "The recommendations, a package selects all of its recommendations"
+// @Param search query string false "Search term of the listed recommendations"
+// @Param filterQuery query string false "Filter query of the listed recommendations"
+// @Success 200 {object} dtos.AcceptVEXRuleRecommendationsResponse
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/accept [post]
+func (c *VexRuleRecommendationController) AcceptRecommendations(ctx shared.Context) error {
+	var req dtos.AcceptVEXRuleRecommendationsRequest
+	if err := ctx.Bind(&req); err != nil {
+		return echo.NewHTTPError(400, "invalid request body").WithInternal(err)
+	}
+	asset := shared.GetAsset(ctx)
+	reqCtx := ctx.Request().Context()
+
+	unmatchedVulnIDs, matchingSessionRuleIDs, _, err := c.recommendationsForAsset(ctx)
+	if err != nil {
+		return echo.NewHTTPError(500, "failed to compute the recommendations").WithInternal(err)
+	}
+	recommendations, err := c.vexRuleRecommendationRepository.FindByDependencyVulnIDsAndVexRuleIDs(reqCtx, nil, unmatchedVulnIDs, matchingSessionRuleIDs, req.RecommendationIDs, req.Packages, req.ExcludedRecommendationIDs, ctx.QueryParam("search"), shared.GetFilterQuery(ctx))
+	if err != nil {
+		return echo.NewHTTPError(500, "failed to fetch the recommendations").WithInternal(err)
+	}
+
+	tx := c.vexRuleRepository.Begin(reqCtx)
+	defer tx.Rollback()
+	rules, err := services.CopyRecommendations(reqCtx, tx, c.vexRuleRepository, asset.ID, recommendations, shared.GetSession(ctx).GetActorName())
+	if err != nil {
+		return echo.NewHTTPError(500, "failed to accept the recommendations").WithInternal(err)
+	}
+	if err := services.ApplyVEXRulesToAsset(reqCtx, tx, c.dependencyVulnRepository, asset.ID, rules); err != nil {
+		return echo.NewHTTPError(500, "failed to apply the accepted recommendations").WithInternal(err)
+	}
+	if err := tx.Commit().Error; err != nil {
+		return echo.NewHTTPError(500, "failed to commit the accepted recommendations").WithInternal(err)
+	}
+	if len(rules) > 0 {
+		events.NotifyVEXRuleCreated(reqCtx, c.broker, asset.ID)
+	}
+	return ctx.JSON(200, dtos.AcceptVEXRuleRecommendationsResponse{CreatedRules: len(rules)})
 }

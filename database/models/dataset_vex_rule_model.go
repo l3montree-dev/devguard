@@ -21,6 +21,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/utils"
+	"gorm.io/gorm"
 )
 
 const (
@@ -51,6 +52,7 @@ type DatasetVEXRule struct {
 	AssetID       *uuid.UUID           `json:"assetId" gorm:"type:uuid"`
 	Vulnerability *string              `json:"vulnerability" gorm:"type:text"`
 	PathPattern   *schemas.PathPattern `json:"pathPattern" gorm:"type:text"`
+	StatedPackage string               `gorm:"type:text;not null"`
 	CELExpression *string              `json:"celExpression" gorm:"type:text"`
 	schemas.PurlIndex
 
@@ -66,6 +68,11 @@ type DatasetVEXRule struct {
 
 func (DatasetVEXRule) TableName() string {
 	return "dataset_vex_rules"
+}
+
+func (r *DatasetVEXRule) BeforeSave(*gorm.DB) error {
+	r.StatedPackage = utils.OrDefault(r.PathPattern, nil).StatedPackage()
+	return nil
 }
 
 func (r DatasetVEXRule) IsPathPattern() bool {

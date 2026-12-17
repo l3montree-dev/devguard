@@ -352,37 +352,38 @@ func (_c *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call) R
 	return _c
 }
 
-// SaveBatch provides a mock function for the type ExternalReferenceRepository
-func (_mock *ExternalReferenceRepository) SaveBatch(ctx context.Context, tx shared.DB, ts []models.ExternalReference) error {
-	ret := _mock.Called(ctx, tx, ts)
+// SaveFetched provides a mock function for the type ExternalReferenceRepository
+func (_mock *ExternalReferenceRepository) SaveFetched(ctx context.Context, tx shared.DB, fetched []models.ExternalReference, failed []models.ExternalReference) error {
+	ret := _mock.Called(ctx, tx, fetched, failed)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SaveBatch")
+		panic("no return value specified for SaveFetched")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.ExternalReference) error); ok {
-		r0 = returnFunc(ctx, tx, ts)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.ExternalReference, []models.ExternalReference) error); ok {
+		r0 = returnFunc(ctx, tx, fetched, failed)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// ExternalReferenceRepository_SaveBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveBatch'
-type ExternalReferenceRepository_SaveBatch_Call struct {
+// ExternalReferenceRepository_SaveFetched_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveFetched'
+type ExternalReferenceRepository_SaveFetched_Call struct {
 	*mock.Call
 }
 
-// SaveBatch is a helper method to define mock.On call
+// SaveFetched is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - ts []models.ExternalReference
-func (_e *ExternalReferenceRepository_Expecter) SaveBatch(ctx any, tx any, ts any) *ExternalReferenceRepository_SaveBatch_Call {
-	return &ExternalReferenceRepository_SaveBatch_Call{Call: _e.mock.On("SaveBatch", ctx, tx, ts)}
+//   - fetched []models.ExternalReference
+//   - failed []models.ExternalReference
+func (_e *ExternalReferenceRepository_Expecter) SaveFetched(ctx any, tx any, fetched any, failed any) *ExternalReferenceRepository_SaveFetched_Call {
+	return &ExternalReferenceRepository_SaveFetched_Call{Call: _e.mock.On("SaveFetched", ctx, tx, fetched, failed)}
 }
 
-func (_c *ExternalReferenceRepository_SaveBatch_Call) Run(run func(ctx context.Context, tx shared.DB, ts []models.ExternalReference)) *ExternalReferenceRepository_SaveBatch_Call {
+func (_c *ExternalReferenceRepository_SaveFetched_Call) Run(run func(ctx context.Context, tx shared.DB, fetched []models.ExternalReference, failed []models.ExternalReference)) *ExternalReferenceRepository_SaveFetched_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -396,21 +397,26 @@ func (_c *ExternalReferenceRepository_SaveBatch_Call) Run(run func(ctx context.C
 		if args[2] != nil {
 			arg2 = args[2].([]models.ExternalReference)
 		}
+		var arg3 []models.ExternalReference
+		if args[3] != nil {
+			arg3 = args[3].([]models.ExternalReference)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *ExternalReferenceRepository_SaveBatch_Call) Return(err error) *ExternalReferenceRepository_SaveBatch_Call {
+func (_c *ExternalReferenceRepository_SaveFetched_Call) Return(err error) *ExternalReferenceRepository_SaveFetched_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *ExternalReferenceRepository_SaveBatch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, ts []models.ExternalReference) error) *ExternalReferenceRepository_SaveBatch_Call {
+func (_c *ExternalReferenceRepository_SaveFetched_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, fetched []models.ExternalReference, failed []models.ExternalReference) error) *ExternalReferenceRepository_SaveFetched_Call {
 	_c.Call.Return(run)
 	return _c
 }
