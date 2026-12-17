@@ -536,6 +536,18 @@ func (c *casbinRBAC) GetTeamsOfAsset(asset string) (map[string]shared.Role, erro
 	})
 }
 
+func (c *casbinRBAC) GetImplicitTeamsOfProject(project string) (map[string]shared.Role, error) {
+	return c.getImplicitSubjectsWithRole("team::", func(role shared.Role) string {
+		return c.getProjectRoleName(role, project)
+	})
+}
+
+func (c *casbinRBAC) GetImplicitTeamsOfAsset(asset string) (map[string]shared.Role, error) {
+	return c.getImplicitSubjectsWithRole("team::", func(role shared.Role) string {
+		return c.getAssetRoleName(role, asset)
+	})
+}
+
 func (c *casbinRBAC) GetInvitationsOfProject(project string) (map[string]shared.Role, error) {
 	return c.getSubjectsWithRole("invitation::", func(role shared.Role) string {
 		return c.getProjectRoleName(role, project)
@@ -553,6 +565,25 @@ func (c *casbinRBAC) getSubjectsWithRole(prefix string, roleName func(shared.Rol
 		subjects := map[string]shared.Role{}
 		for _, role := range []shared.Role{shared.RoleMember, shared.RoleAdmin} {
 			for _, subject := range c.enforcer.GetUsersForRoleInDomain(roleName(role), "domain::"+c.domain) {
+				if id, ok := strings.CutPrefix(subject, prefix); ok {
+					subjects[id] = role
+				}
+			}
+		}
+		return subjects, nil
+	})
+}
+
+// member is checked before admin so that the more powerful role wins
+func (c *casbinRBAC) getImplicitSubjectsWithRole(prefix string, roleName func(shared.Role) string) (map[string]shared.Role, error) {
+	return withRLock(func() (map[string]shared.Role, error) {
+		subjects := map[string]shared.Role{}
+		for _, role := range []shared.Role{shared.RoleMember, shared.RoleAdmin} {
+			implicit, err := c.enforcer.GetImplicitUsersForRole(roleName(role), "domain::"+c.domain)
+			if err != nil {
+				return nil, err
+			}
+			for _, subject := range implicit {
 				if id, ok := strings.CutPrefix(subject, prefix); ok {
 					subjects[id] = role
 				}

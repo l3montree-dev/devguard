@@ -4884,6 +4884,7 @@ components:
         repositoryProvider:
           description: either null or github or gitlab, etc.
           enum:
+          - ""
           - github
           - gitlab
           type: string
@@ -6667,6 +6668,25 @@ components:
       - singleOrganizationMode
       type: object
     dtos.InstanceUsageStatistics:
+      type: object
+    dtos.InvitationResponse:
+      properties:
+        code:
+          type: string
+        email:
+          type: string
+        expiryDate:
+          type: string
+        id:
+          type: string
+        invitationStatus:
+          $ref: '#/components/schemas/dtos.InvitationStatus'
+      required:
+      - code
+      - email
+      - expiryDate
+      - id
+      - invitationStatus
       type: object
     dtos.InvitationStatus:
       enum:
@@ -8875,6 +8895,10 @@ components:
           type: string
         id:
           type: string
+        inherited:
+          description: Inherited is true if the team has no direct role but inherits
+            one, e.g. from the (parent) project
+          type: boolean
         name:
           type: string
         role:
@@ -8882,6 +8906,7 @@ components:
       required:
       - description
       - id
+      - inherited
       - name
       - role
       type: object
@@ -10236,33 +10261,6 @@ components:
       - step
       - supplyChainId
       type: object
-    github_com_l3montree-dev_devguard_database_models.Invitation:
-      properties:
-        code:
-          type: string
-        createdAt:
-          type: string
-        email:
-          description: Email is the email address of the user the invitation is for
-          type: string
-        id:
-          type: string
-        organization:
-          $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Org'
-        organizationId:
-          description: OrganizationID is the ID of the organization the invitation
-            is for
-          type: string
-        updatedAt:
-          type: string
-      required:
-      - code
-      - createdAt
-      - email
-      - id
-      - organizationId
-      - updatedAt
-      type: object
     github_com_l3montree-dev_devguard_database_models.JiraIntegration:
       properties:
         accountId:
@@ -11306,6 +11304,28 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
       - 1
       - 1000
       - 1000000
@@ -11332,6 +11352,28 @@ components:
       - Hour
       - minDuration
       - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
+      - minDuration
+      - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
+      - minDuration
+      - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -14296,7 +14338,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Invitation'
+                $ref: '#/components/schemas/dtos.InvitationResponse'
           description: OK
       security:
       - CookieAuth: []

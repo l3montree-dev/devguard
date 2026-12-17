@@ -33,4 +33,5 @@ type TeamWithRole struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Role        string `json:"role"`
+	Inherited   bool   `json:"inherited"`
 }

@@ -923,6 +923,8 @@ type AccessControl interface {
 	GetTeamInvitations(team string) ([]string, error)
 	GetTeamsOfProject(project string) (map[string]Role, error)
 	GetTeamsOfAsset(asset string) (map[string]Role, error)
+	GetImplicitTeamsOfProject(project string) (map[string]Role, error)
+	GetImplicitTeamsOfAsset(asset string) (map[string]Role, error)
 	GetInvitationsOfProject(project string) (map[string]Role, error)
 	GetInvitationsOfAsset(asset string) (map[string]Role, error)
 	IsManagedViaTeamInProject(user string, project string) (bool, error)

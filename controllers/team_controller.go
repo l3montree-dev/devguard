@@ -17,6 +17,7 @@ package controllers
 
 import (
 	"fmt"
+	"maps"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
@@ -342,14 +343,24 @@ func (t *TeamController) revokeAllTeamRolesInProject(ctx shared.Context, team st
 // @Success 200 {array} dtos.TeamWithRole
 // @Router /organizations/{organization}/projects/{projectSlug}/teams/ [get]
 func (t *TeamController) ListOfProject(ctx shared.Context) error {
-	roles, err := shared.GetRBAC(ctx).GetTeamsOfProject(shared.GetProject(ctx).ID.String())
+	rbac := shared.GetRBAC(ctx)
+	project := shared.GetProject(ctx).ID.String()
+	direct, err := rbac.GetTeamsOfProject(project)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of project").WithInternal(err)
 	}
-	return t.respondWithTeamRoles(ctx, roles)
+	implicit, err := rbac.GetImplicitTeamsOfProject(project)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get teams of project").WithInternal(err)
+	}
+	return t.respondWithTeamRoles(ctx, direct, implicit)
 }
 
-func (t *TeamController) respondWithTeamRoles(ctx shared.Context, roles map[string]shared.Role) error {
+func (t *TeamController) respondWithTeamRoles(ctx shared.Context, direct map[string]shared.Role, implicit map[string]shared.Role) error {
+	roles := make(map[string]shared.Role, len(implicit))
+	maps.Copy(roles, implicit)
+	maps.Copy(roles, direct)
+
 	ids := make([]uuid.UUID, 0, len(roles))
 	for id := range roles {
 		parsed, err := uuid.Parse(id)
@@ -370,6 +381,7 @@ func (t *TeamController) respondWithTeamRoles(ctx shared.Context, roles map[stri
 			Name:        team.Name,
 			Description: team.Description,
 			Role:        string(roles[team.ID.String()]),
+			Inherited:   !isDirect(direct, team.ID.String()),
 		}
 	}))
 }
@@ -420,7 +432,15 @@ func (t *TeamController) RemoveFromProject(ctx shared.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := t.revokeAllTeamRolesInProject(ctx, team.ID.String(), shared.GetProject(ctx).ID.String()); err != nil {
+	project := shared.GetProject(ctx).ID.String()
+	direct, err := shared.GetRBAC(ctx).GetTeamsOfProject(project)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get teams of project").WithInternal(err)
+	}
+	if !isDirect(direct, team.ID.String()) {
+		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
+	}
+	if err := t.revokeAllTeamRolesInProject(ctx, team.ID.String(), project); err != nil {
 		return err
 	}
 	return ctx.NoContent(200)
@@ -447,11 +467,17 @@ func (t *TeamController) revokeAllTeamRolesInAsset(ctx shared.Context, team stri
 // @Success 200 {array} dtos.TeamWithRole
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/teams/ [get]
 func (t *TeamController) ListOfAsset(ctx shared.Context) error {
-	roles, err := shared.GetRBAC(ctx).GetTeamsOfAsset(shared.GetAsset(ctx).ID.String())
+	rbac := shared.GetRBAC(ctx)
+	asset := shared.GetAsset(ctx).ID.String()
+	direct, err := rbac.GetTeamsOfAsset(asset)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of asset").WithInternal(err)
 	}
-	return t.respondWithTeamRoles(ctx, roles)
+	implicit, err := rbac.GetImplicitTeamsOfAsset(asset)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get teams of asset").WithInternal(err)
+	}
+	return t.respondWithTeamRoles(ctx, direct, implicit)
 }
 
 // @Summary Set role of team in asset
@@ -502,10 +528,23 @@ func (t *TeamController) RemoveFromAsset(ctx shared.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := t.revokeAllTeamRolesInAsset(ctx, team.ID.String(), shared.GetAsset(ctx).ID.String()); err != nil {
+	asset := shared.GetAsset(ctx).ID.String()
+	direct, err := shared.GetRBAC(ctx).GetTeamsOfAsset(asset)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get teams of asset").WithInternal(err)
+	}
+	if !isDirect(direct, team.ID.String()) {
+		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
+	}
+	if err := t.revokeAllTeamRolesInAsset(ctx, team.ID.String(), asset); err != nil {
 		return err
 	}
 	return ctx.NoContent(200)
+}
+
+func isDirect(direct map[string]shared.Role, team string) bool {
+	_, ok := direct[team]
+	return ok
 }
 
 func ensureNotManagedViaTeamInProject(rbac shared.AccessControl, user string, project string) error {
