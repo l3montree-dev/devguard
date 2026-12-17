@@ -18,6 +18,7 @@ const (
 	TopicArtifactDeleted            NotifyTopic = "artifact.deleted"
 	TopicFirstPartyScanned          NotifyTopic = "assetVersion.firstPartyScanned"
 	TopicAssetVersionDeleted        NotifyTopic = "assetVersion.deleted"
+	TopicDefaultBranchChanged       NotifyTopic = "asset.defaultBranchChanged"
 	TopicVEXRuleCreated             NotifyTopic = "vexRule.created"
 	TopicVEXRuleDeleted             NotifyTopic = "vexRule.deleted"
 	TopicAssetTicketSettingsChanged NotifyTopic = "asset.ticketSettingsChanged"
@@ -135,6 +136,10 @@ func NotifyFirstPartyScanned(ctx context.Context, broker Broker, assetVersion Ar
 // NotifyAssetVersionDeleted - asset versions of the asset were deleted
 func NotifyAssetVersionDeleted(ctx context.Context, broker Broker, assetID uuid.UUID) {
 	notify(ctx, broker, TopicAssetVersionDeleted, AssetPayload{AssetID: assetID})
+}
+
+func NotifyDefaultBranchChanged(ctx context.Context, broker Broker, assetID uuid.UUID) {
+	notify(ctx, broker, TopicDefaultBranchChanged, AssetPayload{AssetID: assetID})
 }
 
 // NotifyVEXRuleCreated - a vex rule of the asset was created and applied
