@@ -426,6 +426,11 @@ func MaybeGetSession(ctx Context) (AuthSession, bool) {
 	return session, ok
 }
 
+func IsSessionActor(ctx Context, actorID string) bool {
+	session, ok := MaybeGetSession(ctx)
+	return ok && session.GetSessionActorType() == SessionActorUser && session.GetActorID() == actorID
+}
+
 func GetParam(ctx Context, param string) string {
 	if v, ok := ctx.Get(param).(string); ok {
 		return v

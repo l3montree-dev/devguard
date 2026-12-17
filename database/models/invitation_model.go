@@ -14,7 +14,13 @@
 
 package models
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+const InvitationExpiryDuration = 48 * time.Hour
 
 type Invitation struct {
 	Model
@@ -28,4 +34,8 @@ type Invitation struct {
 
 func (i Invitation) TableName() string {
 	return "invitations"
+}
+
+func (i Invitation) ExpiresAt() time.Time {
+	return i.CreatedAt.Add(InvitationExpiryDuration)
 }

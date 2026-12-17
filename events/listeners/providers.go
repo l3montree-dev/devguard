@@ -72,6 +72,7 @@ type DaemonRunner struct {
 	externalEntityProviderService   shared.ExternalEntityProviderService
 	firstPartyVulnService           shared.FirstPartyVulnService
 	labelRepository                 shared.LabelRepository
+	invitationRepository            shared.InvitationRepository
 	pgxpool                         *pgxpool.Pool
 
 	debugOptions          DebugOptions
@@ -130,6 +131,7 @@ func NewDaemonRunner(
 	firstPartyVulnService shared.FirstPartyVulnService,
 	exploitabilityExchangeClient shared.ExploitabilityExchangeClient,
 	labelRepository shared.LabelRepository,
+	invitationRepository shared.InvitationRepository,
 	pool *pgxpool.Pool,
 ) *DaemonRunner {
 	return &DaemonRunner{
@@ -165,6 +167,7 @@ func NewDaemonRunner(
 		firstPartyVulnService:           firstPartyVulnService,
 		exploitabilityExchangeClient:    exploitabilityExchangeClient,
 		labelRepository:                 labelRepository,
+		invitationRepository:            invitationRepository,
 		pgxpool:                         pool,
 	}
 }
