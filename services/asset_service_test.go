@@ -83,6 +83,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 		// Mock RBAC to return roles
 		mockRBAC.On("GetAssetRole", userID1, assetID.String()).Return(shared.RoleMember, nil)
 		mockRBAC.On("GetAssetRole", userID2, assetID.String()).Return(shared.RoleAdmin, nil)
+		mockRBAC.On("GetInheritedAssetRole", mock.Anything, assetID.String()).Return(shared.Role(""), nil)
 
 		shared.SetAsset(ctx, asset)
 		shared.SetRBAC(ctx, mockRBAC)
@@ -119,6 +120,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 		mockRBAC.On("GetInvitationsOfAsset", assetID.String()).Return(map[string]shared.Role{invitationID: shared.RoleAdmin}, nil)
 		mockAdminClient.On("ListUser", mock.Anything).Return([]client.Identity{{Id: userID, Traits: map[string]any{}}}, nil)
 		mockRBAC.On("GetAssetRole", userID, assetID.String()).Return(shared.RoleMember, nil)
+		mockRBAC.On("GetInheritedAssetRole", mock.Anything, assetID.String()).Return(shared.Role(""), nil)
 
 		shared.SetAsset(ctx, asset)
 		shared.SetRBAC(ctx, mockRBAC)
@@ -214,6 +216,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 
 		mockAdminClient.On("ListUser", mock.Anything).Return(identities, nil)
 		mockRBAC.On("GetAssetRole", userID1, assetID.String()).Return(shared.RoleMember, nil)
+		mockRBAC.On("GetInheritedAssetRole", mock.Anything, assetID.String()).Return(shared.Role(""), nil)
 
 		shared.SetAsset(ctx, asset)
 		shared.SetRBAC(ctx, mockRBAC)
