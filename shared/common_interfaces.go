@@ -325,6 +325,7 @@ type DependencyVulnRepository interface {
 	ApplyGroupEventsAndSave(ctx context.Context, tx DB, events []models.VulnEvent) ([]int64, error)
 	GetDependencyVulnsByDefaultAssetVersion(ctx context.Context, tx DB, assetID uuid.UUID, artifactName *string) ([]models.DependencyVuln, error)
 	ListUnfixedByAssetAndAssetVersion(ctx context.Context, tx DB, assetVersionID uuid.UUID, artifactID *uuid.UUID) ([]models.DependencyVuln, error)
+	ListUnfixedByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.DependencyVuln, error)
 	GetHintsInOrganizationForVuln(ctx context.Context, tx DB, orgID uuid.UUID, pURL string, cveID string) (dtos.DependencyVulnHints, error)
 	GetAllByAssetIDAndState(ctx context.Context, tx DB, assetID uuid.UUID, state dtos.VulnState, durationSinceStateChange time.Duration) ([]models.DependencyVuln, error)
 	GetDependencyVulnsByOtherAssetVersions(ctx context.Context, tx DB, assetVersionID uuid.UUID, assetID uuid.UUID, assetSignatures []int64) ([]models.DependencyVuln, error)
@@ -428,7 +429,7 @@ type VEXRuleRecommendationRepository interface {
 	utils.Repository[string, models.VEXRuleRecommendation, DB]
 	FindByDependencyVulnID(ctx context.Context, tx DB, dependencyVulnID uuid.UUID) (models.VEXRuleRecommendation, error)
 	FindByIDAndAssetID(ctx context.Context, tx DB, id string, assetID uuid.UUID) (models.VEXRuleRecommendation, error)
-	FindByIDsOrPackagesAndAssetID(ctx context.Context, tx DB, ids []string, packages []string, assetID uuid.UUID) ([]models.VEXRuleRecommendation, error)
+	FindByIDsOrPackagesAndAssetID(ctx context.Context, tx DB, ids []string, packages []string, excludedIDs []string, assetID uuid.UUID) ([]models.VEXRuleRecommendation, error)
 	FindByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRuleRecommendation], error)
 	FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.VEXRulePackage], error)
 	FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[models.VEXRuleRecommendation], error)

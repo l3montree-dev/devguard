@@ -974,8 +974,8 @@ func (_c *VEXRuleRecommendationRepository_FindByIDAndAssetID_Call) RunAndReturn(
 }
 
 // FindByIDsOrPackagesAndAssetID provides a mock function for the type VEXRuleRecommendationRepository
-func (_mock *VEXRuleRecommendationRepository) FindByIDsOrPackagesAndAssetID(ctx context.Context, tx shared.DB, ids []string, packages []string, assetID uuid.UUID) ([]models.VEXRuleRecommendation, error) {
-	ret := _mock.Called(ctx, tx, ids, packages, assetID)
+func (_mock *VEXRuleRecommendationRepository) FindByIDsOrPackagesAndAssetID(ctx context.Context, tx shared.DB, ids []string, packages []string, excludedIDs []string, assetID uuid.UUID) ([]models.VEXRuleRecommendation, error) {
+	ret := _mock.Called(ctx, tx, ids, packages, excludedIDs, assetID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindByIDsOrPackagesAndAssetID")
@@ -983,18 +983,18 @@ func (_mock *VEXRuleRecommendationRepository) FindByIDsOrPackagesAndAssetID(ctx 
 
 	var r0 []models.VEXRuleRecommendation
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []string, []string, uuid.UUID) ([]models.VEXRuleRecommendation, error)); ok {
-		return returnFunc(ctx, tx, ids, packages, assetID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []string, []string, []string, uuid.UUID) ([]models.VEXRuleRecommendation, error)); ok {
+		return returnFunc(ctx, tx, ids, packages, excludedIDs, assetID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []string, []string, uuid.UUID) []models.VEXRuleRecommendation); ok {
-		r0 = returnFunc(ctx, tx, ids, packages, assetID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []string, []string, []string, uuid.UUID) []models.VEXRuleRecommendation); ok {
+		r0 = returnFunc(ctx, tx, ids, packages, excludedIDs, assetID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]models.VEXRuleRecommendation)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []string, []string, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, tx, ids, packages, assetID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []string, []string, []string, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, ids, packages, excludedIDs, assetID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1011,12 +1011,13 @@ type VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call struct {
 //   - tx shared.DB
 //   - ids []string
 //   - packages []string
+//   - excludedIDs []string
 //   - assetID uuid.UUID
-func (_e *VEXRuleRecommendationRepository_Expecter) FindByIDsOrPackagesAndAssetID(ctx any, tx any, ids any, packages any, assetID any) *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call {
-	return &VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call{Call: _e.mock.On("FindByIDsOrPackagesAndAssetID", ctx, tx, ids, packages, assetID)}
+func (_e *VEXRuleRecommendationRepository_Expecter) FindByIDsOrPackagesAndAssetID(ctx any, tx any, ids any, packages any, excludedIDs any, assetID any) *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call {
+	return &VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call{Call: _e.mock.On("FindByIDsOrPackagesAndAssetID", ctx, tx, ids, packages, excludedIDs, assetID)}
 }
 
-func (_c *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call) Run(run func(ctx context.Context, tx shared.DB, ids []string, packages []string, assetID uuid.UUID)) *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call {
+func (_c *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call) Run(run func(ctx context.Context, tx shared.DB, ids []string, packages []string, excludedIDs []string, assetID uuid.UUID)) *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1034,9 +1035,13 @@ func (_c *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call) Ru
 		if args[3] != nil {
 			arg3 = args[3].([]string)
 		}
-		var arg4 uuid.UUID
+		var arg4 []string
 		if args[4] != nil {
-			arg4 = args[4].(uuid.UUID)
+			arg4 = args[4].([]string)
+		}
+		var arg5 uuid.UUID
+		if args[5] != nil {
+			arg5 = args[5].(uuid.UUID)
 		}
 		run(
 			arg0,
@@ -1044,6 +1049,7 @@ func (_c *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call) Ru
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -1054,7 +1060,7 @@ func (_c *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call) Re
 	return _c
 }
 
-func (_c *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, ids []string, packages []string, assetID uuid.UUID) ([]models.VEXRuleRecommendation, error)) *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call {
+func (_c *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, ids []string, packages []string, excludedIDs []string, assetID uuid.UUID) ([]models.VEXRuleRecommendation, error)) *VEXRuleRecommendationRepository_FindByIDsOrPackagesAndAssetID_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -4161,6 +4161,11 @@ components:
       type: object
     dtos.AcceptVEXRuleRecommendationsRequest:
       properties:
+        excludedRecommendationIds:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
         packages:
           items:
             type: string
@@ -4172,6 +4177,7 @@ components:
           type: array
           uniqueItems: false
       required:
+      - excludedRecommendationIds
       - packages
       - recommendationIds
       type: object
@@ -5605,18 +5611,10 @@ components:
       type: object
     dtos.CreateExternalReferenceRequest:
       properties:
-        csafPackageScope:
-          description: only relevant for csaf references - NEEDS TO BE A VALID PURL
-          maxLength: 2048
-          type: string
-        type:
-          $ref: '#/components/schemas/dtos.ExternalReferenceType'
         url:
           maxLength: 2048
           type: string
       required:
-      - csafPackageScope
-      - type
       - url
       type: object
     dtos.CreateInTotoLinkRequest:
@@ -6328,14 +6326,12 @@ components:
       - url
       type: object
     dtos.ExternalReferenceType:
+      description: only set for kind url
       enum:
       - cyclonedx
       - csaf
       - openvex
       - unknown
-      - cyclonedx
-      - csaf
-      - openvex
       type: string
       x-enum-varnames:
       - ExternalReferenceTypeCycloneDX
@@ -9047,17 +9043,46 @@ components:
       type: object
     dtos.VEXDataset:
       properties:
+        error:
+          type: string
+        kind:
+          $ref: '#/components/schemas/dtos.VEXDatasetKind'
         name:
           type: string
+        products:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
         ruleCount:
           type: integer
+        type:
+          $ref: '#/components/schemas/dtos.ExternalReferenceType'
         updatedAt:
+          description: nil for an upstream URL that never yielded a rule
           type: string
       required:
+      - error
+      - kind
       - name
+      - products
       - ruleCount
+      - type
       - updatedAt
       type: object
+    dtos.VEXDatasetKind:
+      enum:
+      - url
+      - upload
+      - instance
+      - url
+      - upload
+      - instance
+      type: string
+      x-enum-varnames:
+      - VEXDatasetKindURL
+      - VEXDatasetKindUpload
+      - VEXDatasetKindInstance
     dtos.VEXRule:
       properties:
         appliesToAmountOfDependencyVulns:
@@ -11513,12 +11538,6 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
       type: integer
       x-enum-varnames:
       - minDuration
@@ -11531,12 +11550,6 @@ components:
       - Hour
       - minDuration
       - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -15490,6 +15503,19 @@ paths:
       summary: Get CSAF directory index HTML
       tags:
       - CSAF
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/csaf.json/:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: CSAF advisory in JSON format
+      summary: Get an aggregated CSAF VEX for the vulnerabilities of all artifacts
+        in all versions of the asset
+      tags:
+      - Assets
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/csaf/white:
     get:
       parameters:
@@ -24314,6 +24340,19 @@ paths:
       summary: Revoke PAT by private key
       tags:
       - Authentication
+  /public/{assetID}/csaf.json:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: CSAF advisory in JSON format
+      summary: Get an aggregated CSAF VEX for the vulnerabilities of all artifacts
+        in all versions of the asset
+      tags:
+      - Assets
   /public/{assetID}/refs/{assetVersionSlug}/artifacts/{artifactName}/badges/{badge}:
     get:
       parameters:

@@ -152,17 +152,14 @@ func TestVEXRuleRecommendationDaemon_RecommendsAndAppliesDatasetRules(t *testing
 		require.NoError(t, f.DB.Model(&models.VulnEvent{}).Where("vex_rule_id = ? AND type = ?", celRules[0].ID, dtos.EventTypeComment).Count(&comments).Error)
 		assert.Equal(t, int64(1), comments, "it comments the vuln")
 
-		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].AssetID, pathPatternRules[0].ID, false))
-		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
-		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
-		require.Len(t, pathPatternRules, 1)
-		assert.False(t, pathPatternRules[0].Enabled, "a disabled copy stays disabled")
-
 		require.NoError(t, f.DB.Delete(&rancherRule).Error)
 		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
-		assert.Len(t, pathPatternRules, 1, "a copied rule stays when its dataset withdraws the statement")
+		assert.Empty(t, pathPatternRules, "a copied rule is deleted once its dataset withdraws the statement")
+		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, authoritative.ID)
+		require.NoError(t, err)
+		assert.Equal(t, dtos.VulnStateOpen, vuln.State, "deleting the copy reverts the vuln")
 	})
 }
 
@@ -208,13 +205,11 @@ func TestVEXRuleController_AcceptRecommendation(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, dtos.VulnStateFalsePositive, updated.State)
 
-		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].AssetID, pathPatternRules[0].ID, false))
 		recorder, err = acceptRecommendation(t, f, asset, recommendation.ID)
 		require.NoError(t, err)
 		require.Equal(t, 200, recorder.Code, recorder.Body.String())
 		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
-		require.Len(t, pathPatternRules, 1)
-		assert.False(t, pathPatternRules[0].Enabled, "accepting again does not enable a disabled rule")
+		assert.Len(t, pathPatternRules, 1, "accepting again does not create a second rule")
 
 		require.NoError(t, f.DB.Model(&asset).Update("recommendation_confidence_threshold", 0.4).Error)
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
@@ -244,7 +239,7 @@ func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *tes
 		// minVoterThreshold needs two distinct voters
 		secondVoterAsset := f.CreateAsset(voterProject.ID, "second-voter-asset")
 		for _, voterAssetID := range []uuid.UUID{voterAsset.ID, secondVoterAsset.ID} {
-			rule := models.VEXRule{AssetID: voterAssetID, CreatedByID: "voter", Enabled: true}
+			rule := models.VEXRule{AssetID: voterAssetID, CreatedByID: "voter"}
 			rule.VexSource = "manual"
 			rule.Title = "not exploitable"
 			rule.Justification = "the parser is never called"

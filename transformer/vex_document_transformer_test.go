@@ -19,20 +19,33 @@ import (
 	"os"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard-central-vex-exchange/convert"
 	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
+	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestDocumentStatementsToRules_OpenVEX(t *testing.T) {
+func documentStatementsToVEXRules(t *testing.T, dataset string, statements []schemas.VEXStatement) []models.VEXRule {
+	datasetRules := DocumentStatementsToDatasetRules(uuid.New(), dataset, statements)
+	rules := make([]models.VEXRule, 0, len(datasetRules))
+	for _, datasetRule := range datasetRules {
+		rule, ok := DatasetVEXRuleToVEXRule(datasetRule)
+		require.True(t, ok)
+		rules = append(rules, rule)
+	}
+	return rules
+}
+
+func TestDocumentStatementsToDatasetRules_OpenVEX(t *testing.T) {
 	document, err := os.ReadFile("testdata/test-openvex.json")
 	require.NoError(t, err)
 	statements, _, err := convert.Document(document)
 	require.NoError(t, err)
 
-	rules := DocumentStatementsToRules("test-openvex.json", statements)
+	rules := documentStatementsToVEXRules(t, "test-openvex.json", statements)
 
 	require.Len(t, rules, 1)
 	assert.Equal(t, "test-openvex.json", rules[0].VexSource)
@@ -44,7 +57,7 @@ func TestDocumentStatementsToRules_OpenVEX(t *testing.T) {
 	assert.Equal(t, "Govulncheck determined that the vulnerable code isn't called", rules[0].Justification)
 }
 
-func TestDocumentStatementsToRules_Statuses(t *testing.T) {
+func TestDocumentStatementsToDatasetRules_Statuses(t *testing.T) {
 	statement := func(status schemas.Status) schemas.VEXStatement {
 		return schemas.VEXStatement{Vulnerability: new("CVE-2026-1001"), PathPattern: schemas.PathPattern{"pkg:npm/lib@1.0.0"}, Status: status}
 	}
@@ -53,11 +66,11 @@ func TestDocumentStatementsToRules_Statuses(t *testing.T) {
 		schemas.StatusFixed:       dtos.EventTypeFalsePositive,
 		schemas.StatusAffected:    dtos.EventTypeComment,
 	} {
-		rules := DocumentStatementsToRules("document", []schemas.VEXStatement{statement(status)})
+		rules := documentStatementsToVEXRules(t, "document", []schemas.VEXStatement{statement(status)})
 		require.Len(t, rules, 1, status)
 		assert.Equal(t, expected, rules[0].EventType, status)
 	}
 
-	assert.Empty(t, DocumentStatementsToRules("document", []schemas.VEXStatement{statement(schemas.StatusUnderInvestigation)}))
-	assert.NotEmpty(t, DocumentStatementsToRules("document", []schemas.VEXStatement{statement(schemas.StatusNotAffected)}), "a not affected statement needs no justification")
+	assert.Empty(t, documentStatementsToVEXRules(t, "document", []schemas.VEXStatement{statement(schemas.StatusUnderInvestigation)}))
+	assert.NotEmpty(t, documentStatementsToVEXRules(t, "document", []schemas.VEXStatement{statement(schemas.StatusNotAffected)}), "a not affected statement needs no justification")
 }

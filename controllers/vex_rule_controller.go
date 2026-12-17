@@ -18,7 +18,6 @@ package controllers
 import (
 	"context"
 	"log/slog"
-	"net/url"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -398,7 +397,7 @@ func (c *VEXRuleController) AcceptRecommendations(ctx shared.Context) error {
 	asset := shared.GetAsset(ctx)
 	reqCtx := ctx.Request().Context()
 
-	recommendations, err := c.vexRuleRecommendationRepository.FindByIDsOrPackagesAndAssetID(reqCtx, nil, req.RecommendationIDs, req.Packages, asset.ID)
+	recommendations, err := c.vexRuleRecommendationRepository.FindByIDsOrPackagesAndAssetID(reqCtx, nil, req.RecommendationIDs, req.Packages, req.ExcludedRecommendationIDs, asset.ID)
 	if err != nil {
 		return echo.NewHTTPError(500, "failed to fetch the recommendations").WithInternal(err)
 	}
@@ -547,9 +546,9 @@ func (c *VEXRuleController) ListDatasets(ctx shared.Context) error {
 // @Success 200 {object} shared.Paged[dtos.VEXRulePackage]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages [get]
 func (c *VEXRuleController) ListDatasetPackages(ctx shared.Context) error {
-	dataset, err := datasetParam(ctx)
+	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
 	if err != nil {
-		return err
+		return echo.NewHTTPError(400, "invalid dataset").WithInternal(err)
 	}
 	packages, err := c.vexRuleRepository.FindDatasetPackagesPaged(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID, dataset, shared.GetPageInfo(ctx), ctx.QueryParam("search"))
 	if err != nil {
@@ -574,9 +573,9 @@ func (c *VEXRuleController) ListDatasetPackages(ctx shared.Context) error {
 // @Success 200 {object} shared.Paged[dtos.VEXRulesByVulnerability[dtos.DatasetVEXRule]]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages/vulns [get]
 func (c *VEXRuleController) ListDatasetRulesByPackage(ctx shared.Context) error {
-	dataset, err := datasetParam(ctx)
+	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
 	if err != nil {
-		return err
+		return echo.NewHTTPError(400, "invalid dataset").WithInternal(err)
 	}
 	pagedRules, err := c.vexRuleRepository.FindDatasetRulesByPackagePaged(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID, dataset, ctx.QueryParam("package"), shared.GetPageInfo(ctx), ctx.QueryParam("search"))
 	if err != nil {
@@ -591,15 +590,6 @@ func (c *VEXRuleController) ListDatasetRulesByPackage(ctx shared.Context) error 
 		}
 	}
 	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, transformer.GroupByVulnerability(pagedRules.Data, toDTO)))
-}
-
-// a VEX document of the asset is named by its url
-func datasetParam(ctx shared.Context) (string, error) {
-	dataset, err := url.PathUnescape(ctx.Param("dataset"))
-	if err != nil {
-		return "", echo.NewHTTPError(400, "invalid dataset").WithInternal(err)
-	}
-	return dataset, nil
 }
 
 // @Summary List the sources of the VEX rules of an asset

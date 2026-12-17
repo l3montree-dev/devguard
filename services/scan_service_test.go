@@ -251,16 +251,21 @@ func TestIngestVexFromExternalReferences(t *testing.T) {
 			return ref.URL == vexURL && ref.AssetID == asset.ID
 		})).Return(nil)
 
-		vexRuleRepositoryMock.EXPECT().FindByAssetIDs(mock.Anything, mock.Anything, []uuid.UUID{asset.ID}).Return(nil, nil)
-		vexRuleRepositoryMock.EXPECT().UpsertBatch(mock.Anything, mock.Anything, mock.MatchedBy(func(rules []models.VEXRule) bool {
-			return len(rules) == 1
+		vexRuleRecommendationRepositoryMock := mocks.NewVEXRuleRecommendationRepository(t)
+
+		vexRuleRepositoryMock.EXPECT().ReplaceDocumentDatasets(mock.Anything, mock.Anything, asset.ID, []string{vexURL}, mock.MatchedBy(func(rules []models.DatasetVEXRule) bool {
+			return len(rules) == 1 && rules[0].Dataset == vexURL
 		})).Return(nil)
+		vexRuleRepositoryMock.EXPECT().MarkAsRecommended(mock.Anything, mock.Anything, asset.ID, []string{vexURL}).Return(nil)
+		vexRuleRepositoryMock.EXPECT().FindRecommendedByAssetIDs(mock.Anything, mock.Anything, []uuid.UUID{asset.ID}).Return(nil, nil)
+		vexRuleRecommendationRepositoryMock.EXPECT().ReplaceByAssetID(mock.Anything, mock.Anything, asset.ID, mock.Anything).Return(nil)
 		dependencyVulnRepositoryMock.EXPECT().GetAllOpenVulnsByAssetID(mock.Anything, mock.Anything, asset.ID, mock.Anything).Return(func(yield func([]models.DependencyVuln, error) bool) {})
 
 		s := &scanService{
-			externalReferenceRepository: externalReferenceRepositoryMock,
-			vexRuleRepository:           vexRuleRepositoryMock,
-			dependencyVulnRepository:    dependencyVulnRepositoryMock,
+			externalReferenceRepository:     externalReferenceRepositoryMock,
+			vexRuleRepository:               vexRuleRepositoryMock,
+			vexRuleRecommendationRepository: vexRuleRecommendationRepositoryMock,
+			dependencyVulnRepository:        dependencyVulnRepositoryMock,
 		}
 
 		refs := []cyclonedx.ExternalReference{

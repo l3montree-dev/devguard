@@ -338,7 +338,7 @@ func TestGithubIntegrationUpdateIssueUnlinksDeletedGithubIssue(t *testing.T) {
 		},
 		Slug:         "asset",
 		RepositoryID: new("github:123:owner/repo"),
-	}, "main", &vuln, nil)
+	}, "main", &vuln, nil, nil)
 
 	assert.NoError(t, err)
 	assert.Nil(t, vuln.GetTicketID())

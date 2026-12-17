@@ -520,6 +520,32 @@ func (c *ArtifactController) CSAFJSON(ctx shared.Context) error {
 	return ctx.JSON(200, advisory)
 }
 
+// One document for every artifact in every asset version, so a consumer needs a single external reference (and gets a
+// single VEX dataset) instead of one per artifact and version. Every path is rooted at its artifact@version.
+//
+// @Summary Get an aggregated CSAF VEX for the vulnerabilities of all artifacts in all versions of the asset
+// @Tags Assets
+// @Produce application/json
+// @Success 200 {object} object "CSAF advisory in JSON format"
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/csaf.json/ [get]
+// @Router /public/{assetID}/csaf.json [get]
+func (c *ArtifactController) AssetCSAFJSON(ctx shared.Context) error {
+	asset := shared.GetAsset(ctx)
+	org := shared.GetOrg(ctx)
+
+	dependencyVulns, err := c.dependencyVulnRepository.ListUnfixedByAssetID(ctx.Request().Context(), nil, asset.ID)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not fetch vulnerabilities").WithInternal(err)
+	}
+
+	title := fmt.Sprintf("Security advisory for %s", asset.Name)
+	advisory, err := c.csafService.GenerateCSAFReportForVulns(ctx.Request().Context(), org.Name, &title, dependencyVulns)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not build csaf").WithInternal(err)
+	}
+	return ctx.JSON(200, advisory)
+}
+
 func (c *ArtifactController) buildCycloneDXVex(ctx shared.Context) (*cdx.BOM, error) {
 	asset := shared.GetAsset(ctx)
 	assetVersion := shared.GetAssetVersion(ctx)

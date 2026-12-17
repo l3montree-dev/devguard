@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/integrations/commonint"
@@ -373,6 +374,7 @@ func (i *RedmineIntegration) UpdateIssue(
 	asset models.Asset,
 	assetVersionSlug string,
 	vuln models.Vuln,
+	refs *celrules.Refs,
 	userAgent *string,
 ) error {
 	repoID := utils.SafeDereference(asset.RepositoryID)
@@ -393,7 +395,7 @@ func (i *RedmineIntegration) UpdateIssue(
 
 	switch v := vuln.(type) {
 	case *models.DependencyVuln:
-		err = i.updateDependencyVulnTicket(ctx, v, ticketID, asset, client, settings, assetVersionSlug, org.Slug, project.Slug)
+		err = i.updateDependencyVulnTicket(ctx, v, ticketID, asset, refs, client, settings, assetVersionSlug, org.Slug, project.Slug)
 	case *models.FirstPartyVuln:
 		err = i.updateFirstPartyVulnTicket(ctx, v, ticketID, asset, client, settings, assetVersionSlug, org.Slug, project.Slug)
 	}
@@ -417,6 +419,7 @@ func (i *RedmineIntegration) updateDependencyVulnTicket(
 	dependencyVuln *models.DependencyVuln,
 	ticketID int,
 	asset models.Asset,
+	refs *celrules.Refs,
 	client *Client,
 	settings *models.RedmineIntegration,
 	assetVersionSlug string,
@@ -428,7 +431,7 @@ func (i *RedmineIntegration) updateDependencyVulnTicket(
 	priority := riskToPriorityID(*settings, *dependencyVuln.RiskAssessment)
 	componentTree := FormatComponentTree(*settings, dependencyVuln)
 
-	expectedState, err := commonint.LoadExpectedIssueState(ctx, i.assetVersionRepository, asset, dependencyVuln)
+	expectedState, err := commonint.LoadExpectedIssueState(ctx, i.assetVersionRepository, asset, dependencyVuln, refs)
 	if err != nil {
 		return err
 	}

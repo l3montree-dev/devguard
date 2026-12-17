@@ -63,13 +63,13 @@ func (r *vexRuleRecommendationRepository) FindByIDAndAssetID(ctx context.Context
 	return recommendation, err
 }
 
-// a package selects all recommendations of the asset whose dataset rule states about it
-func (r *vexRuleRecommendationRepository) FindByIDsOrPackagesAndAssetID(ctx context.Context, tx *gorm.DB, ids []string, packages []string, assetID uuid.UUID) ([]models.VEXRuleRecommendation, error) {
+func (r *vexRuleRecommendationRepository) FindByIDsOrPackagesAndAssetID(ctx context.Context, tx *gorm.DB, ids []string, packages []string, excludedIDs []string, assetID uuid.UUID) ([]models.VEXRuleRecommendation, error) {
 	var recommendations []models.VEXRuleRecommendation
 	err := r.GetDB(ctx, tx).
 		Preload("DatasetVEXRule").
 		Where("asset_id = ?", assetID).
 		Where("id = ANY (?) OR EXISTS (SELECT 1 FROM dataset_vex_rules d WHERE d.id = dataset_vex_rule_id AND "+statedPackageSQL+" = ANY (?))", pq.Array(ids), pq.Array(packages)).
+		Where("(id = ANY (?)) IS NOT TRUE", pq.Array(excludedIDs)).
 		Find(&recommendations).Error
 	return recommendations, err
 }
@@ -490,12 +490,31 @@ func (r *vexRuleRepository) DeleteBatch(ctx context.Context, tx *gorm.DB, rules 
 
 func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]dtos.VEXDataset, error) {
 	var datasets []dtos.VEXDataset
-	err := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).
-		Select("dataset AS name, COUNT(*) AS rule_count, MAX(updated_at) AS updated_at").
-		Where("asset_id IS NULL OR asset_id = ?", assetID).
-		Group("dataset").
-		Order("dataset").
-		Scan(&datasets).Error
+	// The full join keeps upstream URLs without rules, e.g. one that failed to fetch, so its error is listed.
+	err := r.GetDB(ctx, tx).Raw(`
+		SELECT COALESCE(d.name, e.url) AS name,
+			COALESCE(d.rule_count, 0) AS rule_count,
+			d.updated_at,
+			CASE WHEN e.url IS NOT NULL THEN @url WHEN d.asset_scoped THEN @upload ELSE @instance END AS kind,
+			e.type,
+			e.error,
+			e.products
+		FROM (
+			SELECT dataset AS name, COUNT(*) AS rule_count, MAX(updated_at) AS updated_at, BOOL_OR(asset_id IS NOT NULL) AS asset_scoped
+			FROM dataset_vex_rules
+			WHERE asset_id IS NULL OR asset_id = @asset
+			GROUP BY dataset
+		) d
+		FULL OUTER JOIN (
+			SELECT url, type, error, products FROM external_references WHERE asset_id = @asset
+		) e ON e.url = d.name
+		ORDER BY name`,
+		map[string]any{
+			"asset":    assetID,
+			"url":      dtos.VEXDatasetKindURL,
+			"upload":   dtos.VEXDatasetKindUpload,
+			"instance": dtos.VEXDatasetKindInstance,
+		}).Scan(&datasets).Error
 	return datasets, err
 }
 

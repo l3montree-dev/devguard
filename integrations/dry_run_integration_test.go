@@ -80,7 +80,7 @@ func TestDryRunIntegration(t *testing.T) {
 
 		vuln := &models.DependencyVuln{}
 		vuln.ID = uuid.New()
-		err := dr.UpdateIssue(context.Background(), models.Org{}, models.Project{}, dryRunTestAsset(), "v1", vuln, nil)
+		err := dr.UpdateIssue(context.Background(), models.Org{}, models.Project{}, dryRunTestAsset(), "v1", vuln, nil, nil)
 		assert.NoError(t, err)
 	})
 
