@@ -70,7 +70,7 @@ const pipelineConcurrency = 10
 func (runner *DaemonRunner) assetPipelineSteps() []assetPipelineStep {
 	return []assetPipelineStep{
 		{events.TopicPipelineDeleteOldAssetVersions, StageDeleteOldAssetVersions, "pipeline.delete-old-versions", runner.deleteOldAssetVersions},
-		{events.TopicPipelineSyncUpstream, StageSyncUpstream, "pipeline.sync-upstream", runner.syncUpstream},
+		{events.TopicPipelineSyncAssetDatasets, StageSyncAssetDatasets, "pipeline.sync-asset-datasets", runner.syncAssetDatasets},
 		{events.TopicPipelineFindLicenseRisks, StageFindLicenseRisks, "pipeline.find-license-risks", runner.findLicenseRisks},
 		{events.TopicPipelineApplyVEXRules, StageApplyVEXRules, "pipeline.apply-vex-rules", runner.applyAssetVEXRules},
 		{events.TopicPipelineRecalculateRisk, StageRecalculateRiskForVulnerabilities, "pipeline.recalculate-risk", runner.recalculateRiskForVulnerabilities},
@@ -406,7 +406,7 @@ func (runner *DaemonRunner) deleteOldAssetVersions(ctx context.Context, a *asset
 	return nil
 }
 
-func (runner *DaemonRunner) syncUpstream(ctx context.Context, a *assetWithProjectAndOrg) error {
+func (runner *DaemonRunner) syncAssetDatasets(ctx context.Context, a *assetWithProjectAndOrg) error {
 	asset := a.asset
 	vexRefs, err := runner.externalReferenceRepository.FindByAssetID(ctx, runner.db, asset.ID)
 	if err != nil {
@@ -503,7 +503,7 @@ func (runner *DaemonRunner) findLicenseRisksOfArtifact(ctx context.Context, asse
 // applyAssetVEXRules re-applies this asset's VEX rules on a schedule, not only at
 // rule-creation time or against whatever a scan just found. This is what catches
 // a rule that starts matching a vuln later - e.g. an upstream rule ingested by
-// syncUpstream above, or a rule whose CEL expression changed since it last ran.
+// syncAssetDatasets above, or a rule whose CEL expression changed since it last ran.
 //
 // False-positive/accepted rules are only evaluated against currently open vulns
 // (closing an already-closed vuln again is a no-op anyway). Reopen rules are the

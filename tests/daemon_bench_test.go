@@ -141,7 +141,7 @@ func BenchmarkScanAllAssets(b *testing.B) {
 // are replaced by an offline stand in and every outbound http request is refused,
 // so their network time is not part of the estimate.
 //
-//	DEVGUARD_BENCH_ASSETS_PER_BUCKET=5 DEVGUARD_BENCH_SEED=1 DEVGUARD_BENCH_STAGES=CollectStats,SyncUpstream \
+//	DEVGUARD_BENCH_ASSETS_PER_BUCKET=5 DEVGUARD_BENCH_SEED=1 DEVGUARD_BENCH_STAGES=CollectStats,SyncAssetDatasets \
 //		go test -run=^$ -bench=BenchmarkAssetPipeline -benchtime=1x -timeout=60m ./tests/
 func BenchmarkAssetPipeline(b *testing.B) {
 	db, pool, cleanup := initDevDatabase()

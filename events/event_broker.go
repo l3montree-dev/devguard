@@ -69,7 +69,7 @@ const (
 	// asset pipeline steps - one job per asset and step, the payload is an AssetPipelinePayload.
 	// they run on QueueAssetPipeline, see assetPipelineTopicPrefix
 	TopicPipelineDeleteOldAssetVersions   NotifyTopic = "pipeline.deleteOldAssetVersions"
-	TopicPipelineSyncUpstream             NotifyTopic = "pipeline.syncUpstream"
+	TopicPipelineSyncAssetDatasets        NotifyTopic = "pipeline.syncAssetDatasets"
 	TopicPipelineFindLicenseRisks         NotifyTopic = "pipeline.findLicenseRisks"
 	TopicPipelineApplyVEXRules            NotifyTopic = "pipeline.applyVEXRules"
 	TopicPipelineRecalculateRisk          NotifyTopic = "pipeline.recalculateRisk"
