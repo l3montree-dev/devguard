@@ -32,7 +32,5 @@ type ExternalReference struct {
 }
 
 type CreateExternalReferenceRequest struct {
-	URL              string                `json:"url" validate:"required,url,max=2048"`
-	Type             ExternalReferenceType `json:"type" validate:"required,oneof=cyclonedx csaf openvex"`
-	CSAFPackageScope string                `json:"csafPackageScope" validate:"max=2048"` // only relevant for csaf references - NEEDS TO BE A VALID PURL
+	URL string `json:"url" validate:"required,url,max=2048"`
 }

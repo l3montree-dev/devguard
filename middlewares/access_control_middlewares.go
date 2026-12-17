@@ -348,10 +348,9 @@ func resolveActorScope(ctx context.Context, session shared.AuthSession, resolved
 	}
 }
 
-func ShareMiddleware(orgRepository shared.OrganizationRepository, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRepository shared.ArtifactRepository) echo.MiddlewareFunc {
+func AssetShareMiddleware(orgRepository shared.OrganizationRepository, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(ctx shared.Context) error {
-			// get the assetID from the url
 			assetID, err := shared.GetURLDecodedParam(ctx, "assetID")
 			if err != nil {
 				slog.Error("could not get assetID from url", "err", err)
@@ -363,13 +362,11 @@ func ShareMiddleware(orgRepository shared.OrganizationRepository, projectReposit
 				slog.Error("invalid assetID format", "assetID", assetID, "err", err)
 				return echo.NewHTTPError(400, "invalid assetID format")
 			}
-			// get the asset
 			asset, err := assetRepository.Read(ctx.Request().Context(), nil, assetUUID)
 			if err != nil {
 				slog.Error("could not find asset in ShareMiddleware", "assetID", assetID, "err", err)
 				return echo.NewHTTPError(404, "could not find asset")
 			}
-			// fetch org and project
 			project, err := projectRepository.Read(ctx.Request().Context(), nil, asset.ProjectID)
 			if err != nil {
 				slog.Error("could not find project in ShareMiddleware", "assetID", assetID, "projectID", asset.ProjectID, "err", err)
@@ -381,13 +378,26 @@ func ShareMiddleware(orgRepository shared.OrganizationRepository, projectReposit
 				return echo.NewHTTPError(404, "could not find asset")
 			}
 
-			// check if sharing is enabled
 			if !asset.SharesInformation {
 				slog.Warn("access denied in ShareMiddleware - sharing not enabled", "assetID", assetID)
 				return echo.NewHTTPError(404, "could not find asset")
 			}
 
-			// resolve asset version from path param
+			shared.SetOrg(ctx, org)
+			shared.SetProject(ctx, project)
+			shared.SetAsset(ctx, asset)
+
+			return next(ctx)
+		}
+	}
+}
+
+func ShareMiddleware(orgRepository shared.OrganizationRepository, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRepository shared.ArtifactRepository) echo.MiddlewareFunc {
+	assetShare := AssetShareMiddleware(orgRepository, projectRepository, assetRepository)
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return assetShare(func(ctx shared.Context) error {
+			asset := shared.GetAsset(ctx)
+
 			assetVersionSlug, err := shared.GetAssetVersionSlugOrName(ctx)
 			if err != nil {
 				slog.Error("could not get assetVersionSlug from url", "err", err)
@@ -395,11 +405,10 @@ func ShareMiddleware(orgRepository shared.OrganizationRepository, projectReposit
 			}
 			assetVersion, err := readAssetVersionBySlugOrName(ctx.Request().Context(), assetVersionRepository, asset.ID, assetVersionSlug)
 			if err != nil {
-				slog.Error("could not find asset version in ShareMiddleware", "assetID", assetID, "assetVersionSlug", assetVersionSlug, "err", err)
+				slog.Error("could not find asset version in ShareMiddleware", "assetID", asset.ID, "assetVersionSlug", assetVersionSlug, "err", err)
 				return echo.NewHTTPError(404, "could not find asset version")
 			}
 
-			// resolve artifact from path param
 			artifactName, err := shared.GetArtifactName(ctx)
 			if err != nil {
 				slog.Error("could not get artifactName from url", "err", err)
@@ -407,18 +416,15 @@ func ShareMiddleware(orgRepository shared.OrganizationRepository, projectReposit
 			}
 			artifact, err := artifactRepository.ReadArtifact(ctx.Request().Context(), nil, artifactName, assetVersion.ID)
 			if err != nil {
-				slog.Error("could not find artifact in ShareMiddleware", "assetID", assetID, "artifactName", artifactName, "err", err)
+				slog.Error("could not find artifact in ShareMiddleware", "assetID", asset.ID, "artifactName", artifactName, "err", err)
 				return echo.NewHTTPError(404, "could not find artifact")
 			}
-			shared.SetArtifact(ctx, artifact)
 
-			shared.SetOrg(ctx, org)
-			shared.SetProject(ctx, project)
-			shared.SetAsset(ctx, asset)
+			shared.SetArtifact(ctx, artifact)
 			shared.SetAssetVersion(ctx, assetVersion)
 
 			return next(ctx)
-		}
+		})
 	}
 }
 

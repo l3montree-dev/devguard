@@ -275,6 +275,19 @@ func (repository *dependencyVulnRepository) ListUnfixedByAssetAndAssetVersion(ct
 	return dependencyVulns, nil
 }
 
+func (repository *dependencyVulnRepository) ListUnfixedByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]models.DependencyVuln, error) {
+	var dependencyVulns = []models.DependencyVuln{}
+	if err := repository.Repository.GetDB(ctx, tx).Preload("Artifacts").Preload("CVE").Preload("Events", func(db *gorm.DB) *gorm.DB {
+		return db.Order("created_at ASC")
+	}).Preload("CVE.Exploits").Where("dependency_vulns.asset_id = ? AND dependency_vulns.state != ?", assetID, dtos.VulnStateFixed).Find(&dependencyVulns).Error; err != nil {
+		return nil, err
+	}
+	if err := repository.AttachGroupEvents(ctx, tx, dependencyVulns, nil); err != nil {
+		return nil, err
+	}
+	return dependencyVulns, nil
+}
+
 type riskStats struct {
 	TotalRisk           float64 `json:"total_risk"`
 	AvgRisk             float64 `json:"avg_risk"`

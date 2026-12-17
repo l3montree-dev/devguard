@@ -325,6 +325,7 @@ type DependencyVulnRepository interface {
 	ApplyGroupEventsAndSave(ctx context.Context, tx DB, events []models.VulnEvent) ([]int64, error)
 	GetDependencyVulnsByDefaultAssetVersion(ctx context.Context, tx DB, assetID uuid.UUID, artifactName *string) ([]models.DependencyVuln, error)
 	ListUnfixedByAssetAndAssetVersion(ctx context.Context, tx DB, assetVersionID uuid.UUID, artifactID *uuid.UUID) ([]models.DependencyVuln, error)
+	ListUnfixedByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.DependencyVuln, error)
 	GetHintsInOrganizationForVuln(ctx context.Context, tx DB, orgID uuid.UUID, pURL string, cveID string) (dtos.DependencyVulnHints, error)
 	GetAllByAssetIDAndState(ctx context.Context, tx DB, assetID uuid.UUID, state dtos.VulnState, durationSinceStateChange time.Duration) ([]models.DependencyVuln, error)
 	GetDependencyVulnsByOtherAssetVersions(ctx context.Context, tx DB, assetVersionID uuid.UUID, assetID uuid.UUID, assetSignatures []int64) ([]models.DependencyVuln, error)

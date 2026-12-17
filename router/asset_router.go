@@ -45,6 +45,7 @@ func NewAssetRouter(
 	secretController *controllers.SecretController,
 	webhookIntegration *controllers.WebhookController,
 	teamController *controllers.TeamController,
+	artifactController *controllers.ArtifactController,
 ) AssetRouter {
 	/**
 	Asset scoped router
@@ -64,6 +65,7 @@ func NewAssetRouter(
 	assetRouter.GET("/in-toto/root.layout.json/", intotoController.RootLayout)
 	assetRouter.GET("/members/", assetController.Members)
 	assetRouter.GET("/badges/:badge/", assetController.GetBadges)
+	assetRouter.GET("/csaf.json/", artifactController.AssetCSAFJSON)
 	assetRouter.GET("/logs/", logController.ListPagedForAsset, middlewares.NeededScope([]string{"scan"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionUpdate))
 	assetRouter.GET("/compliance-postures/catalogs/", complianceCatalogController.AssetListCatalogs)
 	assetRouter.GET("/compliance-components/", complianceComponentController.AssetList)

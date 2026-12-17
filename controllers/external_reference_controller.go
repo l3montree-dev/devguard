@@ -105,10 +105,19 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
 
+	_, valid, invalid := c.FetchVexFromUpstream(ctx.Request().Context(), asset.ID, []string{req.URL})
+	if len(valid) == 0 {
+		reason := "could not detect the VEX format of the url"
+		if len(invalid) > 0 && invalid[0].Error != nil {
+			reason = *invalid[0].Error
+		}
+		return echo.NewHTTPError(400, reason)
+	}
+
 	ref := models.ExternalReference{
 		AssetID: asset.ID,
 		URL:     req.URL,
-		Type:    req.Type, // already validated by struct tags
+		Type:    valid[0].Type,
 	}
 
 	if err := c.externalReferenceRepository.Create(ctx.Request().Context(), nil, &ref); err != nil {

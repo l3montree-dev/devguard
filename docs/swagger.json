@@ -7503,27 +7503,12 @@
             },
             "dtos.CreateExternalReferenceRequest": {
                 "properties": {
-                    "csafPackageScope": {
-                        "description": "only relevant for csaf references - NEEDS TO BE A VALID PURL",
-                        "maxLength": 2048,
-                        "type": "string"
-                    },
-                    "type": {
-                        "$ref": "#/components/schemas/dtos.ExternalReferenceType",
-                        "enum": [
-                            "cyclonedx",
-                            "csaf",
-                            "openvex"
-                        ]
-                    },
                     "url": {
                         "maxLength": 2048,
                         "type": "string"
                     }
                 },
                 "required": [
-                    "csafPackageScope",
-                    "type",
                     "url"
                 ],
                 "type": "object"
