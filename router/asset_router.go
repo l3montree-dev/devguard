@@ -44,6 +44,7 @@ func NewAssetRouter(
 	labelController *controllers.LabelController,
 	secretController *controllers.SecretController,
 	webhookIntegration *controllers.WebhookController,
+	teamController *controllers.TeamController,
 ) AssetRouter {
 	/**
 	Asset scoped router
@@ -73,6 +74,7 @@ func NewAssetRouter(
 	assetRouter.GET("/export/", assetController.ExportAsset, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionDelete))
 	assetRouter.GET("/secrets/", assetController.GetSecrets, middlewares.NeededScope([]string{"manage"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionUpdate))
 	assetRouter.GET("/labels/", labelController.ListOnAssetLevel)
+	assetRouter.GET("/teams/", teamController.ListOfAsset)
 
 	assetRouter.POST("/signing-key/", assetController.AttachSigningKey, middlewares.NeededScope([]string{"scan"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 	assetRouter.POST("/in-toto/", intotoController.Create, middlewares.NeededScope([]string{"scan"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
@@ -99,17 +101,21 @@ func NewAssetRouter(
 	assetUpdateAccessControlRequired.POST("/integrations/webhook/test/", webhookIntegration.AssetTest)
 
 	assetUpdateAccessControlRequired.PUT("/members/:userID/", assetController.ChangeRole)
+	assetUpdateAccessControlRequired.PUT("/members/invitations/:invitationID/", assetController.ChangeInvitationRole)
 	assetUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
 	assetUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.AssetUpdate)
+	assetUpdateAccessControlRequired.PUT("/teams/:teamID/", teamController.SetRoleInAsset)
 	assetUpdateAccessControlRequired.PATCH("/", assetController.Update)
 
 	assetUpdateAccessControlRequired.DELETE("/members/:userID/", assetController.RemoveMember)
+	assetUpdateAccessControlRequired.DELETE("/members/invitations/:invitationID/", assetController.RemoveInvitation)
 	assetUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByAsset)
 	assetUpdateAccessControlRequired.POST("/compliance-postures/catalogs/", complianceCatalogController.AssetSaveCatalog)
 	assetUpdateAccessControlRequired.DELETE("/compliance-postures/catalogs/:name/", complianceCatalogController.AssetDeleteCatalog)
 	assetUpdateAccessControlRequired.POST("/compliance-components/", complianceComponentController.AssetUpload)
 	assetUpdateAccessControlRequired.DELETE("/compliance-components/:complianceComponentID/", complianceComponentController.AssetDelete)
 	assetUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
+	assetUpdateAccessControlRequired.DELETE("/teams/:teamID/", teamController.RemoveFromAsset)
 	assetUpdateAccessControlRequired.DELETE("/devguard-secrets/:id/", secretController.AssetDelete)
 	assetUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.AssetDelete)
 

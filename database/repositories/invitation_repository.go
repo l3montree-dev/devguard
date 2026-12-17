@@ -16,6 +16,7 @@ package repositories
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
@@ -49,5 +50,11 @@ func (g *InvitationRepository) Save(ctx context.Context, tx *gorm.DB, invitation
 func (g *InvitationRepository) FindByOrgID(ctx context.Context, tx *gorm.DB, orgID string) ([]models.Invitation, error) {
 	var t []models.Invitation
 	err := g.GetDB(ctx, tx).Model(models.Invitation{}).Preload("Organization").Where("organization_id = ?", orgID).Find(&t).Error
+	return t, err
+}
+
+func (g *InvitationRepository) FindExpired(ctx context.Context, tx *gorm.DB, now time.Time) ([]models.Invitation, error) {
+	var t []models.Invitation
+	err := g.GetDB(ctx, tx).Model(models.Invitation{}).Where("created_at < ?", now.Add(-models.InvitationExpiryDuration)).Find(&t).Error
 	return t, err
 }
