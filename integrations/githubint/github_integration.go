@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/google/go-github/v62/github"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
@@ -525,7 +526,7 @@ func (githubIntegration *GithubIntegration) HandleWebhook(ctx shared.Context) er
 			return err
 		}
 
-		err = githubIntegration.UpdateIssue(reqCtx, org, project, asset, assetVersion.Slug, vuln, &userAgent)
+		err = githubIntegration.UpdateIssue(reqCtx, org, project, asset, assetVersion.Slug, vuln, nil, &userAgent)
 
 		if err != nil {
 			slog.Error("could not update issue", "err", err)
@@ -838,12 +839,12 @@ func (githubIntegration *GithubIntegration) HandleEvent(ctx context.Context, eve
 			})
 			return err
 		}
-		return githubIntegration.UpdateIssue(ctx, shared.GetOrg(event.Ctx), shared.GetProject(event.Ctx), asset, assetVersionSlug, vuln, userAgent)
+		return githubIntegration.UpdateIssue(ctx, shared.GetOrg(event.Ctx), shared.GetProject(event.Ctx), asset, assetVersionSlug, vuln, nil, userAgent)
 	}
 	return nil
 }
 
-func (githubIntegration *GithubIntegration) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
+func (githubIntegration *GithubIntegration) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string) error {
 	ctx, span := githubTracer.Start(ctx, "GithubIntegration.UpdateIssue")
 	defer span.End()
 	span.SetAttributes(
@@ -868,7 +869,7 @@ func (githubIntegration *GithubIntegration) UpdateIssue(ctx context.Context, org
 
 	switch v := vuln.(type) {
 	case *models.DependencyVuln:
-		err = githubIntegration.updateDependencyVulnTicket(ctx, v, asset, client, assetVersionSlug, org.Slug, project.Slug, owner, repo)
+		err = githubIntegration.updateDependencyVulnTicket(ctx, v, asset, refs, client, assetVersionSlug, org.Slug, project.Slug, owner, repo)
 	case *models.FirstPartyVuln:
 		err = githubIntegration.updateFirstPartyVulnTicket(ctx, v, asset, client, assetVersionSlug, org.Slug, project.Slug, owner, repo)
 	}
@@ -914,7 +915,7 @@ func (githubIntegration *GithubIntegration) updateFirstPartyVulnTicket(ctx conte
 	return err
 }
 
-func (githubIntegration *GithubIntegration) updateDependencyVulnTicket(ctx context.Context, dependencyVuln *models.DependencyVuln, asset models.Asset, client shared.GithubClientFacade, assetVersionSlug, orgSlug, projectSlug, owner, repo string) error {
+func (githubIntegration *GithubIntegration) updateDependencyVulnTicket(ctx context.Context, dependencyVuln *models.DependencyVuln, asset models.Asset, refs *celrules.Refs, client shared.GithubClientFacade, assetVersionSlug, orgSlug, projectSlug, owner, repo string) error {
 
 	riskMetrics, vector := vulndb.RiskCalculation(dependencyVuln.CVE, asset.Environmental)
 
@@ -924,7 +925,7 @@ func (githubIntegration *GithubIntegration) updateDependencyVulnTicket(ctx conte
 
 	_, ticketNumber := githubTicketIDToIDAndNumber(*dependencyVuln.TicketID)
 
-	expectedIssueState, err := commonint.LoadExpectedIssueState(ctx, githubIntegration.assetVersionRepository, asset, dependencyVuln)
+	expectedIssueState, err := commonint.LoadExpectedIssueState(ctx, githubIntegration.assetVersionRepository, asset, dependencyVuln, refs)
 	if err != nil {
 		return err
 	}
