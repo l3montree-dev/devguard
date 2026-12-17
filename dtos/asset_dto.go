@@ -134,7 +134,7 @@ type Asset struct {
 	ExternalEntityID         *string `json:"externalEntityId,omitempty"`
 	ExternalBotUserLink      *string `json:"externalBotUserLink,omitempty"`
 
-	RepositoryProvider                *string  `json:"repositoryProvider,omitempty"`
+	RepositoryProvider                *string  `json:"repositoryProvider"`
 	IsPublic                          bool     `json:"isPublic"`
 	SharesInformation                 bool     `json:"sharesInformation"`
 	RecommendationConfidenceThreshold *float64 `json:"recommendationConfidenceThreshold"`
@@ -211,7 +211,7 @@ type AssetPatchRequest struct {
 
 	WebhookSecret *string `json:"webhookSecret" validate:"omitempty,max=1024"`
 
-	RepositoryProvider *string `json:"repositoryProvider" validate:"omitempty,oneof=github gitlab"` // either null or github or gitlab, etc.
+	RepositoryProvider *string `json:"repositoryProvider" validate:"omitempty,oneof='' github gitlab"` // either null or github or gitlab, etc.
 	IsPublic           *bool   `json:"isPublic"`
 
 	SharesInformation *bool `json:"sharesInformation"`
