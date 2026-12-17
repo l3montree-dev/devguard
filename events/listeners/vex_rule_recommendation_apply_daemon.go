@@ -19,6 +19,7 @@ import (
 	"context"
 	goerrors "errors"
 	"log/slog"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
@@ -38,7 +39,15 @@ func (runner *DaemonRunner) RunVEXRuleRecommendationApplyDaemon(ctx context.Cont
 	if err := runner.deleteUnlistedRecommendedVEXRules(ctx, utils.Map(assets, func(asset models.Asset) uuid.UUID { return asset.ID })); err != nil {
 		errs = append(errs, errors.Wrap(err, "failed to delete the unlisted recommended rules"))
 	}
+	// only few assets have recommendations, a query per asset took seconds
+	var recommendedAssetIDs []uuid.UUID
+	if err := runner.db.WithContext(ctx).Model(&models.VEXRuleRecommendation{}).Distinct("asset_id").Pluck("asset_id", &recommendedAssetIDs).Error; err != nil {
+		return goerrors.Join(append(errs, errors.Wrap(err, "failed to fetch the assets with recommendations"))...)
+	}
 	for _, asset := range assets {
+		if !slices.Contains(recommendedAssetIDs, asset.ID) {
+			continue
+		}
 		if err := runner.applyVEXRuleRecommendations(ctx, asset); err != nil {
 			errs = append(errs, errors.Wrapf(err, "failed to apply the recommendations of asset %s", asset.ID))
 		}

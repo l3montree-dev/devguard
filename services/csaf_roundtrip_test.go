@@ -24,6 +24,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,8 +40,14 @@ func rulesOfDocument(t *testing.T, document any, source string) []models.VEXRule
 	t.Helper()
 	body, err := json.Marshal(document)
 	require.NoError(t, err)
-	rules, _, err := VexRulesFromDocument(body, source)
+	datasetRules, _, err := VexDatasetFromDocument(body, uuid.New(), source)
 	require.NoError(t, err)
+	rules := make([]models.VEXRule, 0, len(datasetRules))
+	for _, datasetRule := range datasetRules {
+		rule, ok := transformer.DatasetVEXRuleToVEXRule(datasetRule)
+		require.True(t, ok)
+		rules = append(rules, rule)
+	}
 	return rules
 }
 
