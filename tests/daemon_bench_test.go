@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events/listeners"
@@ -379,7 +380,7 @@ func (offline *offlineIntegrationAggregate) CreateIssue(ctx context.Context, ass
 	return nil
 }
 
-func (offline *offlineIntegrationAggregate) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
+func (offline *offlineIntegrationAggregate) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string) error {
 	offline.issuesUpdated.Add(1)
 	return nil
 }

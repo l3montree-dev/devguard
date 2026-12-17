@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
@@ -1294,7 +1295,7 @@ func (g *GitlabIntegration) TestAndSave(ctx shared.Context) error {
 	})
 }
 
-func (g *GitlabIntegration) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
+func (g *GitlabIntegration) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string) error {
 	ctx, span := gitlabTracer.Start(ctx, "GitlabIntegration.UpdateIssue")
 	defer span.End()
 	span.SetAttributes(
@@ -1308,7 +1309,7 @@ func (g *GitlabIntegration) UpdateIssue(ctx context.Context, org models.Org, pro
 
 	switch v := vuln.(type) {
 	case *models.DependencyVuln:
-		err = g.updateDependencyVulnIssue(ctx, v, asset, client, assetVersionSlug, org.Slug, project.Slug, projectID)
+		err = g.updateDependencyVulnIssue(ctx, v, asset, refs, client, assetVersionSlug, org.Slug, project.Slug, projectID)
 
 	case *models.FirstPartyVuln:
 		err = g.updateFirstPartyIssue(ctx, v, asset, client, assetVersionSlug, org.Slug, project.Slug, projectID)
@@ -1356,7 +1357,7 @@ func (g *GitlabIntegration) updateFirstPartyIssue(ctx context.Context, dependenc
 	return err
 }
 
-func (g *GitlabIntegration) updateDependencyVulnIssue(ctx context.Context, dependencyVuln *models.DependencyVuln, asset models.Asset, client shared.GitlabClientFacade, assetVersionSlug, orgSlug, projectSlug string, projectID int) error {
+func (g *GitlabIntegration) updateDependencyVulnIssue(ctx context.Context, dependencyVuln *models.DependencyVuln, asset models.Asset, refs *celrules.Refs, client shared.GitlabClientFacade, assetVersionSlug, orgSlug, projectSlug string, projectID int) error {
 
 	riskMetrics, vector := vulndb.RiskCalculation(dependencyVuln.CVE, asset.Environmental)
 
@@ -1370,7 +1371,7 @@ func (g *GitlabIntegration) updateDependencyVulnIssue(ctx context.Context, depen
 	}
 	labels := commonint.GetLabels(dependencyVuln, orgSlug, projectSlug, asset.Slug)
 
-	expectedState, err := commonint.LoadExpectedIssueState(ctx, g.assetVersionRepository, asset, dependencyVuln)
+	expectedState, err := commonint.LoadExpectedIssueState(ctx, g.assetVersionRepository, asset, dependencyVuln, refs)
 	if err != nil {
 		return err
 	}

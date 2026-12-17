@@ -193,7 +193,7 @@ func (s *firstPartyVulnService) updateIssue(ctx context.Context, org models.Org,
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
-	err := s.thirdPartyIntegration.UpdateIssue(ctx, org, project, asset, assetVersionSlug, &vulnerability, userAgent)
+	err := s.thirdPartyIntegration.UpdateIssue(ctx, org, project, asset, assetVersionSlug, &vulnerability, nil, userAgent)
 	if err != nil {
 		return err
 	}

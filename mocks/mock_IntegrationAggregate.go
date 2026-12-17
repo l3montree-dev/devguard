@@ -7,6 +7,7 @@ package mocks
 import (
 	"context"
 
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
@@ -967,16 +968,16 @@ func (_c *IntegrationAggregate_ListRepositories_Call) RunAndReturn(run func(ctx 
 }
 
 // UpdateIssue provides a mock function for the type IntegrationAggregate
-func (_mock *IntegrationAggregate) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
-	ret := _mock.Called(ctx, org, project, asset, assetVersionSlug, vuln, userAgent)
+func (_mock *IntegrationAggregate) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string) error {
+	ret := _mock.Called(ctx, org, project, asset, assetVersionSlug, vuln, refs, userAgent)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateIssue")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, models.Org, models.Project, models.Asset, string, models.Vuln, *string) error); ok {
-		r0 = returnFunc(ctx, org, project, asset, assetVersionSlug, vuln, userAgent)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.Org, models.Project, models.Asset, string, models.Vuln, *celrules.Refs, *string) error); ok {
+		r0 = returnFunc(ctx, org, project, asset, assetVersionSlug, vuln, refs, userAgent)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -995,12 +996,13 @@ type IntegrationAggregate_UpdateIssue_Call struct {
 //   - asset models.Asset
 //   - assetVersionSlug string
 //   - vuln models.Vuln
+//   - refs *celrules.Refs
 //   - userAgent *string
-func (_e *IntegrationAggregate_Expecter) UpdateIssue(ctx any, org any, project any, asset any, assetVersionSlug any, vuln any, userAgent any) *IntegrationAggregate_UpdateIssue_Call {
-	return &IntegrationAggregate_UpdateIssue_Call{Call: _e.mock.On("UpdateIssue", ctx, org, project, asset, assetVersionSlug, vuln, userAgent)}
+func (_e *IntegrationAggregate_Expecter) UpdateIssue(ctx any, org any, project any, asset any, assetVersionSlug any, vuln any, refs any, userAgent any) *IntegrationAggregate_UpdateIssue_Call {
+	return &IntegrationAggregate_UpdateIssue_Call{Call: _e.mock.On("UpdateIssue", ctx, org, project, asset, assetVersionSlug, vuln, refs, userAgent)}
 }
 
-func (_c *IntegrationAggregate_UpdateIssue_Call) Run(run func(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string)) *IntegrationAggregate_UpdateIssue_Call {
+func (_c *IntegrationAggregate_UpdateIssue_Call) Run(run func(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string)) *IntegrationAggregate_UpdateIssue_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1026,9 +1028,13 @@ func (_c *IntegrationAggregate_UpdateIssue_Call) Run(run func(ctx context.Contex
 		if args[5] != nil {
 			arg5 = args[5].(models.Vuln)
 		}
-		var arg6 *string
+		var arg6 *celrules.Refs
 		if args[6] != nil {
-			arg6 = args[6].(*string)
+			arg6 = args[6].(*celrules.Refs)
+		}
+		var arg7 *string
+		if args[7] != nil {
+			arg7 = args[7].(*string)
 		}
 		run(
 			arg0,
@@ -1038,6 +1044,7 @@ func (_c *IntegrationAggregate_UpdateIssue_Call) Run(run func(ctx context.Contex
 			arg4,
 			arg5,
 			arg6,
+			arg7,
 		)
 	})
 	return _c
@@ -1048,7 +1055,7 @@ func (_c *IntegrationAggregate_UpdateIssue_Call) Return(err error) *IntegrationA
 	return _c
 }
 
-func (_c *IntegrationAggregate_UpdateIssue_Call) RunAndReturn(run func(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error) *IntegrationAggregate_UpdateIssue_Call {
+func (_c *IntegrationAggregate_UpdateIssue_Call) RunAndReturn(run func(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string) error) *IntegrationAggregate_UpdateIssue_Call {
 	_c.Call.Return(run)
 	return _c
 }
