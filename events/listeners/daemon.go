@@ -196,10 +196,12 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		// components without a license yet are skipped by the license risks, the next pipeline run after their enrichment picks them up
 		{events.TopicSBOMCreated, runner.enqueueStep(events.TopicPipelineFindLicenseRisks)},
 		{events.TopicSBOMCreated, runner.enqueueDaemon(events.TopicSyncComponents)},
+		{events.TopicSBOMCreated, runner.enqueueLabelRules()},
 		{events.TopicSBOMCreated, runner.artifactJob("could not handle sbom created event", runner.sendSBOMCreatedEvent)},
 		{events.TopicDependencyVulnsDetected, runner.artifactJob("could not handle dependency vulns detected event", runner.sendDependencyVulnsDetectedEvent)},
 		// the ticket sync is followed by the ticket differences and the stats
 		{events.TopicFirstPartyScanned, runner.enqueueStep(events.TopicPipelineSyncTickets)},
+		{events.TopicFirstPartyScanned, runner.enqueueLabelRules()},
 		{events.TopicFirstPartyScanned, runner.artifactJob("could not handle first party vulns detected event", runner.sendFirstPartyVulnsDetectedEvent)},
 		{events.TopicVEXRuleCreated, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		{events.TopicVEXRuleDeleted, runner.enqueueStep(events.TopicPipelineSyncTickets)},

@@ -19,7 +19,7 @@ INSERT INTO public.labels (organization_id, project_id, label, description, back
 SELECT p.organization_id, p.id, d.label, d.description, d.background_color, d.cel_expression
 FROM public.projects p
 CROSS JOIN (VALUES
-    ('latest', 'The artifacts of the most recently created tag', '#2563eb', 'ref.isLatestByCreatedAt'),
+    ('latest', 'The artifacts of the most recently created tag', '#2563eb', 'ref.isLatestTagByCreatedAt'),
     ('default-branch', 'The artifacts of the default branch', '#16a34a', 'ref.defaultBranch')
 ) AS d(label, description, background_color, cel_expression)
 WHERE p.parent_id IS NULL

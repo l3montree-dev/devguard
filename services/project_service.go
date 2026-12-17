@@ -34,7 +34,7 @@ var defaultProjectLabels = []models.Label{
 		Label:           "latest",
 		Description:     "The artifacts of the most recently created tag",
 		BackgroundColor: "#2563eb",
-		CelExpression:   new("ref.isLatestByCreatedAt"),
+		CelExpression:   new("ref.isLatestTagByCreatedAt"),
 	},
 	{
 		Label:           "default-branch",

@@ -16,7 +16,9 @@
 package celrules
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Masterminds/semver"
@@ -33,12 +35,7 @@ type Refs struct {
 func NewRefs(assetVersions []models.AssetVersion) Refs {
 	refs := Refs{celMaps: make([]any, len(assetVersions)), index: make(map[uuid.UUID]int, len(assetVersions))}
 	versions := make([]*semver.Version, len(assetVersions))
-	latest := map[string]int{}
-	keep := func(key string, i int, greater func(j int) bool) {
-		if j, ok := latest[key]; !ok || greater(j) {
-			latest[key] = i
-		}
-	}
+	var tags, semverTags, stableTags []int
 
 	for i, assetVersion := range assetVersions {
 		refs.index[assetVersion.ID] = i
@@ -51,36 +48,73 @@ func NewRefs(assetVersions []models.AssetVersion) Refs {
 		if assetVersion.Type != models.AssetVersionTag {
 			continue
 		}
-		keep("isLatestByCreatedAt", i, func(j int) bool { return assetVersion.CreatedAt.After(assetVersions[j].CreatedAt) })
-
+		tags = append(tags, i)
 		version, err := semver.NewVersion(assetVersion.Name)
 		if err != nil {
 			continue
 		}
 		versions[i] = version
-		greater := func(j int) bool { return version.GreaterThan(versions[j]) }
-		keep("isLatestBySemverIncludingPrereleases", i, greater)
-		if version.Prerelease() != "" {
-			continue
+		semverTags = append(semverTags, i)
+		if version.Prerelease() == "" {
+			stableTags = append(stableTags, i)
 		}
-		keep("isLatestBySemverStable", i, greater)
-		keep(fmt.Sprintf("isLatestBySemverInMajor/%d", version.Major()), i, greater)
-		keep(fmt.Sprintf("isLatestBySemverInMinor/%d.%d", version.Major(), version.Minor()), i, greater)
 	}
 
-	for key, i := range latest {
-		field, _, _ := strings.Cut(key, "/")
-		refs.celMaps[i].(map[string]any)[field] = true
+	// ties are broken by name, otherwise the ranks would depend on the order the database returns the refs in
+	byName := func(a, b int) int { return strings.Compare(assetVersions[a].Name, assetVersions[b].Name) }
+	bySemverDesc := func(a, b int) int { return cmp.Or(versions[b].Compare(versions[a]), byName(a, b)) }
+	slices.SortFunc(tags, func(a, b int) int {
+		return cmp.Or(assetVersions[b].CreatedAt.Compare(assetVersions[a].CreatedAt), byName(a, b))
+	})
+	slices.SortFunc(semverTags, bySemverDesc)
+	slices.SortFunc(stableTags, bySemverDesc)
+
+	set := func(i int, field string, value any) { refs.celMaps[i].(map[string]any)[field] = value }
+	if len(tags) > 0 {
+		set(tags[0], "isLatestTagByCreatedAt", true)
+	}
+	if len(semverTags) > 0 {
+		set(semverTags[0], "isLatestTagBySemverIncludingPrereleases", true)
+	}
+	if len(stableTags) > 0 {
+		set(stableTags[0], "isLatestTagBySemverStable", true)
+	}
+	for rank, i := range tags {
+		set(i, "tagRankByCreatedAt", int64(rank))
+	}
+
+	majorRanks := map[int64]int64{}
+	minorRanks := map[[2]int64]int64{}
+	for rank, i := range stableTags {
+		set(i, "tagRankBySemverStable", int64(rank))
+		version := versions[i]
+
+		majorRank, seen := majorRanks[version.Major()]
+		if !seen {
+			majorRank = int64(len(majorRanks))
+			majorRanks[version.Major()] = majorRank
+			set(i, "isLatestTagBySemverInMajor", true)
+		}
+		set(i, "tagRankByMajor", majorRank)
+
+		minor := [2]int64{version.Major(), version.Minor()}
+		minorRank, seen := minorRanks[minor]
+		if !seen {
+			minorRank = int64(len(minorRanks))
+			minorRanks[minor] = minorRank
+			set(i, "isLatestTagBySemverInMinor", true)
+		}
+		set(i, "tagRankByMinor", minorRank)
 	}
 	return refs
 }
 
 var latestFields = []string{
-	"isLatestBySemverIncludingPrereleases",
-	"isLatestBySemverStable",
-	"isLatestBySemverInMajor",
-	"isLatestBySemverInMinor",
-	"isLatestByCreatedAt",
+	"isLatestTagBySemverIncludingPrereleases",
+	"isLatestTagBySemverStable",
+	"isLatestTagBySemverInMajor",
+	"isLatestTagBySemverInMinor",
+	"isLatestTagByCreatedAt",
 }
 
 func (r Refs) activationAt(i int) map[string]any {
