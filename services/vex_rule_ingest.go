@@ -75,10 +75,18 @@ func CopyAutoApplicableRecommendations(ctx context.Context, tx shared.DB, vexRul
 		return nil, nil
 	}
 	recommendations, err := vexRuleRecommendationRepository.FindAutoApplicable(ctx, tx, asset.ID, *asset.RecommendationConfidenceThreshold)
-	if err != nil || len(recommendations) == 0 {
+	if err != nil {
 		return nil, err
 	}
-	existing, err := vexRuleRepository.FindByAssetID(ctx, tx, asset.ID)
+	return CopyRecommendations(ctx, tx, vexRuleRepository, asset.ID, recommendations, "system")
+}
+
+// Returns the copied rules. An existing copy stays as it is, recommendations of the same dataset rule are copied once.
+func CopyRecommendations(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation, createdByID string) ([]models.VEXRule, error) {
+	if len(recommendations) == 0 {
+		return nil, nil
+	}
+	existing, err := vexRuleRepository.FindByAssetID(ctx, tx, assetID)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +97,7 @@ func CopyAutoApplicableRecommendations(ctx context.Context, tx shared.DB, vexRul
 
 	var copied []models.VEXRule
 	for _, recommendation := range recommendations {
-		rule, ok := transformer.RecommendationToVEXRule(recommendation, "system")
+		rule, ok := transformer.RecommendationToVEXRule(recommendation, createdByID)
 		if !ok {
 			continue
 		}

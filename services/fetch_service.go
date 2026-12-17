@@ -35,11 +35,11 @@ func sniffVexFormat(body []byte) dtos.ExternalReferenceType {
 
 // The exchange converts the documents of the datasets the same way.
 // nosemgrep: service-method-missing-ctx
-func VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, dtos.ExternalReferenceType, error) {
+func VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, []string, dtos.ExternalReferenceType, error) {
 	format := sniffVexFormat(body)
-	statements, err := convert.Document(body)
+	statements, products, err := convert.Document(body)
 	if err != nil {
-		return nil, format, fmt.Errorf("could not convert the VEX document: %w", err)
+		return nil, nil, format, fmt.Errorf("could not convert the VEX document: %w", err)
 	}
-	return transformer.DocumentStatementsToDatasetRules(assetID, dataset, statements), format, nil
+	return transformer.DocumentStatementsToDatasetRules(assetID, dataset, statements), products, format, nil
 }

@@ -713,8 +713,7 @@
                         "type": "string"
                     },
                     "fingerprint": {
-                        "$ref": "#/components/schemas/cyclonedx.Hash",
-                        "description": "New in 1.7"
+                        "$ref": "#/components/schemas/cyclonedx.Hash"
                     },
                     "issuerName": {
                         "type": "string"
@@ -2441,6 +2440,7 @@
                 "type": "object"
             },
             "cyclonedx.Hash": {
+                "description": "New in 1.7",
                 "properties": {
                     "alg": {
                         "$ref": "#/components/schemas/cyclonedx.HashAlgorithm"
@@ -3617,8 +3617,7 @@
                         "uniqueItems": false
                     },
                     "manufacture": {
-                        "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity",
-                        "description": "Deprecated: Use Component Manufacturer instead."
+                        "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity"
                     },
                     "manufacturer": {
                         "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity"
@@ -3694,6 +3693,7 @@
                 "type": "object"
             },
             "cyclonedx.OrganizationalEntity": {
+                "description": "Deprecated: Use Component Manufacturer instead.",
                 "properties": {
                     "address": {
                         "$ref": "#/components/schemas/cyclonedx.PostalAddress"
@@ -3997,8 +3997,7 @@
                         "type": "string"
                     },
                     "fingerprint": {
-                        "$ref": "#/components/schemas/cyclonedx.Hash",
-                        "description": "New in 1.7"
+                        "$ref": "#/components/schemas/cyclonedx.Hash"
                     },
                     "format": {
                         "type": "string"
@@ -5572,6 +5571,40 @@
                 ],
                 "type": "object"
             },
+            "dtos.AcceptVEXRuleRecommendationsRequest": {
+                "properties": {
+                    "packages": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "recommendationIds": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "required": [
+                    "packages",
+                    "recommendationIds"
+                ],
+                "type": "object"
+            },
+            "dtos.AcceptVEXRuleRecommendationsResponse": {
+                "properties": {
+                    "createdRules": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "createdRules"
+                ],
+                "type": "object"
+            },
             "dtos.AdminsInOrg": {
                 "properties": {
                     "admins": {
@@ -6546,6 +6579,7 @@
                     "repositoryProvider": {
                         "description": "either null or github or gitlab, etc.",
                         "enum": [
+                            "",
                             "github",
                             "gitlab"
                         ],
@@ -7509,12 +7543,7 @@
                         "type": "string"
                     },
                     "type": {
-                        "$ref": "#/components/schemas/dtos.ExternalReferenceType",
-                        "enum": [
-                            "cyclonedx",
-                            "csaf",
-                            "openvex"
-                        ]
+                        "$ref": "#/components/schemas/dtos.ExternalReferenceType"
                     },
                     "url": {
                         "maxLength": 2048,
@@ -7567,13 +7596,7 @@
                         "type": "string"
                     },
                     "eventType": {
-                        "$ref": "#/components/schemas/dtos.VulnEventType",
-                        "enum": [
-                            "accepted",
-                            "falsePositive",
-                            "reopened",
-                            "comment"
-                        ]
+                        "$ref": "#/components/schemas/dtos.VulnEventType"
                     },
                     "justification": {
                         "maxLength": 4000,
@@ -7668,6 +7691,7 @@
                 "type": "object"
             },
             "dtos.DatabaseSpecifics": {
+                "description": "specific additional information, not standardized",
                 "properties": {
                     "cwe_ids": {
                         "description": "array of cwe ids associated with this vulnerability",
@@ -8452,6 +8476,13 @@
                         "description": "optional error message if the reference could not be processed",
                         "type": "string"
                     },
+                    "products": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
                     "type": {
                         "$ref": "#/components/schemas/dtos.ExternalReferenceType"
                     },
@@ -8465,6 +8496,7 @@
                 "required": [
                     "assetId",
                     "error",
+                    "products",
                     "type",
                     "url",
                     "vexRuleCount"
@@ -8491,7 +8523,10 @@
                     "cyclonedx",
                     "csaf",
                     "openvex",
-                    "unknown"
+                    "unknown",
+                    "cyclonedx",
+                    "csaf",
+                    "openvex"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9473,6 +9508,8 @@
             "dtos.MemberType": {
                 "enum": [
                     "user",
+                    "invitation",
+                    "user",
                     "invitation"
                 ],
                 "type": "string",
@@ -9485,7 +9522,13 @@
                 "enum": [
                     "low",
                     "high",
-                    "X"
+                    "X",
+                    "X",
+                    "low",
+                    "high",
+                    "X",
+                    "low",
+                    "high"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9500,7 +9543,17 @@
                     "adjacent",
                     "local",
                     "physical",
-                    "X"
+                    "X",
+                    "X",
+                    "network",
+                    "adjacent",
+                    "local",
+                    "physical",
+                    "X",
+                    "network",
+                    "adjacent",
+                    "local",
+                    "physical"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9516,7 +9569,15 @@
                     "none",
                     "low",
                     "high",
-                    "X"
+                    "X",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9528,6 +9589,30 @@
             },
             "dtos.ModifiedRequirementLevel": {
                 "enum": [
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
                     "X",
                     "none",
                     "low",
@@ -9545,7 +9630,13 @@
                 "enum": [
                     "unchanged",
                     "changed",
-                    "X"
+                    "X",
+                    "X",
+                    "unchanged",
+                    "changed",
+                    "X",
+                    "unchanged",
+                    "changed"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9556,6 +9647,12 @@
             },
             "dtos.ModifiedUserInteraction": {
                 "enum": [
+                    "X",
+                    "none",
+                    "required",
+                    "X",
+                    "none",
+                    "required",
                     "X",
                     "none",
                     "required"
@@ -9584,8 +9681,7 @@
                         "uniqueItems": false
                     },
                     "database_specific": {
-                        "$ref": "#/components/schemas/dtos.DatabaseSpecifics",
-                        "description": "specific additional information, not standardized"
+                        "$ref": "#/components/schemas/dtos.DatabaseSpecifics"
                     },
                     "details": {
                         "type": "string"
@@ -10670,8 +10766,7 @@
                         "type": "string"
                     },
                     "parent": {
-                        "$ref": "#/components/schemas/dtos.Project",
-                        "description": "recursive structure"
+                        "$ref": "#/components/schemas/dtos.Project"
                     },
                     "parentId": {
                         "type": "string"
@@ -10868,8 +10963,7 @@
                         "type": "string"
                     },
                     "parent": {
-                        "$ref": "#/components/schemas/dtos.Project",
-                        "description": "recursive structure"
+                        "$ref": "#/components/schemas/dtos.Project"
                     },
                     "parentId": {
                         "type": "string"
@@ -11326,6 +11420,24 @@
             },
             "dtos.RequirementLevel": {
                 "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
                     "low",
                     "medium",
                     "high"
@@ -12053,13 +12165,7 @@
                         "uniqueItems": false
                     },
                     "eventType": {
-                        "$ref": "#/components/schemas/dtos.VulnEventType",
-                        "enum": [
-                            "accepted",
-                            "falsePositive",
-                            "reopened",
-                            "comment"
-                        ]
+                        "$ref": "#/components/schemas/dtos.VulnEventType"
                     }
                 },
                 "required": [
@@ -12211,6 +12317,25 @@
                     "title",
                     "type",
                     "vexSource"
+                ],
+                "type": "object"
+            },
+            "dtos.VEXRulePackage": {
+                "properties": {
+                    "packageName": {
+                        "type": "string"
+                    },
+                    "ruleCount": {
+                        "type": "integer"
+                    },
+                    "vulnCount": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "packageName",
+                    "ruleCount",
+                    "vulnCount"
                 ],
                 "type": "object"
             },
@@ -12416,7 +12541,15 @@
                     "detected",
                     "detectedInArtifact",
                     "fixedInArtifact",
-                    "rawRiskAssessmentUpdated"
+                    "rawRiskAssessmentUpdated",
+                    "accepted",
+                    "falsePositive",
+                    "reopened",
+                    "comment",
+                    "accepted",
+                    "falsePositive",
+                    "reopened",
+                    "comment"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -13372,8 +13505,7 @@
                         "type": "string"
                     },
                     "target_cve_data": {
-                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE",
-                        "description": "TargetCVEData is populated by GORM nested preload. It is nil when the target\nCVE does not exist in this database — no DB-level FK constraint is added."
+                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE"
                     }
                 },
                 "required": [
@@ -14673,6 +14805,63 @@
                 "additionalProperties": {},
                 "type": "object"
             },
+            "github_com_l3montree-dev_devguard_dtos.VEXRulesByVulnerability-dtos_DatasetVEXRule": {
+                "properties": {
+                    "rules": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.DatasetVEXRule"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "vulnerability": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "rules",
+                    "vulnerability"
+                ],
+                "type": "object"
+            },
+            "github_com_l3montree-dev_devguard_dtos.VEXRulesByVulnerability-dtos_VEXRule": {
+                "properties": {
+                    "rules": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.VEXRule"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "vulnerability": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "rules",
+                    "vulnerability"
+                ],
+                "type": "object"
+            },
+            "github_com_l3montree-dev_devguard_dtos.VEXRulesByVulnerability-dtos_VexRuleRecommendation": {
+                "properties": {
+                    "rules": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.VexRuleRecommendation"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "vulnerability": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "rules",
+                    "vulnerability"
+                ],
+                "type": "object"
+            },
             "github_com_l3montree-dev_devguard_shared.Paged-dtos_ArtifactStatistics": {
                 "properties": {
                     "data": {
@@ -14997,6 +15186,33 @@
                 ],
                 "type": "object"
             },
+            "github_com_l3montree-dev_devguard_shared.Paged-dtos_VEXRulePackage": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.VEXRulePackage"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
             "github_com_l3montree-dev_devguard_shared.Paged-dtos_VulnEvent": {
                 "properties": {
                     "data": {
@@ -15056,6 +15272,87 @@
                     "data": {
                         "items": {
                             "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
+            "github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_VEXRulesByVulnerability-dtos_DatasetVEXRule": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_dtos.VEXRulesByVulnerability-dtos_DatasetVEXRule"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
+            "github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_VEXRulesByVulnerability-dtos_VEXRule": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_dtos.VEXRulesByVulnerability-dtos_VEXRule"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
+            "github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_VEXRulesByVulnerability-dtos_VexRuleRecommendation": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_dtos.VEXRulesByVulnerability-dtos_VexRuleRecommendation"
                         },
                         "type": "array",
                         "uniqueItems": false
@@ -15216,24 +15513,24 @@
                     1000000000,
                     60000000000,
                     3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
                     1,
                     1000,
                     1000000,
                     1000000000,
                     60000000000,
                     3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
                     1,
                     1000,
                     1000000,
                     1000000000,
                     60000000000,
                     3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
+                    1,
+                    1000,
+                    1000000,
+                    1000000000,
+                    60000000000,
+                    3600000000000,
                     1,
                     1000,
                     1000000,
@@ -15259,24 +15556,24 @@
                     "Second",
                     "Minute",
                     "Hour",
-                    "minDuration",
-                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
                     "Second",
                     "Minute",
                     "Hour",
-                    "minDuration",
-                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
                     "Second",
                     "Minute",
                     "Hour",
-                    "minDuration",
-                    "maxDuration",
+                    "Nanosecond",
+                    "Microsecond",
+                    "Millisecond",
+                    "Second",
+                    "Minute",
+                    "Hour",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -30258,19 +30555,10 @@
                 ],
                 "requestBody": {
                     "content": {
-                        "multipart/form-data": {
+                        "application/x-www-form-urlencoded": {
                             "schema": {
-                                "properties": {
-                                    "file": {
-                                        "description": "SBOM file",
-                                        "format": "binary",
-                                        "type": "string"
-                                    }
-                                },
-                                "required": [
-                                    "file"
-                                ],
-                                "type": "object"
+                                "title": "file",
+                                "type": "file"
                             }
                         }
                     },
@@ -30957,7 +31245,7 @@
                 ]
             }
         },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}": {
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages": {
             "get": {
                 "parameters": [
                     {
@@ -30997,7 +31285,7 @@
                         }
                     },
                     {
-                        "description": "Page number (default: 1)",
+                        "description": "Page number of the packages (default: 1)",
                         "in": "query",
                         "name": "page",
                         "schema": {
@@ -31005,7 +31293,7 @@
                         }
                     },
                     {
-                        "description": "Page size (default: 10, max: 100)",
+                        "description": "Packages per page (default: 10, max: 100)",
                         "in": "query",
                         "name": "pageSize",
                         "schema": {
@@ -31026,24 +31314,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "data": {
-                                            "items": {
-                                                "$ref": "#/components/schemas/dtos.DatasetVEXRule"
-                                            },
-                                            "type": "array"
-                                        },
-                                        "page": {
-                                            "type": "integer"
-                                        },
-                                        "pageSize": {
-                                            "type": "integer"
-                                        },
-                                        "total": {
-                                            "type": "integer"
-                                        }
-                                    },
-                                    "type": "object"
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_VEXRulePackage"
                                 }
                             }
                         },
@@ -31061,7 +31332,286 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "List the rules of a VEX dataset",
+                "summary": "List the packages the rules of a VEX dataset state about",
+                "tags": [
+                    "VEXRules"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages/vulns": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Dataset name",
+                        "in": "path",
+                        "name": "dataset",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "The package, empty for the rules without one",
+                        "in": "query",
+                        "name": "package",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the vulnerabilities (default: 1)",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Vulnerabilities per page (default: 10, max: 100)",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Search term for the vulnerability or purl",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_VEXRulesByVulnerability-dtos_DatasetVEXRule"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the rules of a VEX dataset about a package grouped by vulnerability",
+                "tags": [
+                    "VEXRules"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/packages": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the packages (default: 1)",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Packages per page (default: 10, max: 100)",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Search term for the vulnerability, package, title or justification",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_VEXRulePackage"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the packages the VEX rules of an asset state about",
+                "tags": [
+                    "VEXRules"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/packages/vulns": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "The package, empty for the rules without one",
+                        "in": "query",
+                        "name": "package",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the vulnerabilities (default: 1)",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Vulnerabilities per page (default: 10, max: 100)",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Search term for the vulnerability, package, title or justification",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_VEXRulesByVulnerability-dtos_VEXRule"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the VEX rules of an asset about a package grouped by vulnerability",
                 "tags": [
                     "VEXRules"
                 ]
@@ -31125,6 +31675,240 @@
                     }
                 ],
                 "summary": "Get crowdsourced VEX recommendations for all vulns of an asset",
+                "tags": [
+                    "CrowdsourcedVexing"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/accept": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/dtos.AcceptVEXRuleRecommendationsRequest",
+                                "summary": "body",
+                                "description": "The recommendations, a package selects all of its recommendations"
+                            }
+                        }
+                    },
+                    "description": "The recommendations, a package selects all of its recommendations",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/dtos.AcceptVEXRuleRecommendationsResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Accept the VEX rule recommendations of an asset in bulk",
+                "tags": [
+                    "VEXRules"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/packages": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the packages (default: 1)",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Packages per page (default: 10, max: 100)",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_VEXRulePackage"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the packages the VEX recommendations for the vulns of an asset state about",
+                "tags": [
+                    "CrowdsourcedVexing"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/packages/vulns": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "The package, empty for the recommendations without one",
+                        "in": "query",
+                        "name": "package",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the vulnerabilities (default: 1)",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Vulnerabilities per page (default: 10, max: 100)",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_VEXRulesByVulnerability-dtos_VexRuleRecommendation"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get the VEX recommendations for the vulns of an asset about a package grouped by vulnerability",
                 "tags": [
                     "CrowdsourcedVexing"
                 ]

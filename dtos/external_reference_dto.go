@@ -29,6 +29,7 @@ type ExternalReference struct {
 	VexRuleCount int                   `json:"vexRuleCount"`
 	Type         ExternalReferenceType `json:"type"`
 	Error        *string               `json:"error,omitempty"` // optional error message if the reference could not be processed
+	Products     []string              `json:"products,omitempty" gorm:"serializer:json"`
 }
 
 type CreateExternalReferenceRequest struct {

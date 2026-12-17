@@ -98,6 +98,18 @@ func VEXRuleToOriginRecommendationDTO(rule models.VEXRule, originProjectSlug, or
 	}
 }
 
+// the rules have to be ordered by vulnerability
+func GroupByVulnerability[T interface{ VulnerabilityName() string }, D any](rules []T, toDTO func(T) D) []dtos.VEXRulesByVulnerability[D] {
+	groups := make([]dtos.VEXRulesByVulnerability[D], 0)
+	for _, rule := range rules {
+		if vulnerability := rule.VulnerabilityName(); len(groups) == 0 || groups[len(groups)-1].Vulnerability != vulnerability {
+			groups = append(groups, dtos.VEXRulesByVulnerability[D]{Vulnerability: vulnerability})
+		}
+		groups[len(groups)-1].Rules = append(groups[len(groups)-1].Rules, toDTO(rule))
+	}
+	return groups
+}
+
 // the rules of a VEX document have no asset yet, the id contains it
 func RulesForAsset(rules []models.VEXRule, createdByID string, assetID uuid.UUID) []models.VEXRule {
 	vexRules := make([]models.VEXRule, 0, len(rules))

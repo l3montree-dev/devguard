@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
+	"github.com/l3montree-dev/devguard/utils"
 )
 
 const (
@@ -69,6 +70,10 @@ func (DatasetVEXRule) TableName() string {
 
 func (r DatasetVEXRule) IsPathPattern() bool {
 	return r.PathPattern != nil
+}
+
+func (r DatasetVEXRule) VulnerabilityName() string {
+	return utils.SafeDereference(r.Vulnerability)
 }
 
 // a CEL statement has no vulnerability, the one of the rule only narrows the vulns it is evaluated for

@@ -67,6 +67,10 @@ func (r VEXRule) IsPathPattern() bool {
 	return r.PathPattern != nil
 }
 
+func (r VEXRule) VulnerabilityName() string {
+	return utils.SafeDereference(r.Vulnerability)
+}
+
 // what the rule matches, rules of different assets with the same matcher make the same statement
 func (r VEXRule) Matcher() string {
 	if r.PathPattern == nil {
@@ -123,4 +127,11 @@ type VEXRuleRecommendation struct {
 
 func (VEXRuleRecommendation) TableName() string {
 	return "vex_rule_recommendations"
+}
+
+func (r VEXRuleRecommendation) VulnerabilityName() string {
+	if r.DatasetVEXRule != nil {
+		return r.DatasetVEXRule.VulnerabilityName()
+	}
+	return r.VEXRule.VulnerabilityName()
 }

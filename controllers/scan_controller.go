@@ -100,7 +100,7 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 	tx := s.assetVersionRepository.GetDB(reqCtx, nil).Begin()
 	defer tx.Rollback()
 
-	rules, format, err := s.VexDatasetFromDocument(body, asset.ID, origin)
+	rules, _, format, err := s.VexDatasetFromDocument(body, asset.ID, origin)
 
 	switch format {
 	case dtos.ExternalReferenceTypeCycloneDX:

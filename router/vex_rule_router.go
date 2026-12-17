@@ -39,15 +39,21 @@ func NewVEXRuleRouter(
 	ruleGroup.GET("/:ruleId/", vexRuleController.Get)                                                                                // Get single rule by ID
 	ruleGroup.POST("/test/", vexRuleController.TestVexRules, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite)) // Test VEX rules against a given vulnerability
 
+	ruleGroup.GET("/packages/", vexRuleController.ListPackages)
+	ruleGroup.GET("/packages/vulns/", vexRuleController.ListByPackage)
 	ruleGroup.GET("/recommendations/:dependencyVulnID/", vexRecommendationController.Recommend)
 	ruleGroup.GET("/recommendations/", vexRecommendationController.RecommendForAsset)
+	ruleGroup.GET("/recommendations/packages/", vexRecommendationController.RecommendationPackagesForAsset)
+	ruleGroup.GET("/recommendations/packages/vulns/", vexRecommendationController.RecommendForAssetByPackage)
 	ruleGroup.GET("/sources/", vexRuleController.ListSources)
 	ruleGroup.GET("/datasets/", vexRuleController.ListDatasets, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
-	ruleGroup.GET("/datasets/:dataset/", vexRuleController.ListDatasetRules, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
+	ruleGroup.GET("/datasets/:dataset/packages/", vexRuleController.ListDatasetPackages, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
+	ruleGroup.GET("/datasets/:dataset/packages/vulns/", vexRuleController.ListDatasetRulesByPackage, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 	// Write access - requires asset update permission
 	ruleWriteGroup := ruleGroup.Group("", middlewares.NeededScope([]string{"manage"}))
 	ruleWriteGroup.POST("/", vexRuleController.Create, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))           // Create rule
 	ruleWriteGroup.DELETE("/:ruleId/", vexRuleController.Delete, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite)) // Delete rule by ID
+	ruleWriteGroup.POST("/recommendations/accept/", vexRuleController.AcceptRecommendations, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 	ruleWriteGroup.POST("/recommendations/:recommendationId/accept/", vexRuleController.AcceptRecommendation, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 
 	assetVersionRuleGroup := assetVersionRouter.Group.Group("/vex-rules")

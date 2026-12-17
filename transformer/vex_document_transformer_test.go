@@ -29,7 +29,7 @@ import (
 func TestDocumentStatementsToRules_OpenVEX(t *testing.T) {
 	document, err := os.ReadFile("testdata/test-openvex.json")
 	require.NoError(t, err)
-	statements, err := convert.Document(document)
+	statements, _, err := convert.Document(document)
 	require.NoError(t, err)
 
 	rules := DocumentStatementsToRules("test-openvex.json", statements)

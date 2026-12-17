@@ -731,7 +731,7 @@ func fetchUpstreamURL(ctx context.Context, url string) (cyclonedx.BOM, error) {
 }
 
 // nosemgrep: service-method-missing-ctx
-func (s *scanService) VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, dtos.ExternalReferenceType, error) {
+func (s *scanService) VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, []string, dtos.ExternalReferenceType, error) {
 	return VexDatasetFromDocument(body, assetID, dataset)
 }
 
@@ -753,14 +753,15 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 			Error:   new(reason),
 		})
 	}
-	recordValid := func(url string, format dtos.ExternalReferenceType, datasetRules []models.DatasetVEXRule) {
+	recordValid := func(url string, format dtos.ExternalReferenceType, datasetRules []models.DatasetVEXRule, products []string) {
 		mut.Lock()
 		defer mut.Unlock()
 		rules = append(rules, datasetRules...)
 		valid = append(valid, models.ExternalReference{
-			URL:     url,
-			AssetID: assetID,
-			Type:    format,
+			URL:      url,
+			AssetID:  assetID,
+			Type:     format,
+			Products: products,
 		})
 	}
 
@@ -790,12 +791,12 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 				recordInvalid(url, dtos.ExternalReferenceTypeUnknown, fmt.Sprintf("could not read response body: %v", err))
 				return
 			}
-			datasetRules, format, err := s.VexDatasetFromDocument(body, assetID, url)
+			datasetRules, products, format, err := s.VexDatasetFromDocument(body, assetID, url)
 			if err != nil {
 				recordInvalid(url, format, fmt.Sprintf("could not parse vex file from url: %v", err))
 				return
 			}
-			recordValid(url, format, datasetRules)
+			recordValid(url, format, datasetRules, products)
 		})
 	}
 	wg.Wait()

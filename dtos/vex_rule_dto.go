@@ -48,6 +48,26 @@ type VEXRule struct {
 	AppliesToAmountOfDependencyVulns int `json:"appliesToAmountOfDependencyVulns"`
 }
 
+type AcceptVEXRuleRecommendationsRequest struct {
+	RecommendationIDs []string `json:"recommendationIds"`
+	Packages          []string `json:"packages"`
+}
+
+type AcceptVEXRuleRecommendationsResponse struct {
+	CreatedRules int `json:"createdRules"`
+}
+
+type VEXRulePackage struct {
+	PackageName string `json:"packageName"`
+	RuleCount   int    `json:"ruleCount"`
+	VulnCount   int    `json:"vulnCount"`
+}
+
+type VEXRulesByVulnerability[T any] struct {
+	Vulnerability string `json:"vulnerability"`
+	Rules         []T    `json:"rules"`
+}
+
 // VexRuleRecommendationType identifies how a recommendation was derived,
 // since that determines which of its fields (Confidence/votes) are meaningful.
 type VexRuleRecommendationType string

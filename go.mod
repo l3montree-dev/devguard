@@ -524,3 +524,5 @@ require (
 )
 
 tool github.com/golang-migrate/migrate/v4/cmd/migrate
+
+replace github.com/l3montree-dev/devguard-central-vex-exchange => ../devguard-central-vex-exchange
