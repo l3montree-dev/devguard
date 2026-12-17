@@ -288,7 +288,7 @@ func (controller *OrgController) AcceptInvitation(ctx shared.Context) error {
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param body body dtos.InviteRequest true "Request body"
-// @Success 200 {object} models.Invitation
+// @Success 200 {object} dtos.InvitationResponse
 // @Router /organizations/{organization}/members [post]
 func (controller *OrgController) InviteMember(ctx shared.Context) error {
 	// we expect an email address in the request.
@@ -334,7 +334,16 @@ func (controller *OrgController) InviteMember(ctx shared.Context) error {
 	}
 	shared.InvalidateMembersCache(organization.ID)
 
-	return ctx.JSON(200, model) // for now return the model - later on we should send an email
+	// for now return the code - later on we should send an email
+	return ctx.JSON(200, dtos.InvitationResponse{
+		InvitedUser: dtos.InvitedUser{
+			ID:               model.ID.String(),
+			Email:            model.Email,
+			ExpiryDate:       model.ExpiresAt(),
+			InvitationStatus: dtos.InvitationStatusPending,
+		},
+		Code: model.Code,
+	})
 }
 
 // @Summary Change member role

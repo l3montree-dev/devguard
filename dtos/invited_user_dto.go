@@ -29,3 +29,8 @@ type InvitedUser struct {
 	ExpiryDate       time.Time        `json:"expiryDate"`
 	InvitationStatus InvitationStatus `json:"invitationStatus"`
 }
+
+type InvitationResponse struct {
+	InvitedUser
+	Code string `json:"code"`
+}
