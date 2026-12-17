@@ -104,6 +104,7 @@ func TestAssetUpdate(t *testing.T) {
 
 			rbac := mocks.NewAccessControl(t)
 			rbac.On("GetAllMembersOfAsset", asset1.ID.String()).Return(nil, nil)
+			rbac.On("GetInvitationsOfAsset", asset1.ID.String()).Return(nil, nil)
 
 			shared.SetOrg(ctx, org)
 			shared.SetProject(ctx, project)
