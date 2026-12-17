@@ -4,22 +4,54 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
+	"gorm.io/gorm"
 )
 
 type LabelController struct {
 	labelRepository shared.LabelRepository
+	broker          events.Broker
 }
 
-func NewLabelController(labelRepository shared.LabelRepository) *LabelController {
+func NewLabelController(labelRepository shared.LabelRepository, broker events.Broker) *LabelController {
 	return &LabelController{
 		labelRepository: labelRepository,
+		broker:          broker,
 	}
+}
+
+func validateCelExpression(req dtos.LabelRequest) error {
+	if req.CelExpression == nil || *req.CelExpression == "" {
+		return nil
+	}
+	if _, err := celrules.CompileArtifactLabelRule(*req.CelExpression); err != nil {
+		return echo.NewHTTPError(400, fmt.Sprintf("invalid cel expression: %s", err.Error()))
+	}
+	return nil
+}
+
+func (l *LabelController) notifyLabelRuleChanged(ctx shared.Context, label models.Label) {
+	events.NotifyLabelRuleChanged(ctx.Request().Context(), l.broker, events.LabelRuleChangedPayload{
+		OrganizationID: label.OrganizationID,
+		ProjectID:      label.ProjectID,
+		AssetID:        label.AssetID,
+	})
+}
+
+func rejectRuleLabels(labels []models.Label) error {
+	for _, label := range labels {
+		if label.CelExpression != nil {
+			return echo.NewHTTPError(400, fmt.Sprintf("label %s is attached by its cel rule and can not be changed manually", label.Label))
+		}
+	}
+	return nil
 }
 
 func saveLabelError(err error, msg string) error {
@@ -70,11 +102,19 @@ func (l *LabelController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
 
-	label := models.Label{Label: req.Label, BackgroundColor: req.BackgroundColor, Description: req.Description}
+	if err := validateCelExpression(req); err != nil {
+		return err
+	}
+
+	label := models.Label{Label: req.Label, BackgroundColor: req.BackgroundColor, Description: req.Description, CelExpression: utils.EmptyThenNil(utils.SafeDereference(req.CelExpression))}
 	label.OrganizationID, label.ProjectID, label.AssetID = scopeIDs(ctx)
 
 	if err := l.labelRepository.Create(ctx.Request().Context(), nil, &label); err != nil {
 		return saveLabelError(err, "could not save label")
+	}
+
+	if label.CelExpression != nil {
+		l.notifyLabelRuleChanged(ctx, label)
 	}
 
 	return ctx.JSON(200, transformer.LabelToDTO(label))
@@ -107,6 +147,9 @@ func (l *LabelController) Update(ctx shared.Context) error {
 	if err := dtos.V.Struct(req); err != nil {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
+	if err := validateCelExpression(req); err != nil {
+		return err
+	}
 
 	label := models.Label{
 		ID:              existing.ID,
@@ -117,10 +160,26 @@ func (l *LabelController) Update(ctx shared.Context) error {
 		Label:           req.Label,
 		BackgroundColor: req.BackgroundColor,
 		Description:     req.Description,
+		CelExpression:   utils.EmptyThenNil(utils.SafeDereference(req.CelExpression)),
 	}
 
-	if err := l.labelRepository.Save(ctx.Request().Context(), nil, &label); err != nil {
-		return saveLabelError(err, "could not update label")
+	err = l.labelRepository.GetDB(ctx.Request().Context(), nil).Transaction(func(tx *gorm.DB) error {
+		if err := l.labelRepository.Save(ctx.Request().Context(), tx, &label); err != nil {
+			return saveLabelError(err, "could not update label")
+		}
+		if existing.CelExpression != nil && label.CelExpression == nil {
+			if err := l.labelRepository.DeleteAllLabelAttachments(ctx.Request().Context(), tx, label.ID); err != nil {
+				return echo.NewHTTPError(500, "could not detach label from artifacts").WithInternal(err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	if utils.SafeDereference(existing.CelExpression) != utils.SafeDereference(label.CelExpression) {
+		l.notifyLabelRuleChanged(ctx, label)
 	}
 
 	return ctx.JSON(200, transformer.LabelToDTO(label))
@@ -281,6 +340,9 @@ func (l *LabelController) AttachLabel(ctx shared.Context) error {
 	if len(existingLabels) != len(parsedLabels) {
 		return echo.NewHTTPError(400, "could not find all labels, labelID list might contain invalid IDs")
 	}
+	if err := rejectRuleLabels(existingLabels); err != nil {
+		return err
+	}
 
 	err = l.labelRepository.CreateLabelAttachmentBatch(requestCtx, tx, parsedLabels, artifact.ID)
 	if err != nil {
@@ -308,10 +370,21 @@ func (l *LabelController) DetachLabel(ctx shared.Context) error {
 		return err
 	}
 
-	if !shared.HasArtifact(ctx) {
-		return echo.NewHTTPError(400, "artifact is required to detach labels")
+	if !shared.HasOrganization(ctx) || !shared.HasProject(ctx) || !shared.HasAsset(ctx) || !shared.HasArtifact(ctx) {
+		return echo.NewHTTPError(400, "organization, project, asset and artifact are required to detach labels")
 	}
+	org := shared.GetOrg(ctx)
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
 	artifact := shared.GetArtifact(ctx)
+
+	labels, err := l.labelRepository.FindLabelsByIDsThroughHierarchy(ctx.Request().Context(), nil, parsedLabels, &org.ID, &project.ID, &asset.ID)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not read labels").WithInternal(err)
+	}
+	if err := rejectRuleLabels(labels); err != nil {
+		return err
+	}
 
 	err = l.labelRepository.DeleteLabelAttachmentBatch(ctx.Request().Context(), nil, parsedLabels, artifact.ID)
 	if err != nil {

@@ -18,10 +18,12 @@ const (
 	TopicArtifactDeleted            NotifyTopic = "artifact.deleted"
 	TopicFirstPartyScanned          NotifyTopic = "assetVersion.firstPartyScanned"
 	TopicAssetVersionDeleted        NotifyTopic = "assetVersion.deleted"
+	TopicDefaultBranchChanged       NotifyTopic = "asset.defaultBranchChanged"
 	TopicVEXRuleCreated             NotifyTopic = "vexRule.created"
 	TopicVEXRuleDeleted             NotifyTopic = "vexRule.deleted"
 	TopicAssetTicketSettingsChanged NotifyTopic = "asset.ticketSettingsChanged"
 	TopicAssetImported              NotifyTopic = "asset.imported"
+	TopicLabelRuleChanged           NotifyTopic = "label.ruleChanged"
 )
 
 // Payload is implemented by every job payload - a failing job names the context of its payload in the alert
@@ -136,6 +138,10 @@ func NotifyAssetVersionDeleted(ctx context.Context, broker Broker, assetID uuid.
 	notify(ctx, broker, TopicAssetVersionDeleted, AssetPayload{AssetID: assetID})
 }
 
+func NotifyDefaultBranchChanged(ctx context.Context, broker Broker, assetID uuid.UUID) {
+	notify(ctx, broker, TopicDefaultBranchChanged, AssetPayload{AssetID: assetID})
+}
+
 // NotifyVEXRuleCreated - a vex rule of the asset was created and applied
 func NotifyVEXRuleCreated(ctx context.Context, broker Broker, assetID uuid.UUID) {
 	notify(ctx, broker, TopicVEXRuleCreated, AssetPayload{AssetID: assetID})
@@ -154,6 +160,29 @@ func NotifyAssetTicketSettingsChanged(ctx context.Context, broker Broker, assetI
 // NotifyAssetImported - the asset was imported from another devguard instance
 func NotifyAssetImported(ctx context.Context, broker Broker, assetID uuid.UUID) {
 	notify(ctx, broker, TopicAssetImported, AssetPayload{AssetID: assetID})
+}
+
+// LabelRuleChangedPayload is the scope of the label - the listener applies the rules to every asset below it
+type LabelRuleChangedPayload struct {
+	OrganizationID uuid.UUID  `json:"organizationId"`
+	ProjectID      *uuid.UUID `json:"projectId,omitempty"`
+	AssetID        *uuid.UUID `json:"assetId,omitempty"`
+}
+
+func (p LabelRuleChangedPayload) AlertContext() monitoring.AlertContext {
+	ctx := monitoring.AlertContext{OrgID: p.OrganizationID}
+	if p.ProjectID != nil {
+		ctx.ProjectID = *p.ProjectID
+	}
+	if p.AssetID != nil {
+		ctx.AssetID = *p.AssetID
+	}
+	return ctx
+}
+
+// NotifyLabelRuleChanged - the cel rule of a label on the org, project or asset was created, changed or removed
+func NotifyLabelRuleChanged(ctx context.Context, broker Broker, payload LabelRuleChangedPayload) {
+	notify(ctx, broker, TopicLabelRuleChanged, payload)
 }
 
 // NotifyVulnEventCreated -a vuln of the asset received an event. If the event changes the risk, the statistics are recalculated right away

@@ -55,7 +55,7 @@ func TestTriggerSync(t *testing.T) {
 			projectRepo := mocks.NewProjectRepository(t)
 			rbacProvider := mocks.NewRBACProvider(t)
 			orgRepo := mocks.NewOrganizationRepository(t)
-			service := NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo)
+			service := NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo, nil)
 
 			// Create echo context
 			e := echo.New()
@@ -262,6 +262,7 @@ func TestSyncOrgs(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			rbacProvider,
 			orgRepo,
+			nil,
 		)
 
 		err := serviceWithOrgRepo.TriggerOrgSync(ctx)
@@ -331,6 +332,7 @@ func TestSyncOrgs(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			mocks.NewRBACProvider(t),
 			orgRepo,
+			nil,
 		)
 
 		err := serviceWithOrgRepo.TriggerOrgSync(ctx)
@@ -382,6 +384,7 @@ func TestSyncOrgs(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			rbacProvider,
 			orgRepo,
+			nil,
 		)
 
 		// Should not return error even if RBAC fails (it just logs a warning)
@@ -420,6 +423,7 @@ func TestSyncOrgs(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			mocks.NewRBACProvider(t),
 			orgRepo,
+			nil,
 		)
 
 		err := serviceWithOrgRepo.TriggerOrgSync(ctx)
@@ -501,6 +505,7 @@ func TestSyncProjectAssets(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			mocks.NewRBACProvider(t),
 			mocks.NewOrganizationRepository(t),
+			nil,
 		)
 
 		ctx := createTestContext()
@@ -646,7 +651,7 @@ func createTestService(t *testing.T) externalEntityProviderService {
 	rbacProvider := mocks.NewRBACProvider(t)
 	orgRepo := mocks.NewOrganizationRepository(t)
 
-	return NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo)
+	return NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo, nil)
 }
 
 func createTestServiceWithRepo(t *testing.T, projectRepo shared.ProjectRepository) externalEntityProviderService {
@@ -656,7 +661,7 @@ func createTestServiceWithRepo(t *testing.T, projectRepo shared.ProjectRepositor
 	rbacProvider := mocks.NewRBACProvider(t)
 	orgRepo := mocks.NewOrganizationRepository(t)
 
-	return NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo)
+	return NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo, nil)
 }
 
 func createTestContext() shared.Context {

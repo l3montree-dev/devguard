@@ -196,10 +196,12 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		// components without a license yet are skipped by the license risks, the next pipeline run after their enrichment picks them up
 		{events.TopicSBOMCreated, runner.enqueueStep(events.TopicPipelineFindLicenseRisks)},
 		{events.TopicSBOMCreated, runner.enqueueDaemon(events.TopicSyncComponents)},
+		{events.TopicSBOMCreated, runner.enqueueLabelRules()},
 		{events.TopicSBOMCreated, runner.artifactJob("could not handle sbom created event", runner.sendSBOMCreatedEvent)},
 		{events.TopicDependencyVulnsDetected, runner.artifactJob("could not handle dependency vulns detected event", runner.sendDependencyVulnsDetectedEvent)},
 		// the ticket sync is followed by the ticket differences and the stats
 		{events.TopicFirstPartyScanned, runner.enqueueStep(events.TopicPipelineSyncTickets)},
+		{events.TopicFirstPartyScanned, runner.enqueueLabelRules()},
 		{events.TopicFirstPartyScanned, runner.artifactJob("could not handle first party vulns detected event", runner.sendFirstPartyVulnsDetectedEvent)},
 		{events.TopicVEXRuleCreated, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		{events.TopicVEXRuleDeleted, runner.enqueueStep(events.TopicPipelineSyncTickets)},
@@ -208,6 +210,10 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicAssetImported, runner.enqueueDaemon(events.TopicSyncComponents)},
 		{events.TopicArtifactDeleted, runner.enqueueCleanup()},
 		{events.TopicAssetVersionDeleted, runner.enqueueCleanup()},
+		{events.TopicArtifactDeleted, runner.enqueueStep(events.TopicPipelineApplyArtifactLabelRules)},
+		{events.TopicAssetVersionDeleted, runner.enqueueStep(events.TopicPipelineApplyArtifactLabelRules)},
+		{events.TopicDefaultBranchChanged, runner.enqueueStep(events.TopicPipelineApplyArtifactLabelRules)},
+		{events.TopicLabelRuleChanged, runner.enqueueLabelRules()},
 	}
 	for _, listener := range listeners {
 		if err := runner.broker.Listen(listener.topic, listener.handler); err != nil {

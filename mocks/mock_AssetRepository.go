@@ -919,6 +919,86 @@ func (_c *AssetRepository_GetAssetIDBySlug_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// GetAssetIDs provides a mock function for the type AssetRepository
+func (_mock *AssetRepository) GetAssetIDs(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]uuid.UUID, error) {
+	ret := _mock.Called(ctx, tx, orgID, projectID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAssetIDs")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, tx, orgID, projectID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, tx, orgID, projectID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, orgID, projectID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AssetRepository_GetAssetIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAssetIDs'
+type AssetRepository_GetAssetIDs_Call struct {
+	*mock.Call
+}
+
+// GetAssetIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - orgID uuid.UUID
+//   - projectID *uuid.UUID
+func (_e *AssetRepository_Expecter) GetAssetIDs(ctx any, tx any, orgID any, projectID any) *AssetRepository_GetAssetIDs_Call {
+	return &AssetRepository_GetAssetIDs_Call{Call: _e.mock.On("GetAssetIDs", ctx, tx, orgID, projectID)}
+}
+
+func (_c *AssetRepository_GetAssetIDs_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID)) *AssetRepository_GetAssetIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *AssetRepository_GetAssetIDs_Call) Return(uUIDs []uuid.UUID, err error) *AssetRepository_GetAssetIDs_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *AssetRepository_GetAssetIDs_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]uuid.UUID, error)) *AssetRepository_GetAssetIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetAssetsWithVulnSharingEnabled provides a mock function for the type AssetRepository
 func (_mock *AssetRepository) GetAssetsWithVulnSharingEnabled(ctx context.Context, tx shared.DB, orgID uuid.UUID) ([]models.Asset, error) {
 	ret := _mock.Called(ctx, tx, orgID)

@@ -29,4 +29,5 @@ const (
 	StageCollectStats                      = "CollectStats"
 	StageRecalculateRiskForVulnerabilities = "RecalculateRiskForVulnerabilities"
 	StageDeleteOldAssetVersions            = "DeleteOldAssetVersions"
+	StageApplyArtifactLabelRules           = "ApplyArtifactLabelRules"
 )
