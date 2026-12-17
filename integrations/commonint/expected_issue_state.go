@@ -70,12 +70,15 @@ func LoadRefs(ctx context.Context, assetVersionRepository shared.AssetVersionRep
 	return celrules.NewRefs(assetVersions), nil
 }
 
-func LoadExpectedIssueState(ctx context.Context, assetVersionRepository shared.AssetVersionRepository, asset models.Asset, dependencyVuln *models.DependencyVuln) (ExpectedIssueState, error) {
-	refs, err := LoadRefs(ctx, assetVersionRepository, asset.ID)
+func LoadExpectedIssueState(ctx context.Context, assetVersionRepository shared.AssetVersionRepository, asset models.Asset, dependencyVuln *models.DependencyVuln, refs *celrules.Refs) (ExpectedIssueState, error) {
+	if refs != nil {
+		return GetExpectedIssueState(asset, dependencyVuln, *refs), nil
+	}
+	loadedRefs, err := LoadRefs(ctx, assetVersionRepository, asset.ID)
 	if err != nil {
 		return "", err
 	}
-	return GetExpectedIssueState(asset, dependencyVuln, refs), nil
+	return GetExpectedIssueState(asset, dependencyVuln, loadedRefs), nil
 }
 
 func GetExpectedIssueState(asset models.Asset, dependencyVuln *models.DependencyVuln, refs celrules.Refs) ExpectedIssueState {

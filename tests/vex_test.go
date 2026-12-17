@@ -37,7 +37,6 @@ func TestApplyRulesToExistingIdempotent(t *testing.T) {
 		EventType:     "falsePositive",
 		Justification: justification,
 		AssetID:       assetID,
-		Enabled:       true,
 		CreatedByID:   "user-1",
 	}
 

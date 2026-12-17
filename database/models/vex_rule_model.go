@@ -53,10 +53,9 @@ type VEXRule struct {
 	AssetID     uuid.UUID `json:"assetId" gorm:"type:uuid;not null;index:,composite:vex_composite_key"`
 	Asset       Asset     `json:"asset" gorm:"foreignKey:AssetID;references:ID;constraint:OnDelete:CASCADE;"`
 	CreatedByID string    `json:"createdById" gorm:"type:text;not null"`
-	// Rules are disabled when uploaded in ParanoidMode, requiring manual review/enabling.
-	Enabled bool `json:"enabled" gorm:"default:true;not null;"`
 
-	// copied from a recommendation, deleting it only disables it, the next run would copy it again
+	// copied from a dataset rule. It cannot be deleted, the next run would copy it again, it is deleted once its
+	// dataset no longer lists it.
 	WasRecommended bool `json:"recommendedRule" gorm:"default:false;not null;"`
 }
 

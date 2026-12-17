@@ -84,7 +84,6 @@ func AssetModelToDTO(asset models.Asset) dtos.Asset {
 		ExternalBotUserLink:               botUserLink,
 		RepositoryProvider:                asset.RepositoryProvider,
 		IsPublic:                          asset.IsPublic,
-		ParanoidMode:                      asset.ParanoidMode,
 		SharesInformation:                 asset.SharesInformation,
 		RecommendationConfidenceThreshold: asset.RecommendationConfidenceThreshold,
 		State:                             string(asset.State),
@@ -258,11 +257,6 @@ func ApplyAssetPatchRequestToModel(assetPatch dtos.AssetPatchRequest, asset *mod
 	if assetPatch.IsPublic != nil {
 		updated = true
 		asset.IsPublic = *assetPatch.IsPublic
-	}
-
-	if assetPatch.ParanoidMode != nil {
-		updated = true
-		asset.ParanoidMode = *assetPatch.ParanoidMode
 	}
 
 	if assetPatch.RecommendationConfidenceThreshold.Set {

@@ -48,7 +48,6 @@ func NewVEXRuleRouter(
 	ruleWriteGroup := ruleGroup.Group("", middlewares.NeededScope([]string{"manage"}))
 	ruleWriteGroup.POST("/", vexRuleController.Create, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))           // Create rule
 	ruleWriteGroup.DELETE("/:ruleId/", vexRuleController.Delete, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite)) // Delete rule by ID
-	ruleWriteGroup.PATCH("/:ruleId/", vexRuleController.Update, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))  // Enable or disable rule by ID
 	ruleWriteGroup.POST("/recommendations/:recommendationId/accept/", vexRuleController.AcceptRecommendation, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 
 	assetVersionRuleGroup := assetVersionRouter.Group.Group("/vex-rules")

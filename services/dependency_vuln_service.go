@@ -32,6 +32,7 @@ import (
 	"github.com/lib/pq"
 	"gorm.io/gorm/clause"
 
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 
 	"github.com/l3montree-dev/devguard/utils"
@@ -443,7 +444,7 @@ func (s *DependencyVulnService) SyncIssues(ctx context.Context, org models.Org, 
 			})
 		} else {
 			errgroup.Go(func() (any, error) {
-				err := s.updateIssue(ctx, org, project, asset, assetVersion.Slug, vulnerability, userAgent)
+				err := s.updateIssue(ctx, org, project, asset, assetVersion.Slug, vulnerability, &refs, userAgent)
 				return nil, err
 			})
 		}
@@ -461,11 +462,11 @@ func (s *DependencyVulnService) createIssue(ctx context.Context, vulnerability m
 	return s.thirdPartyIntegration.CreateIssue(ctx, asset, assetVersionSlug, &vulnerability, projectSlug, orgSlug, justification, userID, userAgent)
 }
 
-func (s *DependencyVulnService) updateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vulnerability models.DependencyVuln, userAgent *string) error {
+func (s *DependencyVulnService) updateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vulnerability models.DependencyVuln, refs *celrules.Refs, userAgent *string) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
-	err := s.thirdPartyIntegration.UpdateIssue(ctx, org, project, asset, assetVersionSlug, &vulnerability, userAgent)
+	err := s.thirdPartyIntegration.UpdateIssue(ctx, org, project, asset, assetVersionSlug, &vulnerability, refs, userAgent)
 	if err != nil {
 		return err
 	}

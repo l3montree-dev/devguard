@@ -31,7 +31,7 @@ type DebugOptions struct {
 	LimitToAssetVersionSlug string
 	// LimitToStages, when non-empty, skips all pipeline stages not in the list.
 	// Valid values match the stage method names: "SyncTickets",
-	// "ResolveDifferencesInTicketState", "SyncUpstream",
+	// "ResolveDifferencesInTicketState", "SyncAssetDatasets",
 	// "CollectStats", "RecalculateRiskForVulnerabilities",
 	// "DeleteOldAssetVersions", "ResolveFixedVersions".
 	LimitToStages []string

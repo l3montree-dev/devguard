@@ -47,20 +47,21 @@ import (
 )
 
 type scanService struct {
-	sbomScanner                 shared.SBOMScanner
-	dependencyVulnService       shared.DependencyVulnService
-	firstPartyVulnRepository    shared.FirstPartyVulnRepository
-	dependencyVulnRepository    shared.DependencyVulnRepository
-	thirdPartyIntegration       shared.IntegrationAggregate
-	firstPartyVulnService       shared.FirstPartyVulnService
-	cveRepository               shared.CveRepository
-	csafService                 shared.CSAFService
-	assetVersionService         shared.AssetVersionService
-	vexRuleRepository           shared.VEXRuleRepository
-	vulnEventRepository         shared.VulnEventRepository
-	externalReferenceRepository shared.ExternalReferenceRepository
-	componentService            shared.ComponentService
-	broker                      events.Broker
+	sbomScanner                     shared.SBOMScanner
+	dependencyVulnService           shared.DependencyVulnService
+	firstPartyVulnRepository        shared.FirstPartyVulnRepository
+	dependencyVulnRepository        shared.DependencyVulnRepository
+	thirdPartyIntegration           shared.IntegrationAggregate
+	firstPartyVulnService           shared.FirstPartyVulnService
+	cveRepository                   shared.CveRepository
+	csafService                     shared.CSAFService
+	assetVersionService             shared.AssetVersionService
+	vexRuleRepository               shared.VEXRuleRepository
+	vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
+	vulnEventRepository             shared.VulnEventRepository
+	externalReferenceRepository     shared.ExternalReferenceRepository
+	componentService                shared.ComponentService
+	broker                          events.Broker
 }
 
 var _ shared.ScanService = (*scanService)(nil)
@@ -75,6 +76,7 @@ func NewScanService(
 	csafService shared.CSAFService,
 	assetVersionService shared.AssetVersionService,
 	vexRuleRepository shared.VEXRuleRepository,
+	vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository,
 	vulnEventRepository shared.VulnEventRepository,
 	externalReferenceRepository shared.ExternalReferenceRepository,
 	componentService shared.ComponentService,
@@ -83,20 +85,21 @@ func NewScanService(
 ) *scanService {
 	scanner := scan.NewSBOMScanner(purlComparer)
 	return &scanService{
-		sbomScanner:                 scanner,
-		dependencyVulnService:       dependencyVulnService,
-		firstPartyVulnRepository:    firstPartyVulnRepository,
-		firstPartyVulnService:       firstPartyVulnService,
-		broker:                      broker,
-		dependencyVulnRepository:    dependencyVulnRepository,
-		thirdPartyIntegration:       thirdPartyIntegration,
-		cveRepository:               cveRepository,
-		csafService:                 csafService,
-		assetVersionService:         assetVersionService,
-		vexRuleRepository:           vexRuleRepository,
-		vulnEventRepository:         vulnEventRepository,
-		externalReferenceRepository: externalReferenceRepository,
-		componentService:            componentService,
+		sbomScanner:                     scanner,
+		dependencyVulnService:           dependencyVulnService,
+		firstPartyVulnRepository:        firstPartyVulnRepository,
+		firstPartyVulnService:           firstPartyVulnService,
+		broker:                          broker,
+		dependencyVulnRepository:        dependencyVulnRepository,
+		thirdPartyIntegration:           thirdPartyIntegration,
+		cveRepository:                   cveRepository,
+		csafService:                     csafService,
+		assetVersionService:             assetVersionService,
+		vexRuleRepository:               vexRuleRepository,
+		vexRuleRecommendationRepository: vexRuleRecommendationRepository,
+		vulnEventRepository:             vulnEventRepository,
+		externalReferenceRepository:     externalReferenceRepository,
+		componentService:                componentService,
 	}
 }
 
@@ -728,15 +731,13 @@ func fetchUpstreamURL(ctx context.Context, url string) (cyclonedx.BOM, error) {
 }
 
 // nosemgrep: service-method-missing-ctx
-func (s *scanService) VexRulesFromDocument(body []byte, source string) ([]models.VEXRule, dtos.ExternalReferenceType, error) {
-	return VexRulesFromDocument(body, source)
+func (s *scanService) VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, dtos.ExternalReferenceType, error) {
+	return VexDatasetFromDocument(body, assetID, dataset)
 }
 
-// FetchVexFromUpstream downloads VEX from the given external references and converts it into
-// VEX rules scoped to the given asset version. Both CSAF and CycloneDX are parsed to rules by
-// their respective transformers; the returned rules carry their VexSource (the reference URL).
-func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.VEXRule, []models.ExternalReference, []models.ExternalReference) {
-	rules := make([]models.VEXRule, 0)
+// The dataset of every reference is its url. Only the valid references were read, only their datasets may be replaced.
+func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.DatasetVEXRule, []models.ExternalReference, []models.ExternalReference) {
+	rules := make([]models.DatasetVEXRule, 0)
 	valid := make([]models.ExternalReference, 0, len(upstreamURLs))
 	invalid := make([]models.ExternalReference, 0, len(upstreamURLs))
 	mut := sync.Mutex{}
@@ -752,10 +753,10 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 			Error:   new(reason),
 		})
 	}
-	recordValid := func(url string, format dtos.ExternalReferenceType, vexRules []models.VEXRule) {
+	recordValid := func(url string, format dtos.ExternalReferenceType, datasetRules []models.DatasetVEXRule) {
 		mut.Lock()
 		defer mut.Unlock()
-		rules = append(rules, transformer.RulesForAsset(vexRules, "system", assetID)...)
+		rules = append(rules, datasetRules...)
 		valid = append(valid, models.ExternalReference{
 			URL:     url,
 			AssetID: assetID,
@@ -789,12 +790,12 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 				recordInvalid(url, dtos.ExternalReferenceTypeUnknown, fmt.Sprintf("could not read response body: %v", err))
 				return
 			}
-			vexRules, format, err := s.VexRulesFromDocument(body, url)
+			datasetRules, format, err := s.VexDatasetFromDocument(body, assetID, url)
 			if err != nil {
 				recordInvalid(url, format, fmt.Sprintf("could not parse vex file from url: %v", err))
 				return
 			}
-			recordValid(url, format, vexRules)
+			recordValid(url, format, datasetRules)
 		})
 	}
 	wg.Wait()
@@ -1017,9 +1018,9 @@ func (s *scanService) IngestVexFromExternalReferences(ctx context.Context, tx sh
 		return err
 	}
 
-	if len(rules) == 0 {
-		return nil
-	}
+	return s.IngestVEXDocuments(ctx, tx, asset, ExternalReferenceURLs(valid), rules)
+}
 
-	return s.IngestVEXRules(ctx, tx, asset, rules)
+func ExternalReferenceURLs(refs []models.ExternalReference) []string {
+	return utils.Map(refs, func(ref models.ExternalReference) string { return ref.URL })
 }

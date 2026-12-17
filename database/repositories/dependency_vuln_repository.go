@@ -19,6 +19,7 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type dependencyVulnRepository struct {
@@ -64,6 +65,27 @@ func (repository *dependencyVulnRepository) applyAndSave(ctx context.Context, tx
 	return *ev, nil
 }
 
+// events[i] is applied to vulns[i]
+func (repository *dependencyVulnRepository) ApplyAndSaveBatch(ctx context.Context, tx *gorm.DB, vulns []models.DependencyVuln, events []models.VulnEvent) error {
+	if len(vulns) != len(events) {
+		return fmt.Errorf("got %d vulns but %d events", len(vulns), len(events))
+	}
+	if len(vulns) == 0 {
+		return nil
+	}
+	for i := range vulns {
+		statemachine.Apply(&vulns[i], events[i])
+	}
+	// the preloaded events include the group events of the signature, saving them as associations would attach them
+	// to the vuln. Chunked because a single statement is limited to 65535 parameters.
+	for chunk := range slices.Chunk(vulns, 1000) {
+		if err := repository.GetDB(ctx, tx).Omit(clause.Associations).Save(&chunk).Error; err != nil {
+			return err
+		}
+	}
+	return repository.GetDB(ctx, tx).CreateInBatches(events, 1000).Error
+}
+
 func (repository *dependencyVulnRepository) GetByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]models.DependencyVuln, error) {
 	var dependencyVulns = []models.DependencyVuln{}
 	err := repository.Repository.GetDB(ctx, tx).Preload("Events", func(db *gorm.DB) *gorm.DB {
@@ -76,10 +98,17 @@ func (repository *dependencyVulnRepository) GetByAssetID(ctx context.Context, tx
 }
 
 func (repository *dependencyVulnRepository) GetByVexRuleID(ctx context.Context, tx *gorm.DB, vexRuleID string) ([]models.DependencyVuln, error) {
+	return repository.GetByVexRuleIDs(ctx, tx, []string{vexRuleID})
+}
+
+func (repository *dependencyVulnRepository) GetByVexRuleIDs(ctx context.Context, tx *gorm.DB, vexRuleIDs []string) ([]models.DependencyVuln, error) {
+	if len(vexRuleIDs) == 0 {
+		return nil, nil
+	}
 	var dependencyVulns = []models.DependencyVuln{}
 	err := repository.Repository.GetDB(ctx, tx).Model(&models.VulnEvent{}).Select("DISTINCT dependency_vulns.*").
 		Joins("JOIN dependency_vulns ON vuln_events.dependency_vuln_id = dependency_vulns.id OR (vuln_events.asset_signature IS NOT NULL AND vuln_events.asset_signature = dependency_vulns.asset_signature)").
-		Where("vuln_events.vex_rule_id = ?", vexRuleID).Preload("Events", func(db *gorm.DB) *gorm.DB {
+		Where("vuln_events.vex_rule_id = ANY (?)", pq.Array(vexRuleIDs)).Preload("Events", func(db *gorm.DB) *gorm.DB {
 		return db.Order("created_at ASC")
 	}).Preload("Events.VexRule").Preload("Artifacts").Find(&dependencyVulns).Error
 	if err != nil {
@@ -238,6 +267,19 @@ func (repository *dependencyVulnRepository) ListUnfixedByAssetAndAssetVersion(ct
 	}
 
 	if err := q.Find(&dependencyVulns).Error; err != nil {
+		return nil, err
+	}
+	if err := repository.AttachGroupEvents(ctx, tx, dependencyVulns, nil); err != nil {
+		return nil, err
+	}
+	return dependencyVulns, nil
+}
+
+func (repository *dependencyVulnRepository) ListUnfixedByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]models.DependencyVuln, error) {
+	var dependencyVulns = []models.DependencyVuln{}
+	if err := repository.Repository.GetDB(ctx, tx).Preload("Artifacts").Preload("CVE").Preload("Events", func(db *gorm.DB) *gorm.DB {
+		return db.Order("created_at ASC")
+	}).Preload("CVE.Exploits").Where("dependency_vulns.asset_id = ? AND dependency_vulns.state != ?", assetID, dtos.VulnStateFixed).Find(&dependencyVulns).Error; err != nil {
 		return nil, err
 	}
 	if err := repository.AttachGroupEvents(ctx, tx, dependencyVulns, nil); err != nil {
@@ -699,7 +741,8 @@ func (repository *dependencyVulnRepository) GetVulnsByAssetSignatures(ctx contex
 	return vulns, nil
 }
 
-// Pages by id. Without cve ids every open vuln is returned. The artifacts are not loaded, a VEX rule only needs them for
+// Pages by cve, so the vulns of a page share few cves and the dataset rules of a cve are loaded about once. Without cve
+// ids every open vuln is returned. The artifacts are not loaded, a VEX rule only needs them for
 // some vulns, see GetArtifactsByVulnIDs.
 //
 // The cve ids are paged in small chunks: the statement is prepared, after five executions postgres switches to a
@@ -722,7 +765,7 @@ func (repository *dependencyVulnRepository) GetOpenVulns(ctx context.Context, tx
 // Returns false once the caller stopped or an error was yielded.
 func (repository *dependencyVulnRepository) pageOpenVulns(ctx context.Context, tx *gorm.DB, cveIDs []string, batchSize int, yield func([]models.DependencyVuln, error) bool) bool {
 	db := repository.GetDB(ctx, tx)
-	var lastID *uuid.UUID
+	var last *models.DependencyVuln
 	for {
 		query := db.Preload("CVE", func(db *gorm.DB) *gorm.DB {
 			return db.Omit("Description", "References")
@@ -730,11 +773,11 @@ func (repository *dependencyVulnRepository) pageOpenVulns(ctx context.Context, t
 		if cveIDs != nil {
 			query = query.Where("cve_id = ANY (?)", pq.Array(cveIDs))
 		}
-		if lastID != nil {
-			query = query.Where("id > ?", *lastID)
+		if last != nil {
+			query = query.Where("(cve_id, id) > (?, ?)", last.CVEID, last.ID)
 		}
 		var vulns []models.DependencyVuln
-		if err := query.Order("id").Limit(batchSize).Find(&vulns).Error; err != nil {
+		if err := query.Order("cve_id, id").Limit(batchSize).Find(&vulns).Error; err != nil {
 			yield(nil, err)
 			return false
 		}
@@ -747,7 +790,7 @@ func (repository *dependencyVulnRepository) pageOpenVulns(ctx context.Context, t
 		if len(vulns) < batchSize {
 			return true
 		}
-		lastID = &vulns[len(vulns)-1].ID
+		last = &vulns[len(vulns)-1]
 	}
 }
 

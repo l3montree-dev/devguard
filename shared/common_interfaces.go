@@ -325,6 +325,7 @@ type DependencyVulnRepository interface {
 	ApplyGroupEventsAndSave(ctx context.Context, tx DB, events []models.VulnEvent) ([]int64, error)
 	GetDependencyVulnsByDefaultAssetVersion(ctx context.Context, tx DB, assetID uuid.UUID, artifactName *string) ([]models.DependencyVuln, error)
 	ListUnfixedByAssetAndAssetVersion(ctx context.Context, tx DB, assetVersionID uuid.UUID, artifactID *uuid.UUID) ([]models.DependencyVuln, error)
+	ListUnfixedByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.DependencyVuln, error)
 	GetHintsInOrganizationForVuln(ctx context.Context, tx DB, orgID uuid.UUID, pURL string, cveID string) (dtos.DependencyVulnHints, error)
 	GetAllByAssetIDAndState(ctx context.Context, tx DB, assetID uuid.UUID, state dtos.VulnState, durationSinceStateChange time.Duration) ([]models.DependencyVuln, error)
 	GetDependencyVulnsByOtherAssetVersions(ctx context.Context, tx DB, assetVersionID uuid.UUID, assetID uuid.UUID, assetSignatures []int64) ([]models.DependencyVuln, error)
@@ -333,6 +334,8 @@ type DependencyVulnRepository interface {
 	// regardless of path. Used for applying status changes to all instances of a CVE+component combination.
 	FindByCVEAndComponentPurl(ctx context.Context, tx DB, assetID uuid.UUID, cveID string, componentPurl string) ([]models.DependencyVuln, error)
 	GetByVexRuleID(ctx context.Context, tx DB, vexRuleID string) ([]models.DependencyVuln, error)
+	GetByVexRuleIDs(ctx context.Context, tx DB, vexRuleIDs []string) ([]models.DependencyVuln, error)
+	ApplyAndSaveBatch(ctx context.Context, tx DB, vulns []models.DependencyVuln, events []models.VulnEvent) error
 	AttachGroupEvents(ctx context.Context, tx *gorm.DB, vulns []models.DependencyVuln, cutoff *time.Time) error
 }
 
@@ -397,15 +400,18 @@ type VEXRuleRepository interface {
 	FindByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	CreateIfNotExists(ctx context.Context, tx DB, rules []models.VEXRule) error
-	UpdateEnabled(ctx context.Context, tx DB, assetID uuid.UUID, id string, enabled bool) error
+	FindRecommendedByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
+	MarkAsRecommended(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string) error
+	FindDatasetRulesOfAssets(ctx context.Context, tx DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)
+	ReplaceDocumentDatasets(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error
 	FindOpenVexRulesByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRule], error)
 	FindByID(ctx context.Context, tx DB, id string) (models.VEXRule, error)
 	FindByAssetAndVexSource(ctx context.Context, tx DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error)
-	FindDatasetRuleCandidates(ctx context.Context, tx DB, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error)
-	ListDatasets(ctx context.Context, tx DB) ([]dtos.VEXDataset, error)
+	FindDatasetRuleCandidates(ctx context.Context, tx DB, assetIDs []uuid.UUID, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error)
+	ListDatasets(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXDataset, error)
 	ListSourcesByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error)
-	FindDatasetRulesPaged(ctx context.Context, tx DB, dataset string, pageInfo PageInfo, search string) (Paged[models.DatasetVEXRule], error)
+	FindDatasetRulesPaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, pageInfo PageInfo, search string) (Paged[models.DatasetVEXRule], error)
 	Create(ctx context.Context, tx DB, rule *models.VEXRule) error
 	Upsert(ctx context.Context, tx DB, rule *models.VEXRule) error
 	UpsertBatch(ctx context.Context, tx DB, rules []models.VEXRule) error
@@ -422,6 +428,7 @@ type VEXRuleRecommendationRepository interface {
 	FindByIDAndAssetID(ctx context.Context, tx DB, id string, assetID uuid.UUID) (models.VEXRuleRecommendation, error)
 	FindByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRuleRecommendation], error)
 	ReplaceAll(ctx context.Context, tx DB, recommendations []models.VEXRuleRecommendation) error
+	ReplaceByAssetID(ctx context.Context, tx DB, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation) error
 	FindAutoApplicable(ctx context.Context, tx DB, assetID uuid.UUID, threshold float64) ([]models.VEXRuleRecommendation, error)
 }
 
@@ -574,13 +581,13 @@ type ScanService interface {
 	// the upstream syncs return the vulns their scan opened
 	SyncArtifactUpstreamSBOMSources(ctx context.Context, tx DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact, userID string, userAgent *string) (normalize.MerkleForest, []models.DependencyVuln, error)
 	SyncArtifactUpstreamSBOMSourcesIfChanged(ctx context.Context, tx DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact, userID string, userAgent *string) (rescanned bool, opened []models.DependencyVuln, err error)
-	VexRulesFromDocument([]byte, string) ([]models.VEXRule, dtos.ExternalReferenceType, error)
+	VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, dtos.ExternalReferenceType, error)
 	FetchSbomsFromUpstream(ctx context.Context, tx DB, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)
-	FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.VEXRule, []models.ExternalReference, []models.ExternalReference)
+	FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.DatasetVEXRule, []models.ExternalReference, []models.ExternalReference)
 	ScanSBOMWithoutSaving(ctx context.Context, bom *cyclonedx.BOM) (dtos.ScanResponse, error)
 	ScanSarifWithoutSaving(ctx context.Context, sarifScan sarif.SarifSchema210Json, scannerID string) (dtos.FirstPartyScanResponse, error)
 	IngestVexFromExternalReferences(ctx context.Context, tx DB, bom *cyclonedx.BOM, asset models.Asset) error
-	IngestVEXRules(ctx context.Context, tx DB, asset models.Asset, rules []models.VEXRule) error
+	IngestVEXDocuments(ctx context.Context, tx DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error
 }
 
 type ConfigRepository interface {

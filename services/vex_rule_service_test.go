@@ -190,156 +190,6 @@ func TestIsVexEventAlreadyAppliedStateDiverged(t *testing.T) {
 	})
 }
 
-// TestVEXRuleEnabledBasedOnParanoidMode tests that VEX rules are enabled/disabled based on asset ParanoidMode
-func TestVEXRuleEnabledBasedOnParanoidMode(t *testing.T) {
-	testCases := []struct {
-		name            string
-		paranoidMode    bool
-		expectedEnabled bool
-	}{
-		{
-			name:            "ParanoidMode disabled - rules should be enabled",
-			paranoidMode:    false,
-			expectedEnabled: true,
-		},
-		{
-			name:            "ParanoidMode enabled - rules should be disabled",
-			paranoidMode:    true,
-			expectedEnabled: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			assetID := uuid.New()
-			rules := []models.VEXRule{
-				{
-					AssetID:       assetID,
-					VexSource:     "test",
-					CELExpression: new(celFor("CVE-2024-0001", []string{"pkg:npm/lib@1.0.0"})),
-				},
-			}
-
-			SetVEXRulesEnabledFromParanoidMode(rules, tc.paranoidMode)
-
-			for _, rule := range rules {
-				assert.Equal(t, tc.expectedEnabled, rule.Enabled,
-					"rule Enabled should be %v when ParanoidMode is %v", tc.expectedEnabled, tc.paranoidMode)
-			}
-		})
-	}
-}
-
-// TestApplyRulesToExistingVulnsOnlyAppliesEnabledRules tests that ApplyVEXRulesToVulns only applies enabled rules
-func TestApplyRulesToExistingVulnsOnlyAppliesEnabledRules(t *testing.T) {
-	assetID := uuid.New()
-
-	// Create an enabled rule
-	enabledRule := models.VEXRule{
-		ID:            "enabled-rule",
-		CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"})),
-		EventType:     dtos.EventTypeFalsePositive,
-		Justification: "Not affected",
-		AssetID:       assetID,
-		Enabled:       true,
-		CreatedByID:   "test-user",
-	}
-
-	// Create a disabled rule
-	disabledRule := models.VEXRule{
-		ID:            "disabled-rule",
-		CELExpression: new(celFor("CVE-2024-5678", []string{"pkg:golang/other-lib@v1.0"})),
-		EventType:     dtos.EventTypeFalsePositive,
-		Justification: "Also not affected",
-		AssetID:       assetID,
-		Enabled:       false,
-		CreatedByID:   "test-user",
-	}
-
-	// Create matching vulnerabilities
-	vulnForEnabledRule := models.DependencyVuln{
-		Vulnerability: models.Vulnerability{
-			ID:      uuid.MustParse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
-			AssetID: assetID,
-			State:   dtos.VulnStateOpen,
-		},
-		CVEID:             "CVE-2024-1234",
-		VulnerabilityPath: []string{"pkg:golang/vulnerable-lib@v1.0"},
-		ComponentPurl:     "pkg:golang/vulnerable-lib@v1.0",
-	}
-
-	vulnForDisabledRule := models.DependencyVuln{
-		Vulnerability: models.Vulnerability{
-			ID:      uuid.MustParse("ffffffff-ffff-ffff-ffff-fffffffffffe"),
-			AssetID: assetID,
-			State:   dtos.VulnStateOpen,
-		},
-		CVEID:             "CVE-2024-5678",
-		VulnerabilityPath: []string{"pkg:golang/other-lib@v1.0"},
-		ComponentPurl:     "pkg:golang/other-lib@v1.0",
-	}
-
-	// Apply both rules (one enabled, one disabled)
-	updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{enabledRule, disabledRule}, []models.DependencyVuln{vulnForEnabledRule, vulnForDisabledRule}, nil)
-	assert.NoError(t, err)
-
-	// Verify only the vuln matching the enabled rule was updated
-	assert.Len(t, updatedVulns, 1, "only one vuln should be updated (the one matching the enabled rule)")
-	assert.Len(t, events, 1, "only one event should be created (for the enabled rule)")
-
-	// Verify it's the correct vuln
-	if len(updatedVulns) > 0 {
-		assert.Equal(t, "CVE-2024-1234", updatedVulns[0].CVEID, "the updated vuln should match the enabled rule's CVE")
-	}
-}
-
-// TestEnablingRuleAppliesItToVulns tests that when a previously disabled rule is enabled, it gets applied
-func TestEnablingRuleAppliesItToVulns(t *testing.T) {
-	assetID := uuid.New()
-
-	// Start with a disabled rule
-	rule := models.VEXRule{
-		ID:            "test-rule",
-		CELExpression: new(celFor("CVE-2024-1234", []string{"pkg:golang/vulnerable-lib@v1.0"})),
-		EventType:     dtos.EventTypeFalsePositive,
-		Justification: "Not affected",
-		AssetID:       assetID,
-		Enabled:       false, // Initially disabled
-		CreatedByID:   "test-user",
-	}
-
-	// Create a matching vulnerability
-	matchingVuln := models.DependencyVuln{
-		Vulnerability: models.Vulnerability{
-			ID:      uuid.MustParse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
-			AssetID: assetID,
-			State:   dtos.VulnStateOpen,
-		},
-		CVEID:             "CVE-2024-1234",
-		VulnerabilityPath: []string{"pkg:golang/vulnerable-lib@v1.0"},
-		ComponentPurl:     "pkg:golang/vulnerable-lib@v1.0",
-	}
-
-	// First, try to apply the disabled rule - should not produce any events
-	updatedVulns, events, err := ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, []models.DependencyVuln{matchingVuln}, nil)
-	assert.NoError(t, err)
-	assert.Empty(t, updatedVulns)
-	assert.Empty(t, events)
-
-	// Now enable the rule and apply again - this time events should be produced
-	rule.Enabled = true
-
-	updatedVulns, events, err = ApplyVEXRulesToVulns(context.Background(), []models.VEXRule{rule}, []models.DependencyVuln{matchingVuln}, nil)
-	assert.NoError(t, err)
-
-	// Verify that events were created when the rule was enabled
-	assert.Len(t, updatedVulns, 1, "enabled rule should update the vuln")
-	assert.Len(t, events, 1, "enabled rule should create an event")
-	if len(events) > 0 {
-		assert.Equal(t, dtos.EventTypeFalsePositive, events[0].Type, "event type should match rule's event type")
-	}
-}
-
 // TestMatchVEXRulesComponentPurlWithAtSign verifies that rules with properly
 // unescaped component PURLs (containing @) correctly match vulnerabilities, as CEL and as path pattern rule.
 func TestMatchVEXRulesComponentPurlWithAtSign(t *testing.T) {
@@ -413,7 +263,6 @@ func TestApplyVEXRulesToVulnsReopensWhenComponentFixedVersionIsSet(t *testing.T)
 		EventType:     dtos.EventTypeReopened,
 		Justification: "fixed version is now known",
 		AssetID:       assetID,
-		Enabled:       true,
 		CreatedByID:   "test-user",
 	}
 
@@ -505,7 +354,6 @@ func TestApplyVEXRulesToVulnsStopsOnceTheVulnIsDecided(t *testing.T) {
 			EventType:     eventType,
 			Justification: justification,
 			AssetID:       assetID,
-			Enabled:       true,
 			CreatedByID:   "user-1",
 		}
 	}
@@ -588,7 +436,6 @@ func TestApplyVEXRulesToVulnsAppliesASingleEventPerVuln(t *testing.T) {
 			EventType:     eventType,
 			Justification: "justification of " + id,
 			AssetID:       assetID,
-			Enabled:       true,
 			CreatedByID:   "user-1",
 		}
 	}

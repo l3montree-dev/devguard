@@ -55,7 +55,6 @@ type Asset struct {
 	RepositoryProvider          *string             `json:"repositoryProvider" gorm:"type:text;"`
 	Metadata                    databasetypes.JSONB `json:"metadata" gorm:"column:metadata;type:jsonb;"`
 	IsPublic                    bool                `json:"isPublic" gorm:"default:false;not null;"`
-	ParanoidMode                bool                `json:"paranoidMode" gorm:"default:false;not null;"`
 	SharesInformation           bool                `json:"shareInformation" gorm:"default:false;not null;"`
 	AssetVersionRetentionPolicy string              `json:"assetVersionRetentionPolicy" gorm:"type:text;not null;default:(-)"` // the default lives in the database, see celrules.DefaultAssetVersionRetentionPolicy
 
@@ -83,8 +82,4 @@ func (m *Asset) GetSlug() string {
 }
 func (m *Asset) SetSlug(slug string) {
 	m.Slug = slug
-}
-
-func (m *Asset) DefaultEnableVexRules() bool {
-	return !m.ParanoidMode
 }

@@ -4434,8 +4434,6 @@ components:
           $ref: '#/components/schemas/dtos.ModifiedUserInteraction'
         name:
           type: string
-        paranoidMode:
-          type: boolean
         projectId:
           type: string
         recommendationConfidenceThreshold:
@@ -4483,7 +4481,6 @@ components:
       - modifiedScope
       - modifiedUserInteraction
       - name
-      - paranoidMode
       - projectId
       - recommendationConfidenceThreshold
       - refs
@@ -4617,8 +4614,6 @@ components:
           $ref: '#/components/schemas/dtos.ModifiedUserInteraction'
         name:
           type: string
-        paranoidMode:
-          type: boolean
         projectId:
           type: string
         recommendationConfidenceThreshold:
@@ -4672,7 +4667,6 @@ components:
       - modifiedScope
       - modifiedUserInteraction
       - name
-      - paranoidMode
       - projectId
       - recommendationConfidenceThreshold
       - refs
@@ -4735,8 +4729,6 @@ components:
           $ref: '#/components/schemas/dtos.ModifiedUserInteraction'
         name:
           type: string
-        paranoidMode:
-          type: boolean
         projectId:
           type: string
         recommendationConfidenceThreshold:
@@ -4787,7 +4779,6 @@ components:
       - modifiedScope
       - modifiedUserInteraction
       - name
-      - paranoidMode
       - projectId
       - recommendationConfidenceThreshold
       - refs
@@ -4869,8 +4860,6 @@ components:
         name:
           maxLength: 256
           type: string
-        paranoidMode:
-          type: boolean
         recommendationConfidenceThreshold:
           description: null turns the automatic apply of recommendations off, a missing
             field keeps the threshold
@@ -4914,7 +4903,6 @@ components:
       - modifiedScope
       - modifiedUserInteraction
       - name
-      - paranoidMode
       - recommendationConfidenceThreshold
       - repositoryId
       - repositoryName
@@ -5595,22 +5583,10 @@ components:
       type: object
     dtos.CreateExternalReferenceRequest:
       properties:
-        csafPackageScope:
-          description: only relevant for csaf references - NEEDS TO BE A VALID PURL
-          maxLength: 2048
-          type: string
-        type:
-          $ref: '#/components/schemas/dtos.ExternalReferenceType'
-          enum:
-          - cyclonedx
-          - csaf
-          - openvex
         url:
           maxLength: 2048
           type: string
       required:
-      - csafPackageScope
-      - type
       - url
       type: object
     dtos.CreateInTotoLinkRequest:
@@ -5745,8 +5721,6 @@ components:
           type: string
         cveId:
           type: string
-        enabled:
-          type: boolean
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
         id:
@@ -5781,7 +5755,6 @@ components:
       - createdAt
       - createdById
       - cveId
-      - enabled
       - eventType
       - id
       - justification
@@ -8970,13 +8943,6 @@ components:
       required:
       - disable_org_creation
       type: object
-    dtos.UpdateVEXRuleRequest:
-      properties:
-        enabled:
-          type: boolean
-      required:
-      - enabled
-      type: object
     dtos.User:
       properties:
         avatarUrl:
@@ -8998,17 +8964,38 @@ components:
       type: object
     dtos.VEXDataset:
       properties:
+        error:
+          type: string
+        kind:
+          $ref: '#/components/schemas/dtos.VEXDatasetKind'
         name:
           type: string
         ruleCount:
           type: integer
+        type:
+          $ref: '#/components/schemas/dtos.ExternalReferenceType'
+          description: only set for kind url
         updatedAt:
+          description: nil for an upstream URL that never yielded a rule
           type: string
       required:
+      - error
+      - kind
       - name
       - ruleCount
+      - type
       - updatedAt
       type: object
+    dtos.VEXDatasetKind:
+      enum:
+      - url
+      - upload
+      - instance
+      type: string
+      x-enum-varnames:
+      - VEXDatasetKindURL
+      - VEXDatasetKindUpload
+      - VEXDatasetKindInstance
     dtos.VEXRule:
       properties:
         appliesToAmountOfDependencyVulns:
@@ -9025,8 +9012,6 @@ components:
           type: string
         cveId:
           type: string
-        enabled:
-          type: boolean
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
         id:
@@ -9060,7 +9045,6 @@ components:
       - createdAt
       - createdById
       - cveId
-      - enabled
       - eventType
       - id
       - justification
@@ -9660,8 +9644,6 @@ components:
           $ref: '#/components/schemas/dtos.ModifiedUserInteraction'
         name:
           type: string
-        paranoidMode:
-          type: boolean
         project:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project'
         projectId:
@@ -9729,7 +9711,6 @@ components:
       - modifiedScope
       - modifiedUserInteraction
       - name
-      - paranoidMode
       - project
       - projectId
       - recommendationConfidenceThreshold
@@ -10748,10 +10729,6 @@ components:
           type: string
         createdById:
           type: string
-        enabled:
-          description: Rules are disabled when uploaded in ParanoidMode, requiring
-            manual review/enabling.
-          type: boolean
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
         id:
@@ -10766,8 +10743,9 @@ components:
           type: array
           uniqueItems: false
         recommendedRule:
-          description: copied from a recommendation, deleting it only disables it,
-            the next run would copy it again
+          description: |-
+            copied from a dataset rule. It cannot be deleted, the next run would copy it again, it is deleted once its
+            dataset no longer lists it.
           type: boolean
         title:
           type: string
@@ -10783,7 +10761,6 @@ components:
       - celExpression
       - createdAt
       - createdById
-      - enabled
       - eventType
       - id
       - justification
@@ -11312,26 +11289,6 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
       type: integer
       x-enum-varnames:
       - minDuration
@@ -11360,26 +11317,6 @@ components:
       - Hour
       - minDuration
       - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -15315,6 +15252,19 @@ paths:
       summary: Get CSAF directory index HTML
       tags:
       - CSAF
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/csaf.json/:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: CSAF advisory in JSON format
+      summary: Get an aggregated CSAF VEX for the vulnerabilities of all artifacts
+        in all versions of the asset
+      tags:
+      - Assets
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/csaf/white:
     get:
       parameters:
@@ -20722,59 +20672,10 @@ paths:
       summary: Get a VEX rule
       tags:
       - VEXRules
-    patch:
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      - description: Project slug
-        in: path
-        name: projectSlug
-        required: true
-        schema:
-          type: string
-      - description: Asset slug
-        in: path
-        name: assetSlug
-        required: true
-        schema:
-          type: string
-      - description: Rule ID
-        in: path
-        name: ruleId
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/dtos.UpdateVEXRuleRequest'
-              description: Rule data
-              summary: body
-        description: Rule data
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/dtos.VEXRule'
-          description: OK
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: Enable or disable a VEX rule
-      tags:
-      - VEXRules
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets:
     get:
-      description: Lists the datasets whose rules are recommended to the assets of
-        this instance.
+      description: Lists the datasets whose rules are recommended to the asset, the
+        ones of the instance and the VEX documents of the asset.
       parameters:
       - description: Organization slug
         in: path
@@ -23895,6 +23796,19 @@ paths:
       summary: Revoke PAT by private key
       tags:
       - Authentication
+  /public/{assetID}/csaf.json:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: CSAF advisory in JSON format
+      summary: Get an aggregated CSAF VEX for the vulnerabilities of all artifacts
+        in all versions of the asset
+      tags:
+      - Assets
   /public/{assetID}/refs/{assetVersionSlug}/artifacts/{artifactName}/badges/{badge}:
     get:
       parameters:

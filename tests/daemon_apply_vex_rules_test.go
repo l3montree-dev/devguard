@@ -60,7 +60,6 @@ func TestDaemonPipelineApplyVEXRulesAppliesExistingRuleToExistingVuln(t *testing
 		rule := models.VEXRule{
 			AssetID:     asset.ID,
 			CreatedByID: "test-user",
-			Enabled:     true,
 		}
 		rule.VexSource = "manual"
 		rule.Title = "accept this CVE"
@@ -141,7 +140,6 @@ func TestDaemonPipelineApplyVEXRulesReopensAcceptedVuln(t *testing.T) {
 		rule := models.VEXRule{
 			AssetID:     asset.ID,
 			CreatedByID: "test-user",
-			Enabled:     true,
 		}
 		rule.VexSource = "manual"
 		rule.Title = "reopen this CVE"
