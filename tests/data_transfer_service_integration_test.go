@@ -148,7 +148,6 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 		CELExpression: new("true"),
 		AssetID:       asset.ID,
 		CreatedByID:   "test-user",
-		Enabled:       true,
 	}
 	vexRule.EnsureID()
 	if err := f.DB.Create(&vexRule).Error; err != nil {

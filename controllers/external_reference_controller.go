@@ -112,7 +112,7 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 		if len(invalid) > 0 && invalid[0].Error != nil {
 			reason = *invalid[0].Error
 		}
-		return echo.NewHTTPError(400, reason)
+		return echo.NewHTTPError(400, fmt.Sprintf("could not import the VEX document: %s", reason))
 	}
 
 	ref := models.ExternalReference{
