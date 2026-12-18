@@ -2,12 +2,11 @@
   buildGoModule,
   lib,
   self,
-  # optional: only needed to build devguardScannerSBOM (passed explicitly
-  # from oci.nix). The plain "binaries" call site in flake.nix never
-  # references that attribute, so it's fine for these to stay null there.
+  # optional: only needed to build the SBOMs (passed explicitly from oci.nix).
+  # The plain "binaries" call site in flake.nix never references those
+  # attributes, so it's fine for these to stay null there.
   runCommand ? null,
   jq ? null,
-  trivy ? null,
 }:
 rec {
   common = import ./common.nix { inherit self; };
@@ -93,27 +92,15 @@ rec {
     }
   );
 
-  # devguard-scanner ends up scanning devguard's own images, and trivy
-  # detects each of these compiled binaries the same way it detects
-  # gitleaks/trivy/crane's - an unresolved "application" stub plus a
-  # versionless main-module reference (same root cause as gitleaks.nix
-  # documents: no VCS stamping for a locally-built binary). One supplementary
-  # SBOM per binary fixes both, the same way.
-  #
-  # Two separate derivations, not one bundling all three: devguardScanner
-  # ships alone in the scanner image, devguard+devguardCLI ship together in
-  # the api-server image - the two images don't share binaries, so bundling
-  # all three together would ship each image SBOM data describing a binary
-  # that isn't even present in it.
+  # One SBOM per binary: each links a different subset of go.mod, so the
+  # graphs differ even though all three share the same source and module.
   sbomLib = import ./sbom-lib.nix { inherit lib runCommand jq; };
-  mkToolSBOM = sbomLib.mkToolSBOM { inherit trivy; };
 
-  devguardScannerSBOM = mkToolSBOM {
+  devguardScannerSBOM = sbomLib.mkGoSBOM {
     toolName = "devguard-scanner";
-    inherit src;
+    package = devguardScanner;
     inherit (common) version;
     modulePurl = "pkg:golang/github.com/l3montree-dev/devguard";
-    inherit (devguardScanner) goModules;
     binaries = [
       {
         name = "devguard-scanner";
@@ -128,12 +115,11 @@ rec {
     ];
   };
 
-  devguardSBOM = mkToolSBOM {
+  devguardSBOM = sbomLib.mkGoSBOM {
     toolName = "devguard-api";
-    inherit src;
+    package = devguard;
     inherit (common) version;
     modulePurl = "pkg:golang/github.com/l3montree-dev/devguard";
-    inherit (devguard) goModules;
     binaries = [
       {
         name = "devguard";
@@ -142,12 +128,11 @@ rec {
     ];
   };
 
-  devguardCLISBOM = mkToolSBOM {
+  devguardCLISBOM = sbomLib.mkGoSBOM {
     toolName = "devguard-cli";
-    inherit src;
+    package = devguardCLI;
     inherit (common) version;
     modulePurl = "pkg:golang/github.com/l3montree-dev/devguard";
-    inherit (devguardCLI) goModules;
     binaries = [
       {
         name = "devguard-cli";

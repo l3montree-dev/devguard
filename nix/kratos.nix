@@ -1,6 +1,5 @@
 {
   pkgs,
-  trivy,
 }:
 rec {
   version = "v26.2.0";
@@ -75,27 +74,12 @@ rec {
         };
       });
 
-  mkToolSBOM = (import ./sbom-lib.nix { inherit (pkgs) lib runCommand jq; }).mkToolSBOM {
-    inherit trivy;
-  };
+  sbomLib = import ./sbom-lib.nix { inherit (pkgs) lib runCommand jq; };
 
-  kratosSBOM = mkToolSBOM {
+  kratosSBOM = sbomLib.mkGoSBOM {
     toolName = "kratos";
-    inherit src version;
-    inherit (kratos) goModules;
-    # Same replace as the actual build, so the SBOM reports what's actually
-    # shipped instead of the pre-patch versions.
-    postPatch =
-      goModPatchScript # kratos embeds other Go modules as subdirectories (e.g. oryx/,
-      # pkg/client-go/, test/e2e/*), each with its own go.mod/go.sum. Only ./
-      # (the root module) is what actually gets built or should show up in the
-      # SBOM - remove the rest so tooling (go mod edit above, and later the
-      # SBOM's trivy scan) only ever sees one module boundary.
-      + ''
-
-        find . -mindepth 2 \( -name go.mod -o -name go.sum \) -delete
-      '';
-    extraNativeBuildInputs = [ pkgs.go ];
+    package = kratos;
+    inherit version;
     modulePurl = "pkg:golang/github.com/ory/kratos";
     binaries = [
       {

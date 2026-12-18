@@ -19,7 +19,6 @@ rec {
       jq
       ;
     buildGoModule = buildGo127Module;
-    trivy = trivyFromSource.package;
   };
 
   # tzdata's `now.ck` self-test is time-dependent: since Nov 2026 it fails on
@@ -29,18 +28,9 @@ rec {
     tzdata = pkgs.pkgsStatic.tzdata.overrideAttrs { doCheck = false; };
   };
 
-  # trivy is self-contained (scans its own source with its own freshly-built
-  # binary); gitleaks and crane need it passed in to scan their own sources.
   trivyFromSource = import ./trivy.nix { inherit pkgs buildGo127Module; };
-
-  craneFromSource = import ./crane.nix {
-    inherit pkgs buildGo127Module;
-    trivy = trivyFromSource.package;
-  };
-  gitleaksFromSource = import ./gitleaks.nix {
-    inherit pkgs;
-    trivy = trivyFromSource.package;
-  };
+  craneFromSource = import ./crane.nix { inherit pkgs buildGo127Module; };
+  gitleaksFromSource = import ./gitleaks.nix { inherit pkgs; };
 
   common = import ./common.nix {
     inherit self;
@@ -62,10 +52,7 @@ rec {
     # passed explicitly from flake.nix
     inherit uv2nix pyproject-nix pyproject-build-systems;
   };
-  kratosFromSource = import ./kratos.nix {
-    inherit pkgs;
-    trivy = trivyFromSource.package;
-  };
+  kratosFromSource = import ./kratos.nix { inherit pkgs; };
 
   # Unlike the Go tools above (see gitleaks.nix/trivy.nix/crane.nix, which each
   # own their own supplementary SBOM via nix/sbom-lib.nix), semgrep ships a
