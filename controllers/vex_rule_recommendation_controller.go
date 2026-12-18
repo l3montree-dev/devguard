@@ -345,6 +345,9 @@ func (c *VexRuleRecommendationController) AcceptRecommendations(ctx shared.Conte
 	if err := ctx.Bind(&req); err != nil {
 		return echo.NewHTTPError(400, "invalid request body").WithInternal(err)
 	}
+	if err := dtos.V.Struct(req); err != nil {
+		return echo.NewHTTPError(400, "invalid request body").WithInternal(err)
+	}
 	asset := shared.GetAsset(ctx)
 	reqCtx := ctx.Request().Context()
 

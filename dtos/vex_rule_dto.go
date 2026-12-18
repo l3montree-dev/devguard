@@ -49,9 +49,9 @@ type VEXRule struct {
 }
 
 type AcceptVEXRuleRecommendationsRequest struct {
-	RecommendationIDs         []string `json:"recommendationIds"`
-	Packages                  []string `json:"packages"`
-	ExcludedRecommendationIDs []string `json:"excludedRecommendationIds"`
+	RecommendationIDs         []string `json:"recommendationIds" validate:"max=1000,dive,max=256"`
+	Packages                  []string `json:"packages" validate:"max=1000,dive,max=1024"`
+	ExcludedRecommendationIDs []string `json:"excludedRecommendationIds" validate:"max=1000,dive,max=256"`
 }
 
 type AcceptVEXRuleRecommendationsResponse struct {
