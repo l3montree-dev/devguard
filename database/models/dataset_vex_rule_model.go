@@ -70,6 +70,7 @@ func (DatasetVEXRule) TableName() string {
 	return "dataset_vex_rules"
 }
 
+// keep this hook: every write has to set the stated package, all frontend views group and order the rules by it
 func (r *DatasetVEXRule) BeforeSave(*gorm.DB) error {
 	r.StatedPackage = utils.OrDefault(r.PathPattern, nil).StatedPackage()
 	return nil
