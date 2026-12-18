@@ -34,7 +34,7 @@ import (
 
 const (
 	// Increment this when the hash calculation algorithm changes
-	CurrentHashVersion = 15
+	CurrentHashVersion = 16
 	// Config key for tracking hash migration version
 	HashMigrationVersionKey = "hash_migration_version"
 )
@@ -215,6 +215,12 @@ func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRun
 		if currentVersion < 15 {
 			if err := runComplianceScopeMigration(pool); err != nil {
 				return fmt.Errorf("failed to migrate compliance data to scoped catalogs (v13): %w", err)
+			}
+		}
+
+		if currentVersion < 16 {
+			if err := runVEXRuleStatedPackageBackfill(pool); err != nil {
+				return fmt.Errorf("failed to backfill the stated package of the VEX rules (v16): %w", err)
 			}
 		}
 
@@ -575,6 +581,23 @@ func runVEXRuleVulnerabilityBackfill(pool *pgxpool.Pool) error {
 
 		return nil
 	})
+}
+
+func runVEXRuleStatedPackageBackfill(pool *pgxpool.Pool) error {
+	db := database.NewGormDB(pool)
+	var vexRules []models.VEXRule
+	if err := db.Where("path_pattern IS NOT NULL").FindInBatches(&vexRules, 2_000, func(tx *gorm.DB, _ int) error {
+		return tx.Save(&vexRules).Error
+	}).Error; err != nil {
+		return fmt.Errorf("failed to backfill the stated package of the asset VEX rules: %w", err)
+	}
+	var datasetRules []models.DatasetVEXRule
+	if err := db.Where("path_pattern IS NOT NULL").FindInBatches(&datasetRules, 2_000, func(tx *gorm.DB, _ int) error {
+		return tx.Omit("updated_at").Save(&datasetRules).Error
+	}).Error; err != nil {
+		return fmt.Errorf("failed to backfill the stated package of the dataset VEX rules: %w", err)
+	}
+	return nil
 }
 
 // vexRuleIDMapping maps the old id of a vex rule to the id it has with the current formula.
