@@ -42,6 +42,23 @@ func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, asse
 	return SyncRecommendedVEXRules(ctx, tx, s.vexRuleRepository, s.vexRuleRecommendationRepository, s.dependencyVulnRepository, asset)
 }
 
+// The recommendation daemons only run periodically, without this a vuln covered by an already uploaded VEX document
+// would stay open until their next run.
+func (s *scanService) copyAutoApplicableRecommendationsOf(ctx context.Context, tx shared.DB, asset models.Asset, opened []models.DependencyVuln) error {
+	if len(opened) == 0 {
+		return nil
+	}
+	recommendations, err := DatasetRuleRecommendations(ctx, s.vexRuleRepository, tx, opened, ArtifactLoaderOf(s.dependencyVulnRepository, tx))
+	if err != nil || len(recommendations) == 0 {
+		return err
+	}
+	if err := s.vexRuleRecommendationRepository.SaveBatch(ctx, tx, recommendations); err != nil {
+		return fmt.Errorf("failed to store the recommendations: %w", err)
+	}
+	_, err = CopyAutoApplicableRecommendations(ctx, tx, s.vexRuleRepository, s.vexRuleRecommendationRepository, asset)
+	return err
+}
+
 // Recommends the dataset rules to the open vulns of the asset, deletes the copies their dataset no longer lists and
 // copies the recommendations reaching the threshold of the asset.
 func SyncRecommendedVEXRules(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository, dependencyVulnRepository shared.DependencyVulnRepository, asset models.Asset) error {
