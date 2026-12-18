@@ -928,10 +928,8 @@ type AccessControl interface {
 
 	GetTeamMembers(team string) ([]string, error)
 	GetTeamInvitations(team string) ([]string, error)
-	GetTeamsOfProject(project string) (map[string]Role, error)
-	GetTeamsOfAsset(asset string) (map[string]Role, error)
-	GetImplicitTeamsOfProject(project string) (map[string]Role, error)
-	GetImplicitTeamsOfAsset(asset string) (map[string]Role, error)
+	GetTeamsOfProject(project string) (map[string]TeamRole, error)
+	GetTeamsOfAsset(asset string) (map[string]TeamRole, error)
 	GetInvitationsOfProject(project string) (map[string]Role, error)
 	GetInvitationsOfAsset(asset string) (map[string]Role, error)
 	IsManagedViaTeamInProject(user string, project string) (bool, error)
@@ -1074,6 +1072,11 @@ const (
 type ProjectRole struct {
 	Project string
 	Role    Role
+}
+
+type TeamRole struct {
+	Role          Role
+	InheritedRole Role
 }
 
 type ScannerType string

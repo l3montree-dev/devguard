@@ -29,9 +29,9 @@ type TeamRoleRequest struct {
 }
 
 type TeamWithRole struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Role        string `json:"role"`
-	Inherited   bool   `json:"inherited"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	Role          string `json:"role"`
+	InheritedRole string `json:"inheritedRole,omitempty"`
 }

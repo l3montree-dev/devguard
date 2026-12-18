@@ -175,7 +175,7 @@ func TestRevokeAllRolesOfTeamKeepsOtherTeams(t *testing.T) {
 	assert.True(t, allowedInProject(t, rbac, "bob", project, shared.ActionRead))
 	teams, err := rbac.GetTeamsOfProject(project.ID.String())
 	require.NoError(t, err)
-	assert.Equal(t, map[string]shared.Role{otherTeam: shared.RoleMember}, teams)
+	assert.Equal(t, map[string]shared.TeamRole{otherTeam: {Role: shared.RoleMember}}, teams)
 }
 
 func TestGetTeamMembersReturnsOnlyDirectUsers(t *testing.T) {
@@ -211,18 +211,22 @@ func TestGetTeamsOfProjectAndAssetReturnRoles(t *testing.T) {
 
 	teams, err := rbac.GetTeamsOfProject(project.ID.String())
 	require.NoError(t, err)
-	assert.Equal(t, map[string]shared.Role{
-		developers: shared.RoleMember,
-		backend:    shared.RoleAdmin,
-		both:       shared.RoleAdmin,
+	assert.Equal(t, map[string]shared.TeamRole{
+		developers: {Role: shared.RoleMember},
+		backend:    {Role: shared.RoleAdmin},
+		both:       {Role: shared.RoleAdmin},
 	}, teams)
 
 	assetTeams, err := rbac.GetTeamsOfAsset(asset.ID.String())
 	require.NoError(t, err)
-	assert.Equal(t, map[string]shared.Role{developers: shared.RoleAdmin}, assetTeams)
+	assert.Equal(t, map[string]shared.TeamRole{
+		developers: {Role: shared.RoleAdmin},
+		backend:    {InheritedRole: shared.RoleAdmin},
+		both:       {InheritedRole: shared.RoleAdmin},
+	}, assetTeams)
 }
 
-func TestGetImplicitTeamsIncludeInheritedTeams(t *testing.T) {
+func TestGetTeamsIncludeInheritedRoles(t *testing.T) {
 	ctx := context.Background()
 	rbac := newTestCasbinRBAC(t, "org-1")
 	parent := bootstrapTestProject(t, rbac, nil)
@@ -235,28 +239,25 @@ func TestGetImplicitTeamsIncludeInheritedTeams(t *testing.T) {
 
 	require.NoError(t, rbac.AddUserToTeam(ctx, "alice", parentAdmins))
 	require.NoError(t, rbac.GrantTeamRoleInProject(ctx, parentAdmins, shared.RoleAdmin, parent.ID.String()))
+	require.NoError(t, rbac.GrantTeamRoleInProject(ctx, parentAdmins, shared.RoleMember, child.ID.String()))
 	require.NoError(t, rbac.GrantTeamRoleInProject(ctx, parentMembers, shared.RoleMember, parent.ID.String()))
 	require.NoError(t, rbac.GrantTeamRoleInProject(ctx, childMembers, shared.RoleMember, child.ID.String()))
 	require.NoError(t, rbac.GrantTeamRoleInAsset(ctx, assetMembers, shared.RoleMember, asset.ID.String()))
 
 	// only admin roles are inherited across projects and from project to asset
-	childTeams, err := rbac.GetImplicitTeamsOfProject(child.ID.String())
+	childTeams, err := rbac.GetTeamsOfProject(child.ID.String())
 	require.NoError(t, err)
-	assert.Equal(t, map[string]shared.Role{
-		parentAdmins: shared.RoleAdmin,
-		childMembers: shared.RoleMember,
+	assert.Equal(t, map[string]shared.TeamRole{
+		parentAdmins: {Role: shared.RoleMember, InheritedRole: shared.RoleAdmin},
+		childMembers: {Role: shared.RoleMember},
 	}, childTeams)
 
-	assetTeams, err := rbac.GetImplicitTeamsOfAsset(asset.ID.String())
+	assetTeams, err := rbac.GetTeamsOfAsset(asset.ID.String())
 	require.NoError(t, err)
-	assert.Equal(t, map[string]shared.Role{
-		parentAdmins: shared.RoleAdmin,
-		assetMembers: shared.RoleMember,
+	assert.Equal(t, map[string]shared.TeamRole{
+		parentAdmins: {InheritedRole: shared.RoleAdmin},
+		assetMembers: {Role: shared.RoleMember},
 	}, assetTeams)
-
-	directAssetTeams, err := rbac.GetTeamsOfAsset(asset.ID.String())
-	require.NoError(t, err)
-	assert.Equal(t, map[string]shared.Role{assetMembers: shared.RoleMember}, directAssetTeams)
 }
 
 func TestGetInheritedRoleIgnoresDirectRoles(t *testing.T) {

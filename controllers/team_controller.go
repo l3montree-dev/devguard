@@ -17,7 +17,6 @@ package controllers
 
 import (
 	"fmt"
-	"maps"
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
@@ -343,24 +342,14 @@ func (t *TeamController) revokeAllTeamRolesInProject(ctx shared.Context, team st
 // @Success 200 {array} dtos.TeamWithRole
 // @Router /organizations/{organization}/projects/{projectSlug}/teams/ [get]
 func (t *TeamController) ListOfProject(ctx shared.Context) error {
-	rbac := shared.GetRBAC(ctx)
-	project := shared.GetProject(ctx).ID.String()
-	direct, err := rbac.GetTeamsOfProject(project)
+	roles, err := shared.GetRBAC(ctx).GetTeamsOfProject(shared.GetProject(ctx).ID.String())
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of project").WithInternal(err)
 	}
-	implicit, err := rbac.GetImplicitTeamsOfProject(project)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get teams of project").WithInternal(err)
-	}
-	return t.respondWithTeamRoles(ctx, direct, implicit)
+	return t.respondWithTeamRoles(ctx, roles)
 }
 
-func (t *TeamController) respondWithTeamRoles(ctx shared.Context, direct map[string]shared.Role, implicit map[string]shared.Role) error {
-	roles := make(map[string]shared.Role, len(implicit))
-	maps.Copy(roles, implicit)
-	maps.Copy(roles, direct)
-
+func (t *TeamController) respondWithTeamRoles(ctx shared.Context, roles map[string]shared.TeamRole) error {
 	ids := make([]uuid.UUID, 0, len(roles))
 	for id := range roles {
 		parsed, err := uuid.Parse(id)
@@ -377,11 +366,11 @@ func (t *TeamController) respondWithTeamRoles(ctx shared.Context, direct map[str
 
 	return ctx.JSON(200, utils.Map(teams, func(team models.Team) dtos.TeamWithRole {
 		return dtos.TeamWithRole{
-			ID:          team.ID.String(),
-			Name:        team.Name,
-			Description: team.Description,
-			Role:        string(roles[team.ID.String()]),
-			Inherited:   direct[team.ID.String()] == "",
+			ID:            team.ID.String(),
+			Name:          team.Name,
+			Description:   team.Description,
+			Role:          string(roles[team.ID.String()].Role),
+			InheritedRole: string(roles[team.ID.String()].InheritedRole),
 		}
 	}))
 }
@@ -433,11 +422,11 @@ func (t *TeamController) RemoveFromProject(ctx shared.Context) error {
 		return err
 	}
 	project := shared.GetProject(ctx).ID.String()
-	direct, err := shared.GetRBAC(ctx).GetTeamsOfProject(project)
+	roles, err := shared.GetRBAC(ctx).GetTeamsOfProject(project)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of project").WithInternal(err)
 	}
-	if direct[team.ID.String()] == "" {
+	if roles[team.ID.String()].Role == "" {
 		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
 	}
 	if err := t.revokeAllTeamRolesInProject(ctx, team.ID.String(), project); err != nil {
@@ -467,17 +456,11 @@ func (t *TeamController) revokeAllTeamRolesInAsset(ctx shared.Context, team stri
 // @Success 200 {array} dtos.TeamWithRole
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/teams/ [get]
 func (t *TeamController) ListOfAsset(ctx shared.Context) error {
-	rbac := shared.GetRBAC(ctx)
-	asset := shared.GetAsset(ctx).ID.String()
-	direct, err := rbac.GetTeamsOfAsset(asset)
+	roles, err := shared.GetRBAC(ctx).GetTeamsOfAsset(shared.GetAsset(ctx).ID.String())
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of asset").WithInternal(err)
 	}
-	implicit, err := rbac.GetImplicitTeamsOfAsset(asset)
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get teams of asset").WithInternal(err)
-	}
-	return t.respondWithTeamRoles(ctx, direct, implicit)
+	return t.respondWithTeamRoles(ctx, roles)
 }
 
 // @Summary Set role of team in asset
@@ -529,11 +512,11 @@ func (t *TeamController) RemoveFromAsset(ctx shared.Context) error {
 		return err
 	}
 	asset := shared.GetAsset(ctx).ID.String()
-	direct, err := shared.GetRBAC(ctx).GetTeamsOfAsset(asset)
+	roles, err := shared.GetRBAC(ctx).GetTeamsOfAsset(asset)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of asset").WithInternal(err)
 	}
-	if direct[team.ID.String()] == "" {
+	if roles[team.ID.String()].Role == "" {
 		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
 	}
 	if err := t.revokeAllTeamRolesInAsset(ctx, team.ID.String(), asset); err != nil {
