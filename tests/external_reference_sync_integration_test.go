@@ -2,8 +2,10 @@ package tests
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSyncExternalReferences(t *testing.T) {
@@ -189,6 +192,70 @@ func TestSyncExternalReferences(t *testing.T) {
 
 			after := loadUpstreamSBOM(t)
 			assert.NotEqual(t, before.RootSubtreeHash, after.RootSubtreeHash, "should store the new upstream revision")
+		})
+	})
+}
+
+func TestSyncExternalReferenceProducts(t *testing.T) {
+	t.Parallel()
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		org, project, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+
+		var product atomic.Value
+		product.Store("pkg:oci/app@1.0.0")
+		var unavailable atomic.Bool
+		vexServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if unavailable.Load() {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1, "metadata": {"component": {"type": "application", "name": "app", "purl": %q}}}`, product.Load())
+		}))
+		defer vexServer.Close()
+
+		app := echo.New()
+		newContext := func(body string) shared.Context {
+			req := httptest.NewRequest("POST", "/external-references/", strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			ctx := app.NewContext(req, httptest.NewRecorder())
+			shared.SetAsset(ctx, asset)
+			shared.SetProject(ctx, project)
+			shared.SetOrg(ctx, org)
+			shared.SetAssetVersion(ctx, assetVersion)
+			shared.SetSession(ctx, NewUserSession(t, "test-user"))
+			return ctx
+		}
+		storedReference := func(t *testing.T) models.ExternalReference {
+			var ref models.ExternalReference
+			require.NoError(t, f.DB.First(&ref, "asset_id = ? AND url = ?", asset.ID, vexServer.URL).Error)
+			return ref
+		}
+
+		t.Run("should store the products when the source is added", func(t *testing.T) {
+			require.NoError(t, f.App.ExternalReferenceController.Create(newContext(fmt.Sprintf(`{"url": %q}`, vexServer.URL))))
+			assert.Equal(t, []string{"pkg:oci/app@1.0.0"}, storedReference(t).Products)
+		})
+
+		t.Run("should update the products when the document changes upstream", func(t *testing.T) {
+			product.Store("pkg:oci/app@2.0.0")
+			require.NoError(t, f.App.ExternalReferenceController.Sync(newContext("")))
+			assert.Equal(t, []string{"pkg:oci/app@2.0.0"}, storedReference(t).Products)
+		})
+
+		t.Run("should keep the type and products of the last successful sync when the source is unavailable", func(t *testing.T) {
+			unavailable.Store(true)
+			require.NoError(t, f.App.ExternalReferenceController.Sync(newContext("")))
+			ref := storedReference(t)
+			assert.NotNil(t, ref.Error)
+			assert.Equal(t, dtos.ExternalReferenceTypeCycloneDX, ref.Type)
+			assert.Equal(t, []string{"pkg:oci/app@2.0.0"}, ref.Products)
+		})
+
+		t.Run("should clear the error once the source is available again", func(t *testing.T) {
+			unavailable.Store(false)
+			require.NoError(t, f.App.ExternalReferenceController.Sync(newContext("")))
+			assert.Nil(t, storedReference(t).Error)
 		})
 	})
 }

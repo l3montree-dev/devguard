@@ -24,6 +24,7 @@ import (
 	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/utils"
+	"gorm.io/gorm"
 )
 
 // A rule is either a CEL expression or a path pattern, never both. A rule that can be a path pattern is stored as one: it
@@ -42,6 +43,7 @@ type VEXRule struct {
 	// a CEL rule checking a single vulnerability is only evaluated for its vulns
 	Vulnerability *string              `json:"vulnerability" gorm:"type:text;index"`
 	PathPattern   *schemas.PathPattern `json:"pathPattern" gorm:"type:text"`
+	StatedPackage string               `gorm:"type:text;not null"`
 	// the purl index of schemas.PurlIndex, nil for a CEL rule and for the pattern [*]
 	Ecosystem          *string `gorm:"type:text"`
 	PurlWithoutVersion *string `gorm:"type:text"`
@@ -63,8 +65,18 @@ func (VEXRule) TableName() string {
 	return "asset_vex_rules"
 }
 
+// keep this hook: every write has to set the stated package, all frontend views group and order the rules by it
+func (r *VEXRule) BeforeSave(*gorm.DB) error {
+	r.StatedPackage = utils.OrDefault(r.PathPattern, nil).StatedPackage()
+	return nil
+}
+
 func (r VEXRule) IsPathPattern() bool {
 	return r.PathPattern != nil
+}
+
+func (r VEXRule) VulnerabilityName() string {
+	return utils.SafeDereference(r.Vulnerability)
 }
 
 // what the rule matches, rules of different assets with the same matcher make the same statement
@@ -123,4 +135,11 @@ type VEXRuleRecommendation struct {
 
 func (VEXRuleRecommendation) TableName() string {
 	return "vex_rule_recommendations"
+}
+
+func (r VEXRuleRecommendation) VulnerabilityName() string {
+	if r.DatasetVEXRule != nil {
+		return r.DatasetVEXRule.VulnerabilityName()
+	}
+	return r.VEXRule.VulnerabilityName()
 }
