@@ -42,7 +42,7 @@ func vexDocumentForOPA() []byte {
 				"bom-ref": "root-app",
 				"type": "application",
 				"name": "root-app",
-				"purl": "pkg:golang/test/app@1.0.0"
+				"purl": "pkg:golang/test/app@main"
 			}
 		},
 		"components": [
@@ -50,7 +50,7 @@ func vexDocumentForOPA() []byte {
 				"bom-ref": "comp-opa",
 				"type": "library",
 				"name": "opa",
-				"purl": "pkg:golang/github.com/open-policy-agent/opa@1.0.0"
+				"purl": "pkg:golang/github.com/open-policy-agent/opa@v0.68.0"
 			}
 		],
 		"vulnerabilities": [
@@ -100,7 +100,8 @@ func TestSBOMScanIngestsVEXFromExternalReferences(t *testing.T) {
 
 		req := httptest.NewRequest("POST", "/vulndb/scan/normalized-sboms", &sbomBuf)
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-Artifact-Name", "artifact-vex-external-ref")
+		// the root component of the VEX document has to be the artifact, its version is the asset ref
+		req.Header.Set("X-Artifact-Name", "pkg:golang/test/app")
 		req.Header.Set("X-Asset-Default-Branch", "main")
 		req.Header.Set("X-Asset-Ref", "main")
 		recorder := httptest.NewRecorder()

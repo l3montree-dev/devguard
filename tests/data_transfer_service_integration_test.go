@@ -312,7 +312,6 @@ var dataTransferNotExportedTables = []string{
 	"cves",
 	"cwes",
 	"dependency_proxy_secrets",
-	"dataset_vex_rules",
 	"exploits",
 	"github_app_installations",
 	"gitlab_integrations",

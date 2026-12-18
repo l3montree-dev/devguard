@@ -145,6 +145,22 @@ func (s *scanService) ScanNormalizedSBOM(ctx context.Context, tx shared.DB, org 
 		return nil, nil, nil, err
 	}
 
+	// opened holds the vulns before they were saved, without their ids
+	openedHashes := make(map[uuid.UUID]struct{}, len(opened))
+	for _, vuln := range opened {
+		openedHashes[vuln.CalculateHash()] = struct{}{}
+	}
+	savedOpened := utils.Filter(newState, func(vuln models.DependencyVuln) bool {
+		_, ok := openedHashes[vuln.ID]
+		return ok
+	})
+	if err := s.copyAutoApplicableRecommendationsOf(ctx, tx, asset, savedOpened); err != nil {
+		slog.Error("could not copy the recommendations of the newly detected vulns", "err", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		return nil, nil, nil, err
+	}
+
 	// newly opened vulns may already be covered by previously created, still-enabled VEX
 	// rules for this asset (e.g. a rule created before this vulnerability was ever detected).
 	var updatedVulns []models.DependencyVuln
