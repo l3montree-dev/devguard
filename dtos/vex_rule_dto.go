@@ -48,6 +48,27 @@ type VEXRule struct {
 	AppliesToAmountOfDependencyVulns int `json:"appliesToAmountOfDependencyVulns"`
 }
 
+type AcceptVEXRuleRecommendationsRequest struct {
+	RecommendationIDs         []string `json:"recommendationIds" validate:"max=1000,dive,max=256"`
+	Packages                  []string `json:"packages" validate:"max=1000,dive,max=1024"`
+	ExcludedRecommendationIDs []string `json:"excludedRecommendationIds" validate:"max=1000,dive,max=256"`
+}
+
+type AcceptVEXRuleRecommendationsResponse struct {
+	CreatedRules int `json:"createdRules"`
+}
+
+type VEXRulePackage struct {
+	PackageName string `json:"packageName"`
+	RuleCount   int    `json:"ruleCount"`
+	VulnCount   int    `json:"vulnCount"`
+}
+
+type VEXRulesByVulnerability[T any] struct {
+	Vulnerability string `json:"vulnerability"`
+	Rules         []T    `json:"rules"`
+}
+
 // VexRuleRecommendationType identifies how a recommendation was derived,
 // since that determines which of its fields (Confidence/votes) are meaningful.
 type VexRuleRecommendationType string
@@ -116,8 +137,9 @@ type VEXDataset struct {
 	// nil for an upstream URL that never yielded a rule
 	UpdatedAt *time.Time `json:"updatedAt"`
 	// only set for kind url
-	Type  *ExternalReferenceType `json:"type,omitempty"`
-	Error *string                `json:"error,omitempty"`
+	Type     *ExternalReferenceType `json:"type,omitempty"`
+	Error    *string                `json:"error,omitempty"`
+	Products []string               `json:"products,omitempty" gorm:"serializer:json"`
 }
 
 // a dataset rule in the shape of an asset rule, without confidence it is authoritative

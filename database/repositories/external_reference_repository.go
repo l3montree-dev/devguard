@@ -15,6 +15,7 @@ import (
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type externalReferenceRepository struct {
@@ -46,11 +47,20 @@ func (r *externalReferenceRepository) Create(ctx context.Context, tx *gorm.DB, t
 	return r.GetDB(ctx, tx).Create(t).Error
 }
 
-func (r *externalReferenceRepository) SaveBatch(ctx context.Context, tx *gorm.DB, ts []models.ExternalReference) error {
-	if len(ts) == 0 {
+func (r *externalReferenceRepository) SaveFetched(ctx context.Context, tx *gorm.DB, fetched, failed []models.ExternalReference) error {
+	db := r.GetDB(ctx, tx)
+	if len(fetched) > 0 {
+		if err := db.Save(fetched).Error; err != nil {
+			return err
+		}
+	}
+	if len(failed) == 0 {
 		return nil
 	}
-	return r.GetDB(ctx, tx).Save(ts).Error
+	return db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "asset_id"}, {Name: "url"}},
+		DoUpdates: clause.AssignmentColumns([]string{"error"}),
+	}).Create(failed).Error
 }
 
 func (r *externalReferenceRepository) FindByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]models.ExternalReference, error) {
@@ -64,7 +74,7 @@ func (r *externalReferenceRepository) FindByAssetIDWithVexRuleCountPaged(ctx con
 	var total int64
 
 	query := r.GetDB(ctx, tx).Table("external_references").
-		Joins("LEFT JOIN asset_vex_rules ON asset_vex_rules.vex_source = external_references.url AND asset_vex_rules.asset_id = external_references.asset_id").
+		Joins("LEFT JOIN dataset_vex_rules ON dataset_vex_rules.dataset = external_references.url AND dataset_vex_rules.asset_id = external_references.asset_id").
 		Where("external_references.asset_id = ?", assetID).
 		Where("external_references.type != ?", dtos.ExternalReferenceTypeUnknown)
 
@@ -86,7 +96,7 @@ func (r *externalReferenceRepository) FindByAssetIDWithVexRuleCountPaged(ctx con
 		return shared.Paged[dtos.ExternalReference]{}, err
 	}
 
-	query = query.Select("external_references.*, COUNT(asset_vex_rules.id) AS vex_rule_count")
+	query = query.Select("external_references.*, COUNT(dataset_vex_rules.id) AS vex_rule_count")
 
 	// Apply sorting
 	if len(sortQuery) > 0 {

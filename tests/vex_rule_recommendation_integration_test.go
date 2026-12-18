@@ -17,8 +17,10 @@ package tests
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -215,6 +217,36 @@ func TestVEXRuleController_AcceptRecommendation(t *testing.T) {
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
 		assert.Len(t, pathPatternRules, 1, "the daemon creates the same rule as accepting it")
+	})
+}
+
+func TestVexRuleRecommendationController_AcceptRecommendations(t *testing.T) {
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		org, _, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+		createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-5001", dtos.VulnStateOpen)
+		createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-5002", dtos.VulnStateOpen)
+		createDatasetRule(t, f, "rancher", "CVE-2026-5001", new(0.5))
+		createDatasetRule(t, f, "rancher", "CVE-2026-5002", new(0.5))
+		require.NoError(t, f.CreateDaemonRunner().RunVEXRuleRecommendationDaemon(context.Background()))
+
+		acceptPackage := func(query string) dtos.AcceptVEXRuleRecommendationsResponse {
+			recorder := httptest.NewRecorder()
+			req := httptest.NewRequest("POST", "/?"+query, strings.NewReader(fmt.Sprintf(`{"packages":[%q]}`, recommendationTestPurl)))
+			req.Header.Set("Content-Type", "application/json")
+			ctx := echo.New().NewContext(req, recorder)
+			shared.SetAsset(ctx, asset)
+			shared.SetSession(ctx, NewUserSession(t, "reviewer"))
+			shared.SetRBAC(ctx, f.App.RBACProvider.GetDomainRBAC(org.ID.String()))
+			require.NoError(t, f.App.VexRuleRecommendationController.AcceptRecommendations(ctx))
+			var response dtos.AcceptVEXRuleRecommendationsResponse
+			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &response))
+			return response
+		}
+
+		assert.Equal(t, 1, acceptPackage("search=CVE-2026-5001").CreatedRules, "a package only accepts the recommendations the search lists")
+		assert.Equal(t, 1, acceptPackage("").CreatedRules, "an accepted recommendation is no longer listed")
+		pathPatternRules, _ := assetRulesByKind(t, f, asset.ID)
+		assert.Len(t, pathPatternRules, 2)
 	})
 }
 

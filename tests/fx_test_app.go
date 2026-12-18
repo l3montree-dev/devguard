@@ -71,21 +71,22 @@ type TestApp struct {
 	DataTransferService      shared.DataTransferService
 
 	// Controllers
-	AssetController             *controllers.AssetController
-	AssetVersionController      *controllers.AssetVersionController
-	ScanController              *controllers.ScanController
-	ProjectController           *controllers.ProjectController
-	OrgController               *controllers.OrgController
-	DependencyVulnController    *controllers.DependencyVulnController
-	FirstPartyVulnController    *controllers.FirstPartyVulnController
-	ComponentController         *controllers.ComponentController
-	ArtifactController          *controllers.ArtifactController
-	CSAFController              *controllers.CSAFController
-	VEXRuleController           *controllers.VEXRuleController
-	ExternalReferenceController *controllers.ExternalReferenceController
-	StatisticsController        *controllers.StatisticsController
-	VulnDBController            *controllers.VulnDBController
-	AdvisoryController          *controllers.AdvisoryController
+	AssetController                 *controllers.AssetController
+	AssetVersionController          *controllers.AssetVersionController
+	ScanController                  *controllers.ScanController
+	ProjectController               *controllers.ProjectController
+	OrgController                   *controllers.OrgController
+	DependencyVulnController        *controllers.DependencyVulnController
+	FirstPartyVulnController        *controllers.FirstPartyVulnController
+	ComponentController             *controllers.ComponentController
+	ArtifactController              *controllers.ArtifactController
+	CSAFController                  *controllers.CSAFController
+	VEXRuleController               *controllers.VEXRuleController
+	VexRuleRecommendationController *controllers.VexRuleRecommendationController
+	ExternalReferenceController     *controllers.ExternalReferenceController
+	StatisticsController            *controllers.StatisticsController
+	VulnDBController                *controllers.VulnDBController
+	AdvisoryController              *controllers.AdvisoryController
 
 	// Repositories
 	AssetRepository                 shared.AssetRepository

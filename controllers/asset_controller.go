@@ -745,6 +745,9 @@ func (a *AssetController) RemoveMember(c shared.Context) error {
 	if err := ensureNotManagedViaTeamInAsset(rbac, userID, asset.ID.String()); err != nil {
 		return err
 	}
+	if err := ensureRoleNotInheritedInAsset(rbac, userID, asset.ID.String(), ""); err != nil {
+		return err
+	}
 	// Log the removal for audit
 	session := shared.GetSession(c)
 	slog.Info("removing member from asset",
@@ -840,6 +843,9 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 	// check if role is valid
 	if role := req.Role; role != "admin" && role != "member" {
 		return echo.NewHTTPError(400, "invalid role")
+	}
+	if err := ensureRoleNotInheritedInAsset(rbac, userID, asset.ID.String(), shared.Role(req.Role)); err != nil {
+		return err
 	}
 
 	members, err := rbac.GetAllMembersOfProject(asset.ProjectID.String())

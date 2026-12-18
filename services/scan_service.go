@@ -145,6 +145,22 @@ func (s *scanService) ScanNormalizedSBOM(ctx context.Context, tx shared.DB, org 
 		return nil, nil, nil, err
 	}
 
+	// opened holds the vulns before they were saved, without their ids
+	openedHashes := make(map[uuid.UUID]struct{}, len(opened))
+	for _, vuln := range opened {
+		openedHashes[vuln.CalculateHash()] = struct{}{}
+	}
+	savedOpened := utils.Filter(newState, func(vuln models.DependencyVuln) bool {
+		_, ok := openedHashes[vuln.ID]
+		return ok
+	})
+	if err := s.copyAutoApplicableRecommendationsOf(ctx, tx, asset, savedOpened); err != nil {
+		slog.Error("could not copy the recommendations of the newly detected vulns", "err", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		return nil, nil, nil, err
+	}
+
 	// newly opened vulns may already be covered by previously created, still-enabled VEX
 	// rules for this asset (e.g. a rule created before this vulnerability was ever detected).
 	var updatedVulns []models.DependencyVuln
@@ -731,7 +747,7 @@ func fetchUpstreamURL(ctx context.Context, url string) (cyclonedx.BOM, error) {
 }
 
 // nosemgrep: service-method-missing-ctx
-func (s *scanService) VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, dtos.ExternalReferenceType, error) {
+func (s *scanService) VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, []string, dtos.ExternalReferenceType, error) {
 	return VexDatasetFromDocument(body, assetID, dataset)
 }
 
@@ -753,14 +769,15 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 			Error:   new(reason),
 		})
 	}
-	recordValid := func(url string, format dtos.ExternalReferenceType, datasetRules []models.DatasetVEXRule) {
+	recordValid := func(url string, format dtos.ExternalReferenceType, datasetRules []models.DatasetVEXRule, products []string) {
 		mut.Lock()
 		defer mut.Unlock()
 		rules = append(rules, datasetRules...)
 		valid = append(valid, models.ExternalReference{
-			URL:     url,
-			AssetID: assetID,
-			Type:    format,
+			URL:      url,
+			AssetID:  assetID,
+			Type:     format,
+			Products: products,
 		})
 	}
 
@@ -790,12 +807,12 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 				recordInvalid(url, dtos.ExternalReferenceTypeUnknown, fmt.Sprintf("could not read response body: %v", err))
 				return
 			}
-			datasetRules, format, err := s.VexDatasetFromDocument(body, assetID, url)
+			datasetRules, products, format, err := s.VexDatasetFromDocument(body, assetID, url)
 			if err != nil {
 				recordInvalid(url, format, fmt.Sprintf("could not parse vex file from url: %v", err))
 				return
 			}
-			recordValid(url, format, datasetRules)
+			recordValid(url, format, datasetRules, products)
 		})
 	}
 	wg.Wait()
@@ -1013,7 +1030,7 @@ func (s *scanService) IngestVexFromExternalReferences(ctx context.Context, tx sh
 
 	rules, valid, invalid := s.FetchVexFromUpstream(ctx, asset.ID, externalURLs)
 
-	if err := s.externalReferenceRepository.SaveBatch(ctx, tx, append(valid, invalid...)); err != nil {
+	if err := s.externalReferenceRepository.SaveFetched(ctx, tx, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err)
 		return err
 	}

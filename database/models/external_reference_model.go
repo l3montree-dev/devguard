@@ -14,6 +14,8 @@ type ExternalReference struct {
 	Type    dtos.ExternalReferenceType `json:"type" gorm:"type:text;not null"` // "cyclonedx", "csaf", etc.
 	Asset   Asset                      `json:"asset" gorm:"foreignKey:AssetID;references:ID;constraint:OnDelete:CASCADE;"`
 	Error   *string                    `gorm:"type:text"` // optional error message if the reference could not be processed
+	// the products the document is made for, a purl or, without one, the name
+	Products []string `json:"products" gorm:"type:jsonb;serializer:json"`
 }
 
 func (e ExternalReference) TableName() string {

@@ -40,7 +40,7 @@ func rulesOfDocument(t *testing.T, document any, source string) []models.VEXRule
 	t.Helper()
 	body, err := json.Marshal(document)
 	require.NoError(t, err)
-	datasetRules, _, err := VexDatasetFromDocument(body, uuid.New(), source)
+	datasetRules, _, _, err := VexDatasetFromDocument(body, uuid.New(), source)
 	require.NoError(t, err)
 	rules := make([]models.VEXRule, 0, len(datasetRules))
 	for _, datasetRule := range datasetRules {

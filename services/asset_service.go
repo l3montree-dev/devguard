@@ -234,10 +234,12 @@ func FetchMembersOfAsset(ctx shared.Context) ([]dtos.User, error) {
 				Name: name,
 			}
 		}
+		inherited, _ := rbac.GetInheritedAssetRole(i.Id, asset.ID.String())
 		return dtos.User{
-			ID:   i.Id,
-			Name: name,
-			Role: string(role),
+			ID:            i.Id,
+			Name:          name,
+			Role:          string(role),
+			InheritedRole: string(inherited),
 		}
 	})
 

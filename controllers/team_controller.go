@@ -349,7 +349,7 @@ func (t *TeamController) ListOfProject(ctx shared.Context) error {
 	return t.respondWithTeamRoles(ctx, roles)
 }
 
-func (t *TeamController) respondWithTeamRoles(ctx shared.Context, roles map[string]shared.Role) error {
+func (t *TeamController) respondWithTeamRoles(ctx shared.Context, roles map[string]shared.TeamRole) error {
 	ids := make([]uuid.UUID, 0, len(roles))
 	for id := range roles {
 		parsed, err := uuid.Parse(id)
@@ -366,10 +366,11 @@ func (t *TeamController) respondWithTeamRoles(ctx shared.Context, roles map[stri
 
 	return ctx.JSON(200, utils.Map(teams, func(team models.Team) dtos.TeamWithRole {
 		return dtos.TeamWithRole{
-			ID:          team.ID.String(),
-			Name:        team.Name,
-			Description: team.Description,
-			Role:        string(roles[team.ID.String()]),
+			ID:            team.ID.String(),
+			Name:          team.Name,
+			Description:   team.Description,
+			Role:          string(roles[team.ID.String()].Role),
+			InheritedRole: string(roles[team.ID.String()].InheritedRole),
 		}
 	}))
 }
@@ -420,7 +421,15 @@ func (t *TeamController) RemoveFromProject(ctx shared.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := t.revokeAllTeamRolesInProject(ctx, team.ID.String(), shared.GetProject(ctx).ID.String()); err != nil {
+	project := shared.GetProject(ctx).ID.String()
+	roles, err := shared.GetRBAC(ctx).GetTeamsOfProject(project)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get teams of project").WithInternal(err)
+	}
+	if roles[team.ID.String()].InheritedRole != "" {
+		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
+	}
+	if err := t.revokeAllTeamRolesInProject(ctx, team.ID.String(), project); err != nil {
 		return err
 	}
 	return ctx.NoContent(200)
@@ -502,10 +511,47 @@ func (t *TeamController) RemoveFromAsset(ctx shared.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := t.revokeAllTeamRolesInAsset(ctx, team.ID.String(), shared.GetAsset(ctx).ID.String()); err != nil {
+	asset := shared.GetAsset(ctx).ID.String()
+	roles, err := shared.GetRBAC(ctx).GetTeamsOfAsset(asset)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get teams of asset").WithInternal(err)
+	}
+	if roles[team.ID.String()].InheritedRole != "" {
+		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
+	}
+	if err := t.revokeAllTeamRolesInAsset(ctx, team.ID.String(), asset); err != nil {
 		return err
 	}
 	return ctx.NoContent(200)
+}
+
+func ensureRoleNotInheritedInProject(rbac shared.AccessControl, user string, project string, newRole shared.Role) error {
+	inherited, err := rbac.GetInheritedProjectRole(user, project)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not check inherited role").WithInternal(err)
+	}
+	return checkInheritedRole(inherited, newRole)
+}
+
+func ensureRoleNotInheritedInAsset(rbac shared.AccessControl, user string, asset string, newRole shared.Role) error {
+	inherited, err := rbac.GetInheritedAssetRole(user, asset)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not check inherited role").WithInternal(err)
+	}
+	return checkInheritedRole(inherited, newRole)
+}
+
+func checkInheritedRole(inherited shared.Role, newRole shared.Role) error {
+	if inherited == "" {
+		return nil
+	}
+	if newRole == "" {
+		return echo.NewHTTPError(400, "user inherits a role and can not be removed here")
+	}
+	if inherited != shared.RoleMember && newRole == shared.RoleMember {
+		return echo.NewHTTPError(400, fmt.Sprintf("user inherits the role %s and can not be downgraded here", inherited))
+	}
+	return nil
 }
 
 func ensureNotManagedViaTeamInProject(rbac shared.AccessControl, user string, project string) error {

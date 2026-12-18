@@ -524,14 +524,14 @@ func (c *casbinRBAC) RemoveInvitationFromTeam(ctx context.Context, invitation st
 	return c.deleteRole(ctx, invitationSubject(invitation), "team::"+team)
 }
 
-func (c *casbinRBAC) GetTeamsOfProject(project string) (map[string]shared.Role, error) {
-	return c.getSubjectsWithRole("team::", func(role shared.Role) string {
+func (c *casbinRBAC) GetTeamsOfProject(project string) (map[string]shared.TeamRole, error) {
+	return c.getTeamsWithRole(func(role shared.Role) string {
 		return c.getProjectRoleName(role, project)
 	})
 }
 
-func (c *casbinRBAC) GetTeamsOfAsset(asset string) (map[string]shared.Role, error) {
-	return c.getSubjectsWithRole("team::", func(role shared.Role) string {
+func (c *casbinRBAC) GetTeamsOfAsset(asset string) (map[string]shared.TeamRole, error) {
+	return c.getTeamsWithRole(func(role shared.Role) string {
 		return c.getAssetRoleName(role, asset)
 	})
 }
@@ -550,15 +550,56 @@ func (c *casbinRBAC) GetInvitationsOfAsset(asset string) (map[string]shared.Role
 
 func (c *casbinRBAC) getSubjectsWithRole(prefix string, roleName func(shared.Role) string) (map[string]shared.Role, error) {
 	return withRLock(func() (map[string]shared.Role, error) {
-		subjects := map[string]shared.Role{}
-		for _, role := range []shared.Role{shared.RoleMember, shared.RoleAdmin} {
-			for _, subject := range c.enforcer.GetUsersForRoleInDomain(roleName(role), "domain::"+c.domain) {
-				if id, ok := strings.CutPrefix(subject, prefix); ok {
-					subjects[id] = role
-				}
+		return c.subjectsWithRole(prefix, roleName), nil
+	})
+}
+
+// member is checked before admin so that the more powerful role wins
+func (c *casbinRBAC) subjectsWithRole(prefix string, roleName func(shared.Role) string) map[string]shared.Role {
+	subjects := map[string]shared.Role{}
+	for _, role := range []shared.Role{shared.RoleMember, shared.RoleAdmin} {
+		for _, subject := range c.enforcer.GetUsersForRoleInDomain(roleName(role), "domain::"+c.domain) {
+			if id, ok := strings.CutPrefix(subject, prefix); ok {
+				subjects[id] = role
 			}
 		}
-		return subjects, nil
+	}
+	return subjects
+}
+
+func (c *casbinRBAC) getTeamsWithRole(roleName func(shared.Role) string) (map[string]shared.TeamRole, error) {
+	return withRLock(func() (map[string]shared.TeamRole, error) {
+		teams := map[string]shared.TeamRole{}
+		for id, role := range c.subjectsWithRole("team::", roleName) {
+			teams[id] = shared.TeamRole{Role: role}
+		}
+		seen := map[string]bool{}
+		for _, role := range []shared.Role{shared.RoleMember, shared.RoleAdmin} {
+			implicit, err := c.enforcer.GetImplicitUsersForRole(roleName(role), "domain::"+c.domain)
+			if err != nil {
+				return nil, err
+			}
+			for _, subject := range implicit {
+				id, ok := strings.CutPrefix(subject, "team::")
+				if !ok || seen[id] {
+					continue
+				}
+				seen[id] = true
+				inherited, err := c.inheritedRole(subject, roleName)
+				if err != nil {
+					return nil, err
+				}
+				if inherited == "" {
+					continue
+				}
+				effective, err := getMostPowerfulRole([]shared.Role{teams[id].Role, inherited})
+				if err != nil {
+					return nil, err
+				}
+				teams[id] = shared.TeamRole{Role: effective, InheritedRole: inherited}
+			}
+		}
+		return teams, nil
 	})
 }
 
@@ -604,6 +645,63 @@ func (c *casbinRBAC) reaches(subject string, targets map[string]bool, skipTeams 
 		}
 	}
 	return false
+}
+
+func (c *casbinRBAC) GetInheritedProjectRole(user string, project string) (shared.Role, error) {
+	return c.getInheritedRole(user, func(role shared.Role) string {
+		return c.getProjectRoleName(role, project)
+	})
+}
+
+func (c *casbinRBAC) GetInheritedAssetRole(user string, asset string) (shared.Role, error) {
+	return c.getInheritedRole(user, func(role shared.Role) string {
+		return c.getAssetRoleName(role, asset)
+	})
+}
+
+func (c *casbinRBAC) getInheritedRole(user string, roleName func(shared.Role) string) (shared.Role, error) {
+	return withRLock(func() (shared.Role, error) {
+		return c.inheritedRole("user::"+user, roleName)
+	})
+}
+
+// callers must hold concurrencyMutex - RWMutex read locks are not reentrant once a writer is waiting
+func (c *casbinRBAC) inheritedRole(subject string, roleName func(shared.Role) string) (shared.Role, error) {
+	dom := "domain::" + c.domain
+	targets := map[string]shared.Role{}
+	for _, role := range []shared.Role{shared.RoleOwner, shared.RoleAdmin, shared.RoleMember} {
+		targets[roleName(role)] = role
+	}
+
+	visited := map[string]bool{subject: true}
+	queue := []string{}
+	// skip the direct edges to the target roles - only those can be changed by the caller
+	for _, role := range c.enforcer.GetRolesForUserInDomain(subject, dom) {
+		if _, ok := targets[role]; !ok {
+			visited[role] = true
+			queue = append(queue, role)
+		}
+	}
+
+	reached := []shared.Role{}
+	for len(queue) > 0 {
+		node := queue[0]
+		queue = queue[1:]
+		for _, role := range c.enforcer.GetRolesForUserInDomain(node, dom) {
+			if visited[role] {
+				continue
+			}
+			visited[role] = true
+			if r, ok := targets[role]; ok {
+				reached = append(reached, r)
+			}
+			queue = append(queue, role)
+		}
+	}
+	if len(reached) == 0 {
+		return "", nil
+	}
+	return getMostPowerfulRole(reached)
 }
 
 func (c *casbinRBAC) RemoveUserFromAllTeams(ctx context.Context, user string) error {

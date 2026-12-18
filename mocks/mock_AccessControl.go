@@ -1106,6 +1106,138 @@ func (_c *AccessControl_GetExternalEntityProviderID_Call) RunAndReturn(run func(
 	return _c
 }
 
+// GetInheritedAssetRole provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetInheritedAssetRole(user string, asset string) (shared.Role, error) {
+	ret := _mock.Called(user, asset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetInheritedAssetRole")
+	}
+
+	var r0 shared.Role
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string, string) (shared.Role, error)); ok {
+		return returnFunc(user, asset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string, string) shared.Role); ok {
+		r0 = returnFunc(user, asset)
+	} else {
+		r0 = ret.Get(0).(shared.Role)
+	}
+	if returnFunc, ok := ret.Get(1).(func(string, string) error); ok {
+		r1 = returnFunc(user, asset)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetInheritedAssetRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetInheritedAssetRole'
+type AccessControl_GetInheritedAssetRole_Call struct {
+	*mock.Call
+}
+
+// GetInheritedAssetRole is a helper method to define mock.On call
+//   - user string
+//   - asset string
+func (_e *AccessControl_Expecter) GetInheritedAssetRole(user any, asset any) *AccessControl_GetInheritedAssetRole_Call {
+	return &AccessControl_GetInheritedAssetRole_Call{Call: _e.mock.On("GetInheritedAssetRole", user, asset)}
+}
+
+func (_c *AccessControl_GetInheritedAssetRole_Call) Run(run func(user string, asset string)) *AccessControl_GetInheritedAssetRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetInheritedAssetRole_Call) Return(role shared.Role, err error) *AccessControl_GetInheritedAssetRole_Call {
+	_c.Call.Return(role, err)
+	return _c
+}
+
+func (_c *AccessControl_GetInheritedAssetRole_Call) RunAndReturn(run func(user string, asset string) (shared.Role, error)) *AccessControl_GetInheritedAssetRole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetInheritedProjectRole provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetInheritedProjectRole(user string, project string) (shared.Role, error) {
+	ret := _mock.Called(user, project)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetInheritedProjectRole")
+	}
+
+	var r0 shared.Role
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string, string) (shared.Role, error)); ok {
+		return returnFunc(user, project)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string, string) shared.Role); ok {
+		r0 = returnFunc(user, project)
+	} else {
+		r0 = ret.Get(0).(shared.Role)
+	}
+	if returnFunc, ok := ret.Get(1).(func(string, string) error); ok {
+		r1 = returnFunc(user, project)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetInheritedProjectRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetInheritedProjectRole'
+type AccessControl_GetInheritedProjectRole_Call struct {
+	*mock.Call
+}
+
+// GetInheritedProjectRole is a helper method to define mock.On call
+//   - user string
+//   - project string
+func (_e *AccessControl_Expecter) GetInheritedProjectRole(user any, project any) *AccessControl_GetInheritedProjectRole_Call {
+	return &AccessControl_GetInheritedProjectRole_Call{Call: _e.mock.On("GetInheritedProjectRole", user, project)}
+}
+
+func (_c *AccessControl_GetInheritedProjectRole_Call) Run(run func(user string, project string)) *AccessControl_GetInheritedProjectRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetInheritedProjectRole_Call) Return(role shared.Role, err error) *AccessControl_GetInheritedProjectRole_Call {
+	_c.Call.Return(role, err)
+	return _c
+}
+
+func (_c *AccessControl_GetInheritedProjectRole_Call) RunAndReturn(run func(user string, project string) (shared.Role, error)) *AccessControl_GetInheritedProjectRole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetInvitationsOfAsset provides a mock function for the type AccessControl
 func (_mock *AccessControl) GetInvitationsOfAsset(asset string) (map[string]shared.Role, error) {
 	ret := _mock.Called(asset)
@@ -1474,23 +1606,23 @@ func (_c *AccessControl_GetTeamMembers_Call) RunAndReturn(run func(team string) 
 }
 
 // GetTeamsOfAsset provides a mock function for the type AccessControl
-func (_mock *AccessControl) GetTeamsOfAsset(asset string) (map[string]shared.Role, error) {
+func (_mock *AccessControl) GetTeamsOfAsset(asset string) (map[string]shared.TeamRole, error) {
 	ret := _mock.Called(asset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetTeamsOfAsset")
 	}
 
-	var r0 map[string]shared.Role
+	var r0 map[string]shared.TeamRole
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(string) (map[string]shared.Role, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(string) (map[string]shared.TeamRole, error)); ok {
 		return returnFunc(asset)
 	}
-	if returnFunc, ok := ret.Get(0).(func(string) map[string]shared.Role); ok {
+	if returnFunc, ok := ret.Get(0).(func(string) map[string]shared.TeamRole); ok {
 		r0 = returnFunc(asset)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[string]shared.Role)
+			r0 = ret.Get(0).(map[string]shared.TeamRole)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
@@ -1525,34 +1657,34 @@ func (_c *AccessControl_GetTeamsOfAsset_Call) Run(run func(asset string)) *Acces
 	return _c
 }
 
-func (_c *AccessControl_GetTeamsOfAsset_Call) Return(stringToRole map[string]shared.Role, err error) *AccessControl_GetTeamsOfAsset_Call {
-	_c.Call.Return(stringToRole, err)
+func (_c *AccessControl_GetTeamsOfAsset_Call) Return(stringToTeamRole map[string]shared.TeamRole, err error) *AccessControl_GetTeamsOfAsset_Call {
+	_c.Call.Return(stringToTeamRole, err)
 	return _c
 }
 
-func (_c *AccessControl_GetTeamsOfAsset_Call) RunAndReturn(run func(asset string) (map[string]shared.Role, error)) *AccessControl_GetTeamsOfAsset_Call {
+func (_c *AccessControl_GetTeamsOfAsset_Call) RunAndReturn(run func(asset string) (map[string]shared.TeamRole, error)) *AccessControl_GetTeamsOfAsset_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetTeamsOfProject provides a mock function for the type AccessControl
-func (_mock *AccessControl) GetTeamsOfProject(project string) (map[string]shared.Role, error) {
+func (_mock *AccessControl) GetTeamsOfProject(project string) (map[string]shared.TeamRole, error) {
 	ret := _mock.Called(project)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetTeamsOfProject")
 	}
 
-	var r0 map[string]shared.Role
+	var r0 map[string]shared.TeamRole
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(string) (map[string]shared.Role, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(string) (map[string]shared.TeamRole, error)); ok {
 		return returnFunc(project)
 	}
-	if returnFunc, ok := ret.Get(0).(func(string) map[string]shared.Role); ok {
+	if returnFunc, ok := ret.Get(0).(func(string) map[string]shared.TeamRole); ok {
 		r0 = returnFunc(project)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(map[string]shared.Role)
+			r0 = ret.Get(0).(map[string]shared.TeamRole)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
@@ -1587,12 +1719,12 @@ func (_c *AccessControl_GetTeamsOfProject_Call) Run(run func(project string)) *A
 	return _c
 }
 
-func (_c *AccessControl_GetTeamsOfProject_Call) Return(stringToRole map[string]shared.Role, err error) *AccessControl_GetTeamsOfProject_Call {
-	_c.Call.Return(stringToRole, err)
+func (_c *AccessControl_GetTeamsOfProject_Call) Return(stringToTeamRole map[string]shared.TeamRole, err error) *AccessControl_GetTeamsOfProject_Call {
+	_c.Call.Return(stringToTeamRole, err)
 	return _c
 }
 
-func (_c *AccessControl_GetTeamsOfProject_Call) RunAndReturn(run func(project string) (map[string]shared.Role, error)) *AccessControl_GetTeamsOfProject_Call {
+func (_c *AccessControl_GetTeamsOfProject_Call) RunAndReturn(run func(project string) (map[string]shared.TeamRole, error)) *AccessControl_GetTeamsOfProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
