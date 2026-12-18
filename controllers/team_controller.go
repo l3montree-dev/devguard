@@ -381,7 +381,7 @@ func (t *TeamController) respondWithTeamRoles(ctx shared.Context, direct map[str
 			Name:        team.Name,
 			Description: team.Description,
 			Role:        string(roles[team.ID.String()]),
-			Inherited:   !isDirect(direct, team.ID.String()),
+			Inherited:   direct[team.ID.String()] == "",
 		}
 	}))
 }
@@ -437,7 +437,7 @@ func (t *TeamController) RemoveFromProject(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of project").WithInternal(err)
 	}
-	if !isDirect(direct, team.ID.String()) {
+	if direct[team.ID.String()] == "" {
 		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
 	}
 	if err := t.revokeAllTeamRolesInProject(ctx, team.ID.String(), project); err != nil {
@@ -533,18 +533,13 @@ func (t *TeamController) RemoveFromAsset(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of asset").WithInternal(err)
 	}
-	if !isDirect(direct, team.ID.String()) {
+	if direct[team.ID.String()] == "" {
 		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
 	}
 	if err := t.revokeAllTeamRolesInAsset(ctx, team.ID.String(), asset); err != nil {
 		return err
 	}
 	return ctx.NoContent(200)
-}
-
-func isDirect(direct map[string]shared.Role, team string) bool {
-	_, ok := direct[team]
-	return ok
 }
 
 func ensureRoleNotInheritedInProject(rbac shared.AccessControl, user string, project string, newRole shared.Role) error {
