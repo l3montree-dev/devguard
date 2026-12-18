@@ -100,6 +100,7 @@ func (s *LicenseRiskService) FindLicenseRisksInComponents(ctx context.Context, t
 				AssetVersionName:     assetVersion.Name,
 				FinalLicenseDecision: nil,
 				ComponentPurl:        comp.ID,
+				Artifacts:            []models.Artifact{artifact},
 			}
 			foundLicenseRisks = append(foundLicenseRisks, lr)
 		} else {
@@ -251,8 +252,6 @@ func (s *LicenseRiskService) UserDetectedLicenseRisks(ctx context.Context, tx sh
 	}
 	events := make([]models.VulnEvent, len(licenseRisks))
 	for i := range licenseRisks {
-		// ensure artifact association exists in the object
-		licenseRisks[i].Artifacts = append(licenseRisks[i].Artifacts, artifact)
 		ev := models.NewDetectedEvent(licenseRisks[i].CalculateHash(), dtos.VulnTypeLicenseRisk, userID, false, userAgent)
 		statemachine.Apply(&licenseRisks[i], ev)
 		events[i] = ev
