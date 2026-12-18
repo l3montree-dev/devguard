@@ -592,9 +592,11 @@ func (c *casbinRBAC) getTeamsWithRole(roleName func(shared.Role) string) (map[st
 				if inherited == "" {
 					continue
 				}
-				team := teams[id]
-				team.InheritedRole = inherited
-				teams[id] = team
+				effective, err := getMostPowerfulRole([]shared.Role{teams[id].Role, inherited})
+				if err != nil {
+					return nil, err
+				}
+				teams[id] = shared.TeamRole{Role: effective, InheritedRole: inherited}
 			}
 		}
 		return teams, nil

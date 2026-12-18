@@ -426,7 +426,7 @@ func (t *TeamController) RemoveFromProject(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of project").WithInternal(err)
 	}
-	if roles[team.ID.String()].Role == "" {
+	if roles[team.ID.String()].InheritedRole != "" {
 		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
 	}
 	if err := t.revokeAllTeamRolesInProject(ctx, team.ID.String(), project); err != nil {
@@ -516,7 +516,7 @@ func (t *TeamController) RemoveFromAsset(ctx shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get teams of asset").WithInternal(err)
 	}
-	if roles[team.ID.String()].Role == "" {
+	if roles[team.ID.String()].InheritedRole != "" {
 		return echo.NewHTTPError(400, "team role is inherited and can not be removed here")
 	}
 	if err := t.revokeAllTeamRolesInAsset(ctx, team.ID.String(), asset); err != nil {

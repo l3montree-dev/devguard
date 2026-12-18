@@ -221,8 +221,8 @@ func TestGetTeamsOfProjectAndAssetReturnRoles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, map[string]shared.TeamRole{
 		developers: {Role: shared.RoleAdmin},
-		backend:    {InheritedRole: shared.RoleAdmin},
-		both:       {InheritedRole: shared.RoleAdmin},
+		backend:    {Role: shared.RoleAdmin, InheritedRole: shared.RoleAdmin},
+		both:       {Role: shared.RoleAdmin, InheritedRole: shared.RoleAdmin},
 	}, assetTeams)
 }
 
@@ -248,14 +248,14 @@ func TestGetTeamsIncludeInheritedRoles(t *testing.T) {
 	childTeams, err := rbac.GetTeamsOfProject(child.ID.String())
 	require.NoError(t, err)
 	assert.Equal(t, map[string]shared.TeamRole{
-		parentAdmins: {Role: shared.RoleMember, InheritedRole: shared.RoleAdmin},
+		parentAdmins: {Role: shared.RoleAdmin, InheritedRole: shared.RoleAdmin},
 		childMembers: {Role: shared.RoleMember},
 	}, childTeams)
 
 	assetTeams, err := rbac.GetTeamsOfAsset(asset.ID.String())
 	require.NoError(t, err)
 	assert.Equal(t, map[string]shared.TeamRole{
-		parentAdmins: {InheritedRole: shared.RoleAdmin},
+		parentAdmins: {Role: shared.RoleAdmin, InheritedRole: shared.RoleAdmin},
 		assetMembers: {Role: shared.RoleMember},
 	}, assetTeams)
 }
