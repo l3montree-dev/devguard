@@ -265,6 +265,7 @@ var routeAccess = []routeSpec{
 	route("GET", orgPath+"/export/", Owner, ManageScope),
 	route("GET", orgPath+"/first-party-vulns/", Admin, ManageScope),
 	route("POST", orgPath+"/integrations/finish-installation/", Admin, ManageScope),
+	route("DELETE", orgPath+"/integrations/github/:github_installation_id/", Admin, ManageScope),
 	route("DELETE", orgPath+"/integrations/gitlab/:gitlab_integration_id/", Admin, ManageScope),
 	route("POST", orgPath+"/integrations/gitlab/test-and-save/", Admin, ManageScope),
 	route("DELETE", orgPath+"/integrations/jira/:jira_integration_id/", Admin, ManageScope),

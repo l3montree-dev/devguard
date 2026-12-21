@@ -103,6 +103,9 @@ func (githubOrgClient *githubBatchClient) ListRepositories(
 
 			result, err := fetchAllRepos(ctx, client)
 			if err != nil {
+				// one broken installation, e.g. one which was uninstalled on github without the
+				// webhook reaching us, must not hide the repositories of the healthy ones
+				slog.Warn("could not list the repositories of a github app installation, skipping it", "installationId", client.githubAppInstallationID, "err", err)
 				return nil, nil
 			}
 

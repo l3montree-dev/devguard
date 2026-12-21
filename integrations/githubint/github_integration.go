@@ -572,6 +572,37 @@ func (githubIntegration *GithubIntegration) WantsToFinishInstallation(ctx shared
 	return true
 }
 
+// DeleteInstallation removes a github app installation from the organization. It is the only way
+// to get rid of an installation which was uninstalled on github while the uninstall webhook
+// never reached us.
+func (githubIntegration *GithubIntegration) DeleteInstallation(ctx shared.Context) error {
+	installationID, err := strconv.Atoi(ctx.Param("github_installation_id"))
+	if err != nil {
+		return echo.NewHTTPError(400, "invalid installation id").WithInternal(err)
+	}
+
+	reqCtx := ctx.Request().Context()
+	org := shared.GetOrg(ctx)
+
+	installation, err := githubIntegration.githubAppInstallationRepository.Read(reqCtx, nil, installationID)
+	// answer the same for unknown installations and ones of another org
+	if err != nil || installation.OrgID == nil || *installation.OrgID != org.ID {
+		return echo.NewHTTPError(404, "could not find installation")
+	}
+
+	err = githubIntegration.assetRepository.Transaction(reqCtx, func(tx shared.DB) error {
+		if err := githubIntegration.githubAppInstallationRepository.Delete(reqCtx, tx, installationID); err != nil {
+			return err
+		}
+		return githubIntegration.assetRepository.RemoveRepositoryConnectionByPrefix(reqCtx, tx, fmt.Sprintf("github:%d:", installationID))
+	})
+	if err != nil {
+		return echo.NewHTTPError(500, "could not delete github app installation").WithInternal(err)
+	}
+
+	return ctx.NoContent(200)
+}
+
 func (githubIntegration *GithubIntegration) FinishInstallation(ctx shared.Context) error {
 	var installationReq dtos.FinishInstallationRequest
 	if err := ctx.Bind(&installationReq); err != nil {
