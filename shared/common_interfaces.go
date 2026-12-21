@@ -277,7 +277,8 @@ type MaliciousPackageChecker interface {
 type ComponentRepository interface {
 	utils.Repository[string, models.Component, DB]
 	LoadComponentsWithProject(ctx context.Context, tx DB, overwrittenLicenses []models.LicenseRisk, assetVersion models.AssetVersion, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.ComponentDependency], error)
-	SearchComponentOccurrencesByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[models.ComponentOccurrence], error)
+	SearchComponentPackagesByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.Group], error)
+	SearchComponentOccurrencesByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, packageName string, pageInfo PageInfo, search string, sort []SortQuery) (Paged[models.ComponentOccurrence], error)
 	FindByIDs(ctx context.Context, tx DB, ids []string) ([]models.Component, error)
 	FindDueForEnrichment(ctx context.Context, tx DB, afterID string, limit int) ([]models.Component, error)
 	SyncWithSBOMs(ctx context.Context, tx DB) (inserted int64, deleted int64, err error)
@@ -316,8 +317,11 @@ type DependencyVulnRepository interface {
 	GetDependencyVulnByCVEIDAndAssetID(ctx context.Context, tx DB, cveID string, assetID uuid.UUID) ([]models.DependencyVuln, error)
 	GetAllOpenVulnsByAssetVersionID(ctx context.Context, tx DB, artifactID *uuid.UUID, assetVersionID uuid.UUID) ([]models.DependencyVuln, error)
 	GetDependencyVulnsByAssetVersion(ctx context.Context, tx DB, assetVersionID uuid.UUID, artifactID *uuid.UUID) ([]models.DependencyVuln, error)
-	GetByAssetVersionPaged(ctx context.Context, tx DB, assetVersionID uuid.UUID, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.DependencyVuln], map[string]int, error)
-	SearchDependencyVulnsByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.DependencyVulnInArtifact], error)
+	GetPackagesByAssetVersionPaged(ctx context.Context, tx DB, assetVersionID uuid.UUID, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[dtos.Group], error)
+	GetByPackageAndAssetVersionPaged(ctx context.Context, tx DB, assetVersionID uuid.UUID, packageName string, pageInfo PageInfo, search string, filter []FilterQuery) (Paged[dtos.GroupWithItems[models.DependencyVuln]], error)
+	GetSelectableIDsByPackages(ctx context.Context, tx DB, assetVersionID uuid.UUID, packages []string, search string, filter []FilterQuery) ([]uuid.UUID, error)
+	SearchDependencyVulnCVEsByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.Group], error)
+	SearchDependencyVulnsByArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, cveID string, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.DependencyVulnInArtifact], error)
 	GetDependencyVulnsByAssetVersionPagedAndFlat(ctx context.Context, tx DB, assetVersionID uuid.UUID, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.DependencyVuln], error)
 	ListByAssetAndAssetVersionWithoutEvents(ctx context.Context, tx DB, assetVersionID uuid.UUID) ([]models.DependencyVuln, error)
 	GetDependencyVulnsByPurl(ctx context.Context, tx DB, purls []string) ([]models.DependencyVuln, error)
@@ -406,15 +410,15 @@ type VEXRuleRepository interface {
 	ReplaceDocumentDatasets(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error
 	FindOpenVexRulesByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRule], error)
-	FindPackagesByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.VEXRulePackage], error)
-	FindByAssetIDAndPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, packageName string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[models.VEXRule], error)
+	FindPackagesByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.Group], error)
+	FindByAssetIDAndPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, packageName string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.GroupWithItems[models.VEXRule]], error)
 	FindByID(ctx context.Context, tx DB, id string) (models.VEXRule, error)
 	FindByAssetAndVexSource(ctx context.Context, tx DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error)
 	FindDatasetRuleCandidates(ctx context.Context, tx DB, assetIDs []uuid.UUID, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error)
 	ListDatasets(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXDataset, error)
 	ListSourcesByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error)
-	FindDatasetPackagesPaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, pageInfo PageInfo, search string) (Paged[dtos.VEXRulePackage], error)
-	FindDatasetRulesByPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, packageName string, pageInfo PageInfo, search string) (Paged[models.DatasetVEXRule], error)
+	FindDatasetPackagesPaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
+	FindDatasetRulesByPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, packageName string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)
 	Create(ctx context.Context, tx DB, rule *models.VEXRule) error
 	Upsert(ctx context.Context, tx DB, rule *models.VEXRule) error
 	UpsertBatch(ctx context.Context, tx DB, rules []models.VEXRule) error
@@ -431,8 +435,8 @@ type VEXRuleRecommendationRepository interface {
 	FindByIDAndAssetID(ctx context.Context, tx DB, id string, assetID uuid.UUID) (models.VEXRuleRecommendation, error)
 	FindByDependencyVulnIDsAndVexRuleIDs(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, ids, packages, excludedIDs []string, search string, filterQuery []FilterQuery) ([]models.VEXRuleRecommendation, error)
 	FindByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRuleRecommendation], error)
-	FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.VEXRulePackage], error)
-	FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[models.VEXRuleRecommendation], error)
+	FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.Group], error)
+	FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged(ctx context.Context, tx DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.GroupWithItems[models.VEXRuleRecommendation]], error)
 	ReplaceAll(ctx context.Context, tx DB, recommendations []models.VEXRuleRecommendation) error
 	ReplaceByAssetID(ctx context.Context, tx DB, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation) error
 	FindAutoApplicable(ctx context.Context, tx DB, assetID uuid.UUID, threshold float64) ([]models.VEXRuleRecommendation, error)
@@ -732,7 +736,8 @@ type StatisticsRepository interface {
 
 	GetArtifactSummary(ctx context.Context, tx DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error)
 	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.ArtifactStatistics], error)
-	GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.KnownExploitedVuln], error)
+	GetKnownExploitedPackagesForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
+	GetKnownExploitedVulnsForPackage(ctx context.Context, tx DB, artifactIDs []uuid.UUID, packageName string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error)
 	GetMaliciousPackagesForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.MaliciousPackageInOrg], error)
 	GetOutdatedArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.OutdatedArtifact], error)
 	GetDependencyInsightsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID) (averages dtos.DependencyAverages, ecosystems []dtos.EcosystemUsage, err error)

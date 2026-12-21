@@ -149,7 +149,7 @@ func (c *VexRuleRecommendationController) RecommendForAsset(ctx shared.Context) 
 // @Param assetSlug path string true "Asset slug"
 // @Param page query int false "Page number of the packages (default: 1)"
 // @Param pageSize query int false "Packages per page (default: 10, max: 100)"
-// @Success 200 {object} shared.Paged[dtos.VEXRulePackage]
+// @Success 200 {object} shared.Paged[dtos.Group]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/packages [get]
 func (c *VexRuleRecommendationController) RecommendationPackagesForAsset(ctx shared.Context) error {
 	reqCtx, span := controllersTracer.Start(ctx.Request().Context(), "CrowdsourcedVexingController.RecommendationPackagesForAsset")
@@ -179,7 +179,7 @@ func (c *VexRuleRecommendationController) RecommendationPackagesForAsset(ctx sha
 // @Param package query string true "The package, empty for the recommendations without one"
 // @Param page query int false "Page number of the vulnerabilities (default: 1)"
 // @Param pageSize query int false "Vulnerabilities per page (default: 10, max: 100)"
-// @Success 200 {object} shared.Paged[dtos.VEXRulesByVulnerability[dtos.VexRuleRecommendation]]
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.VexRuleRecommendation]]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/recommendations/packages/vulns [get]
 func (c *VexRuleRecommendationController) RecommendForAssetByPackage(ctx shared.Context) error {
 	reqCtx, span := controllersTracer.Start(ctx.Request().Context(), "CrowdsourcedVexingController.RecommendForAssetByPackage")
@@ -195,7 +195,7 @@ func (c *VexRuleRecommendationController) RecommendForAssetByPackage(ctx shared.
 	if err != nil {
 		return traceErr(span, 500, "Could not calculate recommendation.", err)
 	}
-	return ctx.JSON(200, shared.NewPaged(pagedRecommendations.PageInfo, pagedRecommendations.Total, transformer.GroupByVulnerability(pagedRecommendations.Data, toDTO)))
+	return ctx.JSON(200, shared.NewPaged(pagedRecommendations.PageInfo, pagedRecommendations.Total, dtos.MapGroupItems(pagedRecommendations.Data, toDTO)))
 }
 
 func (c *VexRuleRecommendationController) recommendationsForAsset(ctx shared.Context) ([]uuid.UUID, []string, func(models.VEXRuleRecommendation) dtos.VexRuleRecommendation, error) {

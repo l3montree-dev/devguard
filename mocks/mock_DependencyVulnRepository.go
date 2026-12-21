@@ -1666,58 +1666,50 @@ func (_c *DependencyVulnRepository_GetByAssetID_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
-// GetByAssetVersionPaged provides a mock function for the type DependencyVulnRepository
-func (_mock *DependencyVulnRepository) GetByAssetVersionPaged(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[models.DependencyVuln], map[string]int, error) {
-	ret := _mock.Called(ctx, tx, assetVersionID, pageInfo, search, filter, sort)
+// GetByPackageAndAssetVersionPaged provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) GetByPackageAndAssetVersionPaged(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.DependencyVuln]], error) {
+	ret := _mock.Called(ctx, tx, assetVersionID, packageName, pageInfo, search, filter)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetByAssetVersionPaged")
+		panic("no return value specified for GetByPackageAndAssetVersionPaged")
 	}
 
-	var r0 shared.Paged[models.DependencyVuln]
-	var r1 map[string]int
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) (shared.Paged[models.DependencyVuln], map[string]int, error)); ok {
-		return returnFunc(ctx, tx, assetVersionID, pageInfo, search, filter, sort)
+	var r0 shared.Paged[dtos.GroupWithItems[models.DependencyVuln]]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string, []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.DependencyVuln]], error)); ok {
+		return returnFunc(ctx, tx, assetVersionID, packageName, pageInfo, search, filter)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) shared.Paged[models.DependencyVuln]); ok {
-		r0 = returnFunc(ctx, tx, assetVersionID, pageInfo, search, filter, sort)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string, []shared.FilterQuery) shared.Paged[dtos.GroupWithItems[models.DependencyVuln]]); ok {
+		r0 = returnFunc(ctx, tx, assetVersionID, packageName, pageInfo, search, filter)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[models.DependencyVuln])
+		r0 = ret.Get(0).(shared.Paged[dtos.GroupWithItems[models.DependencyVuln]])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) map[string]int); ok {
-		r1 = returnFunc(ctx, tx, assetVersionID, pageInfo, search, filter, sort)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string, []shared.FilterQuery) error); ok {
+		r1 = returnFunc(ctx, tx, assetVersionID, packageName, pageInfo, search, filter)
 	} else {
-		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(map[string]int)
-		}
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) error); ok {
-		r2 = returnFunc(ctx, tx, assetVersionID, pageInfo, search, filter, sort)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
-// DependencyVulnRepository_GetByAssetVersionPaged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByAssetVersionPaged'
-type DependencyVulnRepository_GetByAssetVersionPaged_Call struct {
+// DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetByPackageAndAssetVersionPaged'
+type DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call struct {
 	*mock.Call
 }
 
-// GetByAssetVersionPaged is a helper method to define mock.On call
+// GetByPackageAndAssetVersionPaged is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
 //   - assetVersionID uuid.UUID
+//   - packageName string
 //   - pageInfo shared.PageInfo
 //   - search string
 //   - filter []shared.FilterQuery
-//   - sort []shared.SortQuery
-func (_e *DependencyVulnRepository_Expecter) GetByAssetVersionPaged(ctx any, tx any, assetVersionID any, pageInfo any, search any, filter any, sort any) *DependencyVulnRepository_GetByAssetVersionPaged_Call {
-	return &DependencyVulnRepository_GetByAssetVersionPaged_Call{Call: _e.mock.On("GetByAssetVersionPaged", ctx, tx, assetVersionID, pageInfo, search, filter, sort)}
+func (_e *DependencyVulnRepository_Expecter) GetByPackageAndAssetVersionPaged(ctx any, tx any, assetVersionID any, packageName any, pageInfo any, search any, filter any) *DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call {
+	return &DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call{Call: _e.mock.On("GetByPackageAndAssetVersionPaged", ctx, tx, assetVersionID, packageName, pageInfo, search, filter)}
 }
 
-func (_c *DependencyVulnRepository_GetByAssetVersionPaged_Call) Run(run func(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery)) *DependencyVulnRepository_GetByAssetVersionPaged_Call {
+func (_c *DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call) Run(run func(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery)) *DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1731,21 +1723,21 @@ func (_c *DependencyVulnRepository_GetByAssetVersionPaged_Call) Run(run func(ctx
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 shared.PageInfo
+		var arg3 string
 		if args[3] != nil {
-			arg3 = args[3].(shared.PageInfo)
+			arg3 = args[3].(string)
 		}
-		var arg4 string
+		var arg4 shared.PageInfo
 		if args[4] != nil {
-			arg4 = args[4].(string)
+			arg4 = args[4].(shared.PageInfo)
 		}
-		var arg5 []shared.FilterQuery
+		var arg5 string
 		if args[5] != nil {
-			arg5 = args[5].([]shared.FilterQuery)
+			arg5 = args[5].(string)
 		}
-		var arg6 []shared.SortQuery
+		var arg6 []shared.FilterQuery
 		if args[6] != nil {
-			arg6 = args[6].([]shared.SortQuery)
+			arg6 = args[6].([]shared.FilterQuery)
 		}
 		run(
 			arg0,
@@ -1760,12 +1752,12 @@ func (_c *DependencyVulnRepository_GetByAssetVersionPaged_Call) Run(run func(ctx
 	return _c
 }
 
-func (_c *DependencyVulnRepository_GetByAssetVersionPaged_Call) Return(paged shared.Paged[models.DependencyVuln], stringToInt map[string]int, err error) *DependencyVulnRepository_GetByAssetVersionPaged_Call {
-	_c.Call.Return(paged, stringToInt, err)
+func (_c *DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call) Return(paged shared.Paged[dtos.GroupWithItems[models.DependencyVuln]], err error) *DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call {
+	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *DependencyVulnRepository_GetByAssetVersionPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[models.DependencyVuln], map[string]int, error)) *DependencyVulnRepository_GetByAssetVersionPaged_Call {
+func (_c *DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.DependencyVuln]], error)) *DependencyVulnRepository_GetByPackageAndAssetVersionPaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2628,6 +2620,194 @@ func (_c *DependencyVulnRepository_GetOpenVulns_Call) RunAndReturn(run func(ctx 
 	return _c
 }
 
+// GetPackagesByAssetVersionPaged provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) GetPackagesByAssetVersionPaged(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.Group], error) {
+	ret := _mock.Called(ctx, tx, assetVersionID, pageInfo, search, filter, sort)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPackagesByAssetVersionPaged")
+	}
+
+	var r0 shared.Paged[dtos.Group]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) (shared.Paged[dtos.Group], error)); ok {
+		return returnFunc(ctx, tx, assetVersionID, pageInfo, search, filter, sort)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) shared.Paged[dtos.Group]); ok {
+		r0 = returnFunc(ctx, tx, assetVersionID, pageInfo, search, filter, sort)
+	} else {
+		r0 = ret.Get(0).(shared.Paged[dtos.Group])
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) error); ok {
+		r1 = returnFunc(ctx, tx, assetVersionID, pageInfo, search, filter, sort)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPackagesByAssetVersionPaged'
+type DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call struct {
+	*mock.Call
+}
+
+// GetPackagesByAssetVersionPaged is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - assetVersionID uuid.UUID
+//   - pageInfo shared.PageInfo
+//   - search string
+//   - filter []shared.FilterQuery
+//   - sort []shared.SortQuery
+func (_e *DependencyVulnRepository_Expecter) GetPackagesByAssetVersionPaged(ctx any, tx any, assetVersionID any, pageInfo any, search any, filter any, sort any) *DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call {
+	return &DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call{Call: _e.mock.On("GetPackagesByAssetVersionPaged", ctx, tx, assetVersionID, pageInfo, search, filter, sort)}
+}
+
+func (_c *DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call) Run(run func(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery)) *DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 shared.PageInfo
+		if args[3] != nil {
+			arg3 = args[3].(shared.PageInfo)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		var arg5 []shared.FilterQuery
+		if args[5] != nil {
+			arg5 = args[5].([]shared.FilterQuery)
+		}
+		var arg6 []shared.SortQuery
+		if args[6] != nil {
+			arg6 = args[6].([]shared.SortQuery)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+			arg6,
+		)
+	})
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call) Return(paged shared.Paged[dtos.Group], err error) *DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call {
+	_c.Call.Return(paged, err)
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.Group], error)) *DependencyVulnRepository_GetPackagesByAssetVersionPaged_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetSelectableIDsByPackages provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) GetSelectableIDsByPackages(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, packages []string, search string, filter []shared.FilterQuery) ([]uuid.UUID, error) {
+	ret := _mock.Called(ctx, tx, assetVersionID, packages, search, filter)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetSelectableIDsByPackages")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, []string, string, []shared.FilterQuery) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, tx, assetVersionID, packages, search, filter)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, []string, string, []shared.FilterQuery) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, tx, assetVersionID, packages, search, filter)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, []string, string, []shared.FilterQuery) error); ok {
+		r1 = returnFunc(ctx, tx, assetVersionID, packages, search, filter)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// DependencyVulnRepository_GetSelectableIDsByPackages_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetSelectableIDsByPackages'
+type DependencyVulnRepository_GetSelectableIDsByPackages_Call struct {
+	*mock.Call
+}
+
+// GetSelectableIDsByPackages is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - assetVersionID uuid.UUID
+//   - packages []string
+//   - search string
+//   - filter []shared.FilterQuery
+func (_e *DependencyVulnRepository_Expecter) GetSelectableIDsByPackages(ctx any, tx any, assetVersionID any, packages any, search any, filter any) *DependencyVulnRepository_GetSelectableIDsByPackages_Call {
+	return &DependencyVulnRepository_GetSelectableIDsByPackages_Call{Call: _e.mock.On("GetSelectableIDsByPackages", ctx, tx, assetVersionID, packages, search, filter)}
+}
+
+func (_c *DependencyVulnRepository_GetSelectableIDsByPackages_Call) Run(run func(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, packages []string, search string, filter []shared.FilterQuery)) *DependencyVulnRepository_GetSelectableIDsByPackages_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 []string
+		if args[3] != nil {
+			arg3 = args[3].([]string)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		var arg5 []shared.FilterQuery
+		if args[5] != nil {
+			arg5 = args[5].([]shared.FilterQuery)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetSelectableIDsByPackages_Call) Return(uUIDs []uuid.UUID, err error) *DependencyVulnRepository_GetSelectableIDsByPackages_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetSelectableIDsByPackages_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetVersionID uuid.UUID, packages []string, search string, filter []shared.FilterQuery) ([]uuid.UUID, error)) *DependencyVulnRepository_GetSelectableIDsByPackages_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetVulnsByAssetSignatures provides a mock function for the type DependencyVulnRepository
 func (_mock *DependencyVulnRepository) GetVulnsByAssetSignatures(ctx context.Context, tx *gorm.DB, assetSignatures []int64) ([]models.DependencyVuln, error) {
 	ret := _mock.Called(ctx, tx, assetSignatures)
@@ -3353,23 +3533,23 @@ func (_c *DependencyVulnRepository_SaveBatch_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
-// SearchDependencyVulnsByArtifacts provides a mock function for the type DependencyVulnRepository
-func (_mock *DependencyVulnRepository) SearchDependencyVulnsByArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error) {
+// SearchDependencyVulnCVEsByArtifacts provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) SearchDependencyVulnCVEsByArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.Group], error) {
 	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search, sort)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SearchDependencyVulnsByArtifacts")
+		panic("no return value specified for SearchDependencyVulnCVEsByArtifacts")
 	}
 
-	var r0 shared.Paged[dtos.DependencyVulnInArtifact]
+	var r0 shared.Paged[dtos.Group]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) (shared.Paged[dtos.Group], error)); ok {
 		return returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) shared.Paged[dtos.DependencyVulnInArtifact]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) shared.Paged[dtos.Group]); ok {
 		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[dtos.DependencyVulnInArtifact])
+		r0 = ret.Get(0).(shared.Paged[dtos.Group])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string, []shared.SortQuery) error); ok {
 		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search, sort)
@@ -3379,23 +3559,23 @@ func (_mock *DependencyVulnRepository) SearchDependencyVulnsByArtifacts(ctx cont
 	return r0, r1
 }
 
-// DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchDependencyVulnsByArtifacts'
-type DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call struct {
+// DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchDependencyVulnCVEsByArtifacts'
+type DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call struct {
 	*mock.Call
 }
 
-// SearchDependencyVulnsByArtifacts is a helper method to define mock.On call
+// SearchDependencyVulnCVEsByArtifacts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
 //   - artifactIDs []uuid.UUID
 //   - pageInfo shared.PageInfo
 //   - search string
 //   - sort []shared.SortQuery
-func (_e *DependencyVulnRepository_Expecter) SearchDependencyVulnsByArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any, sort any) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
-	return &DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call{Call: _e.mock.On("SearchDependencyVulnsByArtifacts", ctx, tx, artifactIDs, pageInfo, search, sort)}
+func (_e *DependencyVulnRepository_Expecter) SearchDependencyVulnCVEsByArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any, sort any) *DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call {
+	return &DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call{Call: _e.mock.On("SearchDependencyVulnCVEsByArtifacts", ctx, tx, artifactIDs, pageInfo, search, sort)}
 }
 
-func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery)) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
+func (_c *DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery)) *DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -3433,12 +3613,108 @@ func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) Run(ru
 	return _c
 }
 
+func (_c *DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call) Return(paged shared.Paged[dtos.Group], err error) *DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call {
+	_c.Call.Return(paged, err)
+	return _c
+}
+
+func (_c *DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.Group], error)) *DependencyVulnRepository_SearchDependencyVulnCVEsByArtifacts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SearchDependencyVulnsByArtifacts provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) SearchDependencyVulnsByArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, cveID string, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, cveID, pageInfo, search, sort)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SearchDependencyVulnsByArtifacts")
+	}
+
+	var r0 shared.Paged[dtos.DependencyVulnInArtifact]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, string, shared.PageInfo, string, []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, cveID, pageInfo, search, sort)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, string, shared.PageInfo, string, []shared.SortQuery) shared.Paged[dtos.DependencyVulnInArtifact]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, cveID, pageInfo, search, sort)
+	} else {
+		r0 = ret.Get(0).(shared.Paged[dtos.DependencyVulnInArtifact])
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, string, shared.PageInfo, string, []shared.SortQuery) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, cveID, pageInfo, search, sort)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchDependencyVulnsByArtifacts'
+type DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call struct {
+	*mock.Call
+}
+
+// SearchDependencyVulnsByArtifacts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - artifactIDs []uuid.UUID
+//   - cveID string
+//   - pageInfo shared.PageInfo
+//   - search string
+//   - sort []shared.SortQuery
+func (_e *DependencyVulnRepository_Expecter) SearchDependencyVulnsByArtifacts(ctx any, tx any, artifactIDs any, cveID any, pageInfo any, search any, sort any) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
+	return &DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call{Call: _e.mock.On("SearchDependencyVulnsByArtifacts", ctx, tx, artifactIDs, cveID, pageInfo, search, sort)}
+}
+
+func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, cveID string, pageInfo shared.PageInfo, search string, sort []shared.SortQuery)) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 shared.PageInfo
+		if args[4] != nil {
+			arg4 = args[4].(shared.PageInfo)
+		}
+		var arg5 string
+		if args[5] != nil {
+			arg5 = args[5].(string)
+		}
+		var arg6 []shared.SortQuery
+		if args[6] != nil {
+			arg6 = args[6].([]shared.SortQuery)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+			arg6,
+		)
+	})
+	return _c
+}
+
 func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) Return(paged shared.Paged[dtos.DependencyVulnInArtifact], err error) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error)) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
+func (_c *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, cveID string, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error)) *DependencyVulnRepository_SearchDependencyVulnsByArtifacts_Call {
 	_c.Call.Return(run)
 	return _c
 }

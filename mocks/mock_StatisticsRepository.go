@@ -715,23 +715,23 @@ func (_c *StatisticsRepository_GetInstanceUsageStatistics_Call) RunAndReturn(run
 	return _c
 }
 
-// GetKnownExploitedVulnsForArtifacts provides a mock function for the type StatisticsRepository
-func (_mock *StatisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.KnownExploitedVuln], error) {
+// GetKnownExploitedPackagesForArtifacts provides a mock function for the type StatisticsRepository
+func (_mock *StatisticsRepository) GetKnownExploitedPackagesForArtifacts(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
 	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetKnownExploitedVulnsForArtifacts")
+		panic("no return value specified for GetKnownExploitedPackagesForArtifacts")
 	}
 
-	var r0 shared.Paged[dtos.KnownExploitedVuln]
+	var r0 shared.Paged[dtos.Group]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.KnownExploitedVuln], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.Group], error)); ok {
 		return returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.KnownExploitedVuln]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.Group]); ok {
 		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[dtos.KnownExploitedVuln])
+		r0 = ret.Get(0).(shared.Paged[dtos.Group])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) error); ok {
 		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
@@ -741,22 +741,22 @@ func (_mock *StatisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx contex
 	return r0, r1
 }
 
-// StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetKnownExploitedVulnsForArtifacts'
-type StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call struct {
+// StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetKnownExploitedPackagesForArtifacts'
+type StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call struct {
 	*mock.Call
 }
 
-// GetKnownExploitedVulnsForArtifacts is a helper method to define mock.On call
+// GetKnownExploitedPackagesForArtifacts is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
 //   - artifactIDs []uuid.UUID
 //   - pageInfo shared.PageInfo
 //   - search string
-func (_e *StatisticsRepository_Expecter) GetKnownExploitedVulnsForArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
-	return &StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call{Call: _e.mock.On("GetKnownExploitedVulnsForArtifacts", ctx, tx, artifactIDs, pageInfo, search)}
+func (_e *StatisticsRepository_Expecter) GetKnownExploitedPackagesForArtifacts(ctx any, tx any, artifactIDs any, pageInfo any, search any) *StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call {
+	return &StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call{Call: _e.mock.On("GetKnownExploitedPackagesForArtifacts", ctx, tx, artifactIDs, pageInfo, search)}
 }
 
-func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string)) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
+func (_c *StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string)) *StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -789,12 +789,102 @@ func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) Run(run 
 	return _c
 }
 
-func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) Return(paged shared.Paged[dtos.KnownExploitedVuln], err error) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
+func (_c *StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call) Return(paged shared.Paged[dtos.Group], err error) *StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.KnownExploitedVuln], error)) *StatisticsRepository_GetKnownExploitedVulnsForArtifacts_Call {
+func (_c *StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error)) *StatisticsRepository_GetKnownExploitedPackagesForArtifacts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetKnownExploitedVulnsForPackage provides a mock function for the type StatisticsRepository
+func (_mock *StatisticsRepository) GetKnownExploitedVulnsForPackage(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, packageName, pageInfo, search)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetKnownExploitedVulnsForPackage")
+	}
+
+	var r0 shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, string, shared.PageInfo, string) (shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, packageName, pageInfo, search)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, string, shared.PageInfo, string) shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, packageName, pageInfo, search)
+	} else {
+		r0 = ret.Get(0).(shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]])
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, string, shared.PageInfo, string) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, packageName, pageInfo, search)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// StatisticsRepository_GetKnownExploitedVulnsForPackage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetKnownExploitedVulnsForPackage'
+type StatisticsRepository_GetKnownExploitedVulnsForPackage_Call struct {
+	*mock.Call
+}
+
+// GetKnownExploitedVulnsForPackage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - artifactIDs []uuid.UUID
+//   - packageName string
+//   - pageInfo shared.PageInfo
+//   - search string
+func (_e *StatisticsRepository_Expecter) GetKnownExploitedVulnsForPackage(ctx any, tx any, artifactIDs any, packageName any, pageInfo any, search any) *StatisticsRepository_GetKnownExploitedVulnsForPackage_Call {
+	return &StatisticsRepository_GetKnownExploitedVulnsForPackage_Call{Call: _e.mock.On("GetKnownExploitedVulnsForPackage", ctx, tx, artifactIDs, packageName, pageInfo, search)}
+}
+
+func (_c *StatisticsRepository_GetKnownExploitedVulnsForPackage_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, packageName string, pageInfo shared.PageInfo, search string)) *StatisticsRepository_GetKnownExploitedVulnsForPackage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 shared.PageInfo
+		if args[4] != nil {
+			arg4 = args[4].(shared.PageInfo)
+		}
+		var arg5 string
+		if args[5] != nil {
+			arg5 = args[5].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *StatisticsRepository_GetKnownExploitedVulnsForPackage_Call) Return(paged shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], err error) *StatisticsRepository_GetKnownExploitedVulnsForPackage_Call {
+	_c.Call.Return(paged, err)
+	return _c
+}
+
+func (_c *StatisticsRepository_GetKnownExploitedVulnsForPackage_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error)) *StatisticsRepository_GetKnownExploitedVulnsForPackage_Call {
 	_c.Call.Return(run)
 	return _c
 }

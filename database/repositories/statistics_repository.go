@@ -153,10 +153,14 @@ WITH RECURSIVE scoped_sboms AS (
 )`
 }
 
-const maliciousPurlMatchSQL = `m.purl = regexp_replace(n.component_id, '@[^@/?#]*([?#].*)?$', '')`
+// The regexes spell "?" as \x3F and {0,1}: gorm binds every literal "?" in the SQL
+// text as a positional placeholder, string literals included.
+const purlVersionSuffixRegex = `'@[^@/\x3F#]*([\x3F#].*){0,1}$'`
+
+const maliciousPurlMatchSQL = `m.purl = regexp_replace(n.component_id, ` + purlVersionSuffixRegex + `, '')`
 
 const maliciousComponentMatchSQL = maliciousPurlMatchSQL + `
-	AND (m.version = substring(n.component_id FROM '@([^@/?#]*)(?:[?#].*)?$')
+	AND (m.version = substring(n.component_id FROM '@([^@/\x3F#]*)([\x3F#].*){0,1}$')
 		OR (m.version IS NULL AND m.semver_introduced IS NULL AND m.semver_fixed IS NULL AND m.version_introduced IS NULL AND m.version_fixed IS NULL))`
 
 // The semver range matches cannot be computed in SQL because components carry no
@@ -322,9 +326,13 @@ func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *go
 	return findPaged[dtos.ArtifactStatistics](searchSubquery(r.GetDB(ctx, tx), query, search, "artifact_name", "asset_name"), pageInfo, "open_vulns DESC, artifact_name ASC, asset_name ASC, asset_version_name ASC")
 }
 
-func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.KnownExploitedVuln], error) {
+// One row per artifact, CVE and component: a dependency vuln exists once per
+// path, the highest risk path represents them.
+func (r *statisticsRepository) knownExploitedVulnsQuery(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, search string) *gorm.DB {
 	query := r.GetDB(ctx, tx).Raw(`
-	SELECT
+	SELECT DISTINCT ON (adv.artifact_id, dv.cve_id, dv.component_purl)
+		adv.artifact_id,
+		regexp_replace(dv.component_purl, `+purlVersionSuffixRegex+`, '') AS package_name,
 		dv.id,
 		p.slug AS project_slug,
 		a.slug AS asset_slug,
@@ -334,7 +342,8 @@ func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Co
 		COALESCE(dv.risk_assessment, 0) AS risk,
 		dv.component_purl,
 		art.artifact_name,
-		a.name AS asset_name
+		a.name AS asset_name,
+		av.name AS asset_version_name
 	FROM artifact_dependency_vulns adv
 	JOIN dependency_vulns dv ON dv.id = adv.dependency_vuln_id
 	JOIN cves c ON c.cve = dv.cve_id
@@ -344,9 +353,33 @@ func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Co
 	JOIN projects p ON p.id = a.project_id
 	WHERE adv.artifact_id = ANY (?)
 	AND dv.state = 'open'
-	AND (c.cisa_exploit_add IS NOT NULL OR c.euvd_exploit_add IS NOT NULL)`, pq.Array(artifactIDs))
+	AND (c.cisa_exploit_add IS NOT NULL OR c.euvd_exploit_add IS NOT NULL)
+	ORDER BY adv.artifact_id, dv.cve_id, dv.component_purl, dv.risk_assessment DESC NULLS LAST, dv.id`, pq.Array(artifactIDs))
 
-	return findPaged[dtos.KnownExploitedVuln](searchSubquery(r.GetDB(ctx, tx), query, search, "cve_id", "component_purl", "artifact_name"), pageInfo, "risk DESC, cve_id ASC, artifact_name ASC")
+	return searchSubquery(r.GetDB(ctx, tx), query, search, "cve_id", "component_purl", "artifact_name")
+}
+
+func (r *statisticsRepository) GetKnownExploitedPackagesForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
+	return findGroupsPaged(r.knownExploitedVulnsQuery(ctx, tx, artifactIDs, search), grouping{
+		key:   "package_name",
+		total: "COUNT(DISTINCT cve_id)",
+		extra: "MAX(risk) AS max_risk",
+	}, pageInfo, "max_risk DESC, group_key ASC")
+}
+
+func (r *statisticsRepository) GetKnownExploitedVulnsForPackage(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error) {
+	vulns := func() *gorm.DB {
+		return r.knownExploitedVulnsQuery(ctx, tx, artifactIDs, search).Where("package_name = ?", packageName)
+	}
+	return findGroupItemsPaged(vulns(), grouping{
+		key:   "cve_id",
+		total: "COUNT(*)",
+		extra: "MAX(risk) AS max_risk",
+	}, pageInfo, "max_risk DESC, group_key ASC", func(cveIDs []string) ([]dtos.KnownExploitedVuln, error) {
+		var rows []dtos.KnownExploitedVuln
+		err := vulns().Where("cve_id = ANY (?)", pq.Array(cveIDs)).Order("risk DESC, artifact_name ASC, asset_name ASC").Find(&rows).Error
+		return rows, err
+	}, func(vuln dtos.KnownExploitedVuln) string { return vuln.CVEID })
 }
 
 func (r *statisticsRepository) GetMaliciousPackagesForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.MaliciousPackageInOrg], error) {

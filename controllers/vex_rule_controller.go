@@ -130,7 +130,7 @@ func (c *VEXRuleController) List(ctx shared.Context) error {
 // @Param page query int false "Page number of the packages (default: 1)"
 // @Param pageSize query int false "Packages per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability, package, title or justification"
-// @Success 200 {object} shared.Paged[dtos.VEXRulePackage]
+// @Success 200 {object} shared.Paged[dtos.Group]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/packages [get]
 func (c *VEXRuleController) ListPackages(ctx shared.Context) error {
 	packages, err := c.vexRuleRepository.FindPackagesByAssetIDPaged(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID, shared.GetPageInfo(ctx), ctx.QueryParam("search"), shared.GetFilterQuery(ctx))
@@ -152,14 +152,18 @@ func (c *VEXRuleController) ListPackages(ctx shared.Context) error {
 // @Param page query int false "Page number of the vulnerabilities (default: 1)"
 // @Param pageSize query int false "Vulnerabilities per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability, package, title or justification"
-// @Success 200 {object} shared.Paged[dtos.VEXRulesByVulnerability[dtos.VEXRule]]
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.VEXRule]]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/packages/vulns [get]
 func (c *VEXRuleController) ListByPackage(ctx shared.Context) error {
 	pagedRules, err := c.vexRuleRepository.FindByAssetIDAndPackagePaged(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID, ctx.QueryParam("package"), shared.GetPageInfo(ctx), ctx.QueryParam("search"), shared.GetFilterQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "failed to list VEX rules").WithInternal(err)
 	}
-	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, transformer.GroupByVulnerability(pagedRules.Data, c.ruleToDTOWithCount(ctx, pagedRules.Data))))
+	var rules []models.VEXRule
+	for _, group := range pagedRules.Data {
+		rules = append(rules, group.Items...)
+	}
+	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, dtos.MapGroupItems(pagedRules.Data, c.ruleToDTOWithCount(ctx, rules))))
 }
 
 func (c *VEXRuleController) ruleToDTOWithCount(ctx shared.Context, rules []models.VEXRule) func(models.VEXRule) dtos.VEXRule {
@@ -501,7 +505,7 @@ func (c *VEXRuleController) ListDatasets(ctx shared.Context) error {
 // @Param page query int false "Page number of the packages (default: 1)"
 // @Param pageSize query int false "Packages per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability or purl"
-// @Success 200 {object} shared.Paged[dtos.VEXRulePackage]
+// @Success 200 {object} shared.Paged[dtos.Group]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages [get]
 func (c *VEXRuleController) ListDatasetPackages(ctx shared.Context) error {
 	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
@@ -528,7 +532,7 @@ func (c *VEXRuleController) ListDatasetPackages(ctx shared.Context) error {
 // @Param page query int false "Page number of the vulnerabilities (default: 1)"
 // @Param pageSize query int false "Vulnerabilities per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability or purl"
-// @Success 200 {object} shared.Paged[dtos.VEXRulesByVulnerability[dtos.DatasetVEXRule]]
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.DatasetVEXRule]]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages/vulns [get]
 func (c *VEXRuleController) ListDatasetRulesByPackage(ctx shared.Context) error {
 	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
@@ -547,7 +551,7 @@ func (c *VEXRuleController) ListDatasetRulesByPackage(ctx shared.Context) error 
 			Confidence: rule.Confidence,
 		}
 	}
-	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, transformer.GroupByVulnerability(pagedRules.Data, toDTO)))
+	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, dtos.MapGroupItems(pagedRules.Data, toDTO)))
 }
 
 // @Summary List the sources of the VEX rules of an asset

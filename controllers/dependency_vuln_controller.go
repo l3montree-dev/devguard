@@ -19,17 +19,6 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-type dependencyVulnsByPackage struct {
-	PackageName         string  `json:"packageName"`
-	AvgRisk             float64 `json:"avgRisk"`
-	MaxRisk             float64 `json:"maxRisk"`
-	MaxCVSS             float64 `json:"maxCvss"`
-	DependencyVulnCount int     `json:"vulnCount"`
-	TotalRisk           float64 `json:"totalRisk"`
-	//TODO: change the name to DependencyVulns
-	DependencyVulns []dtos.DependencyVuln `json:"vulns"`
-}
-
 type DependencyVulnController struct {
 	dependencyVulnRepository shared.DependencyVulnRepository
 	dependencyVulnService    shared.DependencyVulnService
@@ -56,6 +45,7 @@ func NewDependencyVulnController(dependencyVulnRepository shared.DependencyVulnR
 // @Security PATAuth
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
+// @Param cve query string false "Only the occurrences of this CVE"
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "CVE id or an alias of it"
@@ -74,6 +64,7 @@ func (controller *DependencyVulnController) ListByOrgPaged(ctx shared.Context) e
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
+// @Param cve query string false "Only the occurrences of this CVE"
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "CVE id or an alias of it"
@@ -84,6 +75,59 @@ func (controller *DependencyVulnController) ListByOrgPaged(ctx shared.Context) e
 func (controller *DependencyVulnController) ListByProjectPaged(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
 	return controller.searchDependencyVulns(ctx, &project.ID)
+}
+
+// @Summary Search the CVEs of the labeled artifacts in an organization
+// @Tags Vulnerabilities
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "CVE id or an alias of it"
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: key, total, maxRisk, maxCvss"
+// @Success 200 {object} shared.Paged[dtos.Group]
+// @Router /organizations/{organization}/dependency-vulns/cves/ [get]
+func (controller *DependencyVulnController) ListCVEsByOrgPaged(ctx shared.Context) error {
+	return controller.searchDependencyVulnCVEs(ctx, nil)
+}
+
+// @Summary Search the CVEs of the labeled artifacts in a project
+// @Tags Vulnerabilities
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "CVE id or an alias of it"
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: key, total, maxRisk, maxCvss"
+// @Success 200 {object} shared.Paged[dtos.Group]
+// @Router /organizations/{organization}/projects/{projectSlug}/dependency-vulns/cves/ [get]
+func (controller *DependencyVulnController) ListCVEsByProjectPaged(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return controller.searchDependencyVulnCVEs(ctx, &project.ID)
+}
+
+func (controller *DependencyVulnController) searchDependencyVulnCVEs(ctx shared.Context, projectID *uuid.UUID) error {
+	pageInfo := shared.GetPageInfo(ctx)
+	artifactIDs, err := controller.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, shared.GetLabelsQuery(ctx))
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
+	}
+	if len(artifactIDs) == 0 {
+		return ctx.JSON(200, shared.NewPaged(pageInfo, 0, []dtos.Group{}))
+	}
+
+	cves, err := controller.dependencyVulnRepository.SearchDependencyVulnCVEsByArtifacts(ctx.Request().Context(), nil, artifactIDs, pageInfo, strings.TrimSpace(ctx.QueryParam("search")), shared.GetSortQuery(ctx))
+	if err != nil {
+		return echo.NewHTTPError(500, "could not search the CVEs").WithInternal(err)
+	}
+	return ctx.JSON(200, cves)
 }
 
 func (controller *DependencyVulnController) searchDependencyVulns(ctx shared.Context, projectID *uuid.UUID) error {
@@ -99,7 +143,7 @@ func (controller *DependencyVulnController) searchDependencyVulns(ctx shared.Con
 		return ctx.JSON(200, shared.NewPaged(pageInfo, 0, []dtos.DependencyVulnInArtifact{}))
 	}
 
-	vulns, err := controller.dependencyVulnRepository.SearchDependencyVulnsByArtifacts(ctx.Request().Context(), nil, artifactIDs, pageInfo, search, shared.GetSortQuery(ctx))
+	vulns, err := controller.dependencyVulnRepository.SearchDependencyVulnsByArtifacts(ctx.Request().Context(), nil, artifactIDs, ctx.QueryParam("cve"), pageInfo, search, shared.GetSortQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "could not search dependency vulns").WithInternal(err)
 	}
@@ -115,93 +159,63 @@ func (controller *DependencyVulnController) searchDependencyVulns(ctx shared.Con
 // @Param projectSlug path string true "Project slug"
 // @Param assetSlug path string true "Asset slug"
 // @Param assetVersionSlug path string true "Asset version slug"
-// @Param flat query string false "Flat list flag"
-// @Param search query string false "Search term"
-// @Success 200 {object} object
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Search term, CVE id or alias, description or purl"
+// @Success 200 {object} shared.Paged[dtos.DetailedDependencyVuln]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/dependency-vulns [get]
 func (controller *DependencyVulnController) ListPaged(ctx shared.Context) error {
-	formattedSearch := strings.TrimSpace(ctx.QueryParam("search"))
-	// get the asset
-	assetVersion := shared.GetAssetVersion(ctx)
-	// check if we should list flat - this means not grouped by package
-	if ctx.QueryParam("flat") == "true" {
-		dependencyVulns, err := controller.dependencyVulnRepository.GetDependencyVulnsByAssetVersionPagedAndFlat(ctx.Request().Context(), nil, assetVersion.ID, shared.GetPageInfo(ctx), formattedSearch, shared.GetFilterQuery(ctx), shared.GetSortQuery(ctx))
-		if err != nil {
-			return echo.NewHTTPError(500, "could not get dependencyVulns").WithInternal(err)
-		}
-
-		return ctx.JSON(200, dependencyVulns.Map(func(dependencyVuln models.DependencyVuln) any {
-			return transformer.DependencyVulnToDetailedDTO(dependencyVuln)
-		}))
-	}
-
-	pagedResp, packageNameIndexMap, err := controller.dependencyVulnRepository.GetByAssetVersionPaged(
-		ctx.Request().Context(), nil,
-		assetVersion.ID,
-		shared.GetPageInfo(ctx),
-		formattedSearch,
-		shared.GetFilterQuery(ctx),
-		shared.GetSortQuery(ctx),
-	)
-
+	dependencyVulns, err := controller.dependencyVulnRepository.GetDependencyVulnsByAssetVersionPagedAndFlat(ctx.Request().Context(), nil, shared.GetAssetVersion(ctx).ID, shared.GetPageInfo(ctx), strings.TrimSpace(ctx.QueryParam("search")), shared.GetFilterQuery(ctx), shared.GetSortQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get dependencyVulns").WithInternal(err)
 	}
+	return ctx.JSON(200, shared.NewPaged(dependencyVulns.PageInfo, dependencyVulns.Total, utils.Map(dependencyVulns.Data, transformer.DependencyVulnToDetailedDTO)))
+}
 
-	res := map[string]dependencyVulnsByPackage{}
-	for _, dependencyVuln := range pagedResp.Data {
-		// get the package name
-		if _, ok := res[dependencyVuln.ComponentPurl]; !ok {
-			res[dependencyVuln.ComponentPurl] = dependencyVulnsByPackage{
-				PackageName: dependencyVuln.ComponentPurl,
-			}
-		}
-		dependencyVulnsByPackage := res[dependencyVuln.ComponentPurl]
-		// append the dependencyVuln to the package
-		dependencyVulnsByPackage.DependencyVulns = append(res[dependencyVuln.ComponentPurl].DependencyVulns, transformer.DependencyVulnToDTO(dependencyVuln))
-		res[dependencyVuln.ComponentPurl] = dependencyVulnsByPackage
+// @Summary List the packages with dependency vulnerabilities
+// @Tags Vulnerabilities
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param assetVersionSlug path string true "Asset version slug"
+// @Param page query int false "Page number of the packages"
+// @Param pageSize query int false "Packages per page"
+// @Param search query string false "Search term, CVE id or alias, description or purl"
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: key, total, maxRisk, maxCvss"
+// @Success 200 {object} shared.Paged[dtos.Group]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/dependency-vulns/packages [get]
+func (controller *DependencyVulnController) ListPackages(ctx shared.Context) error {
+	packages, err := controller.dependencyVulnRepository.GetPackagesByAssetVersionPaged(ctx.Request().Context(), nil, shared.GetAssetVersion(ctx).ID, shared.GetPageInfo(ctx), strings.TrimSpace(ctx.QueryParam("search")), shared.GetFilterQuery(ctx), shared.GetSortQuery(ctx))
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get the packages of the dependency vulns").WithInternal(err)
 	}
+	return ctx.JSON(200, packages)
+}
 
-	values := make([]dependencyVulnsByPackage, 0, len(res))
-	for _, v := range res {
-		// calculate the max and average risk
-		maxRisk := 0.
-		totalRisk := 0.
-		maxCvss := 0.
-
-		for _, f := range v.DependencyVulns {
-			totalRisk += utils.OrDefault(f.RiskAssessment, 0)
-			if utils.OrDefault(f.RiskAssessment, 0) > maxRisk {
-				maxRisk = *f.RiskAssessment
-			}
-
-			if float64(f.GetCVE().CVSS) > maxCvss {
-				maxCvss = float64(f.GetCVE().CVSS)
-			}
-		}
-		v.AvgRisk = totalRisk / float64(len(v.DependencyVulns))
-		v.MaxRisk = maxRisk
-		v.MaxCVSS = maxCvss
-
-		v.TotalRisk = totalRisk
-		// we need to unique those counts by component_purl + cve_id
-		// we don't want to count the same vulnerability multiple times for the same package if it only differs in paths
-
-		uniqueVulnMap := make(map[string]struct{})
-		for _, dv := range v.DependencyVulns {
-			uniqueVulnMap[dv.CVEID] = struct{}{}
-		}
-
-		v.DependencyVulnCount = len(uniqueVulnMap)
-		values = append(values, v)
+// @Summary List the dependency vulnerabilities of a package grouped by CVE
+// @Tags Vulnerabilities
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param assetVersionSlug path string true "Asset version slug"
+// @Param package query string true "Package purl"
+// @Param page query int false "Page number of the CVEs"
+// @Param pageSize query int false "CVEs per page"
+// @Param search query string false "Search term, CVE id or alias, description or purl"
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.DependencyVuln]]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/dependency-vulns/packages/vulns [get]
+func (controller *DependencyVulnController) ListByPackage(ctx shared.Context) error {
+	groups, err := controller.dependencyVulnRepository.GetByPackageAndAssetVersionPaged(ctx.Request().Context(), nil, shared.GetAssetVersion(ctx).ID, ctx.QueryParam("package"), shared.GetPageInfo(ctx), strings.TrimSpace(ctx.QueryParam("search")), shared.GetFilterQuery(ctx))
+	if err != nil {
+		return echo.NewHTTPError(500, "could not get the dependency vulns of the package").WithInternal(err)
 	}
-
-	// sort the value based on the index map
-	slices.SortFunc(values, func(a, b dependencyVulnsByPackage) int {
-		return packageNameIndexMap[a.PackageName] - packageNameIndexMap[b.PackageName]
-	})
-
-	return ctx.JSON(200, shared.NewPaged(shared.GetPageInfo(ctx), pagedResp.Total, values))
+	return ctx.JSON(200, shared.NewPaged(groups.PageInfo, groups.Total, dtos.MapGroupItems(groups.Data, transformer.DependencyVulnToDTO)))
 }
 
 // @Summary Mitigate a dependency vulnerability
@@ -435,6 +449,7 @@ func (controller *DependencyVulnController) CreateEvent(ctx shared.Context) erro
 // @Param assetSlug path string true "Asset slug"
 // @Param assetVersionSlug path string true "Asset version slug"
 // @Param body body dtos.BatchDependencyVulnStatusRequest true "Request body"
+// @Param search query string false "Search of the list the packages were selected in"
 // @Success 200 {array} dtos.DetailedDependencyVuln
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/dependency-vulns/batch [post]
 func (controller *DependencyVulnController) BatchCreateEvent(ctx shared.Context) error {
@@ -453,8 +468,20 @@ func (controller *DependencyVulnController) BatchCreateEvent(ctx shared.Context)
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
 
-	if len(status.VulnIDs) == 0 {
-		return echo.NewHTTPError(400, "vulnIds must not be empty")
+	if len(status.VulnIDs) == 0 && len(status.Packages) == 0 {
+		return echo.NewHTTPError(400, "vulnIds and packages must not both be empty")
+	}
+
+	vulnIDs := status.VulnIDs
+	if len(status.Packages) > 0 {
+		packageVulnIDs, err := controller.dependencyVulnRepository.GetSelectableIDsByPackages(ctx.Request().Context(), nil, assetVersion.ID, status.Packages, strings.TrimSpace(ctx.QueryParam("search")), shared.GetFilterQuery(ctx))
+		if err != nil {
+			return echo.NewHTTPError(500, "could not resolve the vulns of the packages").WithInternal(err)
+		}
+		// a vuln selected on its own and through its package must get one event
+		vulnIDs = utils.UniqBy(append(vulnIDs, utils.Filter(packageVulnIDs, func(id uuid.UUID) bool {
+			return !slices.Contains(status.ExcludedVulnIDs, id)
+		})...), func(id uuid.UUID) uuid.UUID { return id })
 	}
 
 	err = models.CheckStatusType(status.StatusType)
@@ -463,9 +490,9 @@ func (controller *DependencyVulnController) BatchCreateEvent(ctx shared.Context)
 	}
 
 	eventType := dtos.VulnEventType(status.StatusType)
-	updatedVulns := make([]dtos.DetailedDependencyVuln, 0, len(status.VulnIDs))
+	updatedVulns := make([]dtos.DetailedDependencyVuln, 0, len(vulnIDs))
 
-	for _, vulnID := range status.VulnIDs {
+	for _, vulnID := range vulnIDs {
 		dependencyVuln, err := controller.dependencyVulnRepository.Read(ctx.Request().Context(), nil, vulnID)
 		if err != nil {
 			slog.Error("could not find dependencyVuln", "err", err, "vulnID", vulnID)

@@ -802,22 +802,22 @@ func (_c *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDs_C
 }
 
 // FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged provides a mock function for the type VEXRuleRecommendationRepository
-func (_mock *VEXRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[models.VEXRuleRecommendation], error) {
+func (_mock *VEXRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.VEXRuleRecommendation]], error) {
 	ret := _mock.Called(ctx, tx, dependencyVulnIDs, vexRuleIDs, packageName, pageInfo, search, filterQuery)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged")
 	}
 
-	var r0 shared.Paged[models.VEXRuleRecommendation]
+	var r0 shared.Paged[dtos.GroupWithItems[models.VEXRuleRecommendation]]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, string, shared.PageInfo, string, []shared.FilterQuery) (shared.Paged[models.VEXRuleRecommendation], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, string, shared.PageInfo, string, []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.VEXRuleRecommendation]], error)); ok {
 		return returnFunc(ctx, tx, dependencyVulnIDs, vexRuleIDs, packageName, pageInfo, search, filterQuery)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, string, shared.PageInfo, string, []shared.FilterQuery) shared.Paged[models.VEXRuleRecommendation]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, string, shared.PageInfo, string, []shared.FilterQuery) shared.Paged[dtos.GroupWithItems[models.VEXRuleRecommendation]]); ok {
 		r0 = returnFunc(ctx, tx, dependencyVulnIDs, vexRuleIDs, packageName, pageInfo, search, filterQuery)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[models.VEXRuleRecommendation])
+		r0 = ret.Get(0).(shared.Paged[dtos.GroupWithItems[models.VEXRuleRecommendation]])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, []string, string, shared.PageInfo, string, []shared.FilterQuery) error); ok {
 		r1 = returnFunc(ctx, tx, dependencyVulnIDs, vexRuleIDs, packageName, pageInfo, search, filterQuery)
@@ -893,12 +893,12 @@ func (_c *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsAn
 	return _c
 }
 
-func (_c *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged_Call) Return(paged shared.Paged[models.VEXRuleRecommendation], err error) *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged_Call {
+func (_c *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged_Call) Return(paged shared.Paged[dtos.GroupWithItems[models.VEXRuleRecommendation]], err error) *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[models.VEXRuleRecommendation], error)) *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged_Call {
+func (_c *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.VEXRuleRecommendation]], error)) *VEXRuleRecommendationRepository_FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1084,22 +1084,22 @@ func (_c *VEXRuleRecommendationRepository_FindByIDAndAssetID_Call) RunAndReturn(
 }
 
 // FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged provides a mock function for the type VEXRuleRecommendationRepository
-func (_mock *VEXRuleRecommendationRepository) FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.VEXRulePackage], error) {
+func (_mock *VEXRuleRecommendationRepository) FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.Group], error) {
 	ret := _mock.Called(ctx, tx, dependencyVulnIDs, vexRuleIDs, pageInfo, search, filterQuery)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged")
 	}
 
-	var r0 shared.Paged[dtos.VEXRulePackage]
+	var r0 shared.Paged[dtos.Group]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, shared.PageInfo, string, []shared.FilterQuery) (shared.Paged[dtos.VEXRulePackage], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, shared.PageInfo, string, []shared.FilterQuery) (shared.Paged[dtos.Group], error)); ok {
 		return returnFunc(ctx, tx, dependencyVulnIDs, vexRuleIDs, pageInfo, search, filterQuery)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, shared.PageInfo, string, []shared.FilterQuery) shared.Paged[dtos.VEXRulePackage]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, shared.PageInfo, string, []shared.FilterQuery) shared.Paged[dtos.Group]); ok {
 		r0 = returnFunc(ctx, tx, dependencyVulnIDs, vexRuleIDs, pageInfo, search, filterQuery)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[dtos.VEXRulePackage])
+		r0 = ret.Get(0).(shared.Paged[dtos.Group])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, []string, shared.PageInfo, string, []shared.FilterQuery) error); ok {
 		r1 = returnFunc(ctx, tx, dependencyVulnIDs, vexRuleIDs, pageInfo, search, filterQuery)
@@ -1169,12 +1169,12 @@ func (_c *VEXRuleRecommendationRepository_FindPackagesByDependencyVulnIDsAndVexR
 	return _c
 }
 
-func (_c *VEXRuleRecommendationRepository_FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged_Call) Return(paged shared.Paged[dtos.VEXRulePackage], err error) *VEXRuleRecommendationRepository_FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged_Call {
+func (_c *VEXRuleRecommendationRepository_FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged_Call) Return(paged shared.Paged[dtos.Group], err error) *VEXRuleRecommendationRepository_FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *VEXRuleRecommendationRepository_FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.VEXRulePackage], error)) *VEXRuleRecommendationRepository_FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged_Call {
+func (_c *VEXRuleRecommendationRepository_FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.Group], error)) *VEXRuleRecommendationRepository_FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged_Call {
 	_c.Call.Return(run)
 	return _c
 }

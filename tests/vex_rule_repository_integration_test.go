@@ -108,9 +108,9 @@ func TestVexRuleRepositoryPackages(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.Equal(t, int64(3), paged.Total)
-		assert.Equal(t, []dtos.VEXRulePackage{
-			{PackageName: "", RuleCount: 1, VulnCount: 1},
-			{PackageName: "pkg:golang/k8s.io/apiserver@v1.30.0", RuleCount: 2, VulnCount: 2},
+		assert.Equal(t, []dtos.Group{
+			{Key: "", Total: 1},
+			{Key: "pkg:golang/k8s.io/apiserver@v1.30.0", Total: 2},
 		}, paged.Data)
 	})
 
@@ -119,7 +119,7 @@ func TestVexRuleRepositoryPackages(t *testing.T) {
 		require.NoError(t, err)
 
 		require.Len(t, paged.Data, 1)
-		assert.Equal(t, "pkg:npm/lodash@4.17.21", paged.Data[0].PackageName)
+		assert.Equal(t, "pkg:npm/lodash@4.17.21", paged.Data[0].Key)
 	})
 
 	t.Run("pages the vulnerabilities of a package", func(t *testing.T) {
@@ -128,7 +128,9 @@ func TestVexRuleRepositoryPackages(t *testing.T) {
 
 		assert.Equal(t, int64(2), paged.Total)
 		require.Len(t, paged.Data, 1)
-		assert.Equal(t, "CVE-2025-0002", *paged.Data[0].Vulnerability)
+		assert.Equal(t, "CVE-2025-0002", paged.Data[0].Key)
+		require.Len(t, paged.Data[0].Items, 1)
+		assert.Equal(t, "CVE-2025-0002", *paged.Data[0].Items[0].Vulnerability)
 	})
 
 	t.Run("finds a package by searching for it", func(t *testing.T) {
@@ -136,6 +138,6 @@ func TestVexRuleRepositoryPackages(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.Equal(t, int64(1), paged.Total)
-		assert.Equal(t, 2, paged.Data[0].RuleCount)
+		assert.Equal(t, 2, paged.Data[0].Total)
 	})
 }

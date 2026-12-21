@@ -267,6 +267,7 @@ type KnownExploitedVuln struct {
 	ComponentPurl    string    `json:"componentPurl" gorm:"column:component_purl"`
 	ArtifactName     string    `json:"artifactName" gorm:"column:artifact_name"`
 	AssetName        string    `json:"assetName" gorm:"column:asset_name"`
+	AssetVersionName string    `json:"assetVersionName" gorm:"column:asset_version_name"`
 }
 
 type InstanceOverview struct {

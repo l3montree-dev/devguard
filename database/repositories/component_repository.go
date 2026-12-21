@@ -24,6 +24,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/normalize"
+	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/lib/pq"
@@ -196,19 +197,18 @@ func (c *componentRepository) FindByIDs(ctx context.Context, tx *gorm.DB, ids []
 	return components, err
 }
 
-func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error) {
-	occurrences := []models.ComponentOccurrence{}
-	search = strings.TrimSpace(search)
-
-	db := c.GetDB(ctx, tx)
-
+func componentOccurrenceMatchesSQL(artifactIDs []uuid.UUID, search, packageName string) (string, []any) {
 	args := []any{pq.Array(artifactIDs)}
 
 	// omit the LIKE if we have no search string
-	searchFilter := ""
+	filter := ""
 	if search != "" {
-		searchFilter = "AND LOWER(n.component_id) LIKE LOWER(?)"
+		filter += "AND LOWER(n.component_id) LIKE LOWER(?) "
 		args = append(args, "%"+search+"%")
+	}
+	if packageName != "" {
+		filter += "AND n.component_id = ? "
+		args = append(args, packageName)
 	}
 
 	// Walk every SBOM of the artifacts in scope, carrying only hashes. Stepping to
@@ -219,7 +219,7 @@ func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.
 	// Keyed by root hash, not by asset version and artifact: identical trees
 	// share one root hash, so walking per sboms row re-expands the same subtree
 	// once per row. project_sboms is joined back afterwards.
-	matches := `
+	return `
 		WITH RECURSIVE project_sboms AS (
 			SELECT DISTINCT s.asset_id, ar.asset_version_id, av.name AS asset_version_name, ar.artifact_name, s.root_subtree_hash
 			FROM sboms s
@@ -242,14 +242,59 @@ func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.
 			FROM walk w
 			JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
 			JOIN project_sboms ps ON ps.root_subtree_hash = w.root_hash
-			WHERE n.component_id LIKE 'pkg:%' ` + searchFilter + `
-		)`
+			WHERE n.component_id LIKE 'pkg:%' ` + filter + `
+		)`, args
+}
 
-	limit, offset := -1, 0
-	if pageInfo.PageSize > 0 {
-		limit = pageInfo.PageSize
-		offset = (max(pageInfo.Page, 1) - 1) * pageInfo.PageSize
+func pageLimitOffset(pageInfo shared.PageInfo) (int, int) {
+	if pageInfo.PageSize <= 0 {
+		return -1, 0
 	}
+	return pageInfo.PageSize, (max(pageInfo.Page, 1) - 1) * pageInfo.PageSize
+}
+
+func (c *componentRepository) SearchComponentPackagesByArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.Group], error) {
+	db := c.GetDB(ctx, tx)
+	matches, args := componentOccurrenceMatchesSQL(artifactIDs, strings.TrimSpace(search), "")
+	limit, offset := pageLimitOffset(pageInfo)
+	order := searchOrder(sort, map[string]string{
+		"key":   "group_key",
+		"total": "total",
+	}, "group_key ASC")
+
+	var rows []struct {
+		dtos.Group
+		TotalCount int64
+	}
+	if err := db.Raw(matches+`
+		SELECT component_id AS group_key, COUNT(*) AS total, COUNT(*) OVER () AS total_count
+		FROM matches
+		GROUP BY component_id
+		ORDER BY `+order+`
+		LIMIT NULLIF(?, -1) OFFSET ?`, append(args, limit, offset)...).Scan(&rows).Error; err != nil {
+		return shared.Paged[dtos.Group]{}, err
+	}
+
+	groups := make([]dtos.Group, 0, len(rows))
+	var total int64
+	for _, row := range rows {
+		groups = append(groups, row.Group)
+		total = row.TotalCount
+	}
+	if len(rows) == 0 && offset > 0 {
+		if err := db.Raw(matches+`SELECT COUNT(DISTINCT component_id) FROM matches`, args...).Scan(&total).Error; err != nil {
+			return shared.Paged[dtos.Group]{}, err
+		}
+	}
+	return shared.NewPaged(pageInfo, total, groups), nil
+}
+
+func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error) {
+	occurrences := []models.ComponentOccurrence{}
+	db := c.GetDB(ctx, tx)
+	matches, args := componentOccurrenceMatchesSQL(artifactIDs, strings.TrimSpace(search), packageName)
+
+	limit, offset := pageLimitOffset(pageInfo)
 
 	type rowWithCount struct {
 		models.ComponentOccurrence
