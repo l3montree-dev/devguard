@@ -2788,6 +2788,92 @@ func (_c *DependencyVulnRepository_GetVulnsDistinctBySignature_Call) RunAndRetur
 	return _c
 }
 
+// GetVulnsDistinctBySignatureWithEvents provides a mock function for the type DependencyVulnRepository
+func (_mock *DependencyVulnRepository) GetVulnsDistinctBySignatureWithEvents(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, assetVersionID *uuid.UUID, state dtos.VulnState) ([]models.DependencyVuln, error) {
+	ret := _mock.Called(ctx, tx, assetID, assetVersionID, state)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetVulnsDistinctBySignatureWithEvents")
+	}
+
+	var r0 []models.DependencyVuln
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID, dtos.VulnState) ([]models.DependencyVuln, error)); ok {
+		return returnFunc(ctx, tx, assetID, assetVersionID, state)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID, dtos.VulnState) []models.DependencyVuln); ok {
+		r0 = returnFunc(ctx, tx, assetID, assetVersionID, state)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]models.DependencyVuln)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID, dtos.VulnState) error); ok {
+		r1 = returnFunc(ctx, tx, assetID, assetVersionID, state)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetVulnsDistinctBySignatureWithEvents'
+type DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call struct {
+	*mock.Call
+}
+
+// GetVulnsDistinctBySignatureWithEvents is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx *gorm.DB
+//   - assetID uuid.UUID
+//   - assetVersionID *uuid.UUID
+//   - state dtos.VulnState
+func (_e *DependencyVulnRepository_Expecter) GetVulnsDistinctBySignatureWithEvents(ctx any, tx any, assetID any, assetVersionID any, state any) *DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call {
+	return &DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call{Call: _e.mock.On("GetVulnsDistinctBySignatureWithEvents", ctx, tx, assetID, assetVersionID, state)}
+}
+
+func (_c *DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call) Run(run func(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, assetVersionID *uuid.UUID, state dtos.VulnState)) *DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *gorm.DB
+		if args[1] != nil {
+			arg1 = args[1].(*gorm.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		var arg4 dtos.VulnState
+		if args[4] != nil {
+			arg4 = args[4].(dtos.VulnState)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call) Return(dependencyVulns []models.DependencyVuln, err error) *DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call {
+	_c.Call.Return(dependencyVulns, err)
+	return _c
+}
+
+func (_c *DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, assetVersionID *uuid.UUID, state dtos.VulnState) ([]models.DependencyVuln, error)) *DependencyVulnRepository_GetVulnsDistinctBySignatureWithEvents_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // InBatches provides a mock function for the type DependencyVulnRepository
 func (_mock *DependencyVulnRepository) InBatches(ctx context.Context, tx shared.DB, batchSize int) iter.Seq2[[]models.DependencyVuln, error] {
 	ret := _mock.Called(ctx, tx, batchSize)

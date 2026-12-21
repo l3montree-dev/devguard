@@ -404,7 +404,7 @@ func (c *VEXRuleController) createAndApply(ctx shared.Context, rule models.VEXRu
 
 // a failure only leaves the rule unapplied, the asset pipeline applies it again later
 func (c *VEXRuleController) applyRule(ctx context.Context, tx shared.DB, assetID uuid.UUID, rule models.VEXRule) {
-	representativeVulns, err := c.dependencyVulnRepository.GetVulnsDistinctBySignature(ctx, tx, assetID, nil, services.VulnStateForVEXRuleEventType(rule.EventType))
+	representativeVulns, err := c.dependencyVulnRepository.GetVulnsDistinctBySignatureWithEvents(ctx, tx, assetID, nil, services.VulnStateForVEXRuleEventType(rule.EventType))
 	if err != nil {
 		slog.Error("failed to fetch existing vulns for asset", "error", err, "assetID", assetID)
 		return

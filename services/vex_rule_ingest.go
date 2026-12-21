@@ -204,7 +204,7 @@ func ApplyVEXRulesToAsset(ctx context.Context, tx shared.DB, dependencyVulnRepos
 		rulesByState[state] = append(rulesByState[state], rule)
 	}
 	for state, rulesForState := range rulesByState {
-		representativeVulns, err := dependencyVulnRepository.GetVulnsDistinctBySignature(ctx, tx, assetID, nil, state)
+		representativeVulns, err := dependencyVulnRepository.GetVulnsDistinctBySignatureWithEvents(ctx, tx, assetID, nil, state)
 		if err != nil {
 			return fmt.Errorf("failed to fetch the vulns of the asset: %w", err)
 		}
