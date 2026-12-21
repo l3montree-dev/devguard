@@ -756,6 +756,17 @@ func (repository *dependencyVulnRepository) GetVulnsDistinctBySignature(ctx cont
 	return vulns, nil
 }
 
+func (repository *dependencyVulnRepository) GetVulnsDistinctBySignatureWithEvents(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, assetVersionID *uuid.UUID, state dtos.VulnState) ([]models.DependencyVuln, error) {
+	vulns, err := repository.GetVulnsDistinctBySignature(ctx, tx, assetID, assetVersionID, state)
+	if err != nil {
+		return nil, err
+	}
+	if err := repository.AttachGroupEvents(ctx, tx, vulns, nil); err != nil {
+		return nil, err
+	}
+	return vulns, nil
+}
+
 func (repository *dependencyVulnRepository) GetVulnsByAssetSignatures(ctx context.Context, tx *gorm.DB, assetSignatures []int64) ([]models.DependencyVuln, error) {
 	var vulns = []models.DependencyVuln{}
 	if len(assetSignatures) == 0 {
