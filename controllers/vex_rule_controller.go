@@ -455,9 +455,6 @@ func (c *VEXRuleController) Delete(ctx shared.Context) error {
 	if rule.AssetID != asset.ID {
 		return echo.NewHTTPError(403, "rule does not belong to this asset")
 	}
-	if rule.WasRecommended {
-		return echo.NewHTTPError(409, "a rule of a dataset cannot be deleted, it is deleted once its dataset no longer lists it")
-	}
 	if err := services.RevertVEXRules(reqCtx, tx, c.dependencyVulnRepository, []string{ruleID}); err != nil {
 		return echo.NewHTTPError(500, "failed to revert the vulns of the VEX rule").WithInternal(err)
 	}

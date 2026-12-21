@@ -559,7 +559,7 @@ func (g *projectRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, extern
 	err = g.Upsert(ctx, tx, &projects, []clause.Column{
 		{Name: "external_entity_provider_id"},
 		{Name: "external_entity_id"},
-	}, []string{"name", "description", "organization_id", "external_entity_parent_id", "avatar"})
+	}, []string{"name", "description", "organization_id", "external_entity_parent_id", "avatar", "state"})
 	if err != nil {
 		return nil, nil, err
 	}

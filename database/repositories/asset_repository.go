@@ -338,7 +338,7 @@ func (repository *assetRepository) UpsertSplit(ctx context.Context, tx *gorm.DB,
 	err = repository.Upsert(ctx, tx, &assets, []clause.Column{
 		{Name: "external_entity_provider_id"},
 		{Name: "external_entity_id"},
-	}, []string{"name", "description", "project_id", "avatar"})
+	}, []string{"name", "description", "project_id", "avatar", "state"})
 	if err != nil {
 		return nil, nil, err
 	}
