@@ -64,13 +64,12 @@ func (runner *DaemonRunner) computeCrowdsourcedVexingDataset(ctx context.Context
 		}
 	}
 
-	changes, _, err := transformExchangeStatements(models.CrowdsourcedVexingDataset, statements)
+	rules, _, err := transformer.DatasetStatementsToRules(models.CrowdsourcedVexingDataset, statements)
 	if err != nil {
 		return err
 	}
-	changes.full = true
 	return runner.db.WithContext(ctx).Transaction(func(tx shared.DB) error {
-		return replaceDatasetVEXRules(tx, models.CrowdsourcedVexingDataset, changes)
+		return replaceDatasetVEXRules(tx, models.CrowdsourcedVexingDataset, rules)
 	})
 }
 
