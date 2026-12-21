@@ -133,7 +133,7 @@
         ' graph.json | sort > sbom-modules.txt
 
         ${lib.concatMapStringsSep "\n" (
-          { name, binPath }:
+          { name, binPath, ... }:
           ''
             # A replace pointing at a local directory (`=> ./oryx (devel)`) has no
             # version of its own; the SBOM keeps the required module@version for it.
@@ -150,9 +150,18 @@
         ) binaries}
 
         ${lib.concatMapStringsSep "\n" (
-          { name, binPath }:
+          # imagePath: where the binary actually lives in the image, if it is
+          # copied out of the store (see oci.nix's fakeRootCommands). Keying the
+          # SBOM to the store path instead would both miss trivy's component
+          # (matched by exact path) and, since nix scans outputs for store
+          # hashes, pull the store copy back into the image as a reference.
+          {
+            name,
+            binPath,
+            imagePath ? binPath,
+          }:
           let
-            binRef = lib.removePrefix "/" binPath;
+            binRef = lib.removePrefix "/" imagePath;
           in
           ''
             jq -S --argjson externalReferences '${externalReferencesJson}' '
