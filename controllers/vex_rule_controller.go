@@ -490,6 +490,49 @@ func (c *VEXRuleController) ListDatasets(ctx shared.Context) error {
 	return ctx.JSON(200, datasets)
 }
 
+// @Summary Delete an uploaded VEX document
+// @Description Deletes the rules of a VEX document uploaded to the asset. A document of an upstream URL is deleted with its external reference.
+// @Tags VEXRules
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param dataset path string true "Dataset name"
+// @Success 204
+// @Failure 404 "Uploaded VEX document not found"
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset} [delete]
+func (c *VEXRuleController) DeleteUploadedDataset(ctx shared.Context) error {
+	asset := shared.GetAsset(ctx)
+
+	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
+	if err != nil {
+		return echo.NewHTTPError(400, "invalid dataset").WithInternal(err)
+	}
+
+	reqCtx := ctx.Request().Context()
+
+	tx := c.vexRuleRepository.Begin(reqCtx)
+	defer tx.Rollback()
+
+	if err := c.vexRuleRepository.DeleteUploadedDataset(reqCtx, tx, asset.ID, dataset); err != nil {
+		if shared.IsNotFound(err) {
+			return echo.NewHTTPError(404, "uploaded VEX document not found")
+		}
+		return echo.NewHTTPError(500, "failed to delete the VEX rules of the uploaded document").WithInternal(err)
+	}
+	if err := services.SyncRecommendedVEXRules(reqCtx, tx, c.vexRuleRepository, c.vexRuleRecommendationRepository, c.dependencyVulnRepository, asset); err != nil {
+		return echo.NewHTTPError(500, "failed to sync the recommended VEX rules").WithInternal(err)
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return echo.NewHTTPError(500, "failed to commit the deletion of the uploaded document").WithInternal(err)
+	}
+
+	return ctx.NoContent(204)
+}
+
 // @Summary List the packages the rules of a VEX dataset state about
 // @Tags VEXRules
 // @Security CookieAuth

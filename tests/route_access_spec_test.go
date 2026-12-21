@@ -455,6 +455,7 @@ var routeAccess = []routeSpec{
 	route("GET", assetPath+"/vex-rules/datasets/", Write, NoScope),
 	route("GET", assetPath+"/vex-rules/datasets/:dataset/packages/", Write, NoScope),
 	route("GET", assetPath+"/vex-rules/datasets/:dataset/packages/vulns/", Write, NoScope),
+	route("DELETE", assetPath+"/vex-rules/datasets/:dataset/", Write, ManageScope),
 	route("GET", assetPath+"/vex-rules/recommendations/", Read, NoScope),
 	route("GET", assetPath+"/vex-rules/recommendations/packages/", Read, NoScope),
 	route("GET", assetPath+"/vex-rules/recommendations/packages/vulns/", Read, NoScope),
