@@ -406,7 +406,6 @@ type VEXRuleRepository interface {
 	FindByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	CreateIfNotExists(ctx context.Context, tx DB, rules []models.VEXRule) error
 	FindRecommendedByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
-	MarkAsRecommended(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string) error
 	FindDatasetRulesOfAssets(ctx context.Context, tx DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)
 	ReplaceDocumentDatasets(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error
 	DeleteUploadedDataset(ctx context.Context, tx DB, assetID uuid.UUID, dataset string) error
@@ -415,10 +414,8 @@ type VEXRuleRepository interface {
 	FindPackagesByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.Group], error)
 	FindByAssetIDAndPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, packageName string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.GroupWithItems[models.VEXRule]], error)
 	FindByID(ctx context.Context, tx DB, id string) (models.VEXRule, error)
-	FindByAssetAndVexSource(ctx context.Context, tx DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error)
 	FindDatasetRuleCandidates(ctx context.Context, tx DB, assetIDs []uuid.UUID, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error)
 	ListDatasets(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXDataset, error)
-	ListSourcesByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error)
 	FindDatasetPackagesPaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
 	FindDatasetRulesByPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, packageName string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)
 	Create(ctx context.Context, tx DB, rule *models.VEXRule) error

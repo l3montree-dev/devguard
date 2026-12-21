@@ -9133,6 +9133,9 @@ components:
       type: object
     dtos.VEXDataset:
       properties:
+        appliedCount:
+          description: the rules of the dataset copied into the rules of the asset
+          type: integer
         error:
           type: string
         kind:
@@ -9152,6 +9155,7 @@ components:
           description: nil for an upstream URL that never yielded a rule
           type: string
       required:
+      - appliedCount
       - error
       - kind
       - name
@@ -9230,22 +9234,6 @@ components:
       - recommendedRule
       - title
       - type
-      - vexSource
-      type: object
-    dtos.VEXRuleSource:
-      properties:
-        recommended:
-          type: boolean
-        ruleCount:
-          type: integer
-        updatedAt:
-          type: string
-        vexSource:
-          type: string
-      required:
-      - recommended
-      - ruleCount
-      - updatedAt
       - vexSource
       type: object
     dtos.VexRuleRecommendation:
@@ -22009,46 +21997,6 @@ paths:
         grouped by vulnerability
       tags:
       - CrowdsourcedVexing
-  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/sources:
-    get:
-      description: Groups the rules of the asset by their source, an uploaded VEX
-        document, an upstream URL or, for recommended rules, a dataset. Manual rules
-        are left out.
-      parameters:
-      - description: Organization slug
-        in: path
-        name: organization
-        required: true
-        schema:
-          type: string
-      - description: Project slug
-        in: path
-        name: projectSlug
-        required: true
-        schema:
-          type: string
-      - description: Asset slug
-        in: path
-        name: assetSlug
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: '#/components/schemas/dtos.VEXRuleSource'
-                type: array
-          description: OK
-      security:
-      - CookieAuth: []
-      - PATAuth: []
-      - BearerAuth: []
-      summary: List the sources of the VEX rules of an asset
-      tags:
-      - VEXRules
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/test:
     post:
       parameters:

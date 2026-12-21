@@ -462,7 +462,6 @@ var routeAccess = []routeSpec{
 	route("GET", assetPath+"/vex-rules/recommendations/:dependencyVulnID/", Read, NoScope),
 	route("POST", assetPath+"/vex-rules/recommendations/accept/", Write, ManageScope),
 	route("POST", assetPath+"/vex-rules/recommendations/:recommendationId/accept/", Write, ManageScope),
-	route("GET", assetPath+"/vex-rules/sources/", Read, NoScope),
 	route("POST", assetPath+"/vex-rules/test/", Write, NoScope),
 
 	route("DELETE", assetVersionPath+"/", Admin, ManageScope),

@@ -123,6 +123,8 @@ type VEXDataset struct {
 	Name      string         `json:"name"`
 	Kind      VEXDatasetKind `json:"kind" enums:"url,upload,instance"`
 	RuleCount int64          `json:"ruleCount"`
+	// the rules of the dataset copied into the rules of the asset
+	AppliedCount int64 `json:"appliedCount"`
 	// nil for an upstream URL that never yielded a rule
 	UpdatedAt *time.Time `json:"updatedAt"`
 	// only set for kind url
@@ -135,12 +137,4 @@ type VEXDataset struct {
 type DatasetVEXRule struct {
 	VEXRule
 	Confidence *float64 `json:"confidence"`
-}
-
-// the rules of an asset copied from one dataset, an instance dataset or a VEX document of the asset
-type VEXRuleSource struct {
-	VexSource   string    `json:"vexSource"`
-	Recommended bool      `json:"recommended"`
-	RuleCount   int64     `json:"ruleCount"`
-	UpdatedAt   time.Time `json:"updatedAt"`
 }

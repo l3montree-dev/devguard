@@ -34,7 +34,7 @@ import (
 
 const (
 	// Increment this when the hash calculation algorithm changes
-	CurrentHashVersion = 16
+	CurrentHashVersion = 17
 	// Config key for tracking hash migration version
 	HashMigrationVersionKey = "hash_migration_version"
 )
@@ -221,6 +221,12 @@ func RunHashMigrationsIfNeeded(pool *pgxpool.Pool, daemonRunner shared.DaemonRun
 		if currentVersion < 16 {
 			if err := runVEXRuleStatedPackageBackfill(pool); err != nil {
 				return fmt.Errorf("failed to backfill the stated package of the VEX rules (v16): %w", err)
+			}
+		}
+
+		if currentVersion < 17 {
+			if err := runVEXDocumentDatasetMigration(pool); err != nil {
+				return fmt.Errorf("failed to move the rules of the VEX documents into datasets (v17): %w", err)
 			}
 		}
 

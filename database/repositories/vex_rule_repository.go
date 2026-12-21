@@ -332,17 +332,6 @@ func (r *vexRuleRepository) DeleteUploadedDataset(ctx context.Context, tx *gorm.
 	return nil
 }
 
-// The rules of a VEX document were stored as plain rules of the asset before the documents became datasets. Once the
-// document is stored as a dataset they are its copies, so the rules it no longer lists are deleted.
-func (r *vexRuleRepository) MarkAsRecommended(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasets []string) error {
-	if len(datasets) == 0 {
-		return nil
-	}
-	return r.GetDB(ctx, tx).Model(&models.VEXRule{}).
-		Where("asset_id = ? AND vex_source = ANY (?) AND vex_source <> ? AND was_recommended = false", assetID, pq.Array(datasets), models.AssetVEXRuleSourceManual).
-		Update("was_recommended", true).Error
-}
-
 func (r *vexRuleRepository) FindRecommendedByAssetIDs(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID) ([]models.VEXRule, error) {
 	if len(assetIDs) == 0 {
 		return nil, nil
@@ -465,12 +454,6 @@ func (r *vexRuleRepository) DeleteByAssetID(ctx context.Context, tx *gorm.DB, as
 	return r.GetDB(ctx, tx).Where("asset_id = ?", assetID).Delete(&models.VEXRule{}).Error
 }
 
-func (r *vexRuleRepository) FindByAssetAndVexSource(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error) {
-	var rules []models.VEXRule
-	err := r.GetDB(ctx, tx).Where("asset_id = ? AND vex_source = ?", assetID, vexSource).Find(&rules).Error
-	return rules, err
-}
-
 func (r *vexRuleRepository) UpsertBatch(ctx context.Context, tx *gorm.DB, rules []models.VEXRule) error {
 	if len(rules) == 0 {
 		return nil
@@ -512,6 +495,7 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, asset
 	err := r.GetDB(ctx, tx).Raw(`
 		SELECT COALESCE(d.name, e.url) AS name,
 			COALESCE(d.rule_count, 0) AS rule_count,
+			COALESCE(a.applied_count, 0) AS applied_count,
 			d.updated_at,
 			CASE WHEN e.url IS NOT NULL THEN @url WHEN d.asset_scoped THEN @upload ELSE @instance END AS kind,
 			e.type,
@@ -527,6 +511,9 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, asset
 		FULL OUTER JOIN (
 			SELECT url, type, error, products FROM external_references WHERE asset_id = @asset
 		) e ON e.url = d.name
+		LEFT JOIN (
+			SELECT vex_source, COUNT(*) AS applied_count FROM asset_vex_rules WHERE asset_id = @asset AND was_recommended GROUP BY vex_source
+		) a ON a.vex_source = COALESCE(d.name, e.url)
 		ORDER BY name`,
 		map[string]any{
 			"asset":    assetID,
@@ -571,15 +558,4 @@ func findPagedByVulnerability[T interface{ VulnerabilityName() string }](rules *
 		err := rules.Where(vulnerabilitySQL+" = ANY (?)", pq.Array(vulns)).Order(order).Find(&items).Error
 		return items, err
 	}, func(rule T) string { return rule.VulnerabilityName() })
-}
-
-func (r *vexRuleRepository) ListSourcesByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error) {
-	var sources []dtos.VEXRuleSource
-	err := r.GetDB(ctx, tx).Model(&models.VEXRule{}).
-		Select("vex_source, was_recommended AS recommended, COUNT(*) AS rule_count, MAX(created_at) AS updated_at").
-		Where("asset_id = ? AND vex_source <> ?", assetID, models.AssetVEXRuleSourceManual).
-		Group("vex_source, was_recommended").
-		Order("vex_source").
-		Scan(&sources).Error
-	return sources, err
 }

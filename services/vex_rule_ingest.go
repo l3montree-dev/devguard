@@ -36,9 +36,6 @@ func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, asse
 	if err := s.vexRuleRepository.ReplaceDocumentDatasets(ctx, tx, asset.ID, datasets, rules); err != nil {
 		return fmt.Errorf("failed to store the VEX documents: %w", err)
 	}
-	if err := s.vexRuleRepository.MarkAsRecommended(ctx, tx, asset.ID, datasets); err != nil {
-		return fmt.Errorf("failed to mark the rules of the VEX documents: %w", err)
-	}
 	return SyncRecommendedVEXRules(ctx, tx, s.vexRuleRepository, s.vexRuleRecommendationRepository, s.dependencyVulnRepository, asset)
 }
 
