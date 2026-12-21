@@ -98,9 +98,10 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired := projectRouter.Group("", middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 
 	projectUpdateAccessControlRequired.GET("/stats/label-statistics/artifacts/", statisticsController.GetProjectLabelArtifacts)
-	projectUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/packages/", statisticsController.GetProjectLabelKnownExploitedPackages)
-	projectUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/packages/vulns/", statisticsController.GetProjectLabelKnownExploitedPackageVulns)
+	projectUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/", statisticsController.GetProjectLabelKnownExploitedCVEs)
+	projectUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/artifacts/", statisticsController.GetProjectLabelKnownExploitedCVEArtifacts)
 	projectUpdateAccessControlRequired.GET("/stats/label-statistics/malicious-packages/", statisticsController.GetProjectLabelMaliciousPackages)
+	projectUpdateAccessControlRequired.GET("/stats/label-statistics/malicious-packages/artifacts/", statisticsController.GetProjectLabelMaliciousPackageArtifacts)
 	projectUpdateAccessControlRequired.GET("/stats/label-statistics/outdated-artifacts/", statisticsController.GetProjectLabelOutdatedArtifacts)
 	projectUpdateAccessControlRequired.GET("/devguard-secrets/", secretController.ProjectList)
 	projectUpdateAccessControlRequired.POST("/devguard-secrets/", secretController.ProjectCreate)

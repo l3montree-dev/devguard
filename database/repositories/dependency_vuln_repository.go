@@ -367,6 +367,7 @@ func (repository *dependencyVulnRepository) GetByPackageAndAssetVersionPaged(ctx
 	}
 	return findGroupItemsPaged(rows(), dependencyVulnCVEGrouping, pageInfo, "max_risk DESC NULLS LAST, group_key ASC", func(cveIDs []string) ([]models.DependencyVuln, error) {
 		var vulns []models.DependencyVuln
+		// nosemgrep: sql-use-of-where-in -- subquery, not a slice; renders as 2 bind params
 		err := repository.GetDB(ctx, tx).Model(&models.DependencyVuln{}).Preload("Artifacts").Joins("CVE").
 			Where("dependency_vulns.id IN (?)", repository.GetDB(ctx, tx).Table("(?) AS vulns", rows()).Select("id").Where("cve_id = ANY (?)", pq.Array(cveIDs))).
 			Order("dependency_vulns.risk_assessment DESC NULLS LAST, dependency_vulns.id").

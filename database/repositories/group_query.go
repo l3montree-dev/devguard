@@ -18,6 +18,7 @@ type grouping struct {
 	extra string
 }
 
+// nosemgrep: repo-method-missing-ctx, repo-method-missing-ctx-empty-params -- pure string builder; no DB access
 func (g grouping) selectSQL() string {
 	sql := g.key + " AS group_key, " + g.total + " AS total"
 	if g.extra != "" {
