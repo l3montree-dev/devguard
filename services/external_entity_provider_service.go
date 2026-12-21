@@ -321,7 +321,7 @@ func (s externalEntityProviderService) syncProjectAssets(ctx shared.Context, use
 	if err := s.assetRepository.Upsert(ctx.Request().Context(), nil, &toUpsert, []clause.Column{
 		{Name: "external_entity_provider_id"},
 		{Name: "external_entity_id"},
-	}, []string{"project_id", "slug", "description", "name", "avatar"}); err != nil {
+	}, []string{"project_id", "slug", "description", "name", "avatar", "state"}); err != nil {
 		return nil, fmt.Errorf("could not upsert assets for project %s: %w", project.Slug, err)
 	}
 
