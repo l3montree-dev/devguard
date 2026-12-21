@@ -206,7 +206,7 @@ func (c *StatisticsController) GetProjectLabelArtifacts(ctx shared.Context) erro
 	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetArtifactStatistics)
 }
 
-// @Summary List the packages with open known exploited vulnerabilities in the artifacts with the given labels in an organization
+// @Summary List the CVEs which are known to be exploited and open in the artifacts with the given labels in an organization
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -216,13 +216,14 @@ func (c *StatisticsController) GetProjectLabelArtifacts(ctx shared.Context) erro
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "CVE id, package or artifact name"
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk, maxCvss"
 // @Success 200 {object} shared.Paged[dtos.Group]
-// @Router /organizations/{organization}/stats/label-statistics/known-exploited-vulns/packages/ [get]
-func (c *StatisticsController) GetOrgLabelKnownExploitedPackages(ctx shared.Context) error {
-	return listForLabels(c, ctx, nil, c.statisticsRepository.GetKnownExploitedPackagesForArtifacts)
+// @Router /organizations/{organization}/stats/label-statistics/known-exploited-vulns/cves/ [get]
+func (c *StatisticsController) GetOrgLabelKnownExploitedCVEs(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.knownExploitedCVEs(ctx))
 }
 
-// @Summary List the packages with open known exploited vulnerabilities in the artifacts with the given labels in a project
+// @Summary List the CVEs which are known to be exploited and open in the artifacts with the given labels in a project
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -233,31 +234,39 @@ func (c *StatisticsController) GetOrgLabelKnownExploitedPackages(ctx shared.Cont
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "CVE id, package or artifact name"
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk, maxCvss"
 // @Success 200 {object} shared.Paged[dtos.Group]
-// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/packages/ [get]
-func (c *StatisticsController) GetProjectLabelKnownExploitedPackages(ctx shared.Context) error {
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/cves/ [get]
+func (c *StatisticsController) GetProjectLabelKnownExploitedCVEs(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetKnownExploitedPackagesForArtifacts)
+	return listForLabels(c, ctx, &project.ID, c.knownExploitedCVEs(ctx))
 }
 
-// @Summary List the open known exploited vulnerabilities of a package in the artifacts with the given labels in an organization, grouped by CVE
+func (c *StatisticsController) knownExploitedCVEs(ctx shared.Context) labelList[dtos.Group] {
+	sort := shared.GetSortQuery(ctx)
+	return func(reqCtx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
+		return c.statisticsRepository.GetKnownExploitedCVEsForArtifacts(reqCtx, tx, artifactIDs, pageInfo, search, sort)
+	}
+}
+
+// @Summary List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in an organization, grouped by artifact
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
-// @Param package query string true "Package purl without version"
-// @Param page query int false "Page number of the CVEs"
-// @Param pageSize query int false "CVEs per page"
+// @Param cve query string true "CVE id"
+// @Param page query int false "Page number of the artifacts"
+// @Param pageSize query int false "Artifacts per page"
 // @Param search query string false "CVE id, package or artifact name"
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]
-// @Router /organizations/{organization}/stats/label-statistics/known-exploited-vulns/packages/vulns/ [get]
-func (c *StatisticsController) GetOrgLabelKnownExploitedPackageVulns(ctx shared.Context) error {
-	return listForLabels(c, ctx, nil, c.knownExploitedVulnsForPackage(ctx))
+// @Router /organizations/{organization}/stats/label-statistics/known-exploited-vulns/cves/artifacts/ [get]
+func (c *StatisticsController) GetOrgLabelKnownExploitedCVEArtifacts(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.artifactsForKnownExploitedCVE(ctx))
 }
 
-// @Summary List the open known exploited vulnerabilities of a package in the artifacts with the given labels in a project, grouped by CVE
+// @Summary List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in a project, grouped by artifact
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -265,21 +274,21 @@ func (c *StatisticsController) GetOrgLabelKnownExploitedPackageVulns(ctx shared.
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
-// @Param package query string true "Package purl without version"
-// @Param page query int false "Page number of the CVEs"
-// @Param pageSize query int false "CVEs per page"
+// @Param cve query string true "CVE id"
+// @Param page query int false "Page number of the artifacts"
+// @Param pageSize query int false "Artifacts per page"
 // @Param search query string false "CVE id, package or artifact name"
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]
-// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/packages/vulns/ [get]
-func (c *StatisticsController) GetProjectLabelKnownExploitedPackageVulns(ctx shared.Context) error {
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/cves/artifacts/ [get]
+func (c *StatisticsController) GetProjectLabelKnownExploitedCVEArtifacts(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-	return listForLabels(c, ctx, &project.ID, c.knownExploitedVulnsForPackage(ctx))
+	return listForLabels(c, ctx, &project.ID, c.artifactsForKnownExploitedCVE(ctx))
 }
 
-func (c *StatisticsController) knownExploitedVulnsForPackage(ctx shared.Context) func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error) {
-	packageName := ctx.QueryParam("package")
+func (c *StatisticsController) artifactsForKnownExploitedCVE(ctx shared.Context) labelList[dtos.GroupWithItems[dtos.KnownExploitedVuln]] {
+	cveID := ctx.QueryParam("cve")
 	return func(reqCtx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error) {
-		return c.statisticsRepository.GetKnownExploitedVulnsForPackage(reqCtx, tx, artifactIDs, packageName, pageInfo, search)
+		return c.statisticsRepository.GetArtifactsForKnownExploitedCVE(reqCtx, tx, artifactIDs, cveID, pageInfo, search)
 	}
 }
 
@@ -292,8 +301,8 @@ func (c *StatisticsController) knownExploitedVulnsForPackage(ctx shared.Context)
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
-// @Param search query string false "Package, malicious package id or repository name"
-// @Success 200 {object} shared.Paged[dtos.MaliciousPackageInOrg]
+// @Param search query string false "Package, malicious package id, artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.Group]
 // @Router /organizations/{organization}/stats/label-statistics/malicious-packages/ [get]
 func (c *StatisticsController) GetOrgLabelMaliciousPackages(ctx shared.Context) error {
 	return listForLabels(c, ctx, nil, c.statisticsRepository.GetMaliciousPackagesForArtifacts)
@@ -309,12 +318,55 @@ func (c *StatisticsController) GetOrgLabelMaliciousPackages(ctx shared.Context) 
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
-// @Param search query string false "Package, malicious package id or repository name"
-// @Success 200 {object} shared.Paged[dtos.MaliciousPackageInOrg]
+// @Param search query string false "Package, malicious package id, artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.Group]
 // @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/malicious-packages/ [get]
 func (c *StatisticsController) GetProjectLabelMaliciousPackages(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
 	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetMaliciousPackagesForArtifacts)
+}
+
+// @Summary List the components matching a malicious package in the artifacts with the given labels in an organization, grouped by artifact
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param maliciousPackage query string true "Malicious package id"
+// @Param page query int false "Page number of the artifacts"
+// @Param pageSize query int false "Artifacts per page"
+// @Param search query string false "Package, malicious package id, artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]]
+// @Router /organizations/{organization}/stats/label-statistics/malicious-packages/artifacts/ [get]
+func (c *StatisticsController) GetOrgLabelMaliciousPackageArtifacts(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, c.artifactsForMaliciousPackage(ctx))
+}
+
+// @Summary List the components matching a malicious package in the artifacts with the given labels in a project, grouped by artifact
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param maliciousPackage query string true "Malicious package id"
+// @Param page query int false "Page number of the artifacts"
+// @Param pageSize query int false "Artifacts per page"
+// @Param search query string false "Package, malicious package id, artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/malicious-packages/artifacts/ [get]
+func (c *StatisticsController) GetProjectLabelMaliciousPackageArtifacts(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, c.artifactsForMaliciousPackage(ctx))
+}
+
+func (c *StatisticsController) artifactsForMaliciousPackage(ctx shared.Context) labelList[dtos.GroupWithItems[dtos.MaliciousComponent]] {
+	maliciousPackageID := ctx.QueryParam("maliciousPackage")
+	return func(reqCtx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]], error) {
+		return c.statisticsRepository.GetArtifactsForMaliciousPackage(reqCtx, tx, artifactIDs, maliciousPackageID, pageInfo, search)
+	}
 }
 
 // @Summary List the artifacts with the given labels in an organization without an SBOM in the last 30 days
@@ -351,7 +403,10 @@ func (c *StatisticsController) GetProjectLabelOutdatedArtifacts(ctx shared.Conte
 	return listForLabels(c, ctx, &project.ID, c.statisticsRepository.GetOutdatedArtifacts)
 }
 
-func listForLabels[T any](c *StatisticsController, ctx shared.Context, projectID *uuid.UUID, list func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[T], error)) error {
+// Lists for the artifacts with the labels of the request, extra parameters are read by the controller.
+type labelList[T any] func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[T], error)
+
+func listForLabels[T any](c *StatisticsController, ctx shared.Context, projectID *uuid.UUID, list labelList[T]) error {
 	labels := shared.GetLabelsQuery(ctx)
 	if len(labels) == 0 {
 		return echo.NewHTTPError(400, "at least one label is required")

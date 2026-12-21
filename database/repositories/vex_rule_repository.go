@@ -316,12 +316,20 @@ func (r *vexRuleRepository) ReplaceDocumentDatasets(ctx context.Context, tx *gor
 	return db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, UpdateAll: true}).CreateInBatches(rules, 1000).Error
 }
 
-func (r *vexRuleRepository) DeleteUploadedDataset(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string) (int64, error) {
+// An upstream URL is deleted with its external reference and an instance dataset is not the asset's, like the kind in
+// ListDatasets.
+func (r *vexRuleRepository) DeleteUploadedDataset(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string) error {
 	result := r.GetDB(ctx, tx).
 		Where("asset_id = ? AND dataset = ?", assetID, dataset).
 		Where("NOT EXISTS (SELECT 1 FROM external_references WHERE asset_id = ? AND url = ?)", assetID, dataset).
 		Delete(&models.DatasetVEXRule{})
-	return result.RowsAffected, result.Error
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 // The rules of a VEX document were stored as plain rules of the asset before the documents became datasets. Once the

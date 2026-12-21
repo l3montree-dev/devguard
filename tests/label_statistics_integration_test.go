@@ -485,57 +485,79 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Len(t, page.Data, 1)
 	})
 
-	t.Run("GetKnownExploitedPackagesForArtifacts groups the known exploited vulns by package without version", func(t *testing.T) {
-		page, err := statsRepo.GetKnownExploitedPackagesForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "")
+	t.Run("GetKnownExploitedCVEsForArtifacts groups the known exploited vulns by CVE", func(t *testing.T) {
+		page, err := statsRepo.GetKnownExploitedCVEsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "", nil)
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1)
 		assert.Equal(t, int64(1), page.Total)
-		maxRisk := 9.
-		assert.Equal(t, dtos.Group{Key: "pkg:npm/kev", Total: 1, MaxRisk: &maxRisk}, page.Data[0])
+		maxRisk, maxCVSS := 9., 9.5
+		assert.Equal(t, dtos.Group{Key: "CVE-2026-80001", Total: 2, MaxRisk: &maxRisk, MaxCVSS: &maxCVSS}, page.Data[0], "counts the artifacts")
 
-		page, err = statsRepo.GetKnownExploitedPackagesForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "bin")
+		page, err = statsRepo.GetKnownExploitedCVEsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "bin", nil)
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1, "the search matches the artifact name")
 	})
 
-	t.Run("GetKnownExploitedVulnsForPackage lists a CVE once per artifact", func(t *testing.T) {
-		page, err := statsRepo.GetKnownExploitedVulnsForPackage(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "pkg:npm/kev", firstPage, "")
+	t.Run("GetKnownExploitedCVEsForArtifacts accepts a sort by a known column", func(t *testing.T) {
+		page, err := statsRepo.GetKnownExploitedCVEsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "", []shared.SortQuery{{Field: "maxCvss", Operator: "asc"}})
 		require.NoError(t, err)
-		assert.Equal(t, int64(1), page.Total, "paged by CVE")
 		require.Len(t, page.Data, 1)
-		assert.Equal(t, "CVE-2026-80001", page.Data[0].Key)
-		require.Len(t, page.Data[0].Items, 2)
-		for _, vuln := range page.Data[0].Items {
+	})
+
+	t.Run("GetArtifactsForKnownExploitedCVE groups the vulns of a CVE by artifact", func(t *testing.T) {
+		page, err := statsRepo.GetArtifactsForKnownExploitedCVE(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80001", firstPage, "")
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), page.Total, "paged by artifact")
+		require.Len(t, page.Data, 2)
+		assert.Equal(t, []string{binary.ID.String(), image.ID.String()}, []string{page.Data[0].Key, page.Data[1].Key}, "ordered by artifact name")
+		for _, group := range page.Data {
+			require.Len(t, group.Items, 1)
+			vuln := group.Items[0]
 			assert.Equal(t, critical, vuln.ID)
+			assert.Equal(t, group.Key, vuln.ArtifactID.String())
+			assert.Equal(t, "pkg:npm/kev@1.0.0", vuln.ComponentPurl)
 			assert.Equal(t, assetA.Slug, vuln.AssetSlug)
 			assert.Equal(t, versionA.Slug, vuln.AssetVersionSlug)
 			assert.Equal(t, versionA.Name, vuln.AssetVersionName)
 		}
-		assert.ElementsMatch(t, []string{"image", "binary"}, []string{page.Data[0].Items[0].ArtifactName, page.Data[0].Items[1].ArtifactName})
 
-		page, err = statsRepo.GetKnownExploitedVulnsForPackage(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "pkg:npm/kev", firstPage, "bin")
+		page, err = statsRepo.GetArtifactsForKnownExploitedCVE(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80001", firstPage, "bin")
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1)
-		require.Len(t, page.Data[0].Items, 1)
 		assert.Equal(t, "binary", page.Data[0].Items[0].ArtifactName)
 
-		page, err = statsRepo.GetKnownExploitedVulnsForPackage(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "pkg:npm/medium", firstPage, "")
+		page, err = statsRepo.GetArtifactsForKnownExploitedCVE(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80002", firstPage, "")
 		require.NoError(t, err)
 		assert.Empty(t, page.Data, "the medium vuln is not known to be exploited")
 	})
 
-	t.Run("GetMaliciousPackagesForArtifacts lists the malicious package once per ref", func(t *testing.T) {
+	t.Run("GetMaliciousPackagesForArtifacts groups the malicious components by malicious package", func(t *testing.T) {
 		page, err := statsRepo.GetMaliciousPackagesForArtifacts(ctx, nil, allArtifacts, firstPage, "")
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1)
-		assert.Equal(t, "pkg:golang/deep@1.0.0", page.Data[0].Component)
-		assert.Equal(t, "MAL-0002", page.Data[0].MaliciousPackageID)
-		assert.Equal(t, assetA.Name, page.Data[0].AssetName)
-		assert.Equal(t, versionA.Name, page.Data[0].AssetVersionName)
+		assert.Equal(t, dtos.Group{Key: "MAL-0002", Total: 1}, page.Data[0], "counts the artifacts")
 
 		page, err = statsRepo.GetMaliciousPackagesForArtifacts(ctx, nil, []uuid.UUID{binary.ID, worker.ID}, firstPage, "")
 		require.NoError(t, err)
 		assert.Empty(t, page.Data, "only the image has the malicious package")
+	})
+
+	t.Run("GetArtifactsForMaliciousPackage groups the malicious components by artifact", func(t *testing.T) {
+		page, err := statsRepo.GetArtifactsForMaliciousPackage(ctx, nil, allArtifacts, "MAL-0002", firstPage, "")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, image.ID.String(), page.Data[0].Key)
+		require.Len(t, page.Data[0].Items, 1)
+		component := page.Data[0].Items[0]
+		assert.Equal(t, "pkg:golang/deep@1.0.0", component.Component)
+		assert.Equal(t, "image", component.ArtifactName)
+		assert.Equal(t, assetA.Name, component.AssetName)
+		assert.Equal(t, versionA.Slug, component.AssetVersionSlug)
+		assert.Equal(t, versionA.Name, component.AssetVersionName)
+
+		page, err = statsRepo.GetArtifactsForMaliciousPackage(ctx, nil, allArtifacts, "MAL-9999", firstPage, "")
+		require.NoError(t, err)
+		assert.Empty(t, page.Data)
 	})
 
 	t.Run("GetOutdatedArtifacts lists the artifacts without a recent sbom", func(t *testing.T) {
@@ -545,6 +567,7 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		for _, artifact := range page.Data {
 			assert.NotEqual(t, "image", artifact.ArtifactName)
 			assert.Nil(t, artifact.LastSbomAt)
+			assert.NotEmpty(t, artifact.AssetVersionName)
 		}
 
 		page, err = statsRepo.GetOutdatedArtifacts(ctx, nil, allArtifacts, firstPage, "work")

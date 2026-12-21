@@ -131,9 +131,10 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired := organizationRouter.Group("", middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/artifacts/", statisticsController.GetOrgLabelArtifacts)
-	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/packages/", statisticsController.GetOrgLabelKnownExploitedPackages)
-	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/packages/vulns/", statisticsController.GetOrgLabelKnownExploitedPackageVulns)
+	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/", statisticsController.GetOrgLabelKnownExploitedCVEs)
+	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/artifacts/", statisticsController.GetOrgLabelKnownExploitedCVEArtifacts)
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/malicious-packages/", statisticsController.GetOrgLabelMaliciousPackages)
+	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/malicious-packages/artifacts/", statisticsController.GetOrgLabelMaliciousPackageArtifacts)
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/outdated-artifacts/", statisticsController.GetOrgLabelOutdatedArtifacts)
 	organizationUpdateAccessControlRequired.GET("/devguard-secrets/", secretController.OrgList)
 	organizationUpdateAccessControlRequired.POST("/devguard-secrets/", secretController.OrgCreate)

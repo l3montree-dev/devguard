@@ -713,8 +713,7 @@
                         "type": "string"
                     },
                     "fingerprint": {
-                        "$ref": "#/components/schemas/cyclonedx.Hash",
-                        "description": "New in 1.7"
+                        "$ref": "#/components/schemas/cyclonedx.Hash"
                     },
                     "issuerName": {
                         "type": "string"
@@ -2441,6 +2440,7 @@
                 "type": "object"
             },
             "cyclonedx.Hash": {
+                "description": "New in 1.7",
                 "properties": {
                     "alg": {
                         "$ref": "#/components/schemas/cyclonedx.HashAlgorithm"
@@ -3617,8 +3617,7 @@
                         "uniqueItems": false
                     },
                     "manufacture": {
-                        "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity",
-                        "description": "Deprecated: Use Component Manufacturer instead."
+                        "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity"
                     },
                     "manufacturer": {
                         "$ref": "#/components/schemas/cyclonedx.OrganizationalEntity"
@@ -3694,6 +3693,7 @@
                 "type": "object"
             },
             "cyclonedx.OrganizationalEntity": {
+                "description": "Deprecated: Use Component Manufacturer instead.",
                 "properties": {
                     "address": {
                         "$ref": "#/components/schemas/cyclonedx.PostalAddress"
@@ -3997,8 +3997,7 @@
                         "type": "string"
                     },
                     "fingerprint": {
-                        "$ref": "#/components/schemas/cyclonedx.Hash",
-                        "description": "New in 1.7"
+                        "$ref": "#/components/schemas/cyclonedx.Hash"
                     },
                     "format": {
                         "type": "string"
@@ -7618,13 +7617,7 @@
                         "type": "string"
                     },
                     "eventType": {
-                        "$ref": "#/components/schemas/dtos.VulnEventType",
-                        "enum": [
-                            "accepted",
-                            "falsePositive",
-                            "reopened",
-                            "comment"
-                        ]
+                        "$ref": "#/components/schemas/dtos.VulnEventType"
                     },
                     "justification": {
                         "maxLength": 4000,
@@ -7719,6 +7712,7 @@
                 "type": "object"
             },
             "dtos.DatabaseSpecifics": {
+                "description": "specific additional information, not standardized",
                 "properties": {
                     "cwe_ids": {
                         "description": "array of cwe ids associated with this vulnerability",
@@ -8546,6 +8540,7 @@
                 "type": "object"
             },
             "dtos.ExternalReferenceType": {
+                "description": "only set for kind url",
                 "enum": [
                     "cyclonedx",
                     "csaf",
@@ -9158,6 +9153,9 @@
             },
             "dtos.KnownExploitedVuln": {
                 "properties": {
+                    "artifactId": {
+                        "type": "string"
+                    },
                     "artifactName": {
                         "type": "string"
                     },
@@ -9193,6 +9191,7 @@
                     }
                 },
                 "required": [
+                    "artifactId",
                     "artifactName",
                     "assetName",
                     "assetSlug",
@@ -9474,6 +9473,49 @@
                 ],
                 "type": "object"
             },
+            "dtos.MaliciousComponent": {
+                "properties": {
+                    "artifactId": {
+                        "type": "string"
+                    },
+                    "artifactName": {
+                        "type": "string"
+                    },
+                    "assetName": {
+                        "type": "string"
+                    },
+                    "assetSlug": {
+                        "type": "string"
+                    },
+                    "assetVersionName": {
+                        "type": "string"
+                    },
+                    "assetVersionSlug": {
+                        "type": "string"
+                    },
+                    "component": {
+                        "type": "string"
+                    },
+                    "maliciousPackageID": {
+                        "type": "string"
+                    },
+                    "projectSlug": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "artifactId",
+                    "artifactName",
+                    "assetName",
+                    "assetSlug",
+                    "assetVersionName",
+                    "assetVersionSlug",
+                    "component",
+                    "maliciousPackageID",
+                    "projectSlug"
+                ],
+                "type": "object"
+            },
             "dtos.MaliciousPackage": {
                 "properties": {
                     "assetName": {
@@ -9506,33 +9548,6 @@
                     "maliciousPackageID",
                     "orgSlug",
                     "projectSlug"
-                ],
-                "type": "object"
-            },
-            "dtos.MaliciousPackageInOrg": {
-                "properties": {
-                    "assetName": {
-                        "type": "string"
-                    },
-                    "assetVersionName": {
-                        "type": "string"
-                    },
-                    "component": {
-                        "type": "string"
-                    },
-                    "maliciousPackageID": {
-                        "type": "string"
-                    },
-                    "projectName": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "assetName",
-                    "assetVersionName",
-                    "component",
-                    "maliciousPackageID",
-                    "projectName"
                 ],
                 "type": "object"
             },
@@ -9595,6 +9610,8 @@
             "dtos.MemberType": {
                 "enum": [
                     "user",
+                    "invitation",
+                    "user",
                     "invitation"
                 ],
                 "type": "string",
@@ -9607,7 +9624,13 @@
                 "enum": [
                     "low",
                     "high",
-                    "X"
+                    "X",
+                    "X",
+                    "low",
+                    "high",
+                    "X",
+                    "low",
+                    "high"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9622,7 +9645,17 @@
                     "adjacent",
                     "local",
                     "physical",
-                    "X"
+                    "X",
+                    "X",
+                    "network",
+                    "adjacent",
+                    "local",
+                    "physical",
+                    "X",
+                    "network",
+                    "adjacent",
+                    "local",
+                    "physical"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9638,7 +9671,15 @@
                     "none",
                     "low",
                     "high",
-                    "X"
+                    "X",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9650,6 +9691,30 @@
             },
             "dtos.ModifiedRequirementLevel": {
                 "enum": [
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
+                    "X",
+                    "none",
+                    "low",
+                    "high",
                     "X",
                     "none",
                     "low",
@@ -9667,7 +9732,13 @@
                 "enum": [
                     "unchanged",
                     "changed",
-                    "X"
+                    "X",
+                    "X",
+                    "unchanged",
+                    "changed",
+                    "X",
+                    "unchanged",
+                    "changed"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -9678,6 +9749,12 @@
             },
             "dtos.ModifiedUserInteraction": {
                 "enum": [
+                    "X",
+                    "none",
+                    "required",
+                    "X",
+                    "none",
+                    "required",
                     "X",
                     "none",
                     "required"
@@ -9706,8 +9783,7 @@
                         "uniqueItems": false
                     },
                     "database_specific": {
-                        "$ref": "#/components/schemas/dtos.DatabaseSpecifics",
-                        "description": "specific additional information, not standardized"
+                        "$ref": "#/components/schemas/dtos.DatabaseSpecifics"
                     },
                     "details": {
                         "type": "string"
@@ -10531,6 +10607,9 @@
                     "assetSlug": {
                         "type": "string"
                     },
+                    "assetVersionName": {
+                        "type": "string"
+                    },
                     "assetVersionSlug": {
                         "type": "string"
                     },
@@ -10545,6 +10624,7 @@
                     "artifactName",
                     "assetName",
                     "assetSlug",
+                    "assetVersionName",
                     "assetVersionSlug",
                     "lastSbomAt",
                     "projectSlug"
@@ -10792,8 +10872,7 @@
                         "type": "string"
                     },
                     "parent": {
-                        "$ref": "#/components/schemas/dtos.Project",
-                        "description": "recursive structure"
+                        "$ref": "#/components/schemas/dtos.Project"
                     },
                     "parentId": {
                         "type": "string"
@@ -10990,8 +11069,7 @@
                         "type": "string"
                     },
                     "parent": {
-                        "$ref": "#/components/schemas/dtos.Project",
-                        "description": "recursive structure"
+                        "$ref": "#/components/schemas/dtos.Project"
                     },
                     "parentId": {
                         "type": "string"
@@ -11448,6 +11526,24 @@
             },
             "dtos.RequirementLevel": {
                 "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
+                    "low",
+                    "medium",
+                    "high",
                     "low",
                     "medium",
                     "high"
@@ -12179,13 +12275,7 @@
                         "uniqueItems": false
                     },
                     "eventType": {
-                        "$ref": "#/components/schemas/dtos.VulnEventType",
-                        "enum": [
-                            "accepted",
-                            "falsePositive",
-                            "reopened",
-                            "comment"
-                        ]
+                        "$ref": "#/components/schemas/dtos.VulnEventType"
                     }
                 },
                 "required": [
@@ -12271,8 +12361,7 @@
                         "type": "integer"
                     },
                     "type": {
-                        "$ref": "#/components/schemas/dtos.ExternalReferenceType",
-                        "description": "only set for kind url"
+                        "$ref": "#/components/schemas/dtos.ExternalReferenceType"
                     },
                     "updatedAt": {
                         "description": "nil for an upstream URL that never yielded a rule",
@@ -12292,6 +12381,9 @@
             },
             "dtos.VEXDatasetKind": {
                 "enum": [
+                    "url",
+                    "upload",
+                    "instance",
                     "url",
                     "upload",
                     "instance"
@@ -12581,7 +12673,15 @@
                     "detected",
                     "detectedInArtifact",
                     "fixedInArtifact",
-                    "rawRiskAssessmentUpdated"
+                    "rawRiskAssessmentUpdated",
+                    "accepted",
+                    "falsePositive",
+                    "reopened",
+                    "comment",
+                    "accepted",
+                    "falsePositive",
+                    "reopened",
+                    "comment"
                 ],
                 "type": "string",
                 "x-enum-varnames": [
@@ -13537,8 +13637,7 @@
                         "type": "string"
                     },
                     "target_cve_data": {
-                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE",
-                        "description": "TargetCVEData is populated by GORM nested preload. It is nil when the target\nCVE does not exist in this database — no DB-level FK constraint is added."
+                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE"
                     }
                 },
                 "required": [
@@ -14922,6 +15021,46 @@
                 ],
                 "type": "object"
             },
+            "github_com_l3montree-dev_devguard_dtos.GroupWithItems-dtos_MaliciousComponent": {
+                "properties": {
+                    "flags": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.MaliciousComponent"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "maxCvss": {
+                        "type": "number"
+                    },
+                    "maxRisk": {
+                        "type": "number"
+                    },
+                    "total": {
+                        "description": "the number of children on the next level, what the group pages over",
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "flags",
+                    "items",
+                    "key",
+                    "maxCvss",
+                    "maxRisk",
+                    "total"
+                ],
+                "type": "object"
+            },
             "github_com_l3montree-dev_devguard_dtos.GroupWithItems-dtos_VEXRule": {
                 "properties": {
                     "flags": {
@@ -15245,33 +15384,6 @@
                 ],
                 "type": "object"
             },
-            "github_com_l3montree-dev_devguard_shared.Paged-dtos_MaliciousPackageInOrg": {
-                "properties": {
-                    "data": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.MaliciousPackageInOrg"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "page": {
-                        "type": "integer"
-                    },
-                    "pageSize": {
-                        "type": "integer"
-                    },
-                    "total": {
-                        "type": "integer"
-                    }
-                },
-                "required": [
-                    "data",
-                    "page",
-                    "pageSize",
-                    "total"
-                ],
-                "type": "object"
-            },
             "github_com_l3montree-dev_devguard_shared.Paged-dtos_OutdatedArtifact": {
                 "properties": {
                     "data": {
@@ -15515,6 +15627,33 @@
                 ],
                 "type": "object"
             },
+            "github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_MaliciousComponent": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_dtos.GroupWithItems-dtos_MaliciousComponent"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
             "github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_VEXRule": {
                 "properties": {
                     "data": {
@@ -15723,6 +15862,8 @@
                     1000000000,
                     60000000000,
                     3600000000000,
+                    -9223372036854775808,
+                    9223372036854775807,
                     1,
                     1000,
                     1000000,
@@ -15770,6 +15911,8 @@
                     "Second",
                     "Minute",
                     "Hour",
+                    "minDuration",
+                    "maxDuration",
                     "Nanosecond",
                     "Microsecond",
                     "Millisecond",
@@ -31184,19 +31327,10 @@
                 ],
                 "requestBody": {
                     "content": {
-                        "multipart/form-data": {
+                        "application/x-www-form-urlencoded": {
                             "schema": {
-                                "properties": {
-                                    "file": {
-                                        "description": "SBOM file",
-                                        "format": "binary",
-                                        "type": "string"
-                                    }
-                                },
-                                "required": [
-                                    "file"
-                                ],
-                                "type": "object"
+                                "title": "file",
+                                "type": "file"
                             }
                         }
                     },
@@ -31885,7 +32019,7 @@
         },
         "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}": {
             "delete": {
-                "description": "Only the VEX documents uploaded to the asset can be deleted, an upstream URL is deleted as external reference.",
+                "description": "Deletes the rules of a VEX document uploaded to the asset. A document of an upstream URL is deleted with its external reference.",
                 "parameters": [
                     {
                         "description": "Organization slug",
@@ -31927,6 +32061,9 @@
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Uploaded VEX document not found"
                     }
                 },
                 "security": [
@@ -36276,7 +36413,7 @@
                 ]
             }
         },
-        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/packages/": {
+        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/cves/": {
             "get": {
                 "parameters": [
                     {
@@ -36333,6 +36470,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "description": "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk, maxCvss",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -36358,13 +36503,13 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "List the packages with open known exploited vulnerabilities in the artifacts with the given labels in a project",
+                "summary": "List the CVEs which are known to be exploited and open in the artifacts with the given labels in a project",
                 "tags": [
                     "Statistics"
                 ]
             }
         },
-        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/packages/vulns/": {
+        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/cves/artifacts/": {
             "get": {
                 "parameters": [
                     {
@@ -36399,16 +36544,16 @@
                         "style": "form"
                     },
                     {
-                        "description": "Package purl without version",
+                        "description": "CVE id",
                         "in": "query",
-                        "name": "package",
+                        "name": "cve",
                         "required": true,
                         "schema": {
                             "type": "string"
                         }
                     },
                     {
-                        "description": "Page number of the CVEs",
+                        "description": "Page number of the artifacts",
                         "in": "query",
                         "name": "page",
                         "schema": {
@@ -36416,7 +36561,7 @@
                         }
                     },
                     {
-                        "description": "CVEs per page",
+                        "description": "Artifacts per page",
                         "in": "query",
                         "name": "pageSize",
                         "schema": {
@@ -36455,7 +36600,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "List the open known exploited vulnerabilities of a package in the artifacts with the given labels in a project, grouped by CVE",
+                "summary": "List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in a project, grouped by artifact",
                 "tags": [
                     "Statistics"
                 ]
@@ -36512,7 +36657,7 @@
                         }
                     },
                     {
-                        "description": "Package, malicious package id or repository name",
+                        "description": "Package, malicious package id, artifact or repository name",
                         "in": "query",
                         "name": "search",
                         "schema": {
@@ -36525,7 +36670,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_MaliciousPackageInOrg"
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
                                 }
                             }
                         },
@@ -36544,6 +36689,103 @@
                     }
                 ],
                 "summary": "List the malicious packages in the dependencies of the artifacts with the given labels in a project",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/stats/label-statistics/malicious-packages/artifacts/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Malicious package id",
+                        "in": "query",
+                        "name": "maliciousPackage",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the artifacts",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Artifacts per page",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Package, malicious package id, artifact or repository name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_MaliciousComponent"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the components matching a malicious package in the artifacts with the given labels in a project, grouped by artifact",
                 "tags": [
                     "Statistics"
                 ]
@@ -37056,7 +37298,7 @@
                 ]
             }
         },
-        "/organizations/{organization}/stats/label-statistics/known-exploited-vulns/packages/": {
+        "/organizations/{organization}/stats/label-statistics/known-exploited-vulns/cves/": {
             "get": {
                 "parameters": [
                     {
@@ -37104,6 +37346,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "description": "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk, maxCvss",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -37129,13 +37379,13 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "List the packages with open known exploited vulnerabilities in the artifacts with the given labels in an organization",
+                "summary": "List the CVEs which are known to be exploited and open in the artifacts with the given labels in an organization",
                 "tags": [
                     "Statistics"
                 ]
             }
         },
-        "/organizations/{organization}/stats/label-statistics/known-exploited-vulns/packages/vulns/": {
+        "/organizations/{organization}/stats/label-statistics/known-exploited-vulns/cves/artifacts/": {
             "get": {
                 "parameters": [
                     {
@@ -37161,16 +37411,16 @@
                         "style": "form"
                     },
                     {
-                        "description": "Package purl without version",
+                        "description": "CVE id",
                         "in": "query",
-                        "name": "package",
+                        "name": "cve",
                         "required": true,
                         "schema": {
                             "type": "string"
                         }
                     },
                     {
-                        "description": "Page number of the CVEs",
+                        "description": "Page number of the artifacts",
                         "in": "query",
                         "name": "page",
                         "schema": {
@@ -37178,7 +37428,7 @@
                         }
                     },
                     {
-                        "description": "CVEs per page",
+                        "description": "Artifacts per page",
                         "in": "query",
                         "name": "pageSize",
                         "schema": {
@@ -37217,7 +37467,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "summary": "List the open known exploited vulnerabilities of a package in the artifacts with the given labels in an organization, grouped by CVE",
+                "summary": "List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in an organization, grouped by artifact",
                 "tags": [
                     "Statistics"
                 ]
@@ -37265,7 +37515,7 @@
                         }
                     },
                     {
-                        "description": "Package, malicious package id or repository name",
+                        "description": "Package, malicious package id, artifact or repository name",
                         "in": "query",
                         "name": "search",
                         "schema": {
@@ -37278,7 +37528,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_MaliciousPackageInOrg"
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
                                 }
                             }
                         },
@@ -37297,6 +37547,94 @@
                     }
                 ],
                 "summary": "List the malicious packages in the dependencies of the artifacts with the given labels in an organization",
+                "tags": [
+                    "Statistics"
+                ]
+            }
+        },
+        "/organizations/{organization}/stats/label-statistics/malicious-packages/artifacts/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, an artifact has to have all of them",
+                        "in": "query",
+                        "name": "labels",
+                        "required": true,
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Malicious package id",
+                        "in": "query",
+                        "name": "maliciousPackage",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the artifacts",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Artifacts per page",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Package, malicious package id, artifact or repository name",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_MaliciousComponent"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the components matching a malicious package in the artifacts with the given labels in an organization, grouped by artifact",
                 "tags": [
                     "Statistics"
                 ]

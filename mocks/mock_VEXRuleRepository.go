@@ -487,29 +487,20 @@ func (_c *VEXRuleRepository_DeleteByAssetID_Call) RunAndReturn(run func(ctx cont
 }
 
 // DeleteUploadedDataset provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) DeleteUploadedDataset(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) (int64, error) {
+func (_mock *VEXRuleRepository) DeleteUploadedDataset(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) error {
 	ret := _mock.Called(ctx, tx, assetID, dataset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for DeleteUploadedDataset")
 	}
 
-	var r0 int64
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string) (int64, error)); ok {
-		return returnFunc(ctx, tx, assetID, dataset)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string) int64); ok {
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string) error); ok {
 		r0 = returnFunc(ctx, tx, assetID, dataset)
 	} else {
-		r0 = ret.Get(0).(int64)
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, string) error); ok {
-		r1 = returnFunc(ctx, tx, assetID, dataset)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
 // VEXRuleRepository_DeleteUploadedDataset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteUploadedDataset'
@@ -554,12 +545,12 @@ func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Run(run func(ctx context
 	return _c
 }
 
-func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Return(n int64, err error) *VEXRuleRepository_DeleteUploadedDataset_Call {
-	_c.Call.Return(n, err)
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Return(err error) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) (int64, error)) *VEXRuleRepository_DeleteUploadedDataset_Call {
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) error) *VEXRuleRepository_DeleteUploadedDataset_Call {
 	_c.Call.Return(run)
 	return _c
 }
