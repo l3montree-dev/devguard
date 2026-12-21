@@ -56,8 +56,8 @@ type VEXRule struct {
 	Asset       Asset     `json:"asset" gorm:"foreignKey:AssetID;references:ID;constraint:OnDelete:CASCADE;"`
 	CreatedByID string    `json:"createdById" gorm:"type:text;not null"`
 
-	// copied from a dataset rule. It cannot be deleted, the next run would copy it again, it is deleted once its
-	// dataset no longer lists it.
+	// copied from a dataset rule. A deleted one is copied again while it reaches the threshold, it is deleted once
+	// its dataset no longer lists it.
 	WasRecommended bool `json:"recommendedRule" gorm:"default:false;not null;"`
 }
 
