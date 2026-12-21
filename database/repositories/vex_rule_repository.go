@@ -316,6 +316,14 @@ func (r *vexRuleRepository) ReplaceDocumentDatasets(ctx context.Context, tx *gor
 	return db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, UpdateAll: true}).CreateInBatches(rules, 1000).Error
 }
 
+func (r *vexRuleRepository) DeleteUploadedDataset(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string) (int64, error) {
+	result := r.GetDB(ctx, tx).
+		Where("asset_id = ? AND dataset = ?", assetID, dataset).
+		Where("NOT EXISTS (SELECT 1 FROM external_references WHERE asset_id = ? AND url = ?)", assetID, dataset).
+		Delete(&models.DatasetVEXRule{})
+	return result.RowsAffected, result.Error
+}
+
 // The rules of a VEX document were stored as plain rules of the asset before the documents became datasets. Once the
 // document is stored as a dataset they are its copies, so the rules it no longer lists are deleted.
 func (r *vexRuleRepository) MarkAsRecommended(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasets []string) error {

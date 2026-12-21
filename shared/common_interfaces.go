@@ -409,6 +409,7 @@ type VEXRuleRepository interface {
 	MarkAsRecommended(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string) error
 	FindDatasetRulesOfAssets(ctx context.Context, tx DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)
 	ReplaceDocumentDatasets(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error
+	DeleteUploadedDataset(ctx context.Context, tx DB, assetID uuid.UUID, dataset string) (int64, error)
 	FindOpenVexRulesByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRule], error)
 	FindPackagesByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.Group], error)

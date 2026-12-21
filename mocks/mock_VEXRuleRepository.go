@@ -486,6 +486,84 @@ func (_c *VEXRuleRepository_DeleteByAssetID_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// DeleteUploadedDataset provides a mock function for the type VEXRuleRepository
+func (_mock *VEXRuleRepository) DeleteUploadedDataset(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) (int64, error) {
+	ret := _mock.Called(ctx, tx, assetID, dataset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteUploadedDataset")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string) (int64, error)); ok {
+		return returnFunc(ctx, tx, assetID, dataset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string) int64); ok {
+		r0 = returnFunc(ctx, tx, assetID, dataset)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, string) error); ok {
+		r1 = returnFunc(ctx, tx, assetID, dataset)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// VEXRuleRepository_DeleteUploadedDataset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteUploadedDataset'
+type VEXRuleRepository_DeleteUploadedDataset_Call struct {
+	*mock.Call
+}
+
+// DeleteUploadedDataset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - assetID uuid.UUID
+//   - dataset string
+func (_e *VEXRuleRepository_Expecter) DeleteUploadedDataset(ctx any, tx any, assetID any, dataset any) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	return &VEXRuleRepository_DeleteUploadedDataset_Call{Call: _e.mock.On("DeleteUploadedDataset", ctx, tx, assetID, dataset)}
+}
+
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string)) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Return(n int64, err error) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) (int64, error)) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindByAssetAndVexSource provides a mock function for the type VEXRuleRepository
 func (_mock *VEXRuleRepository) FindByAssetAndVexSource(ctx context.Context, tx shared.DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error) {
 	ret := _mock.Called(ctx, tx, assetID, vexSource)
