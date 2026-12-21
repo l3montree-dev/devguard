@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/blang/semver"
 	apk "github.com/knqyf263/go-apk-version"
 	deb "github.com/knqyf263/go-deb-version"
 	rpm "github.com/knqyf263/go-rpm-version"
@@ -131,6 +132,42 @@ func ConvertToSemver(originalVersion string) (string, error) {
 	}
 
 	return semver, nil
+}
+
+// SemverInRange reports whether version lies in [introduced, fixed); a nil bound is
+// unbounded. It returns an error instead of guessing when a version cannot be parsed,
+// so callers decide whether an unknown version counts as affected.
+func SemverInRange(version string, introduced, fixed *Semver) (bool, error) {
+	normalized, err := ConvertToSemver(version)
+	if err != nil {
+		return false, err
+	}
+	v, err := semver.ParseTolerant(normalized)
+	if err != nil {
+		return false, err
+	}
+
+	if introduced != nil {
+		introducedVersion, err := semver.ParseTolerant(introduced.String())
+		if err != nil {
+			return false, err
+		}
+		if v.LT(introducedVersion) {
+			return false, nil
+		}
+	}
+
+	if fixed != nil {
+		fixedVersion, err := semver.ParseTolerant(fixed.String())
+		if err != nil {
+			return false, err
+		}
+		if v.GTE(fixedVersion) {
+			return false, nil
+		}
+	}
+
+	return true, nil
 }
 
 func CheckVersionInRange(exactVersion, introduced, fixed *string, lookingForVersion, affectedComponentType string) (bool, error) {

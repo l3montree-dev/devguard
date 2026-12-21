@@ -88,7 +88,7 @@ devguard-maint release helm-chart v1.8.1
 
 ### `release ci-components <tag>`
 
-Pins the devguard scanner image in `src/container-image-versions.ts`, runs `bun run generate` to regenerate all templates, tags `devguard-ci-component`, then reverts and regenerates again so `main` always uses `scanner:main`. Fails if:
+Pins the devguard scanner image and the `CRANE_FLAKE` / `DEVGUARD_SCANNER_FLAKE` refs in `src/container-image-versions.ts`, runs `bun run generate` to regenerate all templates, tags `devguard-ci-component`, then reverts the scanner image and regenerates again so `main` uses `scanner:main`. The flake refs stay pinned on `main`, so CI installs a cacheable crane/devguard-scanner instead of rebuilding them for every devguard commit. Fails if:
 - `devguard-ci-component/CHANGELOG.md` has no entry for `<tag>`
 - No `devguard` release exists with the same minor version
 

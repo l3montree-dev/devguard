@@ -7,10 +7,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"github.com/package-url/packageurl-go"
 	"gorm.io/gorm"
 
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/shared"
 )
 
@@ -151,15 +153,23 @@ WITH RECURSIVE scoped_sboms AS (
 )`
 }
 
-const maliciousComponentMatchSQL = `m.purl = regexp_replace(n.component_id, '@[^@/?#]*([?#].*)?$', '')
-	AND (m.version = substring(n.component_id FROM '@([^@/?#]*)(?:[?#].*)?$')
-		OR (m.version IS NULL AND m.version_introduced IS NULL AND m.version_fixed IS NULL))`
+const maliciousPurlMatchSQL = `m.purl = regexp_replace(n.component_id, '@[^@/?#]*([?#].*)?$', '')`
 
+const maliciousComponentMatchSQL = maliciousPurlMatchSQL + `
+	AND (m.version = substring(n.component_id FROM '@([^@/?#]*)(?:[?#].*)?$')
+		OR (m.version IS NULL AND m.semver_introduced IS NULL AND m.semver_fixed IS NULL AND m.version_introduced IS NULL AND m.version_fixed IS NULL))`
+
+// The semver range matches cannot be computed in SQL because components carry no
+// encoded semver, so they are resolved in Go (see findMaliciousSemverRangeMatches) and
+// passed in as two parallel arrays after the sbomsFilter arguments.
 func maliciousPackagesSQL(sbomsFilter string) string {
 	return sbomComponentsCTE(sbomsFilter) + `, malicious AS (
 	SELECT n.component_id, m.malicious_package_id
 	FROM purls n
 	JOIN malicious_affected_components m ON ` + maliciousComponentMatchSQL + `
+	UNION
+	SELECT component_id, malicious_package_id
+	FROM unnest(?::text[], ?::text[]) AS r(component_id, malicious_package_id)
 ), containing AS (
 	SELECT component_id, node_hash AS ancestor_hash
 	FROM dependency_nodes
@@ -186,6 +196,46 @@ JOIN asset_versions av ON av.id = art.asset_version_id
 JOIN assets a ON a.id = art.asset_id
 JOIN projects p ON p.id = a.project_id
 JOIN organizations o ON o.id = p.organization_id`
+}
+
+type maliciousSemverRangeCandidate struct {
+	ComponentID        string
+	MaliciousPackageID string
+	SemverIntroduced   *normalize.Semver
+	SemverFixed        *normalize.Semver
+}
+
+func (r *statisticsRepository) findMaliciousSemverRangeMatches(ctx context.Context, tx *gorm.DB, sbomsFilter string, args ...any) (componentIDs []string, maliciousPackageIDs []string, err error) {
+	var candidates []maliciousSemverRangeCandidate
+	if err := r.GetDB(ctx, tx).Raw(sbomComponentsCTE(sbomsFilter)+`
+	SELECT n.component_id, m.malicious_package_id, m.semver_introduced, m.semver_fixed
+	FROM purls n
+	JOIN malicious_affected_components m ON `+maliciousPurlMatchSQL+`
+	WHERE m.version IS NULL
+	AND (m.semver_introduced IS NOT NULL OR m.semver_fixed IS NOT NULL)`, args...).Scan(&candidates).Error; err != nil {
+		return nil, nil, err
+	}
+
+	componentIDs = []string{}
+	maliciousPackageIDs = []string{}
+	for _, c := range candidates {
+		if componentInSemverRange(c.ComponentID, c.SemverIntroduced, c.SemverFixed) {
+			componentIDs = append(componentIDs, c.ComponentID)
+			maliciousPackageIDs = append(maliciousPackageIDs, c.MaliciousPackageID)
+		}
+	}
+	return componentIDs, maliciousPackageIDs, nil
+}
+
+// Unlike the dependency firewall, an unparseable version is not counted as
+// malicious: the dashboard would otherwise list false positives.
+func componentInSemverRange(componentID string, introduced, fixed *normalize.Semver) bool {
+	purl, err := packageurl.FromString(componentID)
+	if err != nil || purl.Version == "" {
+		return false
+	}
+	inRange, err := normalize.SemverInRange(purl.Version, introduced, fixed)
+	return err == nil && inRange
 }
 
 func (r *statisticsRepository) GetArtifactSummary(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error) {
@@ -300,7 +350,11 @@ func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Co
 }
 
 func (r *statisticsRepository) GetMaliciousPackagesForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.MaliciousPackageInOrg], error) {
-	query := r.GetDB(ctx, tx).Raw(maliciousPackagesSQL(artifactSbomsFilter), pq.Array(artifactIDs))
+	rangeComponentIDs, rangeMaliciousPackageIDs, err := r.findMaliciousSemverRangeMatches(ctx, tx, artifactSbomsFilter, pq.Array(artifactIDs))
+	if err != nil {
+		return shared.Paged[dtos.MaliciousPackageInOrg]{}, err
+	}
+	query := r.GetDB(ctx, tx).Raw(maliciousPackagesSQL(artifactSbomsFilter), pq.Array(artifactIDs), pq.Array(rangeComponentIDs), pq.Array(rangeMaliciousPackageIDs))
 
 	return findPaged[dtos.MaliciousPackageInOrg](searchSubquery(r.GetDB(ctx, tx), query, search, "component", "malicious_package_id", "asset_name"), pageInfo, "component ASC, project_name ASC, asset_name ASC, asset_version_name ASC")
 }
@@ -439,7 +493,11 @@ func (r *statisticsRepository) GetTopComponentsAcrossInstance(ctx context.Contex
 }
 
 func (r *statisticsRepository) FindMaliciousPackagesAcrossInstance(ctx context.Context, tx *gorm.DB, pageInfo shared.PageInfo) (shared.Paged[dtos.MaliciousPackage], error) {
-	query := r.GetDB(ctx, tx).Raw(maliciousPackagesSQL(""))
+	rangeComponentIDs, rangeMaliciousPackageIDs, err := r.findMaliciousSemverRangeMatches(ctx, tx, "")
+	if err != nil {
+		return shared.Paged[dtos.MaliciousPackage]{}, err
+	}
+	query := r.GetDB(ctx, tx).Raw(maliciousPackagesSQL(""), pq.Array(rangeComponentIDs), pq.Array(rangeMaliciousPackageIDs))
 	return findPaged[dtos.MaliciousPackage](r.GetDB(ctx, tx).Table("(?) AS sub", query), pageInfo, "component ASC, org_slug ASC, project_slug ASC, asset_name ASC, asset_version_name ASC")
 }
 
