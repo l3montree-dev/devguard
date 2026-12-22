@@ -110,9 +110,6 @@ func deleteLegacyISO27001(tx *gorm.DB) error {
 	if err := tx.Exec(`DELETE FROM compliance_component_implements_controls WHERE document_id = ?`, legacyISO27001Framework).Error; err != nil {
 		return fmt.Errorf("could not delete the ISO 27001 controls of the components: %w", err)
 	}
-	if err := tx.Exec(`DELETE FROM mapped_controls WHERE framework_control_id LIKE ? OR related_framework = ?`, prefix, legacyISO27001Framework).Error; err != nil {
-		return fmt.Errorf("could not delete the ISO 27001 mapped controls: %w", err)
-	}
 
 	result = tx.Exec(`DELETE FROM compliance_controls WHERE control_hash IS NULL AND framework = ?`, legacyISO27001Framework)
 	if result.Error != nil {
