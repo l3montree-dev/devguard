@@ -206,7 +206,7 @@ func ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures []dto
 			frameworkControlID := postureFramework + ":" + compliancePosture.ControlID
 			requirementUUID := uuid.NewSHA1(uuid.NameSpaceURL, []byte(compliancePosture.CompliancePostureID+":"+frameworkControlID)).String()
 			implementedRequirement := oscalTypes.ImplementedRequirement{
-				ControlId: strings.ReplaceAll(strings.ReplaceAll(frameworkControlID, "++", ""), ":", "_"),
+				ControlId: compliancePosture.ControlID,
 				UUID:      requirementUUID,
 				Props:     props,
 			}
