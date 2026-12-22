@@ -74,6 +74,24 @@ func (a *AssetController) RunDaemonPipeline(ctx shared.Context) error {
 	return ctx.NoContent(200)
 }
 
+// @Summary Get the background job status of an asset
+// @Tags Assets
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Success 200 {object} dtos.AssetPipelineDTO
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/pipeline/ [get]
+func (a *AssetController) PipelineStatus(ctx shared.Context) error {
+	status, err := a.daemonRunner.AssetPipelineStatus(ctx.Request().Context(), shared.GetAsset(ctx).ID)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not fetch the background job status").WithInternal(err)
+	}
+	return ctx.JSON(200, status)
+}
+
 // @Summary Lookup asset by provider
 // @Tags Assets
 // @Param provider query string true "Provider name"

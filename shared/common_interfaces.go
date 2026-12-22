@@ -47,6 +47,7 @@ import (
 type DaemonRunner interface {
 	RunDaemonPipelineForAsset(ctx context.Context, assetID uuid.UUID) error
 	RunAssetPipeline(ctx context.Context, forceAll bool)
+	AssetPipelineStatus(ctx context.Context, assetID uuid.UUID) (dtos.AssetPipelineDTO, error)
 	UpdateFixedVersions(ctx context.Context) error
 	UpdateVulnDB(ctx context.Context) error
 	UpdateOpenSourceInsightInformation(ctx context.Context) error

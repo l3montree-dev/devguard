@@ -6637,6 +6637,54 @@
                 ],
                 "type": "object"
             },
+            "dtos.AssetPipelineDTO": {
+                "properties": {
+                    "lastFinishedJobId": {
+                        "description": "LastFinishedJobID changes whenever a job finished - clients which poll detect runs they missed in between",
+                        "type": "integer"
+                    },
+                    "running": {
+                        "description": "Running is also true for jobs of the asset which are not a pipeline step, e.g. notifying the integrations",
+                        "type": "boolean"
+                    },
+                    "steps": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.AssetPipelineStepDTO"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "required": [
+                    "lastFinishedJobId",
+                    "running",
+                    "steps"
+                ],
+                "type": "object"
+            },
+            "dtos.AssetPipelineStepDTO": {
+                "properties": {
+                    "finishedAt": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "startedAt": {
+                        "type": "string"
+                    },
+                    "state": {
+                        "$ref": "#/components/schemas/dtos.PipelineStepState"
+                    }
+                },
+                "required": [
+                    "finishedAt",
+                    "name",
+                    "startedAt",
+                    "state"
+                ],
+                "type": "object"
+            },
             "dtos.AssetVersion": {
                 "properties": {
                     "assetId": {
@@ -10633,6 +10681,27 @@
                     "projectSlug"
                 ],
                 "type": "object"
+            },
+            "dtos.PipelineStepState": {
+                "enum": [
+                    "notRun",
+                    "waiting",
+                    "queued",
+                    "running",
+                    "retrying",
+                    "completed",
+                    "failed"
+                ],
+                "type": "string",
+                "x-enum-varnames": [
+                    "PipelineStepNotRun",
+                    "PipelineStepWaiting",
+                    "PipelineStepQueued",
+                    "PipelineStepRunning",
+                    "PipelineStepRetrying",
+                    "PipelineStepCompleted",
+                    "PipelineStepFailed"
+                ]
             },
             "dtos.PoolInfo": {
                 "properties": {
@@ -25238,6 +25307,66 @@
                     }
                 ],
                 "summary": "Trigger asset daemon pipeline",
+                "tags": [
+                    "Assets"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/pipeline/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/dtos.AssetPipelineDTO"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get the background job status of an asset",
                 "tags": [
                     "Assets"
                 ]
