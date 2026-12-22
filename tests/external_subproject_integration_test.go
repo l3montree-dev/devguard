@@ -5,7 +5,9 @@ package tests
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"testing"
@@ -15,6 +17,7 @@ import (
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
+	"golang.org/x/sync/errgroup"
 )
 
 const testProviderID = "k8s-devguard-image-inventory"
@@ -27,6 +30,13 @@ func setupExternalSubprojectContext(t *testing.T, f *TestFixture, ctx shared.Con
 	shared.SetRBAC(ctx, f.App.RBACProvider.GetDomainRBAC(org.ID.String()))
 	session := NewUserSession(t, "test-user-id")
 	shared.SetSession(ctx, session)
+}
+
+func countRows(t *testing.T, f *TestFixture, model any, query string, args ...any) int64 {
+	t.Helper()
+	var count int64
+	assert.NoError(t, f.DB.Model(model).Where(query, args...).Count(&count).Error)
+	return count
 }
 
 func TestHandleExternalSubprojectRequestUpdate(t *testing.T) {
@@ -73,6 +83,7 @@ func TestHandleExternalSubprojectRequestUpdate(t *testing.T) {
 			// asset version was created
 			var createdVersion models.AssetVersion
 			assert.NoError(t, f.DB.Where("asset_id = ? AND name = ?", createdAsset.ID, "main").First(&createdVersion).Error)
+			assert.True(t, createdVersion.DefaultBranch)
 
 			// artifact was created
 			var createdArtifact models.Artifact
@@ -195,6 +206,9 @@ func TestHandleExternalSubprojectRequestDelete(t *testing.T) {
 			var artifact models.Artifact
 			err = f.DB.Where("artifact_name = ?", "del-app:latest").First(&artifact).Error
 			assert.Error(t, err)
+
+			assert.Zero(t, countRows(t, f, &models.Asset{}, "external_entity_id = ?", "del-repo-1"))
+			assert.Zero(t, countRows(t, f, &models.Project{}, "external_entity_id = ?", "del-group-1"))
 		})
 
 		t.Run("should keep asset version when other artifacts still reference it", func(t *testing.T) {
@@ -224,6 +238,50 @@ func TestHandleExternalSubprojectRequestDelete(t *testing.T) {
 				Where("assets.external_entity_id = ? AND asset_versions.name = ?", "del-repo-2", "main").
 				First(&version).Error
 			assert.NoError(t, err)
+		})
+
+		remove := func(projectExtID, assetExtID, artifactName string) error {
+			return f.App.ProjectRepository.CleanupExternalProjectAssetVersion(context.Background(), nil, org.ID, testProviderID, projectExtID, assetExtID, "main", artifactName)
+		}
+
+		t.Run("should keep the project and its sub-projects when its last own asset is deleted", func(t *testing.T) {
+			createEntry("del-group-3", "del-repo-3", "main", "ci:latest")
+
+			var namespace models.Project
+			assert.NoError(t, f.DB.Where("external_entity_id = ?", "del-group-3").First(&namespace).Error)
+			subProjectID, providerID := "del-deployment-3", testProviderID
+			subProject := models.Project{Name: subProjectID, Slug: subProjectID, OrganizationID: org.ID, ParentID: &namespace.ID, Type: models.ProjectTypeDynamic, ExternalEntityID: &subProjectID, ExternalEntityProviderID: &providerID}
+			assert.NoError(t, f.DB.Create(&subProject).Error)
+
+			assert.NoError(t, remove("del-group-3", "del-repo-3", "ci:latest"))
+
+			assert.Zero(t, countRows(t, f, &models.Asset{}, "external_entity_id = ?", "del-repo-3"))
+			assert.EqualValues(t, 1, countRows(t, f, &models.Project{}, "external_entity_id = ?", "del-group-3"))
+			assert.EqualValues(t, 1, countRows(t, f, &models.Project{}, "external_entity_id = ?", subProjectID))
+		})
+
+		t.Run("should clean up an asset version which has no artifacts anymore", func(t *testing.T) {
+			createEntry("del-group-4", "del-repo-4", "main", "stale:latest")
+			assert.NoError(t, f.DB.Where("artifact_name = ?", "stale:latest").Delete(&models.Artifact{}).Error)
+
+			assert.NoError(t, remove("del-group-4", "del-repo-4", "stale:latest"))
+
+			assert.Zero(t, countRows(t, f, &models.Project{}, "external_entity_id = ?", "del-group-4"))
+		})
+
+		t.Run("should leave nothing behind when artifacts are deleted in parallel", func(t *testing.T) {
+			var group errgroup.Group
+			for i := range 8 {
+				createEntry("del-group-5", "del-repo-5", "main", fmt.Sprintf("parallel-%d:latest", i))
+			}
+			for i := range 8 {
+				group.Go(func() error {
+					return remove("del-group-5", "del-repo-5", fmt.Sprintf("parallel-%d:latest", i))
+				})
+			}
+			assert.NoError(t, group.Wait())
+
+			assert.Zero(t, countRows(t, f, &models.Project{}, "external_entity_id = ?", "del-group-5"))
 		})
 	})
 }

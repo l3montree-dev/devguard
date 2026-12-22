@@ -642,59 +642,59 @@ func (g *projectRepository) Upsert(ctx context.Context, tx *gorm.DB, t *[]*model
 // if this is the last asset version, the asset will be deleted as well
 // if this is the last asset in the project, the project will be deleted as well
 func (g *projectRepository) CleanupExternalProjectAssetVersion(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, providerID string, projectExternalEntityID string, assetExternalEntityID string, assetVersionName string, artifactName string) error {
+	return g.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
+		var target struct {
+			ProjectID      uuid.UUID
+			AssetID        uuid.UUID
+			AssetVersionID uuid.UUID
+		}
+		// without the lock, parallel deletes of the last artifacts would each still see
+		// the artifact of the other and leave an empty asset version behind
+		result := tx.Raw(`
+SELECT p.id AS project_id, a.id AS asset_id, av.id AS asset_version_id
+FROM projects p
+JOIN assets a ON a.project_id = p.id AND a.external_entity_id = ?
+JOIN asset_versions av ON av.asset_id = a.id AND av.name = ?
+WHERE p.organization_id = ?
+  AND p.external_entity_provider_id = ?
+  AND p.external_entity_id = ?
+  AND p.type = 'dynamic'
+LIMIT 1
+FOR UPDATE OF p`,
+			assetExternalEntityID, assetVersionName, organizationID, providerID, projectExternalEntityID,
+		).Scan(&target)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return nil
+		}
 
-	query := `
-WITH
-  target AS (
-    SELECT
-      p.id   AS project_id,
-      a.id   AS asset_id,
-      av.id  AS asset_version_id
-    FROM projects p
-    JOIN assets         a  ON a.project_id = p.id AND a.external_entity_id = ?
-    JOIN asset_versions av ON av.asset_id  = a.id AND av.name = ?
-	JOIN artifacts      ar ON ar.asset_version_id = av.id
-    WHERE p.organization_id              = ?
-	  AND p.external_entity_provider_id  = ?
-      AND p.external_entity_id           = ?
-	  AND p.type                         = 'dynamic'
-    LIMIT 1
-  ),
-  del_artifact AS (
-	DELETE FROM artifacts
-	WHERE asset_version_id = (SELECT asset_version_id FROM target)
-	  AND artifact_name = ?
-  ),
-  del_asset_version AS (
-    DELETE FROM asset_versions
-    WHERE id = (SELECT asset_version_id FROM target)
-	  AND NOT EXISTS (
-		SELECT 1 FROM artifacts
-		WHERE asset_version_id = (SELECT asset_version_id FROM target)
-	  )
-  ),
-  del_asset AS (
-    DELETE FROM assets
-    WHERE id = (SELECT asset_id FROM target)
-      AND NOT EXISTS (
-        SELECT 1 FROM asset_versions
-        WHERE asset_id = (SELECT asset_id FROM target)
-      )
-  ),
-  del_project AS (
-    DELETE FROM projects
-    WHERE id = (SELECT project_id FROM target)
-      AND NOT EXISTS (
-        SELECT 1 FROM assets
-        WHERE project_id = (SELECT project_id FROM target)
-      )
-  )
-SELECT 1`
+		// separate statements on purpose: CTEs of a single statement share one snapshot,
+		// so the NOT EXISTS checks would not see the preceding deletes
+		if err := tx.Exec(`DELETE FROM artifacts WHERE asset_version_id = ? AND artifact_name = ?`,
+			target.AssetVersionID, artifactName).Error; err != nil {
+			return err
+		}
 
-	return g.GetDB(ctx, tx).Exec(query,
-		assetExternalEntityID, assetVersionName,
-		organizationID, providerID, projectExternalEntityID, artifactName,
-	).Error
+		if err := tx.Exec(`DELETE FROM asset_versions av WHERE av.id = ?
+  AND NOT EXISTS (SELECT 1 FROM artifacts WHERE asset_version_id = av.id)`,
+			target.AssetVersionID).Error; err != nil {
+			return err
+		}
+
+		if err := tx.Exec(`DELETE FROM assets a WHERE a.id = ?
+  AND NOT EXISTS (SELECT 1 FROM asset_versions WHERE asset_id = a.id)`,
+			target.AssetID).Error; err != nil {
+			return err
+		}
+
+		// deleting a project cascades to its sub-projects
+		return tx.Exec(`DELETE FROM projects p WHERE p.id = ?
+  AND NOT EXISTS (SELECT 1 FROM assets WHERE project_id = p.id)
+  AND NOT EXISTS (SELECT 1 FROM projects child WHERE child.parent_id = p.id)`,
+			target.ProjectID).Error
+	})
 }
 
 func (g *projectRepository) GetOrgProjectSlugsByProjectID(ctx context.Context, tx *gorm.DB, projectID uuid.UUID) (string, string, error) {
