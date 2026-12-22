@@ -29,13 +29,22 @@ func TestDeleteOrganizationRemovesItsData(t *testing.T) {
 	db, _, terminate := InitDatabaseContainer("../initdb.sql")
 	defer terminate()
 
-	org, _, _, _ := CreateOrgProjectAndAssetAssetVersion(db)
+	org, project, asset, _ := CreateOrgProjectAndAssetAssetVersion(db)
 	ctx := context.Background()
 
 	webhook := models.WebhookIntegration{OrgID: org.ID, URL: "https://example.com/hook"}
 	require.NoError(t, db.Create(&webhook).Error)
 	invitation := models.Invitation{OrganizationID: org.ID, Email: "someone@example.com", Code: "code"}
 	require.NoError(t, db.Omit("Organization").Create(&invitation).Error)
+
+	secrets := []models.DependencyProxySecret{{OrgID: &org.ID}, {ProjectID: &project.ID}, {AssetID: &asset.ID}}
+	require.NoError(t, db.Create(&secrets).Error)
+	logs := []models.Log{
+		{OrgID: &org.ID, Message: "org"},
+		{OrgID: &org.ID, ProjectID: &project.ID, Message: "project"},
+		{OrgID: &org.ID, ProjectID: &project.ID, AssetID: &asset.ID, Message: "asset"},
+	}
+	require.NoError(t, db.Create(&logs).Error)
 
 	// an affected package which belongs to no advisory anymore, e.g. because the advisory was
 	// removed together with the organization
@@ -51,6 +60,11 @@ func TestDeleteOrganizationRemovesItsData(t *testing.T) {
 	assert.Zero(t, count, "webhook")
 	require.NoError(t, db.Model(&models.Invitation{}).Where("id = ?", invitation.ID).Count(&count).Error)
 	assert.Zero(t, count, "invitation")
+
+	for _, table := range []string{"dependency_proxy_secrets", "logs"} {
+		require.NoError(t, db.Table(table).Count(&count).Error)
+		assert.Zero(t, count, table)
+	}
 
 	require.NoError(t, db.Exec(repositories.CleanupOrphanedRecordsSQL).Error)
 	require.NoError(t, db.Model(&models.AffectedPackage{}).Where("id = ?", orphan.ID).Count(&count).Error)
