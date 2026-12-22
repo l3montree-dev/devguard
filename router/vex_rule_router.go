@@ -45,7 +45,6 @@ func NewVEXRuleRouter(
 	ruleGroup.GET("/recommendations/", vexRecommendationController.RecommendForAsset)
 	ruleGroup.GET("/recommendations/packages/", vexRecommendationController.RecommendationPackagesForAsset)
 	ruleGroup.GET("/recommendations/packages/vulns/", vexRecommendationController.RecommendForAssetByPackage)
-	ruleGroup.GET("/sources/", vexRuleController.ListSources)
 	ruleGroup.GET("/datasets/", vexRuleController.ListDatasets, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 	ruleGroup.GET("/datasets/:dataset/packages/", vexRuleController.ListDatasetPackages, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 	ruleGroup.GET("/datasets/:dataset/packages/vulns/", vexRuleController.ListDatasetRulesByPackage, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))

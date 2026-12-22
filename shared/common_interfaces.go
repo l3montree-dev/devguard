@@ -418,7 +418,6 @@ type VEXRuleRepository interface {
 	FindByAssetAndVexSource(ctx context.Context, tx DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error)
 	FindDatasetRuleCandidates(ctx context.Context, tx DB, assetIDs []uuid.UUID, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error)
 	ListDatasets(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXDataset, error)
-	ListSourcesByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error)
 	FindDatasetPackagesPaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
 	FindDatasetRulesByPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, packageName string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)
 	Create(ctx context.Context, tx DB, rule *models.VEXRule) error

@@ -12341,6 +12341,9 @@
             },
             "dtos.VEXDataset": {
                 "properties": {
+                    "appliedRuleCount": {
+                        "type": "integer"
+                    },
                     "error": {
                         "type": "string"
                     },
@@ -12369,6 +12372,7 @@
                     }
                 },
                 "required": [
+                    "appliedRuleCount",
                     "error",
                     "kind",
                     "name",
@@ -12467,29 +12471,6 @@
                     "recommendedRule",
                     "title",
                     "type",
-                    "vexSource"
-                ],
-                "type": "object"
-            },
-            "dtos.VEXRuleSource": {
-                "properties": {
-                    "recommended": {
-                        "type": "boolean"
-                    },
-                    "ruleCount": {
-                        "type": "integer"
-                    },
-                    "updatedAt": {
-                        "type": "string"
-                    },
-                    "vexSource": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "recommended",
-                    "ruleCount",
-                    "updatedAt",
                     "vexSource"
                 ],
                 "type": "object"
@@ -32921,70 +32902,6 @@
                     }
                 ],
                 "summary": "Accept a VEX rule recommendation",
-                "tags": [
-                    "VEXRules"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/sources": {
-            "get": {
-                "description": "Groups the rules of the asset by their source, an uploaded VEX document, an upstream URL or, for recommended rules, a dataset. Manual rules are left out.",
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset slug",
-                        "in": "path",
-                        "name": "assetSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "items": {
-                                        "$ref": "#/components/schemas/dtos.VEXRuleSource"
-                                    },
-                                    "type": "array"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "List the sources of the VEX rules of an asset",
                 "tags": [
                     "VEXRules"
                 ]

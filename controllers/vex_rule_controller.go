@@ -593,22 +593,3 @@ func (c *VEXRuleController) ListDatasetRulesByPackage(ctx shared.Context) error 
 	}
 	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, dtos.MapGroupItems(pagedRules.Data, toDTO)))
 }
-
-// @Summary List the sources of the VEX rules of an asset
-// @Description Groups the rules of the asset by their source, an uploaded VEX document, an upstream URL or, for recommended rules, a dataset. Manual rules are left out.
-// @Tags VEXRules
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param projectSlug path string true "Project slug"
-// @Param assetSlug path string true "Asset slug"
-// @Success 200 {array} dtos.VEXRuleSource
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/sources [get]
-func (c *VEXRuleController) ListSources(ctx shared.Context) error {
-	sources, err := c.vexRuleRepository.ListSourcesByAssetID(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID)
-	if err != nil {
-		return echo.NewHTTPError(500, "failed to list the sources of the VEX rules").WithInternal(err)
-	}
-	return ctx.JSON(200, sources)
-}
