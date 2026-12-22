@@ -276,22 +276,22 @@ func (_c *StatisticsRepository_FindMaliciousPackagesAcrossInstance_Call) RunAndR
 }
 
 // GetArtifactStatistics provides a mock function for the type StatisticsRepository
-func (_mock *StatisticsRepository) GetArtifactStatistics(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.ArtifactStatistics], error) {
+func (_mock *StatisticsRepository) GetArtifactStatistics(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
 	ret := _mock.Called(ctx, tx, artifactIDs, pageInfo, search)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetArtifactStatistics")
 	}
 
-	var r0 shared.Paged[dtos.ArtifactStatistics]
+	var r0 shared.Paged[dtos.Group]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.ArtifactStatistics], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.Group], error)); ok {
 		return returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.ArtifactStatistics]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.Group]); ok {
 		r0 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[dtos.ArtifactStatistics])
+		r0 = ret.Get(0).(shared.Paged[dtos.Group])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, shared.PageInfo, string) error); ok {
 		r1 = returnFunc(ctx, tx, artifactIDs, pageInfo, search)
@@ -349,12 +349,12 @@ func (_c *StatisticsRepository_GetArtifactStatistics_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *StatisticsRepository_GetArtifactStatistics_Call) Return(paged shared.Paged[dtos.ArtifactStatistics], err error) *StatisticsRepository_GetArtifactStatistics_Call {
+func (_c *StatisticsRepository_GetArtifactStatistics_Call) Return(paged shared.Paged[dtos.Group], err error) *StatisticsRepository_GetArtifactStatistics_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *StatisticsRepository_GetArtifactStatistics_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.ArtifactStatistics], error)) *StatisticsRepository_GetArtifactStatistics_Call {
+func (_c *StatisticsRepository_GetArtifactStatistics_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error)) *StatisticsRepository_GetArtifactStatistics_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -613,6 +613,96 @@ func (_c *StatisticsRepository_GetArtifactsForMaliciousPackage_Call) Return(page
 }
 
 func (_c *StatisticsRepository_GetArtifactsForMaliciousPackage_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, maliciousPackageID string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]], error)) *StatisticsRepository_GetArtifactsForMaliciousPackage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAssetVersionsForAsset provides a mock function for the type StatisticsRepository
+func (_mock *StatisticsRepository) GetAssetVersionsForAsset(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, assetPath string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], error) {
+	ret := _mock.Called(ctx, tx, artifactIDs, assetPath, pageInfo, search)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAssetVersionsForAsset")
+	}
+
+	var r0 shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, string, shared.PageInfo, string) (shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], error)); ok {
+		return returnFunc(ctx, tx, artifactIDs, assetPath, pageInfo, search)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, string, shared.PageInfo, string) shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]]); ok {
+		r0 = returnFunc(ctx, tx, artifactIDs, assetPath, pageInfo, search)
+	} else {
+		r0 = ret.Get(0).(shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]])
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, string, shared.PageInfo, string) error); ok {
+		r1 = returnFunc(ctx, tx, artifactIDs, assetPath, pageInfo, search)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// StatisticsRepository_GetAssetVersionsForAsset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAssetVersionsForAsset'
+type StatisticsRepository_GetAssetVersionsForAsset_Call struct {
+	*mock.Call
+}
+
+// GetAssetVersionsForAsset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - artifactIDs []uuid.UUID
+//   - assetPath string
+//   - pageInfo shared.PageInfo
+//   - search string
+func (_e *StatisticsRepository_Expecter) GetAssetVersionsForAsset(ctx any, tx any, artifactIDs any, assetPath any, pageInfo any, search any) *StatisticsRepository_GetAssetVersionsForAsset_Call {
+	return &StatisticsRepository_GetAssetVersionsForAsset_Call{Call: _e.mock.On("GetAssetVersionsForAsset", ctx, tx, artifactIDs, assetPath, pageInfo, search)}
+}
+
+func (_c *StatisticsRepository_GetAssetVersionsForAsset_Call) Run(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, assetPath string, pageInfo shared.PageInfo, search string)) *StatisticsRepository_GetAssetVersionsForAsset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 shared.PageInfo
+		if args[4] != nil {
+			arg4 = args[4].(shared.PageInfo)
+		}
+		var arg5 string
+		if args[5] != nil {
+			arg5 = args[5].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *StatisticsRepository_GetAssetVersionsForAsset_Call) Return(paged shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], err error) *StatisticsRepository_GetAssetVersionsForAsset_Call {
+	_c.Call.Return(paged, err)
+	return _c
+}
+
+func (_c *StatisticsRepository_GetAssetVersionsForAsset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, artifactIDs []uuid.UUID, assetPath string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], error)) *StatisticsRepository_GetAssetVersionsForAsset_Call {
 	_c.Call.Return(run)
 	return _c
 }

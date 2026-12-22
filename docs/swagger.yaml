@@ -505,7 +505,6 @@ components:
           type: string
         fingerprint:
           $ref: '#/components/schemas/cyclonedx.Hash'
-          description: New in 1.7
         issuerName:
           type: string
         notValidAfter:
@@ -1837,6 +1836,7 @@ components:
       - workflows
       type: object
     cyclonedx.Hash:
+      description: New in 1.7
       properties:
         alg:
           $ref: '#/components/schemas/cyclonedx.HashAlgorithm'
@@ -2713,7 +2713,6 @@ components:
           uniqueItems: false
         manufacture:
           $ref: '#/components/schemas/cyclonedx.OrganizationalEntity'
-          description: 'Deprecated: Use Component Manufacturer instead.'
         manufacturer:
           $ref: '#/components/schemas/cyclonedx.OrganizationalEntity'
         properties:
@@ -2767,6 +2766,7 @@ components:
       - phone
       type: object
     cyclonedx.OrganizationalEntity:
+      description: 'Deprecated: Use Component Manufacturer instead.'
       properties:
         address:
           $ref: '#/components/schemas/cyclonedx.PostalAddress'
@@ -2987,7 +2987,6 @@ components:
           type: string
         fingerprint:
           $ref: '#/components/schemas/cyclonedx.Hash'
-          description: New in 1.7
         format:
           type: string
         id:
@@ -5647,11 +5646,6 @@ components:
           type: string
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
-          enum:
-          - accepted
-          - falsePositive
-          - reopened
-          - comment
         justification:
           maxLength: 4000
           type: string
@@ -5720,6 +5714,7 @@ components:
       - waitDuration
       type: object
     dtos.DatabaseSpecifics:
+      description: specific additional information, not standardized
       properties:
         cwe_ids:
           description: array of cwe ids associated with this vulnerability
@@ -6283,6 +6278,7 @@ components:
       - url
       type: object
     dtos.ExternalReferenceType:
+      description: only set for kind url
       enum:
       - cyclonedx
       - csaf
@@ -7097,6 +7093,8 @@ components:
       enum:
       - user
       - invitation
+      - user
+      - invitation
       type: string
       x-enum-varnames:
       - MemberTypeUser
@@ -7106,6 +7104,12 @@ components:
       - low
       - high
       - X
+      - X
+      - low
+      - high
+      - X
+      - low
+      - high
       type: string
       x-enum-varnames:
       - MACLow
@@ -7118,6 +7122,16 @@ components:
       - local
       - physical
       - X
+      - X
+      - network
+      - adjacent
+      - local
+      - physical
+      - X
+      - network
+      - adjacent
+      - local
+      - physical
       type: string
       x-enum-varnames:
       - MAVNetwork
@@ -7131,6 +7145,14 @@ components:
       - low
       - high
       - X
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
       type: string
       x-enum-varnames:
       - MPRNone
@@ -7139,6 +7161,30 @@ components:
       - MPRNotDefined
     dtos.ModifiedRequirementLevel:
       enum:
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
+      - X
+      - none
+      - low
+      - high
       - X
       - none
       - low
@@ -7154,6 +7200,12 @@ components:
       - unchanged
       - changed
       - X
+      - X
+      - unchanged
+      - changed
+      - X
+      - unchanged
+      - changed
       type: string
       x-enum-varnames:
       - MSUnchanged
@@ -7161,6 +7213,12 @@ components:
       - MSNotDefined
     dtos.ModifiedUserInteraction:
       enum:
+      - X
+      - none
+      - required
+      - X
+      - none
+      - required
       - X
       - none
       - required
@@ -7183,7 +7241,6 @@ components:
           uniqueItems: false
         database_specific:
           $ref: '#/components/schemas/dtos.DatabaseSpecifics'
-          description: specific additional information, not standardized
         details:
           type: string
         id:
@@ -7999,7 +8056,6 @@ components:
           type: string
         parent:
           $ref: '#/components/schemas/dtos.Project'
-          description: recursive structure
         parentId:
           type: string
         repositoryId:
@@ -8145,7 +8201,6 @@ components:
           type: string
         parent:
           $ref: '#/components/schemas/dtos.Project'
-          description: recursive structure
         parentId:
           type: string
         repositoryId:
@@ -8474,6 +8529,24 @@ components:
       type: object
     dtos.RequirementLevel:
       enum:
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
+      - low
+      - medium
+      - high
       - low
       - medium
       - high
@@ -9005,11 +9078,6 @@ components:
           uniqueItems: false
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
-          enum:
-          - accepted
-          - falsePositive
-          - reopened
-          - comment
       required:
       - celExpression
       - eventType
@@ -9072,7 +9140,6 @@ components:
           type: integer
         type:
           $ref: '#/components/schemas/dtos.ExternalReferenceType'
-          description: only set for kind url
         updatedAt:
           description: nil for an upstream URL that never yielded a rule
           type: string
@@ -9088,6 +9155,9 @@ components:
       type: object
     dtos.VEXDatasetKind:
       enum:
+      - url
+      - upload
+      - instance
       - url
       - upload
       - instance
@@ -9299,6 +9369,14 @@ components:
       - detectedInArtifact
       - fixedInArtifact
       - rawRiskAssessmentUpdated
+      - accepted
+      - falsePositive
+      - reopened
+      - comment
+      - accepted
+      - falsePositive
+      - reopened
+      - comment
       type: string
       x-enum-varnames:
       - EventTypeFixed
@@ -10025,9 +10103,6 @@ components:
           type: string
         target_cve_data:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE'
-          description: |-
-            TargetCVEData is populated by GORM nested preload. It is nil when the target
-            CVE does not exist in this database — no DB-level FK constraint is added.
       required:
       - relationship_type
       - source_cve
@@ -10968,6 +11043,36 @@ components:
     github_com_l3montree-dev_devguard_database_types.JSONB:
       additionalProperties: {}
       type: object
+    github_com_l3montree-dev_devguard_dtos.GroupWithItems-dtos_ArtifactStatistics:
+      properties:
+        flags:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        items:
+          items:
+            $ref: '#/components/schemas/dtos.ArtifactStatistics'
+          type: array
+          uniqueItems: false
+        key:
+          type: string
+        maxCvss:
+          type: number
+        maxRisk:
+          type: number
+        total:
+          description: the number of children on the next level, what the group pages
+            over
+          type: integer
+      required:
+      - flags
+      - items
+      - key
+      - maxCvss
+      - maxRisk
+      - total
+      type: object
     github_com_l3montree-dev_devguard_dtos.GroupWithItems-dtos_DatasetVEXRule:
       properties:
         flags:
@@ -11176,25 +11281,6 @@ components:
       - key
       - maxCvss
       - maxRisk
-      - total
-      type: object
-    github_com_l3montree-dev_devguard_shared.Paged-dtos_ArtifactStatistics:
-      properties:
-        data:
-          items:
-            $ref: '#/components/schemas/dtos.ArtifactStatistics'
-          type: array
-          uniqueItems: false
-        page:
-          type: integer
-        pageSize:
-          type: integer
-        total:
-          type: integer
-      required:
-      - data
-      - page
-      - pageSize
       - total
       type: object
     github_com_l3montree-dev_devguard_shared.Paged-dtos_CompliancePostureWithControl:
@@ -11411,6 +11497,25 @@ components:
         data:
           items:
             $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project'
+          type: array
+          uniqueItems: false
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+      required:
+      - data
+      - page
+      - pageSize
+      - total
+      type: object
+    github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_ArtifactStatistics:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/github_com_l3montree-dev_devguard_dtos.GroupWithItems-dtos_ArtifactStatistics'
           type: array
           uniqueItems: false
         page:
@@ -11654,40 +11759,6 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
-      - 1
-      - 1000
-      - 1000000
-      - 1000000000
-      - 60000000000
-      - 3600000000000
-      - -9223372036854775808
-      - 9223372036854775807
       - 1
       - 1000
       - 1000000
@@ -11700,6 +11771,10 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
       type: integer
       x-enum-varnames:
       - minDuration
@@ -11710,40 +11785,6 @@ components:
       - Second
       - Minute
       - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
-      - Nanosecond
-      - Microsecond
-      - Millisecond
-      - Second
-      - Minute
-      - Hour
-      - minDuration
-      - maxDuration
       - Nanosecond
       - Microsecond
       - Millisecond
@@ -11756,6 +11797,10 @@ components:
       - Second
       - Minute
       - Hour
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
     transformer.MinimalTree:
       properties:
         dependencies:
@@ -20951,16 +20996,10 @@ paths:
           type: string
       requestBody:
         content:
-          multipart/form-data:
+          application/x-www-form-urlencoded:
             schema:
-              properties:
-                file:
-                  description: SBOM file
-                  format: binary
-                  type: string
-              required:
-              - file
-              type: object
+              title: file
+              type: file
         description: SBOM file
         required: true
       responses:
@@ -21149,7 +21188,7 @@ paths:
         name: pageSize
         schema:
           type: integer
-      - description: Artifact or repository name
+      - description: Artifact, asset version or repository name
         in: query
         name: search
         schema:
@@ -21159,14 +21198,79 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_ArtifactStatistics'
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group'
           description: OK
       security:
       - CookieAuth: []
       - PATAuth: []
       - BearerAuth: []
-      summary: List the artifacts with the given labels in an asset and their open
-        vulnerabilities
+      summary: List the assets of the artifacts with the given labels in an asset
+      tags:
+      - Statistics
+  /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/artifacts/asset-versions/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Asset slug
+        in: path
+        name: assetSlug
+        required: true
+        schema:
+          type: string
+      - description: Label texts, an artifact has to have all of them
+        in: query
+        name: labels
+        required: true
+        schema:
+          items:
+            type: string
+          type: array
+        style: form
+      - description: Asset path, projectSlug/assetSlug
+        in: query
+        name: asset
+        required: true
+        schema:
+          type: string
+      - description: Page number of the asset versions
+        in: query
+        name: page
+        schema:
+          type: integer
+      - description: Asset versions per page
+        in: query
+        name: pageSize
+        schema:
+          type: integer
+      - description: Artifact, asset version or repository name
+        in: query
+        name: search
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_ArtifactStatistics'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List the artifacts with the given labels of an asset and their open
+        vulnerabilities, grouped by asset version
       tags:
       - Statistics
   /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/known-exploited-vulns/cves/:
@@ -24289,7 +24393,7 @@ paths:
         name: pageSize
         schema:
           type: integer
-      - description: Artifact or repository name
+      - description: Artifact, asset version or repository name
         in: query
         name: search
         schema:
@@ -24299,14 +24403,73 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_ArtifactStatistics'
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group'
           description: OK
       security:
       - CookieAuth: []
       - PATAuth: []
       - BearerAuth: []
-      summary: List the artifacts with the given labels in a project and their open
-        vulnerabilities
+      summary: List the assets of the artifacts with the given labels in a project
+      tags:
+      - Statistics
+  /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/artifacts/asset-versions/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Project slug
+        in: path
+        name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Label texts, an artifact has to have all of them
+        in: query
+        name: labels
+        required: true
+        schema:
+          items:
+            type: string
+          type: array
+        style: form
+      - description: Asset path, projectSlug/assetSlug
+        in: query
+        name: asset
+        required: true
+        schema:
+          type: string
+      - description: Page number of the asset versions
+        in: query
+        name: page
+        schema:
+          type: integer
+      - description: Asset versions per page
+        in: query
+        name: pageSize
+        schema:
+          type: integer
+      - description: Artifact, asset version or repository name
+        in: query
+        name: search
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_ArtifactStatistics'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List the artifacts with the given labels of an asset in a project and
+        their open vulnerabilities, grouped by asset version
       tags:
       - Statistics
   /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/cves/:
@@ -24861,7 +25024,7 @@ paths:
         name: pageSize
         schema:
           type: integer
-      - description: Artifact or repository name
+      - description: Artifact, asset version or repository name
         in: query
         name: search
         schema:
@@ -24871,14 +25034,67 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_ArtifactStatistics'
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group'
           description: OK
       security:
       - CookieAuth: []
       - PATAuth: []
       - BearerAuth: []
-      summary: List the artifacts with the given labels in an organization and their
-        open vulnerabilities
+      summary: List the assets of the artifacts with the given labels in an organization
+      tags:
+      - Statistics
+  /organizations/{organization}/stats/label-statistics/artifacts/asset-versions/:
+    get:
+      parameters:
+      - description: Organization slug
+        in: path
+        name: organization
+        required: true
+        schema:
+          type: string
+      - description: Label texts, an artifact has to have all of them
+        in: query
+        name: labels
+        required: true
+        schema:
+          items:
+            type: string
+          type: array
+        style: form
+      - description: Asset path, projectSlug/assetSlug
+        in: query
+        name: asset
+        required: true
+        schema:
+          type: string
+      - description: Page number of the asset versions
+        in: query
+        name: page
+        schema:
+          type: integer
+      - description: Asset versions per page
+        in: query
+        name: pageSize
+        schema:
+          type: integer
+      - description: Artifact, asset version or repository name
+        in: query
+        name: search
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_ArtifactStatistics'
+          description: OK
+      security:
+      - CookieAuth: []
+      - PATAuth: []
+      - BearerAuth: []
+      summary: List the artifacts with the given labels of an asset in an organization
+        and their open vulnerabilities, grouped by asset version
       tags:
       - Statistics
   /organizations/{organization}/stats/label-statistics/known-exploited-vulns/cves/:

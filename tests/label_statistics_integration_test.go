@@ -461,14 +461,29 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Equal(t, 2, summary.QuickFixable)
 	})
 
-	t.Run("GetArtifactStatistics counts the open vulns per artifact", func(t *testing.T) {
+	t.Run("GetArtifactStatistics groups the artifacts by asset", func(t *testing.T) {
 		page, err := statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, firstPage, "")
 		require.NoError(t, err)
-		require.Len(t, page.Data, 4)
-		assert.Equal(t, int64(4), page.Total)
-		assert.Equal(t, "image", page.Data[0].ArtifactName, "the artifact with the most open vulns comes first")
+		require.Len(t, page.Data, 3)
+		assert.Equal(t, int64(3), page.Total)
+		assert.Equal(t, group.Slug+"/"+assetA.Slug, page.Data[0].Key, "the asset with the most open vulns comes first")
+		assert.Equal(t, 1, page.Data[0].Total, "the asset versions are counted")
+
+		page, err = statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, shared.PageInfo{Page: 2, PageSize: 2}, "")
+		require.NoError(t, err)
+		assert.Equal(t, int64(3), page.Total)
+		assert.Len(t, page.Data, 1)
+	})
+
+	t.Run("GetAssetVersionsForAsset counts the open vulns per artifact, grouped by asset version", func(t *testing.T) {
+		page, err := statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, group.Slug+"/"+assetA.Slug, firstPage, "")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, versionA.Slug, page.Data[0].Key)
+		require.Len(t, page.Data[0].Items, 2, "only the artifacts of asset A")
+		assert.Equal(t, "image", page.Data[0].Items[0].ArtifactName, "the artifact with the most open vulns comes first")
 		byName := map[string]dtos.ArtifactStatistics{}
-		for _, row := range page.Data {
+		for _, row := range page.Data[0].Items {
 			byName[row.ArtifactName] = row
 		}
 
@@ -486,12 +501,10 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Equal(t, 1, binaryRow.OpenVulns, "the shared vuln is counted in every artifact")
 		assert.Equal(t, 1, binaryRow.KnownExploitedVulns)
 
-		assert.Equal(t, 0, byName["worker"].OpenVulns)
-
-		page, err = statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, shared.PageInfo{Page: 2, PageSize: 3}, "")
+		page, err = statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, otherGroup.Slug+"/"+assetC.Slug, firstPage, "")
 		require.NoError(t, err)
-		assert.Equal(t, int64(4), page.Total)
-		assert.Len(t, page.Data, 1)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, 0, page.Data[0].Items[0].OpenVulns, "an artifact without vulns is listed")
 	})
 
 	t.Run("GetKnownExploitedCVEsForArtifacts groups the known exploited vulns by CVE", func(t *testing.T) {

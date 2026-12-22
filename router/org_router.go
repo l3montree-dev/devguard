@@ -128,6 +128,7 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.GET("/impact/occurrences/", componentController.ListImpactOccurrencesByOrganization)
 
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/artifacts/", statisticsController.GetOrgLabelArtifacts)
+	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/artifacts/asset-versions/", statisticsController.GetOrgLabelAssetVersions)
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/", statisticsController.GetOrgLabelKnownExploitedCVEs)
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/artifacts/", statisticsController.GetOrgLabelKnownExploitedCVEArtifacts)
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/malicious-packages/", statisticsController.GetOrgLabelMaliciousPackages)

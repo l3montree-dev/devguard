@@ -95,6 +95,7 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.GET("/impact/occurrences/", componentController.ListImpactOccurrences)
 
 	projectUpdateAccessControlRequired.GET("/stats/label-statistics/artifacts/", statisticsController.GetProjectLabelArtifacts)
+	projectUpdateAccessControlRequired.GET("/stats/label-statistics/artifacts/asset-versions/", statisticsController.GetProjectLabelAssetVersions)
 	projectUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/", statisticsController.GetProjectLabelKnownExploitedCVEs)
 	projectUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/artifacts/", statisticsController.GetProjectLabelKnownExploitedCVEArtifacts)
 	projectUpdateAccessControlRequired.GET("/stats/label-statistics/malicious-packages/", statisticsController.GetProjectLabelMaliciousPackages)
