@@ -47,6 +47,7 @@ import (
 type DaemonRunner interface {
 	RunDaemonPipelineForAsset(ctx context.Context, assetID uuid.UUID) error
 	RunAssetPipeline(ctx context.Context, forceAll bool)
+	AssetPipelineStatus(ctx context.Context, assetID uuid.UUID) (dtos.AssetPipelineDTO, error)
 	UpdateFixedVersions(ctx context.Context) error
 	UpdateVulnDB(ctx context.Context) error
 	UpdateOpenSourceInsightInformation(ctx context.Context) error
@@ -439,6 +440,7 @@ type VEXRuleRecommendationRepository interface {
 	ReplaceAll(ctx context.Context, tx DB, recommendations []models.VEXRuleRecommendation) error
 	ReplaceByAssetID(ctx context.Context, tx DB, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation) error
 	FindAutoApplicable(ctx context.Context, tx DB, assetID uuid.UUID, threshold float64) ([]models.VEXRuleRecommendation, error)
+	DeleteByAssetIDAndDatasetVEXRuleIDs(ctx context.Context, tx DB, assetID uuid.UUID, datasetVEXRuleIDs []string) error
 }
 
 type OrganizationRepository interface {

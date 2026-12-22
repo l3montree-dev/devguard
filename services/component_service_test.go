@@ -213,10 +213,11 @@ func TestHandleProject(t *testing.T) {
 
 		jsonB := databasetypes.MustJSONBFromStruct(scoreCard)
 		expectedProject := models.ComponentProject{
-			ProjectKey:  "github/test/project",
-			ScoreCard:   &jsonB,
-			Description: "A test project",
-			License:     "MIT",
+			ProjectKey:     "github/test/project",
+			ScoreCard:      &jsonB,
+			ScoreCardScore: new(0.0),
+			Description:    "A test project",
+			License:        "MIT",
 		}
 
 		projectResponse := dtos.OpenSourceInsightsProjectResponse{
@@ -235,5 +236,33 @@ func TestHandleProject(t *testing.T) {
 
 		service := NewComponentService(mockOpenSourceInsightService, mockComponentProjectRepository, nil, nil)
 		service.RefreshComponentProjectInformation(context.Background(), project)
+	})
+}
+
+func TestRefreshComponentProjectInformationScoreCardScore(t *testing.T) {
+	t.Run("should store the overall scorecard score in the score column", func(t *testing.T) {
+		mockOpenSourceInsightService := mocks.NewOpenSourceInsightService(t)
+		mockComponentProjectRepository := mocks.NewComponentProjectRepository(t)
+
+		projectResponse := dtos.OpenSourceInsightsProjectResponse{
+			ProjectKey: struct {
+				ID string "json:\"id\""
+			}{ID: "github/test/project"},
+			Scorecard: &dtos.Scorecard{OverallScore: 7.5},
+		}
+		mockOpenSourceInsightService.On("GetProject", mock.Anything, "github/test/project").Return(projectResponse, nil)
+
+		var saved *models.ComponentProject
+		mockComponentProjectRepository.On("Save", mock.Anything, mock.Anything, mock.Anything).Run(func(args mock.Arguments) {
+			saved = args.Get(2).(*models.ComponentProject)
+		}).Return(nil)
+
+		service := NewComponentService(mockOpenSourceInsightService, mockComponentProjectRepository, nil, nil)
+		service.RefreshComponentProjectInformation(context.Background(), models.ComponentProject{ProjectKey: "github/test/project"})
+
+		if saved == nil || saved.ScoreCardScore == nil {
+			t.Fatalf("expected ScoreCardScore to be set, got %+v", saved)
+		}
+		assert.InDelta(t, 7.5, *saved.ScoreCardScore, 0.0001)
 	})
 }

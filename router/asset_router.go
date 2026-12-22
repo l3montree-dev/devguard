@@ -75,6 +75,7 @@ func NewAssetRouter(
 	assetRouter.GET("/impact/occurrences/", componentController.ListImpactOccurrencesByAsset)
 	assetRouter.GET("/in-toto/root.layout.json/", intotoController.RootLayout)
 	assetRouter.GET("/members/", assetController.Members)
+	assetRouter.GET("/pipeline/", assetController.PipelineStatus)
 	assetRouter.GET("/badges/:badge/", assetController.GetBadges)
 	assetRouter.GET("/csaf.json/", artifactController.AssetCSAFJSON)
 	assetRouter.GET("/logs/", logController.ListPagedForAsset, middlewares.NeededScope([]string{"scan"}), middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionUpdate))

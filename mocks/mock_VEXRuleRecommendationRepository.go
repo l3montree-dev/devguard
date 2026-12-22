@@ -476,6 +476,75 @@ func (_c *VEXRuleRecommendationRepository_Delete_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// DeleteByAssetIDAndDatasetVEXRuleIDs provides a mock function for the type VEXRuleRecommendationRepository
+func (_mock *VEXRuleRecommendationRepository) DeleteByAssetIDAndDatasetVEXRuleIDs(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasetVEXRuleIDs []string) error {
+	ret := _mock.Called(ctx, tx, assetID, datasetVEXRuleIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteByAssetIDAndDatasetVEXRuleIDs")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, []string) error); ok {
+		r0 = returnFunc(ctx, tx, assetID, datasetVEXRuleIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteByAssetIDAndDatasetVEXRuleIDs'
+type VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call struct {
+	*mock.Call
+}
+
+// DeleteByAssetIDAndDatasetVEXRuleIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - assetID uuid.UUID
+//   - datasetVEXRuleIDs []string
+func (_e *VEXRuleRecommendationRepository_Expecter) DeleteByAssetIDAndDatasetVEXRuleIDs(ctx any, tx any, assetID any, datasetVEXRuleIDs any) *VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call {
+	return &VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call{Call: _e.mock.On("DeleteByAssetIDAndDatasetVEXRuleIDs", ctx, tx, assetID, datasetVEXRuleIDs)}
+}
+
+func (_c *VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasetVEXRuleIDs []string)) *VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 []string
+		if args[3] != nil {
+			arg3 = args[3].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call) Return(err error) *VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasetVEXRuleIDs []string) error) *VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteBatch provides a mock function for the type VEXRuleRecommendationRepository
 func (_mock *VEXRuleRecommendationRepository) DeleteBatch(ctx context.Context, tx shared.DB, ids []models.VEXRuleRecommendation) error {
 	ret := _mock.Called(ctx, tx, ids)
