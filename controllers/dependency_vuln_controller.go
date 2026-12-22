@@ -22,175 +22,19 @@ import (
 type DependencyVulnController struct {
 	dependencyVulnRepository shared.DependencyVulnRepository
 	dependencyVulnService    shared.DependencyVulnService
-	artifactRepository       shared.ArtifactRepository
 	vulnEventRepository      shared.VulnEventRepository
 	cveRepository            shared.CveRepository
 	broker                   events.Broker
 }
 
-func NewDependencyVulnController(dependencyVulnRepository shared.DependencyVulnRepository, dependencyVulnService shared.DependencyVulnService, artifactRepository shared.ArtifactRepository, vulnEventRepository shared.VulnEventRepository, broker events.Broker, cveRepository shared.CveRepository) *DependencyVulnController {
+func NewDependencyVulnController(dependencyVulnRepository shared.DependencyVulnRepository, dependencyVulnService shared.DependencyVulnService, vulnEventRepository shared.VulnEventRepository, broker events.Broker, cveRepository shared.CveRepository) *DependencyVulnController {
 	return &DependencyVulnController{
 		dependencyVulnRepository: dependencyVulnRepository,
 		dependencyVulnService:    dependencyVulnService,
-		artifactRepository:       artifactRepository,
 		vulnEventRepository:      vulnEventRepository,
 		broker:                   broker,
 		cveRepository:            cveRepository,
 	}
-}
-
-// @Summary Search the dependency vulnerabilities of the labeled artifacts in an organization
-// @Tags Vulnerabilities
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param cve query string false "Only the occurrences of this CVE"
-// @Param page query int false "Page number"
-// @Param pageSize query int false "Page size"
-// @Param search query string false "CVE id or an alias of it"
-// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
-// @Param sort query string false "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state"
-// @Success 200 {object} shared.Paged[dtos.DependencyVulnInArtifact]
-// @Router /organizations/{organization}/dependency-vulns/ [get]
-func (controller *DependencyVulnController) ListByOrgPaged(ctx shared.Context) error {
-	return controller.searchDependencyVulns(ctx, nil, nil)
-}
-
-// @Summary Search the dependency vulnerabilities of the labeled artifacts in a project
-// @Tags Vulnerabilities
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param projectSlug path string true "Project slug"
-// @Param cve query string false "Only the occurrences of this CVE"
-// @Param page query int false "Page number"
-// @Param pageSize query int false "Page size"
-// @Param search query string false "CVE id or an alias of it"
-// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
-// @Param sort query string false "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state"
-// @Success 200 {object} shared.Paged[dtos.DependencyVulnInArtifact]
-// @Router /organizations/{organization}/projects/{projectSlug}/dependency-vulns/ [get]
-func (controller *DependencyVulnController) ListByProjectPaged(ctx shared.Context) error {
-	project := shared.GetProject(ctx)
-	return controller.searchDependencyVulns(ctx, &project.ID, nil)
-}
-
-// @Summary Search the dependency vulnerabilities of the labeled artifacts in an asset
-// @Tags Vulnerabilities
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param projectSlug path string true "Project slug"
-// @Param assetSlug path string true "Asset slug"
-// @Param cve query string false "Only the occurrences of this CVE"
-// @Param page query int false "Page number"
-// @Param pageSize query int false "Page size"
-// @Param search query string false "CVE id or an alias of it"
-// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
-// @Param sort query string false "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state"
-// @Success 200 {object} shared.Paged[dtos.DependencyVulnInArtifact]
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/dependency-vulns/ [get]
-func (controller *DependencyVulnController) ListByAssetPaged(ctx shared.Context) error {
-	project := shared.GetProject(ctx)
-	asset := shared.GetAsset(ctx)
-	return controller.searchDependencyVulns(ctx, &project.ID, &asset.ID)
-}
-
-// @Summary Search the CVEs of the labeled artifacts in an organization
-// @Tags Vulnerabilities
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param page query int false "Page number"
-// @Param pageSize query int false "Page size"
-// @Param search query string false "CVE id or an alias of it"
-// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
-// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: key, total, maxRisk, maxCvss"
-// @Success 200 {object} shared.Paged[dtos.Group]
-// @Router /organizations/{organization}/dependency-vulns/cves/ [get]
-func (controller *DependencyVulnController) ListCVEsByOrgPaged(ctx shared.Context) error {
-	return controller.searchDependencyVulnCVEs(ctx, nil, nil)
-}
-
-// @Summary Search the CVEs of the labeled artifacts in a project
-// @Tags Vulnerabilities
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param projectSlug path string true "Project slug"
-// @Param page query int false "Page number"
-// @Param pageSize query int false "Page size"
-// @Param search query string false "CVE id or an alias of it"
-// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
-// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: key, total, maxRisk, maxCvss"
-// @Success 200 {object} shared.Paged[dtos.Group]
-// @Router /organizations/{organization}/projects/{projectSlug}/dependency-vulns/cves/ [get]
-func (controller *DependencyVulnController) ListCVEsByProjectPaged(ctx shared.Context) error {
-	project := shared.GetProject(ctx)
-	return controller.searchDependencyVulnCVEs(ctx, &project.ID, nil)
-}
-
-// @Summary Search the CVEs of the labeled artifacts in an asset
-// @Tags Vulnerabilities
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param projectSlug path string true "Project slug"
-// @Param assetSlug path string true "Asset slug"
-// @Param page query int false "Page number"
-// @Param pageSize query int false "Page size"
-// @Param search query string false "CVE id or an alias of it"
-// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
-// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: key, total, maxRisk, maxCvss"
-// @Success 200 {object} shared.Paged[dtos.Group]
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/dependency-vulns/cves/ [get]
-func (controller *DependencyVulnController) ListCVEsByAssetPaged(ctx shared.Context) error {
-	project := shared.GetProject(ctx)
-	asset := shared.GetAsset(ctx)
-	return controller.searchDependencyVulnCVEs(ctx, &project.ID, &asset.ID)
-}
-
-func (controller *DependencyVulnController) searchDependencyVulnCVEs(ctx shared.Context, projectID, assetID *uuid.UUID) error {
-	pageInfo := shared.GetPageInfo(ctx)
-	artifactIDs, err := controller.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, assetID, shared.GetLabelsQuery(ctx))
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
-	}
-	if len(artifactIDs) == 0 {
-		return ctx.JSON(200, shared.NewPaged(pageInfo, 0, []dtos.Group{}))
-	}
-
-	cves, err := controller.dependencyVulnRepository.SearchDependencyVulnCVEsByArtifacts(ctx.Request().Context(), nil, artifactIDs, pageInfo, strings.TrimSpace(ctx.QueryParam("search")), shared.GetSortQuery(ctx))
-	if err != nil {
-		return echo.NewHTTPError(500, "could not search the CVEs").WithInternal(err)
-	}
-	return ctx.JSON(200, cves)
-}
-
-func (controller *DependencyVulnController) searchDependencyVulns(ctx shared.Context, projectID, assetID *uuid.UUID) error {
-	org := shared.GetOrg(ctx)
-	pageInfo := shared.GetPageInfo(ctx)
-	search := strings.TrimSpace(ctx.QueryParam("search"))
-
-	artifactIDs, err := controller.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, org.ID, projectID, assetID, shared.GetLabelsQuery(ctx))
-	if err != nil {
-		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
-	}
-	if len(artifactIDs) == 0 {
-		return ctx.JSON(200, shared.NewPaged(pageInfo, 0, []dtos.DependencyVulnInArtifact{}))
-	}
-
-	vulns, err := controller.dependencyVulnRepository.SearchDependencyVulnsByArtifacts(ctx.Request().Context(), nil, artifactIDs, ctx.QueryParam("cve"), pageInfo, search, shared.GetSortQuery(ctx))
-	if err != nil {
-		return echo.NewHTTPError(500, "could not search dependency vulns").WithInternal(err)
-	}
-	return ctx.JSON(200, vulns)
 }
 
 // @Summary List dependency vulnerabilities

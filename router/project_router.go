@@ -33,7 +33,6 @@ func NewProjectRouter(
 	projectController *controllers.ProjectController,
 	assetController *controllers.AssetController,
 	dependencyProxyController *dependencyfirewall.DependencyProxyController,
-	dependencyVulnController *controllers.DependencyVulnController,
 	compliancePostureController *controllers.CompliancePostureController,
 	complianceComponentController *controllers.ComplianceComponentController,
 	complianceCatalogController *controllers.ComplianceCatalogController,
@@ -55,8 +54,6 @@ func NewProjectRouter(
 	projectRouter := organizationGroup.Group.Group("/projects/:projectSlug", middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionRead))
 	projectRouter.GET("/", projectController.Read)
 	projectRouter.GET("/resources/", projectController.ListSubProjectsAndAssets)
-	projectRouter.GET("/dependency-vulns/", dependencyVulnController.ListByProjectPaged, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
-	projectRouter.GET("/dependency-vulns/cves/", dependencyVulnController.ListCVEsByProjectPaged, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 	projectRouter.GET("/logs/", logController.ListPagedForProject, middlewares.NeededScope([]string{"scan"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
 	projectRouter.GET("/compliance-postures/", compliancePostureController.ProjectListPaged)
 	projectRouter.GET("/compliance-postures/oscal/", compliancePostureController.ProjectGetOSCAL)
@@ -80,8 +77,6 @@ func NewProjectRouter(
 	projectRouter.GET("/config-files/:config-file/", projectController.GetConfigFile)
 	projectRouter.GET("/dependency-proxy-urls/", dependencyProxyController.GetProjectDependencyProxyURLs, middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionWrite))
 	projectRouter.GET("/dependency-proxy/cache-stats/", dependencyProxyController.GetSecretCacheStats, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
-	projectRouter.GET("/components/", componentController.SearchComponentOccurrences, middlewares.ProjectAccessControl(shared.ObjectAsset, shared.ActionCreate))
-	projectRouter.GET("/components/packages/", componentController.SearchComponentPackages, middlewares.ProjectAccessControl(shared.ObjectAsset, shared.ActionCreate))
 	projectRouter.GET("/labels/", labelController.ListOnProjectLevel)
 	projectRouter.GET("/external/:providerID/", projectController.ListExternalSubprojects, middlewares.ProviderIDMiddleware(gitlabIntegrations), middlewares.NeededScope([]string{"manage"}))
 	projectRouter.GET("/teams/", teamController.ListOfProject)
@@ -96,6 +91,8 @@ func NewProjectRouter(
 	projectRouter.GET("/export/", projectController.ExportProject, middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionDelete))
 
 	projectUpdateAccessControlRequired := projectRouter.Group("", middlewares.NeededScope([]string{"manage"}), middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionUpdate))
+	projectUpdateAccessControlRequired.GET("/impact/", componentController.SearchImpact)
+	projectUpdateAccessControlRequired.GET("/impact/occurrences/", componentController.ListImpactOccurrences)
 
 	projectUpdateAccessControlRequired.GET("/stats/label-statistics/artifacts/", statisticsController.GetProjectLabelArtifacts)
 	projectUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/", statisticsController.GetProjectLabelKnownExploitedCVEs)

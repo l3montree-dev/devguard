@@ -46,7 +46,6 @@ func NewAssetRouter(
 	webhookIntegration *controllers.WebhookController,
 	teamController *controllers.TeamController,
 	artifactController *controllers.ArtifactController,
-	dependencyVulnController *controllers.DependencyVulnController,
 ) AssetRouter {
 	/**
 	Asset scoped router
@@ -71,10 +70,8 @@ func NewAssetRouter(
 	assetRouter.GET("/stats/label-statistics/malicious-packages/", statisticsController.GetAssetLabelMaliciousPackages)
 	assetRouter.GET("/stats/label-statistics/malicious-packages/artifacts/", statisticsController.GetAssetLabelMaliciousPackageArtifacts)
 	assetRouter.GET("/stats/label-statistics/outdated-artifacts/", statisticsController.GetAssetLabelOutdatedArtifacts)
-	assetRouter.GET("/dependency-vulns/", dependencyVulnController.ListByAssetPaged)
-	assetRouter.GET("/dependency-vulns/cves/", dependencyVulnController.ListCVEsByAssetPaged)
-	assetRouter.GET("/components/", componentController.SearchComponentOccurrencesByAsset)
-	assetRouter.GET("/components/packages/", componentController.SearchComponentPackagesByAsset)
+	assetRouter.GET("/impact/", componentController.SearchImpactByAsset)
+	assetRouter.GET("/impact/occurrences/", componentController.ListImpactOccurrencesByAsset)
 	assetRouter.GET("/in-toto/root.layout.json/", intotoController.RootLayout)
 	assetRouter.GET("/members/", assetController.Members)
 	assetRouter.GET("/badges/:badge/", assetController.GetBadges)

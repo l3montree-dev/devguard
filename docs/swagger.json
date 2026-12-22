@@ -7368,85 +7368,6 @@
                 ],
                 "type": "object"
             },
-            "dtos.ComponentOccurrence": {
-                "properties": {
-                    "artifactAssetVersion": {
-                        "type": "string"
-                    },
-                    "artifactName": {
-                        "type": "string"
-                    },
-                    "assetId": {
-                        "type": "string"
-                    },
-                    "assetName": {
-                        "type": "string"
-                    },
-                    "assetSlug": {
-                        "type": "string"
-                    },
-                    "assetVersionName": {
-                        "type": "string"
-                    },
-                    "assetVersionSlug": {
-                        "type": "string"
-                    },
-                    "componentDependencyId": {
-                        "type": "string"
-                    },
-                    "componentPurl": {
-                        "type": "string"
-                    },
-                    "componentVersion": {
-                        "type": "string"
-                    },
-                    "contact": {
-                        "type": "string"
-                    },
-                    "contactDescription": {
-                        "type": "string"
-                    },
-                    "dependencyPurl": {
-                        "type": "string"
-                    },
-                    "organizationId": {
-                        "type": "string"
-                    },
-                    "organizationName": {
-                        "type": "string"
-                    },
-                    "projectId": {
-                        "type": "string"
-                    },
-                    "projectName": {
-                        "type": "string"
-                    },
-                    "projectSlug": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "artifactAssetVersion",
-                    "artifactName",
-                    "assetId",
-                    "assetName",
-                    "assetSlug",
-                    "assetVersionName",
-                    "assetVersionSlug",
-                    "componentDependencyId",
-                    "componentPurl",
-                    "componentVersion",
-                    "contact",
-                    "contactDescription",
-                    "dependencyPurl",
-                    "organizationId",
-                    "organizationName",
-                    "projectId",
-                    "projectName",
-                    "projectSlug"
-                ],
-                "type": "object"
-            },
             "dtos.ComponentOccurrenceAcrossInstance": {
                 "properties": {
                     "purl": {
@@ -7916,69 +7837,6 @@
                     "ticketId",
                     "ticketUrl",
                     "vulnerabilityPath"
-                ],
-                "type": "object"
-            },
-            "dtos.DependencyVulnInArtifact": {
-                "properties": {
-                    "artifactName": {
-                        "type": "string"
-                    },
-                    "assetName": {
-                        "type": "string"
-                    },
-                    "assetSlug": {
-                        "type": "string"
-                    },
-                    "assetVersionName": {
-                        "type": "string"
-                    },
-                    "assetVersionSlug": {
-                        "type": "string"
-                    },
-                    "componentPurl": {
-                        "type": "string"
-                    },
-                    "contact": {
-                        "type": "string"
-                    },
-                    "contactDescription": {
-                        "type": "string"
-                    },
-                    "cveID": {
-                        "type": "string"
-                    },
-                    "cvss": {
-                        "type": "number"
-                    },
-                    "id": {
-                        "type": "string"
-                    },
-                    "projectSlug": {
-                        "type": "string"
-                    },
-                    "risk": {
-                        "type": "number"
-                    },
-                    "state": {
-                        "$ref": "#/components/schemas/dtos.VulnState"
-                    }
-                },
-                "required": [
-                    "artifactName",
-                    "assetName",
-                    "assetSlug",
-                    "assetVersionName",
-                    "assetVersionSlug",
-                    "componentPurl",
-                    "contact",
-                    "contactDescription",
-                    "cveID",
-                    "cvss",
-                    "id",
-                    "projectSlug",
-                    "risk",
-                    "state"
                 ],
                 "type": "object"
             },
@@ -8965,6 +8823,61 @@
                     "maxCvss",
                     "maxRisk",
                     "total"
+                ],
+                "type": "object"
+            },
+            "dtos.ImpactOccurrence": {
+                "properties": {
+                    "artifactId": {
+                        "type": "string"
+                    },
+                    "artifactName": {
+                        "type": "string"
+                    },
+                    "assetName": {
+                        "type": "string"
+                    },
+                    "assetSlug": {
+                        "type": "string"
+                    },
+                    "assetVersionName": {
+                        "type": "string"
+                    },
+                    "assetVersionSlug": {
+                        "type": "string"
+                    },
+                    "componentPurl": {
+                        "type": "string"
+                    },
+                    "contact": {
+                        "type": "string"
+                    },
+                    "contactDescription": {
+                        "type": "string"
+                    },
+                    "dependencyVulnId": {
+                        "type": "string"
+                    },
+                    "projectSlug": {
+                        "type": "string"
+                    },
+                    "state": {
+                        "$ref": "#/components/schemas/dtos.VulnState"
+                    }
+                },
+                "required": [
+                    "artifactId",
+                    "artifactName",
+                    "assetName",
+                    "assetSlug",
+                    "assetVersionName",
+                    "assetVersionSlug",
+                    "componentPurl",
+                    "contact",
+                    "contactDescription",
+                    "dependencyVulnId",
+                    "projectSlug",
+                    "state"
                 ],
                 "type": "object"
             },
@@ -14887,6 +14800,46 @@
                 ],
                 "type": "object"
             },
+            "github_com_l3montree-dev_devguard_dtos.GroupWithItems-dtos_ImpactOccurrence": {
+                "properties": {
+                    "flags": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.ImpactOccurrence"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "maxCvss": {
+                        "type": "number"
+                    },
+                    "maxRisk": {
+                        "type": "number"
+                    },
+                    "total": {
+                        "description": "the number of children on the next level, what the group pages over",
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "flags",
+                    "items",
+                    "key",
+                    "maxCvss",
+                    "maxRisk",
+                    "total"
+                ],
+                "type": "object"
+            },
             "github_com_l3montree-dev_devguard_dtos.GroupWithItems-dtos_KnownExploitedVuln": {
                 "properties": {
                     "flags": {
@@ -15106,60 +15059,6 @@
                     "data": {
                         "items": {
                             "$ref": "#/components/schemas/dtos.ComponentDependency"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "page": {
-                        "type": "integer"
-                    },
-                    "pageSize": {
-                        "type": "integer"
-                    },
-                    "total": {
-                        "type": "integer"
-                    }
-                },
-                "required": [
-                    "data",
-                    "page",
-                    "pageSize",
-                    "total"
-                ],
-                "type": "object"
-            },
-            "github_com_l3montree-dev_devguard_shared.Paged-dtos_ComponentOccurrence": {
-                "properties": {
-                    "data": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.ComponentOccurrence"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
-                    "page": {
-                        "type": "integer"
-                    },
-                    "pageSize": {
-                        "type": "integer"
-                    },
-                    "total": {
-                        "type": "integer"
-                    }
-                },
-                "required": [
-                    "data",
-                    "page",
-                    "pageSize",
-                    "total"
-                ],
-                "type": "object"
-            },
-            "github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact": {
-                "properties": {
-                    "data": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.DependencyVulnInArtifact"
                         },
                         "type": "array",
                         "uniqueItems": false
@@ -15506,6 +15405,33 @@
                 ],
                 "type": "object"
             },
+            "github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_ImpactOccurrence": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_dtos.GroupWithItems-dtos_ImpactOccurrence"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "pageSize": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "data",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "type": "object"
+            },
             "github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_KnownExploitedVuln": {
                 "properties": {
                     "data": {
@@ -15768,38 +15694,6 @@
                     1000000000,
                     60000000000,
                     3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
-                    -9223372036854775808,
-                    9223372036854775807,
-                    1,
-                    1000,
-                    1000000,
-                    1000000000,
-                    60000000000,
-                    3600000000000,
                     1,
                     1000,
                     1000000,
@@ -15809,38 +15703,6 @@
                 ],
                 "type": "integer",
                 "x-enum-varnames": [
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
-                    "minDuration",
-                    "maxDuration",
-                    "Nanosecond",
-                    "Microsecond",
-                    "Millisecond",
-                    "Second",
-                    "Minute",
-                    "Hour",
                     "minDuration",
                     "maxDuration",
                     "Nanosecond",
@@ -18878,186 +18740,6 @@
                 ]
             }
         },
-        "/organizations/{organization}/components": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Only the occurrences of this purl",
-                        "in": "query",
-                        "name": "package",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Search term",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl, artifactName, contact",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_ComponentOccurrence"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search component occurrences within an organization",
-                "tags": [
-                    "Components"
-                ]
-            }
-        },
-        "/organizations/{organization}/components/packages": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Search term",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[total]=desc, sortable: key, total",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search the packages of the labeled artifacts in an organization",
-                "tags": [
-                    "Components"
-                ]
-            }
-        },
         "/organizations/{organization}/config-files/{config-file}": {
             "get": {
                 "parameters": [
@@ -19437,186 +19119,6 @@
                 ]
             }
         },
-        "/organizations/{organization}/dependency-vulns/": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Only the occurrences of this CVE",
-                        "in": "query",
-                        "name": "cve",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "CVE id or an alias of it",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search the dependency vulnerabilities of the labeled artifacts in an organization",
-                "tags": [
-                    "Vulnerabilities"
-                ]
-            }
-        },
-        "/organizations/{organization}/dependency-vulns/cves/": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "CVE id or an alias of it",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[maxRisk]=desc, sortable: key, total, maxRisk, maxCvss",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search the CVEs of the labeled artifacts in an organization",
-                "tags": [
-                    "Vulnerabilities"
-                ]
-            }
-        },
         "/organizations/{organization}/devguard-secrets": {
             "get": {
                 "parameters": [
@@ -19849,6 +19351,171 @@
                 "summary": "List first-party vulnerabilities by organization",
                 "tags": [
                     "Vulnerabilities"
+                ]
+            }
+        },
+        "/organizations/{organization}/impact/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "CVE id, an alias of it or a package purl",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Sort query, e.g. sort[maxRisk]=desc, sortable: key, maxRisk, maxCvss",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Search CVEs and packages in the labeled artifacts of an organization",
+                "tags": [
+                    "Components"
+                ]
+            }
+        },
+        "/organizations/{organization}/impact/occurrences/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "CVE id or package purl",
+                        "in": "query",
+                        "name": "key",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the artifacts",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Artifacts per page",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_ImpactOccurrence"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the labeled artifacts of an organization in which a CVE or package occurs, grouped by artifact",
+                "tags": [
+                    "Components"
                 ]
             }
         },
@@ -22553,118 +22220,6 @@
                 ]
             }
         },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/components": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset slug",
-                        "in": "path",
-                        "name": "assetSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Only the occurrences of this purl",
-                        "in": "query",
-                        "name": "package",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Search term",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl, artifactName, contact",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_ComponentOccurrence"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search component occurrences within an asset",
-                "tags": [
-                    "Components"
-                ]
-            }
-        },
         "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/components/licenses": {
             "get": {
                 "parameters": [
@@ -22731,110 +22286,6 @@
                     }
                 ],
                 "summary": "Get license distribution for an asset",
-                "tags": [
-                    "Components"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/components/packages": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset slug",
-                        "in": "path",
-                        "name": "assetSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Search term",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[total]=desc, sortable: key, total",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search the packages of the labeled artifacts in an asset",
                 "tags": [
                     "Components"
                 ]
@@ -23493,222 +22944,6 @@
                 ]
             }
         },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/dependency-vulns/": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset slug",
-                        "in": "path",
-                        "name": "assetSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Only the occurrences of this CVE",
-                        "in": "query",
-                        "name": "cve",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "CVE id or an alias of it",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search the dependency vulnerabilities of the labeled artifacts in an asset",
-                "tags": [
-                    "Vulnerabilities"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/dependency-vulns/cves/": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Asset slug",
-                        "in": "path",
-                        "name": "assetSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "CVE id or an alias of it",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[maxRisk]=desc, sortable: key, total, maxRisk, maxCvss",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search the CVEs of the labeled artifacts in an asset",
-                "tags": [
-                    "Vulnerabilities"
-                ]
-            }
-        },
         "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/devguard-secrets": {
             "get": {
                 "parameters": [
@@ -24212,6 +23447,207 @@
                 "summary": "Delete an external reference by URL",
                 "tags": [
                     "ExternalReferences"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/impact/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "CVE id, an alias of it or a package purl",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Sort query, e.g. sort[maxRisk]=desc, sortable: key, maxRisk, maxCvss",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Search CVEs and packages in the labeled artifacts of an asset",
+                "tags": [
+                    "Components"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/impact/occurrences/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Asset slug",
+                        "in": "path",
+                        "name": "assetSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "CVE id or package purl",
+                        "in": "query",
+                        "name": "key",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the artifacts",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Artifacts per page",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_ImpactOccurrence"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the labeled artifacts of an asset in which a CVE or package occurs, grouped by artifact",
+                "tags": [
+                    "Components"
                 ]
             }
         },
@@ -35173,204 +34609,6 @@
                 ]
             }
         },
-        "/organizations/{organization}/projects/{projectSlug}/components": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Only the occurrences of this purl",
-                        "in": "query",
-                        "name": "package",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Search term",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl, artifactName, contact",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_ComponentOccurrence"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search component occurrences within a project",
-                "tags": [
-                    "Components"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/components/packages": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Search term",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[total]=desc, sortable: key, total",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search the packages of the labeled artifacts in a project",
-                "tags": [
-                    "Components"
-                ]
-            }
-        },
         "/organizations/{organization}/projects/{projectSlug}/config-files/{config-file}": {
             "get": {
                 "parameters": [
@@ -35594,204 +34832,6 @@
                 "summary": "Get dependency proxy cache statistics for an organization, project or asset",
                 "tags": [
                     "Dependency Firewall"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/dependency-vulns/": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Only the occurrences of this CVE",
-                        "in": "query",
-                        "name": "cve",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "CVE id or an alias of it",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[state]=asc, sortable: cveID, artifactName, contact, state",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_DependencyVulnInArtifact"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search the dependency vulnerabilities of the labeled artifacts in a project",
-                "tags": [
-                    "Vulnerabilities"
-                ]
-            }
-        },
-        "/organizations/{organization}/projects/{projectSlug}/dependency-vulns/cves/": {
-            "get": {
-                "parameters": [
-                    {
-                        "description": "Organization slug",
-                        "in": "path",
-                        "name": "organization",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Project slug",
-                        "in": "path",
-                        "name": "projectSlug",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Page number",
-                        "in": "query",
-                        "name": "page",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "Page size",
-                        "in": "query",
-                        "name": "pageSize",
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "description": "CVE id or an alias of it",
-                        "in": "query",
-                        "name": "search",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
-                        "in": "query",
-                        "name": "labels",
-                        "schema": {
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
-                        },
-                        "style": "form"
-                    },
-                    {
-                        "description": "Sort query, e.g. sort[maxRisk]=desc, sortable: key, total, maxRisk, maxCvss",
-                        "in": "query",
-                        "name": "sort",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
-                                }
-                            }
-                        },
-                        "description": "OK"
-                    }
-                },
-                "security": [
-                    {
-                        "CookieAuth": []
-                    },
-                    {
-                        "PATAuth": []
-                    },
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "summary": "Search the CVEs of the labeled artifacts in a project",
-                "tags": [
-                    "Vulnerabilities"
                 ]
             }
         },
@@ -36142,6 +35182,189 @@
                 "summary": "Sync or delete an externally managed project/asset tree",
                 "tags": [
                     "External Entity"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/impact/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "CVE id, an alias of it or a package purl",
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    },
+                    {
+                        "description": "Sort query, e.g. sort[maxRisk]=desc, sortable: key, maxRisk, maxCvss",
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-dtos_Group"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Search CVEs and packages in the labeled artifacts of a project",
+                "tags": [
+                    "Components"
+                ]
+            }
+        },
+        "/organizations/{organization}/projects/{projectSlug}/impact/occurrences/": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Organization slug",
+                        "in": "path",
+                        "name": "organization",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Project slug",
+                        "in": "path",
+                        "name": "projectSlug",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "CVE id or package purl",
+                        "in": "query",
+                        "name": "key",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page number of the artifacts",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Artifacts per page",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Label texts, only artifacts which have all of them are searched, without labels all artifacts",
+                        "in": "query",
+                        "name": "labels",
+                        "schema": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        "style": "form"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_shared.Paged-github_com_l3montree-dev_devguard_dtos_GroupWithItems-dtos_ImpactOccurrence"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "CookieAuth": []
+                    },
+                    {
+                        "PATAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List the labeled artifacts of a project in which a CVE or package occurs, grouped by artifact",
+                "tags": [
+                    "Components"
                 ]
             }
         },
