@@ -276,7 +276,33 @@ func (r *statisticsRepository) GetArtifactSummary(ctx context.Context, tx *gorm.
 	return summary, err
 }
 
-func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.ArtifactStatistics], error) {
+// Assets are keyed by their path, as slugs are only unique per project.
+const assetGroupKey = "project_slug || '/' || asset_slug"
+
+func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
+	return findGroupsPaged(r.artifactStatisticsQuery(ctx, tx, artifactIDs, search), grouping{
+		key:   assetGroupKey,
+		total: "COUNT(DISTINCT asset_version_slug)",
+		extra: "SUM(open_vulns) AS total_open_vulns",
+	}, pageInfo, "total_open_vulns DESC, group_key ASC")
+}
+
+func (r *statisticsRepository) GetAssetVersionsForAsset(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, assetPath string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], error) {
+	artifacts := func() *gorm.DB {
+		return r.artifactStatisticsQuery(ctx, tx, artifactIDs, search).Where(assetGroupKey+" = ?", assetPath)
+	}
+	return findGroupItemsPaged(artifacts(), grouping{
+		key:   "asset_version_slug",
+		total: "COUNT(*)",
+		extra: "SUM(open_vulns) AS total_open_vulns",
+	}, pageInfo, "total_open_vulns DESC, group_key ASC", func(slugs []string) ([]dtos.ArtifactStatistics, error) {
+		var rows []dtos.ArtifactStatistics
+		err := artifacts().Where("asset_version_slug = ANY (?)", pq.Array(slugs)).Order("open_vulns DESC, artifact_name ASC").Find(&rows).Error
+		return rows, err
+	}, func(artifact dtos.ArtifactStatistics) string { return artifact.AssetVersionSlug })
+}
+
+func (r *statisticsRepository) artifactStatisticsQuery(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, search string) *gorm.DB {
 	query := r.GetDB(ctx, tx).Raw(`
 	WITH vulns AS (
 		SELECT adv.artifact_id,
@@ -325,7 +351,7 @@ func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *go
 	LEFT JOIN vulns v ON v.artifact_id = art.id
 	WHERE art.id = ANY (@artifactIDs)`, map[string]any{"artifactIDs": pq.Array(artifactIDs)})
 
-	return findPaged[dtos.ArtifactStatistics](searchSubquery(r.GetDB(ctx, tx), query, search, "artifact_name", "asset_name"), pageInfo, "open_vulns DESC, artifact_name ASC, asset_name ASC, asset_version_name ASC")
+	return searchSubquery(r.GetDB(ctx, tx), query, search, "artifact_name", "asset_name", "asset_version_name")
 }
 
 // One row per artifact, CVE and component: a dependency vuln exists once per
