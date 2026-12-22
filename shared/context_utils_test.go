@@ -1,12 +1,15 @@
 package shared_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/l3montree-dev/devguard/shared"
+	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -21,6 +24,24 @@ func TestSortQuery(t *testing.T) {
 		sql := q.SQL()
 
 		assert.Equal(t, `"single" asc`, sql)
+	})
+}
+
+func TestGetSortQuery(t *testing.T) {
+	t.Run("ignores malformed sort params and invalid field names", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/?sort=x&sortBy=y&sort[key=asc&sort[]=asc&sort[a-b]=asc&sort[maxRisk]=desc", nil)
+		ctx := echo.New().NewContext(req, httptest.NewRecorder())
+
+		assert.Equal(t, []shared.SortQuery{{Field: "maxRisk", Operator: "desc"}}, shared.GetSortQuery(ctx))
+	})
+}
+
+func TestGetFilterQuery(t *testing.T) {
+	t.Run("ignores malformed filter params and invalid field names", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/?filterQuery=x&filterQuery[state]=open&filterQuery[a-b][is]=1&filterQuery[cve.cvss][is]=10", nil)
+		ctx := echo.New().NewContext(req, httptest.NewRecorder())
+
+		assert.Equal(t, []shared.FilterQuery{{Field: "cve.cvss", FieldValue: "10", Operator: "is"}}, shared.GetFilterQuery(ctx))
 	})
 }
 

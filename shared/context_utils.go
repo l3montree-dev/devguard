@@ -686,29 +686,19 @@ func GetFilterQuery(ctx Context) []FilterQuery {
 	query := ctx.QueryParams()
 	filterQuerys := []FilterQuery{}
 	for key := range query {
-		if !strings.HasPrefix(key, "filterQuery") {
+		// it looks like this: filterQuery[cve.cvss][is]=10
+		brackets, ok := strings.CutPrefix(key, "filterQuery[")
+		if !ok || !strings.HasSuffix(brackets, "]") {
+			continue
+		}
+		field, operator, ok := strings.Cut(strings.TrimSuffix(brackets, "]"), "][")
+		if !ok || !validFieldNameRegex.MatchString(field) {
 			continue
 		}
 
-		// get the value
-		value := query.Get(key)
-		// extract the field and operator from the key
-		// it looks like this: filterQuery[cve.cvss][is]=10
-
-		// remove the filterQuery prefix
-		key = strings.TrimPrefix(key, "filterQuery")
-		// use a regex
-		// get the field
-		field := strings.Split(key, "[")[1]
-		field = strings.TrimSuffix(field, "]")
-
-		// get the operator
-		operator := strings.Split(key, "[")[2]
-		operator = strings.TrimSuffix(operator, "]")
-
 		filterQuerys = append(filterQuerys, FilterQuery{
 			Field:      field,
-			FieldValue: value,
+			FieldValue: query.Get(key),
 			Operator:   operator,
 		})
 	}
@@ -730,25 +720,19 @@ func GetSortQuery(ctx Context) []SortQuery {
 	query := ctx.QueryParams()
 	sortQuerys := []SortQuery{}
 	for key := range query {
-		if !strings.HasPrefix(key, "sort") {
+		// it looks like this: sort[cve.cvss]=desc
+		field, ok := strings.CutPrefix(key, "sort[")
+		if !ok || !strings.HasSuffix(field, "]") {
+			continue
+		}
+		field = strings.TrimSuffix(field, "]")
+		if !validFieldNameRegex.MatchString(field) {
 			continue
 		}
 
-		// get the value
-		operator := query.Get(key)
-		// extract the field and operator from the key
-		// it looks like this: sort[cve.cvss]=desc
-
-		// remove the filterQuery prefix
-		key = strings.TrimPrefix(key, "sort")
-		// use a regex
-		// get the field
-		field := strings.Split(key, "[")[1]
-		field = strings.TrimSuffix(field, "]")
-
 		sortQuerys = append(sortQuerys, SortQuery{
 			Field:    field,
-			Operator: operator,
+			Operator: query.Get(key),
 		})
 	}
 
