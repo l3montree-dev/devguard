@@ -505,6 +505,7 @@ components:
           type: string
         fingerprint:
           $ref: '#/components/schemas/cyclonedx.Hash'
+          description: New in 1.7
         issuerName:
           type: string
         notValidAfter:
@@ -1836,7 +1837,6 @@ components:
       - workflows
       type: object
     cyclonedx.Hash:
-      description: New in 1.7
       properties:
         alg:
           $ref: '#/components/schemas/cyclonedx.HashAlgorithm'
@@ -2713,6 +2713,7 @@ components:
           uniqueItems: false
         manufacture:
           $ref: '#/components/schemas/cyclonedx.OrganizationalEntity'
+          description: 'Deprecated: Use Component Manufacturer instead.'
         manufacturer:
           $ref: '#/components/schemas/cyclonedx.OrganizationalEntity'
         properties:
@@ -2766,7 +2767,6 @@ components:
       - phone
       type: object
     cyclonedx.OrganizationalEntity:
-      description: 'Deprecated: Use Component Manufacturer instead.'
       properties:
         address:
           $ref: '#/components/schemas/cyclonedx.PostalAddress'
@@ -2987,6 +2987,7 @@ components:
           type: string
         fingerprint:
           $ref: '#/components/schemas/cyclonedx.Hash'
+          description: New in 1.7
         format:
           type: string
         id:
@@ -5646,6 +5647,11 @@ components:
           type: string
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
+          enum:
+          - accepted
+          - falsePositive
+          - reopened
+          - comment
         justification:
           maxLength: 4000
           type: string
@@ -5714,7 +5720,6 @@ components:
       - waitDuration
       type: object
     dtos.DatabaseSpecifics:
-      description: specific additional information, not standardized
       properties:
         cwe_ids:
           description: array of cwe ids associated with this vulnerability
@@ -6278,7 +6283,6 @@ components:
       - url
       type: object
     dtos.ExternalReferenceType:
-      description: only set for kind url
       enum:
       - cyclonedx
       - csaf
@@ -6689,25 +6693,6 @@ components:
       type: object
     dtos.InstanceUsageStatistics:
       type: object
-    dtos.InvitationResponse:
-      properties:
-        code:
-          type: string
-        email:
-          type: string
-        expiryDate:
-          type: string
-        id:
-          type: string
-        invitationStatus:
-          $ref: '#/components/schemas/dtos.InvitationStatus'
-      required:
-      - code
-      - email
-      - expiryDate
-      - id
-      - invitationStatus
-      type: object
     dtos.InvitationStatus:
       enum:
       - pending
@@ -6726,6 +6711,8 @@ components:
       type: object
     dtos.InvitedUser:
       properties:
+        code:
+          type: string
         email:
           type: string
         expiryDate:
@@ -6735,6 +6722,7 @@ components:
         invitationStatus:
           $ref: '#/components/schemas/dtos.InvitationStatus'
       required:
+      - code
       - email
       - expiryDate
       - id
@@ -7093,8 +7081,6 @@ components:
       enum:
       - user
       - invitation
-      - user
-      - invitation
       type: string
       x-enum-varnames:
       - MemberTypeUser
@@ -7104,12 +7090,6 @@ components:
       - low
       - high
       - X
-      - X
-      - low
-      - high
-      - X
-      - low
-      - high
       type: string
       x-enum-varnames:
       - MACLow
@@ -7122,16 +7102,6 @@ components:
       - local
       - physical
       - X
-      - X
-      - network
-      - adjacent
-      - local
-      - physical
-      - X
-      - network
-      - adjacent
-      - local
-      - physical
       type: string
       x-enum-varnames:
       - MAVNetwork
@@ -7145,14 +7115,6 @@ components:
       - low
       - high
       - X
-      - X
-      - none
-      - low
-      - high
-      - X
-      - none
-      - low
-      - high
       type: string
       x-enum-varnames:
       - MPRNone
@@ -7161,30 +7123,6 @@ components:
       - MPRNotDefined
     dtos.ModifiedRequirementLevel:
       enum:
-      - X
-      - none
-      - low
-      - high
-      - X
-      - none
-      - low
-      - high
-      - X
-      - none
-      - low
-      - high
-      - X
-      - none
-      - low
-      - high
-      - X
-      - none
-      - low
-      - high
-      - X
-      - none
-      - low
-      - high
       - X
       - none
       - low
@@ -7200,12 +7138,6 @@ components:
       - unchanged
       - changed
       - X
-      - X
-      - unchanged
-      - changed
-      - X
-      - unchanged
-      - changed
       type: string
       x-enum-varnames:
       - MSUnchanged
@@ -7213,12 +7145,6 @@ components:
       - MSNotDefined
     dtos.ModifiedUserInteraction:
       enum:
-      - X
-      - none
-      - required
-      - X
-      - none
-      - required
       - X
       - none
       - required
@@ -7241,6 +7167,7 @@ components:
           uniqueItems: false
         database_specific:
           $ref: '#/components/schemas/dtos.DatabaseSpecifics'
+          description: specific additional information, not standardized
         details:
           type: string
         id:
@@ -8056,6 +7983,7 @@ components:
           type: string
         parent:
           $ref: '#/components/schemas/dtos.Project'
+          description: recursive structure
         parentId:
           type: string
         repositoryId:
@@ -8201,6 +8129,7 @@ components:
           type: string
         parent:
           $ref: '#/components/schemas/dtos.Project'
+          description: recursive structure
         parentId:
           type: string
         repositoryId:
@@ -8529,24 +8458,6 @@ components:
       type: object
     dtos.RequirementLevel:
       enum:
-      - low
-      - medium
-      - high
-      - low
-      - medium
-      - high
-      - low
-      - medium
-      - high
-      - low
-      - medium
-      - high
-      - low
-      - medium
-      - high
-      - low
-      - medium
-      - high
       - low
       - medium
       - high
@@ -9078,6 +8989,11 @@ components:
           uniqueItems: false
         eventType:
           $ref: '#/components/schemas/dtos.VulnEventType'
+          enum:
+          - accepted
+          - falsePositive
+          - reopened
+          - comment
       required:
       - celExpression
       - eventType
@@ -9140,6 +9056,7 @@ components:
           type: integer
         type:
           $ref: '#/components/schemas/dtos.ExternalReferenceType'
+          description: only set for kind url
         updatedAt:
           description: nil for an upstream URL that never yielded a rule
           type: string
@@ -9155,9 +9072,6 @@ components:
       type: object
     dtos.VEXDatasetKind:
       enum:
-      - url
-      - upload
-      - instance
       - url
       - upload
       - instance
@@ -9369,14 +9283,6 @@ components:
       - detectedInArtifact
       - fixedInArtifact
       - rawRiskAssessmentUpdated
-      - accepted
-      - falsePositive
-      - reopened
-      - comment
-      - accepted
-      - falsePositive
-      - reopened
-      - comment
       type: string
       x-enum-varnames:
       - EventTypeFixed
@@ -10103,6 +10009,9 @@ components:
           type: string
         target_cve_data:
           $ref: '#/components/schemas/github_com_l3montree-dev_devguard_database_models.CVE'
+          description: |-
+            TargetCVEData is populated by GORM nested preload. It is nil when the target
+            CVE does not exist in this database — no DB-level FK constraint is added.
       required:
       - relationship_type
       - source_cve
@@ -11775,6 +11684,19 @@ components:
       - 1000
       - 1000000
       - 1000000000
+      - 60000000000
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
       type: integer
       x-enum-varnames:
       - minDuration
@@ -11801,6 +11723,19 @@ components:
       - Microsecond
       - Millisecond
       - Second
+      - Minute
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
     transformer.MinimalTree:
       properties:
         dependencies:
@@ -14754,7 +14689,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/dtos.InvitationResponse'
+                $ref: '#/components/schemas/dtos.InvitedUser'
           description: OK
       security:
       - CookieAuth: []
@@ -20996,10 +20931,16 @@ paths:
           type: string
       requestBody:
         content:
-          application/x-www-form-urlencoded:
+          multipart/form-data:
             schema:
-              title: file
-              type: file
+              properties:
+                file:
+                  description: SBOM file
+                  format: binary
+                  type: string
+              required:
+              - file
+              type: object
         description: SBOM file
         required: true
       responses:
