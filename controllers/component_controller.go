@@ -238,7 +238,29 @@ func (componentController *ComponentController) ListPaged(ctx shared.Context) er
 // @Router /organizations/{organization}/projects/{projectSlug}/components [get]
 func (componentController *ComponentController) SearchComponentOccurrences(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-	return componentController.searchComponentOccurrences(ctx, &project.ID)
+	return componentController.searchComponentOccurrences(ctx, &project.ID, nil)
+}
+
+// @Summary Search component occurrences within an asset
+// @Tags Components
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param package query string false "Only the occurrences of this purl"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Search term"
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Param sort query string false "Sort query, e.g. sort[contact]=asc, sortable: dependencyPurl, artifactName, contact"
+// @Success 200 {object} shared.Paged[dtos.ComponentOccurrence]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/components [get]
+func (componentController *ComponentController) SearchComponentOccurrencesByAsset(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
+	return componentController.searchComponentOccurrences(ctx, &project.ID, &asset.ID)
 }
 
 // @Summary Search component occurrences within an organization
@@ -256,7 +278,7 @@ func (componentController *ComponentController) SearchComponentOccurrences(ctx s
 // @Success 200 {object} shared.Paged[dtos.ComponentOccurrence]
 // @Router /organizations/{organization}/components [get]
 func (componentController *ComponentController) SearchComponentOccurrencesByOrganization(ctx shared.Context) error {
-	return componentController.searchComponentOccurrences(ctx, nil)
+	return componentController.searchComponentOccurrences(ctx, nil, nil)
 }
 
 // @Summary Search the packages of the labeled artifacts in a project
@@ -275,7 +297,28 @@ func (componentController *ComponentController) SearchComponentOccurrencesByOrga
 // @Router /organizations/{organization}/projects/{projectSlug}/components/packages [get]
 func (componentController *ComponentController) SearchComponentPackages(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-	return componentController.searchComponentPackages(ctx, &project.ID)
+	return componentController.searchComponentPackages(ctx, &project.ID, nil)
+}
+
+// @Summary Search the packages of the labeled artifacts in an asset
+// @Tags Components
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "Search term"
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Param sort query string false "Sort query, e.g. sort[total]=desc, sortable: key, total"
+// @Success 200 {object} shared.Paged[dtos.Group]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/components/packages [get]
+func (componentController *ComponentController) SearchComponentPackagesByAsset(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
+	return componentController.searchComponentPackages(ctx, &project.ID, &asset.ID)
 }
 
 // @Summary Search the packages of the labeled artifacts in an organization
@@ -292,12 +335,12 @@ func (componentController *ComponentController) SearchComponentPackages(ctx shar
 // @Success 200 {object} shared.Paged[dtos.Group]
 // @Router /organizations/{organization}/components/packages [get]
 func (componentController *ComponentController) SearchComponentPackagesByOrganization(ctx shared.Context) error {
-	return componentController.searchComponentPackages(ctx, nil)
+	return componentController.searchComponentPackages(ctx, nil, nil)
 }
 
-func (componentController *ComponentController) searchComponentPackages(ctx shared.Context, projectID *uuid.UUID) error {
+func (componentController *ComponentController) searchComponentPackages(ctx shared.Context, projectID, assetID *uuid.UUID) error {
 	pageInfo := shared.GetPageInfo(ctx)
-	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, shared.GetLabelsQuery(ctx))
+	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, assetID, shared.GetLabelsQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
 	}
@@ -312,12 +355,12 @@ func (componentController *ComponentController) searchComponentPackages(ctx shar
 	return ctx.JSON(200, packages)
 }
 
-func (componentController *ComponentController) searchComponentOccurrences(ctx shared.Context, projectID *uuid.UUID) error {
+func (componentController *ComponentController) searchComponentOccurrences(ctx shared.Context, projectID, assetID *uuid.UUID) error {
 	org := shared.GetOrg(ctx)
 	pageInfo := shared.GetPageInfo(ctx)
 	search := strings.TrimSpace(ctx.QueryParam("search"))
 
-	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, org.ID, projectID, shared.GetLabelsQuery(ctx))
+	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, org.ID, projectID, assetID, shared.GetLabelsQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
 	}

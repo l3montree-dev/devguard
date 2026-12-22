@@ -298,8 +298,8 @@ func (_c *StatisticsService_GetComponentRisk_Call) RunAndReturn(run func(ctx con
 }
 
 // GetLabelStatistics provides a mock function for the type StatisticsService
-func (_mock *StatisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start time.Time, end time.Time) (dtos.LabelStatistics, error) {
-	ret := _mock.Called(ctx, orgID, projectID, labels, start, end)
+func (_mock *StatisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, labels []string, start time.Time, end time.Time) (dtos.LabelStatistics, error) {
+	ret := _mock.Called(ctx, orgID, projectID, assetID, labels, start, end)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetLabelStatistics")
@@ -307,16 +307,16 @@ func (_mock *StatisticsService) GetLabelStatistics(ctx context.Context, orgID uu
 
 	var r0 dtos.LabelStatistics
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, []string, time.Time, time.Time) (dtos.LabelStatistics, error)); ok {
-		return returnFunc(ctx, orgID, projectID, labels, start, end)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, *uuid.UUID, []string, time.Time, time.Time) (dtos.LabelStatistics, error)); ok {
+		return returnFunc(ctx, orgID, projectID, assetID, labels, start, end)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, []string, time.Time, time.Time) dtos.LabelStatistics); ok {
-		r0 = returnFunc(ctx, orgID, projectID, labels, start, end)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, *uuid.UUID, []string, time.Time, time.Time) dtos.LabelStatistics); ok {
+		r0 = returnFunc(ctx, orgID, projectID, assetID, labels, start, end)
 	} else {
 		r0 = ret.Get(0).(dtos.LabelStatistics)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, *uuid.UUID, []string, time.Time, time.Time) error); ok {
-		r1 = returnFunc(ctx, orgID, projectID, labels, start, end)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, *uuid.UUID, *uuid.UUID, []string, time.Time, time.Time) error); ok {
+		r1 = returnFunc(ctx, orgID, projectID, assetID, labels, start, end)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -332,14 +332,15 @@ type StatisticsService_GetLabelStatistics_Call struct {
 //   - ctx context.Context
 //   - orgID uuid.UUID
 //   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
 //   - labels []string
 //   - start time.Time
 //   - end time.Time
-func (_e *StatisticsService_Expecter) GetLabelStatistics(ctx any, orgID any, projectID any, labels any, start any, end any) *StatisticsService_GetLabelStatistics_Call {
-	return &StatisticsService_GetLabelStatistics_Call{Call: _e.mock.On("GetLabelStatistics", ctx, orgID, projectID, labels, start, end)}
+func (_e *StatisticsService_Expecter) GetLabelStatistics(ctx any, orgID any, projectID any, assetID any, labels any, start any, end any) *StatisticsService_GetLabelStatistics_Call {
+	return &StatisticsService_GetLabelStatistics_Call{Call: _e.mock.On("GetLabelStatistics", ctx, orgID, projectID, assetID, labels, start, end)}
 }
 
-func (_c *StatisticsService_GetLabelStatistics_Call) Run(run func(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start time.Time, end time.Time)) *StatisticsService_GetLabelStatistics_Call {
+func (_c *StatisticsService_GetLabelStatistics_Call) Run(run func(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, labels []string, start time.Time, end time.Time)) *StatisticsService_GetLabelStatistics_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -353,17 +354,21 @@ func (_c *StatisticsService_GetLabelStatistics_Call) Run(run func(ctx context.Co
 		if args[2] != nil {
 			arg2 = args[2].(*uuid.UUID)
 		}
-		var arg3 []string
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].([]string)
+			arg3 = args[3].(*uuid.UUID)
 		}
-		var arg4 time.Time
+		var arg4 []string
 		if args[4] != nil {
-			arg4 = args[4].(time.Time)
+			arg4 = args[4].([]string)
 		}
 		var arg5 time.Time
 		if args[5] != nil {
 			arg5 = args[5].(time.Time)
+		}
+		var arg6 time.Time
+		if args[6] != nil {
+			arg6 = args[6].(time.Time)
 		}
 		run(
 			arg0,
@@ -372,6 +377,7 @@ func (_c *StatisticsService_GetLabelStatistics_Call) Run(run func(ctx context.Co
 			arg3,
 			arg4,
 			arg5,
+			arg6,
 		)
 	})
 	return _c
@@ -382,7 +388,7 @@ func (_c *StatisticsService_GetLabelStatistics_Call) Return(labelStatistics dtos
 	return _c
 }
 
-func (_c *StatisticsService_GetLabelStatistics_Call) RunAndReturn(run func(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start time.Time, end time.Time) (dtos.LabelStatistics, error)) *StatisticsService_GetLabelStatistics_Call {
+func (_c *StatisticsService_GetLabelStatistics_Call) RunAndReturn(run func(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, labels []string, start time.Time, end time.Time) (dtos.LabelStatistics, error)) *StatisticsService_GetLabelStatistics_Call {
 	_c.Call.Return(run)
 	return _c
 }
