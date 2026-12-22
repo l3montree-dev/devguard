@@ -255,7 +255,7 @@ func (l *LabelController) ListOnProjectLevel(ctx shared.Context) error {
 // @Router /organizations/{organization}/stats/labels/ [get]
 func (l *LabelController) ListUniqueLabelsOnOrgLevel(ctx shared.Context) error {
 	org := shared.GetOrg(ctx)
-	labels, err := l.labelRepository.ListUniqueLabels(ctx.Request().Context(), nil, org.ID, nil)
+	labels, err := l.labelRepository.ListUniqueLabels(ctx.Request().Context(), nil, org.ID, nil, nil)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not find labels for this org").WithInternal(err)
 	}
@@ -274,7 +274,28 @@ func (l *LabelController) ListUniqueLabelsOnOrgLevel(ctx shared.Context) error {
 func (l *LabelController) ListUniqueLabelsOnProjectLevel(ctx shared.Context) error {
 	org := shared.GetOrg(ctx)
 	project := shared.GetProject(ctx)
-	labels, err := l.labelRepository.ListUniqueLabels(ctx.Request().Context(), nil, org.ID, &project.ID)
+	labels, err := l.labelRepository.ListUniqueLabels(ctx.Request().Context(), nil, org.ID, &project.ID, nil)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not find labels for this project").WithInternal(err)
+	}
+	return ctx.JSON(200, transformer.LabelsToDTO(labels))
+}
+
+// @Summary List the labels available to an asset, one per text
+// @Tags Label
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Success 200 {array} dtos.Label
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/labels/ [get]
+func (l *LabelController) ListUniqueLabelsOnAssetLevel(ctx shared.Context) error {
+	org := shared.GetOrg(ctx)
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
+	labels, err := l.labelRepository.ListUniqueLabels(ctx.Request().Context(), nil, org.ID, &project.ID, &asset.ID)
 	if err != nil {
 		return echo.NewHTTPError(500, "could not find labels for this project").WithInternal(err)
 	}

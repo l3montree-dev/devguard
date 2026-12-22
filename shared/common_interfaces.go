@@ -220,7 +220,7 @@ type ArtifactRepository interface {
 	CleanupOrphanedRecords(ctx context.Context) error
 	GetByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.Artifact, error)
 	GetByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.Artifact, error)
-	GetArtifactIDsByLabels(ctx context.Context, tx DB, orgID uuid.UUID, projectID *uuid.UUID, labels []string) ([]uuid.UUID, error)
+	GetArtifactIDsByLabels(ctx context.Context, tx DB, orgID uuid.UUID, projectID, assetID *uuid.UUID, labels []string) ([]uuid.UUID, error)
 }
 
 type ReleaseRepository interface {
@@ -773,7 +773,7 @@ type StatisticsService interface {
 	GetArtifactRiskHistory(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID, start time.Time, end time.Time) ([]models.ArtifactRiskHistory, error)
 	GetArtifactRiskHistoryWithVersion(ctx context.Context, artifactName *string, assetID uuid.UUID, start time.Time, end time.Time) ([]models.ArtifactRiskHistoryWithVersion, error)
 	GetComponentRisk(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID) (map[string]models.Distribution, error)
-	GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start, end time.Time) (dtos.LabelStatistics, error)
+	GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID, assetID *uuid.UUID, labels []string, start, end time.Time) (dtos.LabelStatistics, error)
 }
 
 type OpenSourceInsightService interface {
@@ -1117,6 +1117,6 @@ type LabelRepository interface {
 	DeleteLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error
 	DeleteAllLabelAttachments(ctx context.Context, tx *gorm.DB, labelID uuid.UUID) error
 	ListThroughHierarchy(ctx context.Context, tx *gorm.DB, orgID, projectID, assetID *uuid.UUID) ([]models.Label, error)
-	ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error)
+	ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID, assetID *uuid.UUID) ([]models.Label, error)
 	SyncRuleLabels(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error
 }

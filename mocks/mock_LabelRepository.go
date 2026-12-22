@@ -768,8 +768,8 @@ func (_c *LabelRepository_ListThroughHierarchy_Call) RunAndReturn(run func(ctx c
 }
 
 // ListUniqueLabels provides a mock function for the type LabelRepository
-func (_mock *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error) {
-	ret := _mock.Called(ctx, tx, orgID, projectID)
+func (_mock *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.Label, error) {
+	ret := _mock.Called(ctx, tx, orgID, projectID, assetID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListUniqueLabels")
@@ -777,18 +777,18 @@ func (_mock *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB,
 
 	var r0 []models.Label
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID) ([]models.Label, error)); ok {
-		return returnFunc(ctx, tx, orgID, projectID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) ([]models.Label, error)); ok {
+		return returnFunc(ctx, tx, orgID, projectID, assetID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID) []models.Label); ok {
-		r0 = returnFunc(ctx, tx, orgID, projectID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) []models.Label); ok {
+		r0 = returnFunc(ctx, tx, orgID, projectID, assetID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]models.Label)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, tx, orgID, projectID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *gorm.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, orgID, projectID, assetID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -805,11 +805,12 @@ type LabelRepository_ListUniqueLabels_Call struct {
 //   - tx *gorm.DB
 //   - orgID uuid.UUID
 //   - projectID *uuid.UUID
-func (_e *LabelRepository_Expecter) ListUniqueLabels(ctx any, tx any, orgID any, projectID any) *LabelRepository_ListUniqueLabels_Call {
-	return &LabelRepository_ListUniqueLabels_Call{Call: _e.mock.On("ListUniqueLabels", ctx, tx, orgID, projectID)}
+//   - assetID *uuid.UUID
+func (_e *LabelRepository_Expecter) ListUniqueLabels(ctx any, tx any, orgID any, projectID any, assetID any) *LabelRepository_ListUniqueLabels_Call {
+	return &LabelRepository_ListUniqueLabels_Call{Call: _e.mock.On("ListUniqueLabels", ctx, tx, orgID, projectID, assetID)}
 }
 
-func (_c *LabelRepository_ListUniqueLabels_Call) Run(run func(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID)) *LabelRepository_ListUniqueLabels_Call {
+func (_c *LabelRepository_ListUniqueLabels_Call) Run(run func(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID)) *LabelRepository_ListUniqueLabels_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -827,11 +828,16 @@ func (_c *LabelRepository_ListUniqueLabels_Call) Run(run func(ctx context.Contex
 		if args[3] != nil {
 			arg3 = args[3].(*uuid.UUID)
 		}
+		var arg4 *uuid.UUID
+		if args[4] != nil {
+			arg4 = args[4].(*uuid.UUID)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -842,7 +848,7 @@ func (_c *LabelRepository_ListUniqueLabels_Call) Return(labels []models.Label, e
 	return _c
 }
 
-func (_c *LabelRepository_ListUniqueLabels_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error)) *LabelRepository_ListUniqueLabels_Call {
+func (_c *LabelRepository_ListUniqueLabels_Call) RunAndReturn(run func(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.Label, error)) *LabelRepository_ListUniqueLabels_Call {
 	_c.Call.Return(run)
 	return _c
 }

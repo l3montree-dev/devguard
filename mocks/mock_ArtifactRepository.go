@@ -745,8 +745,8 @@ func (_c *ArtifactRepository_GetAllArtifactAffectedByDependencyVuln_Call) RunAnd
 }
 
 // GetArtifactIDsByLabels provides a mock function for the type ArtifactRepository
-func (_mock *ArtifactRepository) GetArtifactIDsByLabels(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, labels []string) ([]uuid.UUID, error) {
-	ret := _mock.Called(ctx, tx, orgID, projectID, labels)
+func (_mock *ArtifactRepository) GetArtifactIDsByLabels(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, labels []string) ([]uuid.UUID, error) {
+	ret := _mock.Called(ctx, tx, orgID, projectID, assetID, labels)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetArtifactIDsByLabels")
@@ -754,18 +754,18 @@ func (_mock *ArtifactRepository) GetArtifactIDsByLabels(ctx context.Context, tx 
 
 	var r0 []uuid.UUID
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, []string) ([]uuid.UUID, error)); ok {
-		return returnFunc(ctx, tx, orgID, projectID, labels)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, []string) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, tx, orgID, projectID, assetID, labels)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, []string) []uuid.UUID); ok {
-		r0 = returnFunc(ctx, tx, orgID, projectID, labels)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, []string) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, tx, orgID, projectID, assetID, labels)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]uuid.UUID)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, []string) error); ok {
-		r1 = returnFunc(ctx, tx, orgID, projectID, labels)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, []string) error); ok {
+		r1 = returnFunc(ctx, tx, orgID, projectID, assetID, labels)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -782,12 +782,13 @@ type ArtifactRepository_GetArtifactIDsByLabels_Call struct {
 //   - tx shared.DB
 //   - orgID uuid.UUID
 //   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
 //   - labels []string
-func (_e *ArtifactRepository_Expecter) GetArtifactIDsByLabels(ctx any, tx any, orgID any, projectID any, labels any) *ArtifactRepository_GetArtifactIDsByLabels_Call {
-	return &ArtifactRepository_GetArtifactIDsByLabels_Call{Call: _e.mock.On("GetArtifactIDsByLabels", ctx, tx, orgID, projectID, labels)}
+func (_e *ArtifactRepository_Expecter) GetArtifactIDsByLabels(ctx any, tx any, orgID any, projectID any, assetID any, labels any) *ArtifactRepository_GetArtifactIDsByLabels_Call {
+	return &ArtifactRepository_GetArtifactIDsByLabels_Call{Call: _e.mock.On("GetArtifactIDsByLabels", ctx, tx, orgID, projectID, assetID, labels)}
 }
 
-func (_c *ArtifactRepository_GetArtifactIDsByLabels_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, labels []string)) *ArtifactRepository_GetArtifactIDsByLabels_Call {
+func (_c *ArtifactRepository_GetArtifactIDsByLabels_Call) Run(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, labels []string)) *ArtifactRepository_GetArtifactIDsByLabels_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -805,9 +806,13 @@ func (_c *ArtifactRepository_GetArtifactIDsByLabels_Call) Run(run func(ctx conte
 		if args[3] != nil {
 			arg3 = args[3].(*uuid.UUID)
 		}
-		var arg4 []string
+		var arg4 *uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].([]string)
+			arg4 = args[4].(*uuid.UUID)
+		}
+		var arg5 []string
+		if args[5] != nil {
+			arg5 = args[5].([]string)
 		}
 		run(
 			arg0,
@@ -815,6 +820,7 @@ func (_c *ArtifactRepository_GetArtifactIDsByLabels_Call) Run(run func(ctx conte
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -825,7 +831,7 @@ func (_c *ArtifactRepository_GetArtifactIDsByLabels_Call) Return(uUIDs []uuid.UU
 	return _c
 }
 
-func (_c *ArtifactRepository_GetArtifactIDsByLabels_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, labels []string) ([]uuid.UUID, error)) *ArtifactRepository_GetArtifactIDsByLabels_Call {
+func (_c *ArtifactRepository_GetArtifactIDsByLabels_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, orgID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, labels []string) ([]uuid.UUID, error)) *ArtifactRepository_GetArtifactIDsByLabels_Call {
 	_c.Call.Return(run)
 	return _c
 }

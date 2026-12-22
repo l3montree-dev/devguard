@@ -236,7 +236,28 @@ func (componentController *ComponentController) ListPaged(ctx shared.Context) er
 // @Router /organizations/{organization}/projects/{projectSlug}/impact/ [get]
 func (componentController *ComponentController) SearchImpact(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-	return componentController.searchImpact(ctx, &project.ID)
+	return componentController.searchImpact(ctx, &project.ID, nil)
+}
+
+// @Summary Search CVEs and packages in the labeled artifacts of an asset
+// @Tags Components
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
+// @Param search query string false "CVE id, an alias of it or a package purl"
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: key, maxRisk, maxCvss"
+// @Success 200 {object} shared.Paged[dtos.Group]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/impact/ [get]
+func (componentController *ComponentController) SearchImpactByAsset(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
+	return componentController.searchImpact(ctx, &project.ID, &asset.ID)
 }
 
 // @Summary Search CVEs and packages in the labeled artifacts of an organization
@@ -253,7 +274,7 @@ func (componentController *ComponentController) SearchImpact(ctx shared.Context)
 // @Success 200 {object} shared.Paged[dtos.Group]
 // @Router /organizations/{organization}/impact/ [get]
 func (componentController *ComponentController) SearchImpactByOrganization(ctx shared.Context) error {
-	return componentController.searchImpact(ctx, nil)
+	return componentController.searchImpact(ctx, nil, nil)
 }
 
 // @Summary List the labeled artifacts of a project in which a CVE or package occurs, grouped by artifact
@@ -271,7 +292,27 @@ func (componentController *ComponentController) SearchImpactByOrganization(ctx s
 // @Router /organizations/{organization}/projects/{projectSlug}/impact/occurrences/ [get]
 func (componentController *ComponentController) ListImpactOccurrences(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-	return componentController.listImpactOccurrences(ctx, &project.ID)
+	return componentController.listImpactOccurrences(ctx, &project.ID, nil)
+}
+
+// @Summary List the labeled artifacts of an asset in which a CVE or package occurs, grouped by artifact
+// @Tags Components
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param key query string true "CVE id or package purl"
+// @Param page query int false "Page number of the artifacts"
+// @Param pageSize query int false "Artifacts per page"
+// @Param labels query []string false "Label texts, only artifacts which have all of them are searched, without labels all artifacts" collectionFormat(multi)
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.ImpactOccurrence]]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/impact/occurrences/ [get]
+func (componentController *ComponentController) ListImpactOccurrencesByAsset(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
+	return componentController.listImpactOccurrences(ctx, &project.ID, &asset.ID)
 }
 
 // @Summary List the labeled artifacts of an organization in which a CVE or package occurs, grouped by artifact
@@ -287,11 +328,11 @@ func (componentController *ComponentController) ListImpactOccurrences(ctx shared
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.ImpactOccurrence]]
 // @Router /organizations/{organization}/impact/occurrences/ [get]
 func (componentController *ComponentController) ListImpactOccurrencesByOrganization(ctx shared.Context) error {
-	return componentController.listImpactOccurrences(ctx, nil)
+	return componentController.listImpactOccurrences(ctx, nil, nil)
 }
 
-func (componentController *ComponentController) searchImpact(ctx shared.Context, projectID *uuid.UUID) error {
-	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, shared.GetLabelsQuery(ctx))
+func (componentController *ComponentController) searchImpact(ctx shared.Context, projectID, assetID *uuid.UUID) error {
+	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, assetID, shared.GetLabelsQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
 	}
@@ -302,12 +343,12 @@ func (componentController *ComponentController) searchImpact(ctx shared.Context,
 	return ctx.JSON(200, groups)
 }
 
-func (componentController *ComponentController) listImpactOccurrences(ctx shared.Context, projectID *uuid.UUID) error {
+func (componentController *ComponentController) listImpactOccurrences(ctx shared.Context, projectID, assetID *uuid.UUID) error {
 	key := ctx.QueryParam("key")
 	if key == "" {
 		return echo.NewHTTPError(400, "key is required")
 	}
-	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, shared.GetLabelsQuery(ctx))
+	artifactIDs, err := componentController.artifactRepository.GetArtifactIDsByLabels(ctx.Request().Context(), nil, shared.GetOrg(ctx).ID, projectID, assetID, shared.GetLabelsQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get artifacts by labels").WithInternal(err)
 	}

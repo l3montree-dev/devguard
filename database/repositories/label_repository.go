@@ -134,13 +134,17 @@ func (l *LabelRepository) DeleteAllLabelAttachments(ctx context.Context, tx *gor
 	return l.GetDB(ctx, tx).Exec("DELETE FROM projects_assets_artifacts_labels WHERE label_id = ?", labelID).Error
 }
 
-func (l *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error) {
+func (l *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID, assetID *uuid.UUID) ([]models.Label, error) {
 	labels := []models.Label{}
 	query := l.GetDB(ctx, tx).Model(&models.Label{}).
 		Select("DISTINCT ON (label) *").
 		Where("organization_id = ?", orgID)
 
-	if projectID != nil {
+	if assetID != nil {
+		query = query.Where(`(project_id IS NULL AND asset_id IS NULL) OR
+			(asset_id IS NULL AND project_id IN (SELECT id FROM (`+ancestorProjectsSQL("(SELECT project_id FROM assets WHERE id = ?)")+`) ancestor_projects)) OR
+			asset_id = ?`, *assetID, *assetID)
+	} else if projectID != nil {
 		query = query.Where(`(project_id IS NULL AND asset_id IS NULL) OR
 			(asset_id IS NULL AND project_id IN (`+ancestorProjectIDsSQL+`)) OR
 			project_id IN (`+descendantProjectIDsSQL+`)`, *projectID, *projectID)
