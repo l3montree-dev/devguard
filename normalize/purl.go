@@ -184,8 +184,8 @@ func Purlify(artifactName string, assetVersionName string) string {
 		qualifiers = "?" + parts[1]
 	}
 
-	// Remove existing version if present
-	if at := strings.LastIndex(base, "@"); at != -1 {
+	// an @ before the last / belongs to a scoped name like @opencode/docs, not to a version
+	if at := strings.LastIndex(base, "@"); at > strings.LastIndex(base, "/") {
 		base = base[:at]
 	}
 
