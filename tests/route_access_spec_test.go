@@ -435,6 +435,7 @@ var routeAccess = []routeSpec{
 	route("GET", assetPath+"/pats/", Admin, ManageScope),
 	route("POST", assetPath+"/pats/", Admin, ManageScope),
 	route("DELETE", assetPath+"/pats/:tokenID/", Admin, ManageScope),
+	route("GET", assetPath+"/pipeline/", Read, NoScope),
 	route("POST", assetPath+"/pipeline-trigger/", Admin, ManageScope),
 	route("GET", assetPath+"/refs/", Read, NoScope),
 	route("POST", assetPath+"/refs/", Admin, ManageScope),
