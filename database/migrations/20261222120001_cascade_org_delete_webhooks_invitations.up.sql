@@ -49,3 +49,6 @@ CREATE INDEX IF NOT EXISTS idx_logs_project_id ON public.logs USING hash (projec
 CREATE INDEX IF NOT EXISTS idx_logs_asset_id ON public.logs USING hash (asset_id);
 
 DROP TABLE IF EXISTS public.project_risk_history;
+DROP TABLE IF EXISTS public.project_enabled_policies;
+DROP TABLE IF EXISTS public.policies;
+DROP TABLE IF EXISTS public.mapped_controls;

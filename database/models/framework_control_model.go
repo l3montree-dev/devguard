@@ -28,16 +28,6 @@ type FrameworkControl struct {
 	Frameworks []Framework `json:"frameworks,omitempty" gorm:"many2many:framework_controls;foreignKey:ControlHash;joinForeignKey:ControlHash;references:ID;joinReferences:FrameworkID"`
 }
 
-// MappedControl references a control by "<framework>:<control_id>".
-type MappedControl struct {
-	FrameworkControlID string `json:"frameworkControlId" gorm:"type:text;primaryKey;"`
-
-	RelatedFramework string `json:"relatedFramework" gorm:"type:text;primaryKey;"`
-	RelatedControlID string `json:"relatedControlId" gorm:"type:text;primaryKey;"`
-
-	Relationship string `json:"relationship" gorm:"type:text;primaryKey;default:''"`
-}
-
 func (m FrameworkControl) TableName() string {
 	return "compliance_controls"
 }
