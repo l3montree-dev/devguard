@@ -107,16 +107,16 @@ func (r *vexRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsPa
 	return shared.NewPaged(pageInfo, total, recommendations), nil
 }
 
-func (r *vexRuleRecommendationRepository) FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx *gorm.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.VEXRulePackage], error) {
+func (r *vexRuleRecommendationRepository) FindPackagesByDependencyVulnIDsAndVexRuleIDsPaged(ctx context.Context, tx *gorm.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.Group], error) {
 	if len(dependencyVulnIDs) == 0 && len(vexRuleIDs) == 0 {
-		return shared.NewPaged(pageInfo, 0, []dtos.VEXRulePackage{}), nil
+		return shared.NewPaged(pageInfo, 0, []dtos.Group{}), nil
 	}
 	return findPackagesPaged(r.recommendationsQuery(ctx, tx, dependencyVulnIDs, vexRuleIDs, search, filterQuery), pageInfo)
 }
 
-func (r *vexRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged(ctx context.Context, tx *gorm.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[models.VEXRuleRecommendation], error) {
+func (r *vexRuleRecommendationRepository) FindByDependencyVulnIDsAndVexRuleIDsAndPackagePaged(ctx context.Context, tx *gorm.DB, dependencyVulnIDs []uuid.UUID, vexRuleIDs []string, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.VEXRuleRecommendation]], error) {
 	if len(dependencyVulnIDs) == 0 && len(vexRuleIDs) == 0 {
-		return shared.NewPaged(pageInfo, 0, []models.VEXRuleRecommendation{}), nil
+		return shared.NewPaged(pageInfo, 0, []dtos.GroupWithItems[models.VEXRuleRecommendation]{}), nil
 	}
 	query := r.recommendationsQuery(ctx, tx, dependencyVulnIDs, vexRuleIDs, search, filterQuery)
 	return findPagedByVulnerability[models.VEXRuleRecommendation](query.Preload("VEXRule").Preload("DatasetVEXRule"), packageName, pageInfo, "confidence DESC NULLS FIRST, id")
@@ -199,6 +199,13 @@ func (r *vexRuleRecommendationRepository) ReplaceAll(ctx context.Context, tx *go
 		}
 		return tx.CreateInBatches(recommendations, 1000).Error
 	})
+}
+
+func (r *vexRuleRecommendationRepository) DeleteByAssetIDAndDatasetVEXRuleIDs(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasetVEXRuleIDs []string) error {
+	if len(datasetVEXRuleIDs) == 0 {
+		return nil
+	}
+	return r.GetDB(ctx, tx).Where("asset_id = ? AND dataset_vex_rule_id = ANY (?)", assetID, pq.Array(datasetVEXRuleIDs)).Delete(&models.VEXRuleRecommendation{}).Error
 }
 
 // a recommendation without confidence is authoritative and always applies
@@ -316,6 +323,22 @@ func (r *vexRuleRepository) ReplaceDocumentDatasets(ctx context.Context, tx *gor
 	return db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, UpdateAll: true}).CreateInBatches(rules, 1000).Error
 }
 
+// An upstream URL is deleted with its external reference and an instance dataset is not the asset's, like the kind in
+// ListDatasets.
+func (r *vexRuleRepository) DeleteUploadedDataset(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string) error {
+	result := r.GetDB(ctx, tx).
+		Where("asset_id = ? AND dataset = ?", assetID, dataset).
+		Where("NOT EXISTS (SELECT 1 FROM external_references WHERE asset_id = ? AND url = ?)", assetID, dataset).
+		Delete(&models.DatasetVEXRule{})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
 // The rules of a VEX document were stored as plain rules of the asset before the documents became datasets. Once the
 // document is stored as a dataset they are its copies, so the rules it no longer lists are deleted.
 func (r *vexRuleRepository) MarkAsRecommended(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasets []string) error {
@@ -391,11 +414,11 @@ func (r *vexRuleRepository) FindByAssetIDPaged(ctx context.Context, tx *gorm.DB,
 	return shared.NewPaged(pageInfo, total, rules), nil
 }
 
-func (r *vexRuleRepository) FindPackagesByAssetIDPaged(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.VEXRulePackage], error) {
+func (r *vexRuleRepository) FindPackagesByAssetIDPaged(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.Group], error) {
 	return findPackagesPaged(r.assetRulesQuery(ctx, tx, assetID, search, filterQuery), pageInfo)
 }
 
-func (r *vexRuleRepository) FindByAssetIDAndPackagePaged(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[models.VEXRule], error) {
+func (r *vexRuleRepository) FindByAssetIDAndPackagePaged(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.VEXRule]], error) {
 	return findPagedByVulnerability[models.VEXRule](r.assetRulesQuery(ctx, tx, assetID, search, filterQuery), packageName, pageInfo, "created_at DESC")
 }
 
@@ -496,6 +519,7 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, asset
 	err := r.GetDB(ctx, tx).Raw(`
 		SELECT COALESCE(d.name, e.url) AS name,
 			COALESCE(d.rule_count, 0) AS rule_count,
+			COALESCE(a.rule_count, 0) AS applied_rule_count,
 			d.updated_at,
 			CASE WHEN e.url IS NOT NULL THEN @url WHEN d.asset_scoped THEN @upload ELSE @instance END AS kind,
 			e.type,
@@ -511,6 +535,11 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, asset
 		FULL OUTER JOIN (
 			SELECT url, type, error, products FROM external_references WHERE asset_id = @asset
 		) e ON e.url = d.name
+		LEFT JOIN (
+			SELECT vex_source, COUNT(*) AS rule_count FROM asset_vex_rules
+			WHERE asset_id = @asset AND was_recommended = true
+			GROUP BY vex_source
+		) a ON a.vex_source = COALESCE(d.name, e.url)
 		ORDER BY name`,
 		map[string]any{
 			"asset":    assetID,
@@ -521,11 +550,11 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, asset
 	return datasets, err
 }
 
-func (r *vexRuleRepository) FindDatasetPackagesPaged(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.VEXRulePackage], error) {
+func (r *vexRuleRepository) FindDatasetPackagesPaged(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
 	return findPackagesPaged(r.datasetRulesQuery(ctx, tx, assetID, dataset, search), pageInfo)
 }
 
-func (r *vexRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[models.DatasetVEXRule], error) {
+func (r *vexRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error) {
 	return findPagedByVulnerability[models.DatasetVEXRule](r.datasetRulesQuery(ctx, tx, assetID, dataset, search), packageName, pageInfo, "id")
 }
 
@@ -540,48 +569,19 @@ func (r *vexRuleRepository) datasetRulesQuery(ctx context.Context, tx *gorm.DB, 
 
 const vulnerabilitySQL = `COALESCE(vulnerability, '')`
 
-func findPackagesPaged(rules *gorm.DB, pageInfo shared.PageInfo) (shared.Paged[dtos.VEXRulePackage], error) {
-	db := rules.Session(&gorm.Session{NewDB: true})
-	var total int64
-	if err := db.Table("(?) AS rules", rules).Distinct("stated_package").Count(&total).Error; err != nil {
-		return shared.Paged[dtos.VEXRulePackage]{}, err
-	}
-	packages := []dtos.VEXRulePackage{}
-	if err := pageInfo.ApplyOnDB(db.Table("(?) AS rules", rules).
-		Select("stated_package AS package_name, COUNT(*) AS rule_count, COUNT(DISTINCT " + vulnerabilitySQL + ") AS vuln_count").
-		Group("stated_package").
-		Order("package_name")).
-		Scan(&packages).Error; err != nil {
-		return shared.Paged[dtos.VEXRulePackage]{}, err
-	}
-	return shared.NewPaged(pageInfo, total, packages), nil
+var vexPackageGrouping = grouping{key: "stated_package", total: "COUNT(DISTINCT " + vulnerabilitySQL + ")"}
+
+var vexVulnerabilityGrouping = grouping{key: vulnerabilitySQL, total: "COUNT(*)"}
+
+func findPackagesPaged(rules *gorm.DB, pageInfo shared.PageInfo) (shared.Paged[dtos.Group], error) {
+	return findGroupsPaged(rules, vexPackageGrouping, pageInfo, "group_key")
 }
 
-func findPagedByVulnerability[T any](rules *gorm.DB, packageName string, pageInfo shared.PageInfo, order string) (shared.Paged[T], error) {
+func findPagedByVulnerability[T interface{ VulnerabilityName() string }](rules *gorm.DB, packageName string, pageInfo shared.PageInfo, order string) (shared.Paged[dtos.GroupWithItems[T]], error) {
 	rules = rules.Where("stated_package = ?", packageName)
-	db := rules.Session(&gorm.Session{NewDB: true})
-	var total int64
-	if err := db.Table("(?) AS vulns", db.Table("(?) AS rules", rules).Select(vulnerabilitySQL).Group(vulnerabilitySQL)).Count(&total).Error; err != nil {
-		return shared.Paged[T]{}, err
-	}
-	var vulns []string
-	if err := pageInfo.ApplyOnDB(db.Table("(?) AS rules", rules).Group(vulnerabilitySQL).Order(vulnerabilitySQL)).Pluck(vulnerabilitySQL, &vulns).Error; err != nil {
-		return shared.Paged[T]{}, err
-	}
-	var data []T
-	if err := rules.Where(vulnerabilitySQL+" = ANY (?)", pq.Array(vulns)).Order(vulnerabilitySQL).Order(order).Find(&data).Error; err != nil {
-		return shared.Paged[T]{}, err
-	}
-	return shared.NewPaged(pageInfo, total, data), nil
-}
-
-func (r *vexRuleRepository) ListSourcesByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error) {
-	var sources []dtos.VEXRuleSource
-	err := r.GetDB(ctx, tx).Model(&models.VEXRule{}).
-		Select("vex_source, was_recommended AS recommended, COUNT(*) AS rule_count, MAX(created_at) AS updated_at").
-		Where("asset_id = ? AND vex_source <> ?", assetID, models.AssetVEXRuleSourceManual).
-		Group("vex_source, was_recommended").
-		Order("vex_source").
-		Scan(&sources).Error
-	return sources, err
+	return findGroupItemsPaged(rules, vexVulnerabilityGrouping, pageInfo, "group_key", func(vulns []string) ([]T, error) {
+		var items []T
+		err := rules.Where(vulnerabilitySQL+" = ANY (?)", pq.Array(vulns)).Order(order).Find(&items).Error
+		return items, err
+	}, func(rule T) string { return rule.VulnerabilityName() })
 }

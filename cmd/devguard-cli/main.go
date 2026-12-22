@@ -36,6 +36,7 @@ import (
 	"os/signal"
 	"runtime"
 	"runtime/pprof"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -49,6 +50,7 @@ import (
 
 func Execute() {
 	stopProfile := maybeStartCPUProfile()
+	maybeWatchHeapThreshold()
 	err := commands.GetRootCmd().Execute()
 	// os.Exit skips deferred calls, so the profile has to be flushed before it
 	stopProfile()
@@ -111,6 +113,39 @@ func maybeWriteHeapProfile() {
 	if err := pprof.WriteHeapProfile(f); err != nil {
 		slog.Error("could not write memory profile", "err", err)
 	}
+}
+
+// A run that gets killed for its memory never reaches maybeWriteHeapProfile, so the profile is also written when the
+// heap first grows past MEMPROFILE_THRESHOLD_MB, while the allocations to blame are still live.
+func maybeWatchHeapThreshold() {
+	path := os.Getenv("MEMPROFILE")
+	thresholdMB, err := strconv.ParseUint(os.Getenv("MEMPROFILE_THRESHOLD_MB"), 10, 64)
+	if path == "" || err != nil {
+		return
+	}
+	go func() {
+		var stats runtime.MemStats
+		for {
+			runtime.ReadMemStats(&stats)
+			if stats.HeapAlloc > thresholdMB<<20 {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		f, err := os.Create(path)
+		if err != nil {
+			slog.Error("could not create memory profile", "err", err)
+			return
+		}
+		defer f.Close()
+		// the profile only reflects the heap as of the last finished GC, which predates the growth that triggered it
+		runtime.GC()
+		if err := pprof.WriteHeapProfile(f); err != nil {
+			slog.Error("could not write memory profile", "err", err)
+			return
+		}
+		slog.Info("wrote memory profile, heap crossed the threshold", "path", path, "heapMB", stats.HeapAlloc>>20)
+	}()
 }
 
 func init() {

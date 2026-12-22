@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 	"go.uber.org/fx"
 )
 
@@ -30,6 +31,9 @@ type Broker interface {
 	// match filters by payload containment (jsonb @>) - nil matches every job.
 	// finished jobs are only kept for completedJobRetention, since must not lie further back.
 	FinishedSince(ctx context.Context, topic NotifyTopic, since time.Time, match any) ([]json.RawMessage, error)
+	// LatestJobs returns one job per topic whose payload contains match (jsonb @>) - an unfinished job wins over finished ones.
+	// finished jobs are only kept for completedJobRetention.
+	LatestJobs(ctx context.Context, match any) ([]Job, error)
 
 	IsHealthy() bool
 }
@@ -80,6 +84,14 @@ const (
 	TopicPipelineApplyArtifactLabelRules  NotifyTopic = "pipeline.applyArtifactLabelRules"
 )
 
+type Job struct {
+	ID          int64
+	Topic       NotifyTopic
+	State       rivertype.JobState
+	AttemptedAt *time.Time
+	FinalizedAt *time.Time
+}
+
 type EventBrokerImpl struct {
 	*PostgreSQLBroker
 	*Queue
@@ -109,6 +121,10 @@ func (EventBrokerStub) Schedule(topic NotifyTopic, cronExpr string) error {
 }
 
 func (EventBrokerStub) FinishedSince(ctx context.Context, topic NotifyTopic, since time.Time, match any) ([]json.RawMessage, error) {
+	return nil, nil
+}
+
+func (EventBrokerStub) LatestJobs(ctx context.Context, match any) ([]Job, error) {
 	return nil, nil
 }
 

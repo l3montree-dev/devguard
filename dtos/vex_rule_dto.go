@@ -58,17 +58,6 @@ type AcceptVEXRuleRecommendationsResponse struct {
 	CreatedRules int `json:"createdRules"`
 }
 
-type VEXRulePackage struct {
-	PackageName string `json:"packageName"`
-	RuleCount   int    `json:"ruleCount"`
-	VulnCount   int    `json:"vulnCount"`
-}
-
-type VEXRulesByVulnerability[T any] struct {
-	Vulnerability string `json:"vulnerability"`
-	Rules         []T    `json:"rules"`
-}
-
 // VexRuleRecommendationType identifies how a recommendation was derived,
 // since that determines which of its fields (Confidence/votes) are meaningful.
 type VexRuleRecommendationType string
@@ -131,9 +120,10 @@ const (
 )
 
 type VEXDataset struct {
-	Name      string         `json:"name"`
-	Kind      VEXDatasetKind `json:"kind" enums:"url,upload,instance"`
-	RuleCount int64          `json:"ruleCount"`
+	Name             string         `json:"name"`
+	Kind             VEXDatasetKind `json:"kind" enums:"url,upload,instance"`
+	RuleCount        int64          `json:"ruleCount"`
+	AppliedRuleCount int64          `json:"appliedRuleCount"`
 	// nil for an upstream URL that never yielded a rule
 	UpdatedAt *time.Time `json:"updatedAt"`
 	// only set for kind url
@@ -146,12 +136,4 @@ type VEXDataset struct {
 type DatasetVEXRule struct {
 	VEXRule
 	Confidence *float64 `json:"confidence"`
-}
-
-// the rules of an asset copied from one dataset, an instance dataset or a VEX document of the asset
-type VEXRuleSource struct {
-	VexSource   string    `json:"vexSource"`
-	Recommended bool      `json:"recommended"`
-	RuleCount   int64     `json:"ruleCount"`
-	UpdatedAt   time.Time `json:"updatedAt"`
 }

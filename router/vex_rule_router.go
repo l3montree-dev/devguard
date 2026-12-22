@@ -45,7 +45,6 @@ func NewVEXRuleRouter(
 	ruleGroup.GET("/recommendations/", vexRecommendationController.RecommendForAsset)
 	ruleGroup.GET("/recommendations/packages/", vexRecommendationController.RecommendationPackagesForAsset)
 	ruleGroup.GET("/recommendations/packages/vulns/", vexRecommendationController.RecommendForAssetByPackage)
-	ruleGroup.GET("/sources/", vexRuleController.ListSources)
 	ruleGroup.GET("/datasets/", vexRuleController.ListDatasets, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 	ruleGroup.GET("/datasets/:dataset/packages/", vexRuleController.ListDatasetPackages, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 	ruleGroup.GET("/datasets/:dataset/packages/vulns/", vexRuleController.ListDatasetRulesByPackage, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
@@ -53,6 +52,7 @@ func NewVEXRuleRouter(
 	ruleWriteGroup := ruleGroup.Group("", middlewares.NeededScope([]string{"manage"}))
 	ruleWriteGroup.POST("/", vexRuleController.Create, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))           // Create rule
 	ruleWriteGroup.DELETE("/:ruleId/", vexRuleController.Delete, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite)) // Delete rule by ID
+	ruleWriteGroup.DELETE("/datasets/:dataset/", vexRuleController.DeleteUploadedDataset, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 	ruleWriteGroup.POST("/recommendations/accept/", vexRecommendationController.AcceptRecommendations, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 	ruleWriteGroup.POST("/recommendations/:recommendationId/accept/", vexRuleController.AcceptRecommendation, middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite))
 

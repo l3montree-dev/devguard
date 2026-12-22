@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/dtos"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -45,6 +46,72 @@ type DaemonRunner_Expecter struct {
 
 func (_m *DaemonRunner) EXPECT() *DaemonRunner_Expecter {
 	return &DaemonRunner_Expecter{mock: &_m.Mock}
+}
+
+// AssetPipelineStatus provides a mock function for the type DaemonRunner
+func (_mock *DaemonRunner) AssetPipelineStatus(ctx context.Context, assetID uuid.UUID) (dtos.AssetPipelineDTO, error) {
+	ret := _mock.Called(ctx, assetID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AssetPipelineStatus")
+	}
+
+	var r0 dtos.AssetPipelineDTO
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (dtos.AssetPipelineDTO, error)); ok {
+		return returnFunc(ctx, assetID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) dtos.AssetPipelineDTO); ok {
+		r0 = returnFunc(ctx, assetID)
+	} else {
+		r0 = ret.Get(0).(dtos.AssetPipelineDTO)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, assetID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// DaemonRunner_AssetPipelineStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AssetPipelineStatus'
+type DaemonRunner_AssetPipelineStatus_Call struct {
+	*mock.Call
+}
+
+// AssetPipelineStatus is a helper method to define mock.On call
+//   - ctx context.Context
+//   - assetID uuid.UUID
+func (_e *DaemonRunner_Expecter) AssetPipelineStatus(ctx any, assetID any) *DaemonRunner_AssetPipelineStatus_Call {
+	return &DaemonRunner_AssetPipelineStatus_Call{Call: _e.mock.On("AssetPipelineStatus", ctx, assetID)}
+}
+
+func (_c *DaemonRunner_AssetPipelineStatus_Call) Run(run func(ctx context.Context, assetID uuid.UUID)) *DaemonRunner_AssetPipelineStatus_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *DaemonRunner_AssetPipelineStatus_Call) Return(assetPipelineDTO dtos.AssetPipelineDTO, err error) *DaemonRunner_AssetPipelineStatus_Call {
+	_c.Call.Return(assetPipelineDTO, err)
+	return _c
+}
+
+func (_c *DaemonRunner_AssetPipelineStatus_Call) RunAndReturn(run func(ctx context.Context, assetID uuid.UUID) (dtos.AssetPipelineDTO, error)) *DaemonRunner_AssetPipelineStatus_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // CollectExternalEntityGarbage provides a mock function for the type DaemonRunner

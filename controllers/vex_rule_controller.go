@@ -130,7 +130,7 @@ func (c *VEXRuleController) List(ctx shared.Context) error {
 // @Param page query int false "Page number of the packages (default: 1)"
 // @Param pageSize query int false "Packages per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability, package, title or justification"
-// @Success 200 {object} shared.Paged[dtos.VEXRulePackage]
+// @Success 200 {object} shared.Paged[dtos.Group]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/packages [get]
 func (c *VEXRuleController) ListPackages(ctx shared.Context) error {
 	packages, err := c.vexRuleRepository.FindPackagesByAssetIDPaged(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID, shared.GetPageInfo(ctx), ctx.QueryParam("search"), shared.GetFilterQuery(ctx))
@@ -152,14 +152,18 @@ func (c *VEXRuleController) ListPackages(ctx shared.Context) error {
 // @Param page query int false "Page number of the vulnerabilities (default: 1)"
 // @Param pageSize query int false "Vulnerabilities per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability, package, title or justification"
-// @Success 200 {object} shared.Paged[dtos.VEXRulesByVulnerability[dtos.VEXRule]]
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.VEXRule]]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/packages/vulns [get]
 func (c *VEXRuleController) ListByPackage(ctx shared.Context) error {
 	pagedRules, err := c.vexRuleRepository.FindByAssetIDAndPackagePaged(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID, ctx.QueryParam("package"), shared.GetPageInfo(ctx), ctx.QueryParam("search"), shared.GetFilterQuery(ctx))
 	if err != nil {
 		return echo.NewHTTPError(500, "failed to list VEX rules").WithInternal(err)
 	}
-	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, transformer.GroupByVulnerability(pagedRules.Data, c.ruleToDTOWithCount(ctx, pagedRules.Data))))
+	var rules []models.VEXRule
+	for _, group := range pagedRules.Data {
+		rules = append(rules, group.Items...)
+	}
+	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, dtos.MapGroupItems(pagedRules.Data, c.ruleToDTOWithCount(ctx, rules))))
 }
 
 func (c *VEXRuleController) ruleToDTOWithCount(ctx shared.Context, rules []models.VEXRule) func(models.VEXRule) dtos.VEXRule {
@@ -404,7 +408,7 @@ func (c *VEXRuleController) createAndApply(ctx shared.Context, rule models.VEXRu
 
 // a failure only leaves the rule unapplied, the asset pipeline applies it again later
 func (c *VEXRuleController) applyRule(ctx context.Context, tx shared.DB, assetID uuid.UUID, rule models.VEXRule) {
-	representativeVulns, err := c.dependencyVulnRepository.GetVulnsDistinctBySignature(ctx, tx, assetID, nil, services.VulnStateForVEXRuleEventType(rule.EventType))
+	representativeVulns, err := c.dependencyVulnRepository.GetVulnsDistinctBySignatureWithEvents(ctx, tx, assetID, nil, services.VulnStateForVEXRuleEventType(rule.EventType))
 	if err != nil {
 		slog.Error("failed to fetch existing vulns for asset", "error", err, "assetID", assetID)
 		return
@@ -486,6 +490,49 @@ func (c *VEXRuleController) ListDatasets(ctx shared.Context) error {
 	return ctx.JSON(200, datasets)
 }
 
+// @Summary Delete an uploaded VEX document
+// @Description Deletes the rules of a VEX document uploaded to the asset. A document of an upstream URL is deleted with its external reference.
+// @Tags VEXRules
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param dataset path string true "Dataset name"
+// @Success 204
+// @Failure 404 "Uploaded VEX document not found"
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset} [delete]
+func (c *VEXRuleController) DeleteUploadedDataset(ctx shared.Context) error {
+	asset := shared.GetAsset(ctx)
+
+	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
+	if err != nil {
+		return echo.NewHTTPError(400, "invalid dataset").WithInternal(err)
+	}
+
+	reqCtx := ctx.Request().Context()
+
+	tx := c.vexRuleRepository.Begin(reqCtx)
+	defer tx.Rollback()
+
+	if err := c.vexRuleRepository.DeleteUploadedDataset(reqCtx, tx, asset.ID, dataset); err != nil {
+		if shared.IsNotFound(err) {
+			return echo.NewHTTPError(404, "uploaded VEX document not found")
+		}
+		return echo.NewHTTPError(500, "failed to delete the VEX rules of the uploaded document").WithInternal(err)
+	}
+	if err := services.SyncRecommendedVEXRules(reqCtx, tx, c.vexRuleRepository, c.vexRuleRecommendationRepository, c.dependencyVulnRepository, asset); err != nil {
+		return echo.NewHTTPError(500, "failed to sync the recommended VEX rules").WithInternal(err)
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return echo.NewHTTPError(500, "failed to commit the deletion of the uploaded document").WithInternal(err)
+	}
+
+	return ctx.NoContent(204)
+}
+
 // @Summary List the packages the rules of a VEX dataset state about
 // @Tags VEXRules
 // @Security CookieAuth
@@ -498,7 +545,7 @@ func (c *VEXRuleController) ListDatasets(ctx shared.Context) error {
 // @Param page query int false "Page number of the packages (default: 1)"
 // @Param pageSize query int false "Packages per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability or purl"
-// @Success 200 {object} shared.Paged[dtos.VEXRulePackage]
+// @Success 200 {object} shared.Paged[dtos.Group]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages [get]
 func (c *VEXRuleController) ListDatasetPackages(ctx shared.Context) error {
 	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
@@ -525,7 +572,7 @@ func (c *VEXRuleController) ListDatasetPackages(ctx shared.Context) error {
 // @Param page query int false "Page number of the vulnerabilities (default: 1)"
 // @Param pageSize query int false "Vulnerabilities per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability or purl"
-// @Success 200 {object} shared.Paged[dtos.VEXRulesByVulnerability[dtos.DatasetVEXRule]]
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.DatasetVEXRule]]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages/vulns [get]
 func (c *VEXRuleController) ListDatasetRulesByPackage(ctx shared.Context) error {
 	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
@@ -544,24 +591,5 @@ func (c *VEXRuleController) ListDatasetRulesByPackage(ctx shared.Context) error 
 			Confidence: rule.Confidence,
 		}
 	}
-	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, transformer.GroupByVulnerability(pagedRules.Data, toDTO)))
-}
-
-// @Summary List the sources of the VEX rules of an asset
-// @Description Groups the rules of the asset by their source, an uploaded VEX document, an upstream URL or, for recommended rules, a dataset. Manual rules are left out.
-// @Tags VEXRules
-// @Security CookieAuth
-// @Security PATAuth
-// @Security BearerAuth
-// @Param organization path string true "Organization slug"
-// @Param projectSlug path string true "Project slug"
-// @Param assetSlug path string true "Asset slug"
-// @Success 200 {array} dtos.VEXRuleSource
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/sources [get]
-func (c *VEXRuleController) ListSources(ctx shared.Context) error {
-	sources, err := c.vexRuleRepository.ListSourcesByAssetID(ctx.Request().Context(), nil, shared.GetAsset(ctx).ID)
-	if err != nil {
-		return echo.NewHTTPError(500, "failed to list the sources of the VEX rules").WithInternal(err)
-	}
-	return ctx.JSON(200, sources)
+	return ctx.JSON(200, shared.NewPaged(pagedRules.PageInfo, pagedRules.Total, dtos.MapGroupItems(pagedRules.Data, toDTO)))
 }

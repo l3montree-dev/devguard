@@ -153,10 +153,14 @@ WITH RECURSIVE scoped_sboms AS (
 )`
 }
 
-const maliciousPurlMatchSQL = `m.purl = regexp_replace(n.component_id, '@[^@/?#]*([?#].*)?$', '')`
+// The regexes spell "?" as \x3F and {0,1}: gorm binds every literal "?" in the SQL
+// text as a positional placeholder, string literals included.
+const purlVersionSuffixRegex = `'@[^@/\x3F#]*([\x3F#].*){0,1}$'`
+
+const maliciousPurlMatchSQL = `m.purl = regexp_replace(n.component_id, ` + purlVersionSuffixRegex + `, '')`
 
 const maliciousComponentMatchSQL = maliciousPurlMatchSQL + `
-	AND (m.version = substring(n.component_id FROM '@([^@/?#]*)(?:[?#].*)?$')
+	AND (m.version = substring(n.component_id FROM '@([^@/\x3F#]*)([\x3F#].*){0,1}$')
 		OR (m.version IS NULL AND m.semver_introduced IS NULL AND m.semver_fixed IS NULL AND m.version_introduced IS NULL AND m.version_fixed IS NULL))`
 
 // The semver range matches cannot be computed in SQL because components carry no
@@ -184,10 +188,12 @@ SELECT DISTINCT
 	m.component_id AS component,
 	o.slug AS org_slug,
 	p.slug AS project_slug,
-	p.name AS project_name,
 	a.slug AS asset_slug,
 	a.name AS asset_name,
-	av.name AS asset_version_name
+	av.slug AS asset_version_slug,
+	av.name AS asset_version_name,
+	art.id AS artifact_id,
+	art.artifact_name
 FROM malicious m
 JOIN containing c ON c.component_id = m.component_id
 JOIN scoped_sboms s ON s.root_subtree_hash = c.ancestor_hash
@@ -322,9 +328,12 @@ func (r *statisticsRepository) GetArtifactStatistics(ctx context.Context, tx *go
 	return findPaged[dtos.ArtifactStatistics](searchSubquery(r.GetDB(ctx, tx), query, search, "artifact_name", "asset_name"), pageInfo, "open_vulns DESC, artifact_name ASC, asset_name ASC, asset_version_name ASC")
 }
 
-func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.KnownExploitedVuln], error) {
+// One row per artifact, CVE and component: a dependency vuln exists once per
+// path, the highest risk path represents them.
+func (r *statisticsRepository) knownExploitedVulnsQuery(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, search string) *gorm.DB {
 	query := r.GetDB(ctx, tx).Raw(`
-	SELECT
+	SELECT DISTINCT ON (adv.artifact_id, dv.cve_id, dv.component_purl)
+		adv.artifact_id,
 		dv.id,
 		p.slug AS project_slug,
 		a.slug AS asset_slug,
@@ -334,7 +343,8 @@ func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Co
 		COALESCE(dv.risk_assessment, 0) AS risk,
 		dv.component_purl,
 		art.artifact_name,
-		a.name AS asset_name
+		a.name AS asset_name,
+		av.name AS asset_version_name
 	FROM artifact_dependency_vulns adv
 	JOIN dependency_vulns dv ON dv.id = adv.dependency_vuln_id
 	JOIN cves c ON c.cve = dv.cve_id
@@ -344,19 +354,77 @@ func (r *statisticsRepository) GetKnownExploitedVulnsForArtifacts(ctx context.Co
 	JOIN projects p ON p.id = a.project_id
 	WHERE adv.artifact_id = ANY (?)
 	AND dv.state = 'open'
-	AND (c.cisa_exploit_add IS NOT NULL OR c.euvd_exploit_add IS NOT NULL)`, pq.Array(artifactIDs))
+	AND (c.cisa_exploit_add IS NOT NULL OR c.euvd_exploit_add IS NOT NULL)
+	ORDER BY adv.artifact_id, dv.cve_id, dv.component_purl, dv.risk_assessment DESC NULLS LAST, dv.id`, pq.Array(artifactIDs))
 
-	return findPaged[dtos.KnownExploitedVuln](searchSubquery(r.GetDB(ctx, tx), query, search, "cve_id", "component_purl", "artifact_name"), pageInfo, "risk DESC, cve_id ASC, artifact_name ASC")
+	return searchSubquery(r.GetDB(ctx, tx), query, search, "cve_id", "component_purl", "artifact_name")
 }
 
-func (r *statisticsRepository) GetMaliciousPackagesForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.MaliciousPackageInOrg], error) {
+func (r *statisticsRepository) GetKnownExploitedCVEsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.Group], error) {
+	return findGroupsPaged(r.knownExploitedVulnsQuery(ctx, tx, artifactIDs, search), grouping{
+		key:   "cve_id",
+		total: "COUNT(DISTINCT artifact_id)",
+		extra: "MAX(risk) AS max_risk, MAX(cvss) AS max_cvss",
+	}, pageInfo, searchOrder(sort, map[string]string{
+		"maxRisk": "max_risk",
+		"maxCvss": "max_cvss",
+	}, "max_risk DESC, group_key ASC"))
+}
+
+// Artifacts are grouped by id as their names are only unique per ref, as text as group keys are strings.
+const artifactGroupKey = "artifact_id::text"
+
+func artifactGrouping(extra string) grouping {
+	return grouping{key: artifactGroupKey, total: "COUNT(*)", extra: "MIN(artifact_name) AS artifact_name" + extra}
+}
+
+func (r *statisticsRepository) GetArtifactsForKnownExploitedCVE(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, cveID string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error) {
+	vulns := func() *gorm.DB {
+		return r.knownExploitedVulnsQuery(ctx, tx, artifactIDs, search).Where("cve_id = ?", cveID)
+	}
+	return findGroupItemsPaged(vulns(), artifactGrouping(", MAX(risk) AS max_risk, MAX(cvss) AS max_cvss"), pageInfo, "max_risk DESC, artifact_name ASC, group_key ASC", func(ids []string) ([]dtos.KnownExploitedVuln, error) {
+		var rows []dtos.KnownExploitedVuln
+		err := vulns().Where(artifactGroupKey+" = ANY (?)", pq.Array(ids)).Order("risk DESC, component_purl ASC").Find(&rows).Error
+		return rows, err
+	}, func(vuln dtos.KnownExploitedVuln) string { return vuln.ArtifactID.String() })
+}
+
+// The semver range matches are resolved once, the returned query can be built several times.
+func (r *statisticsRepository) maliciousComponentsQuery(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, search string) (func() *gorm.DB, error) {
 	rangeComponentIDs, rangeMaliciousPackageIDs, err := r.findMaliciousSemverRangeMatches(ctx, tx, artifactSbomsFilter, pq.Array(artifactIDs))
 	if err != nil {
-		return shared.Paged[dtos.MaliciousPackageInOrg]{}, err
+		return nil, fmt.Errorf("could not resolve malicious semver range matches: %w", err)
 	}
-	query := r.GetDB(ctx, tx).Raw(maliciousPackagesSQL(artifactSbomsFilter), pq.Array(artifactIDs), pq.Array(rangeComponentIDs), pq.Array(rangeMaliciousPackageIDs))
+	return func() *gorm.DB {
+		query := r.GetDB(ctx, tx).Raw(maliciousPackagesSQL(artifactSbomsFilter), pq.Array(artifactIDs), pq.Array(rangeComponentIDs), pq.Array(rangeMaliciousPackageIDs))
+		return searchSubquery(r.GetDB(ctx, tx), query, search, "component", "malicious_package_id", "artifact_name", "asset_name")
+	}, nil
+}
 
-	return findPaged[dtos.MaliciousPackageInOrg](searchSubquery(r.GetDB(ctx, tx), query, search, "component", "malicious_package_id", "asset_name"), pageInfo, "component ASC, project_name ASC, asset_name ASC, asset_version_name ASC")
+func (r *statisticsRepository) GetMaliciousPackagesForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
+	components, err := r.maliciousComponentsQuery(ctx, tx, artifactIDs, search)
+	if err != nil {
+		return shared.Paged[dtos.Group]{}, err
+	}
+	return findGroupsPaged(components(), grouping{
+		key:   "malicious_package_id",
+		total: "COUNT(DISTINCT artifact_id)",
+	}, pageInfo, "group_key ASC")
+}
+
+func (r *statisticsRepository) GetArtifactsForMaliciousPackage(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, maliciousPackageID string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]], error) {
+	query, err := r.maliciousComponentsQuery(ctx, tx, artifactIDs, search)
+	if err != nil {
+		return shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]]{}, err
+	}
+	components := func() *gorm.DB {
+		return query().Where("malicious_package_id = ?", maliciousPackageID)
+	}
+	return findGroupItemsPaged(components(), artifactGrouping(""), pageInfo, "artifact_name ASC, group_key ASC", func(ids []string) ([]dtos.MaliciousComponent, error) {
+		var rows []dtos.MaliciousComponent
+		err := components().Where(artifactGroupKey+" = ANY (?)", pq.Array(ids)).Order("component ASC").Find(&rows).Error
+		return rows, err
+	}, func(component dtos.MaliciousComponent) string { return component.ArtifactID.String() })
 }
 
 func (r *statisticsRepository) GetOutdatedArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.OutdatedArtifact], error) {
@@ -367,6 +435,7 @@ func (r *statisticsRepository) GetOutdatedArtifacts(ctx context.Context, tx *gor
 		p.slug AS project_slug,
 		a.slug AS asset_slug,
 		av.slug AS asset_version_slug,
+		av.name AS asset_version_name,
 		s.last_sbom_at
 	FROM artifacts art
 	JOIN asset_versions av ON av.id = art.asset_version_id
@@ -498,7 +567,9 @@ func (r *statisticsRepository) FindMaliciousPackagesAcrossInstance(ctx context.C
 		return shared.Paged[dtos.MaliciousPackage]{}, err
 	}
 	query := r.GetDB(ctx, tx).Raw(maliciousPackagesSQL(""), pq.Array(rangeComponentIDs), pq.Array(rangeMaliciousPackageIDs))
-	return findPaged[dtos.MaliciousPackage](r.GetDB(ctx, tx).Table("(?) AS sub", query), pageInfo, "component ASC, org_slug ASC, project_slug ASC, asset_name ASC, asset_version_name ASC")
+	// the query lists a component once per artifact, the instance wide list once per ref
+	perRef := r.GetDB(ctx, tx).Table("(?) AS per_artifact", query).Distinct("malicious_package_id", "component", "org_slug", "project_slug", "asset_slug", "asset_name", "asset_version_name")
+	return findPaged[dtos.MaliciousPackage](r.GetDB(ctx, tx).Table("(?) AS sub", perRef), pageInfo, "component ASC, org_slug ASC, project_slug ASC, asset_name ASC, asset_version_name ASC")
 }
 
 func (r *statisticsRepository) GetAvgOpenCodeRisksAcrossInstance(ctx context.Context, tx *gorm.DB) (float32, error) {

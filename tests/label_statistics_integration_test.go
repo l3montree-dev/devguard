@@ -191,7 +191,7 @@ func TestLabelStatisticsQueries(t *testing.T) {
 
 	t.Run("GetArtifactIDsByLabels only returns artifacts which have all labels", func(t *testing.T) {
 		find := func(projectID *uuid.UUID, labels ...string) []uuid.UUID {
-			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, projectID, labels)
+			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, projectID, nil, labels)
 			require.NoError(t, err)
 			return ids
 		}
@@ -204,13 +204,27 @@ func TestLabelStatisticsQueries(t *testing.T) {
 	})
 
 	t.Run("GetArtifactIDsByLabels with a project includes its sub projects", func(t *testing.T) {
-		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, []string{"prod"})
+		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, nil, []string{"prod"})
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID}, ids, "the worker of the other group must not show up")
 
-		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &subGroup.ID, []string{"prod"})
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &subGroup.ID, nil, []string{"prod"})
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{service.ID}, ids, "the parent group must not show up in the sub group")
+	})
+
+	t.Run("GetArtifactIDsByLabels with an asset only returns the artifacts of that asset", func(t *testing.T) {
+		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, &assetA.ID, []string{"prod"})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID}, ids)
+
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, &assetA.ID, []string{"prod", "team"})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{image.ID}, ids)
+
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &subGroup.ID, &assetB.ID, []string{"prod"})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{service.ID}, ids)
 	})
 
 	t.Run("GetArtifactIDsByLabels without labels returns every artifact of the scope and nothing outside of it", func(t *testing.T) {
@@ -221,79 +235,146 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		foreignAsset, foreignVersion := createAsset(otherOrgProject, "foreign-asset")
 		foreign := createArtifact("foreign", foreignAsset, foreignVersion)
 
-		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, nil)
+		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, nil, nil)
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID, worker.ID}, ids, "the artifact of the other org must not show up")
 
-		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, nil)
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, nil, nil)
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID}, ids, "only the group and its sub groups")
 
-		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &otherOrgProject.ID, nil)
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &otherOrgProject.ID, nil, nil)
 		require.NoError(t, err)
 		assert.Empty(t, ids, "a project of another org must not leak its artifacts")
 
-		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, otherOrg.ID, nil, nil)
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, otherOrg.ID, nil, nil, nil)
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{foreign.ID}, ids)
 	})
 
-	t.Run("SearchDependencyVulnsByArtifacts returns the contact which applies to the asset", func(t *testing.T) {
-		vulnRepo := repositories.NewDependencyVulnRepository(db)
-		paged, err := vulnRepo.SearchDependencyVulnsByArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, shared.PageInfo{Page: 1, PageSize: 10}, "CVE-2026-80001", nil)
-		require.NoError(t, err)
-		require.Len(t, paged.Data, 2)
-		for _, vuln := range paged.Data {
-			require.NotNil(t, vuln.Contact)
-			assert.Equal(t, "contact=ops@example.com", *vuln.Contact)
-		}
-	})
-
-	t.Run("SearchDependencyVulnsByArtifacts sorts by a known column and ignores unknown ones", func(t *testing.T) {
-		vulnRepo := repositories.NewDependencyVulnRepository(db)
-		artifactNames := func(sort ...shared.SortQuery) []string {
-			paged, err := vulnRepo.SearchDependencyVulnsByArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, shared.PageInfo{Page: 1, PageSize: 10}, "", sort)
-			require.NoError(t, err)
-			names := []string{}
-			for _, vuln := range paged.Data {
-				names = append(names, vuln.ArtifactName)
-			}
-			return names
-		}
-
-		assert.Equal(t, []string{"binary", "image", "image"}, artifactNames(), "by default the highest risk comes first")
-		assert.Equal(t, []string{"image", "image", "binary"}, artifactNames(shared.SortQuery{Field: "artifactName", Operator: "desc"}))
-		assert.Equal(t, []string{"binary", "image", "image"}, artifactNames(shared.SortQuery{Field: "risk_assessment; DROP TABLE cves", Operator: "asc"}), "an unknown column falls back to the default order")
-	})
-
-	t.Run("SearchComponentOccurrencesByArtifacts returns the contact which applies to the asset", func(t *testing.T) {
+	t.Run("SearchImpact groups the matching CVEs and packages", func(t *testing.T) {
 		componentRepo := repositories.NewComponentRepository(db)
-		paged, err := componentRepo.SearchComponentOccurrencesByArtifacts(ctx, nil, []uuid.UUID{image.ID}, shared.PageInfo{Page: 1, PageSize: 10}, "pkg:npm/direct", nil)
+		groupKeys := func(search string, sort ...shared.SortQuery) []string {
+			paged, err := componentRepo.SearchImpact(ctx, nil, []uuid.UUID{image.ID, binary.ID}, shared.PageInfo{Page: 1, PageSize: 10}, search, sort)
+			require.NoError(t, err)
+			keys := []string{}
+			for _, group := range paged.Data {
+				keys = append(keys, group.Key)
+			}
+			return keys
+		}
+
+		const matchesCVEsAndPackages = "0"
+		assert.Equal(t, []string{"CVE-2026-80001", "CVE-2026-80002", "pkg:golang/deep@1.0.0", "pkg:npm/direct@1.0.0"}, groupKeys(matchesCVEsAndPackages), "by default the highest risk comes first")
+		assert.Equal(t, []string{"pkg:npm/direct@1.0.0", "pkg:golang/deep@1.0.0", "CVE-2026-80002", "CVE-2026-80001"}, groupKeys(matchesCVEsAndPackages, shared.SortQuery{Field: "key", Operator: "desc"}))
+		assert.Equal(t, []string{"pkg:npm/direct@1.0.0"}, groupKeys("DIRECT"))
+		assert.Equal(t, groupKeys(matchesCVEsAndPackages), groupKeys(matchesCVEsAndPackages, shared.SortQuery{Field: "maxRisk; DROP TABLE cves", Operator: "asc"}), "an unknown sort field falls back to the default order")
+		assert.Equal(t, []string{"CVE-2026-80002", "CVE-2026-80001", "pkg:golang/deep@1.0.0", "pkg:npm/direct@1.0.0"}, groupKeys(matchesCVEsAndPackages, shared.SortQuery{Field: "maxCvss", Operator: "asc"}), "packages have no CVSS and come last")
+
+		paged, err := componentRepo.SearchImpact(ctx, nil, []uuid.UUID{image.ID, binary.ID}, shared.PageInfo{Page: 1, PageSize: 1}, "CVE-2026-8000", nil)
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), paged.Total)
+		require.Len(t, paged.Data, 1)
+		assert.Equal(t, 2, paged.Data[0].Total, "the CVE occurs in image and binary")
+		require.NotNil(t, paged.Data[0].MaxCVSS)
+		assert.InDelta(t, 9.5, *paged.Data[0].MaxCVSS, 0.001)
+	})
+
+	t.Run("SearchImpact and ListImpactOccurrences without artifacts return empty pages", func(t *testing.T) {
+		componentRepo := repositories.NewComponentRepository(db)
+		groups, err := componentRepo.SearchImpact(ctx, nil, nil, shared.PageInfo{Page: 1, PageSize: 10}, "", nil)
+		require.NoError(t, err)
+		assert.Equal(t, int64(0), groups.Total)
+		assert.Empty(t, groups.Data)
+
+		for _, key := range []string{"CVE-2026-80001", "pkg:npm/direct@1.0.0"} {
+			artifacts, err := componentRepo.ListImpactOccurrences(ctx, nil, nil, key, shared.PageInfo{Page: 1, PageSize: 10})
+			require.NoError(t, err)
+			assert.Equal(t, int64(0), artifacts.Total)
+			assert.Empty(t, artifacts.Data)
+		}
+	})
+
+	t.Run("ListImpactOccurrences groups the occurrences of a CVE or package by artifact", func(t *testing.T) {
+		componentRepo := repositories.NewComponentRepository(db)
+		cveArtifacts, err := componentRepo.ListImpactOccurrences(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80001", shared.PageInfo{Page: 1, PageSize: 10})
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), cveArtifacts.Total)
+		require.Len(t, cveArtifacts.Data, 2)
+		assert.Equal(t, binary.ID.String(), cveArtifacts.Data[0].Key)
+		assert.Equal(t, image.ID.String(), cveArtifacts.Data[1].Key)
+		for _, artifact := range cveArtifacts.Data {
+			require.Len(t, artifact.Items, 1)
+			assert.Equal(t, critical, *artifact.Items[0].DependencyVulnID)
+			assert.Equal(t, dtos.VulnStateOpen, *artifact.Items[0].State)
+			assert.Equal(t, "contact=ops@example.com", *artifact.Items[0].Contact)
+		}
+
+		packageArtifacts, err := componentRepo.ListImpactOccurrences(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "pkg:npm/direct@1.0.0", shared.PageInfo{Page: 1, PageSize: 10})
+		require.NoError(t, err)
+		require.Len(t, packageArtifacts.Data, 1)
+		require.Len(t, packageArtifacts.Data[0].Items, 1)
+		occurrence := packageArtifacts.Data[0].Items[0]
+		assert.Equal(t, "image", occurrence.ArtifactName)
+		assert.Equal(t, "pkg:npm/direct@1.0.0", occurrence.ComponentPurl)
+		assert.Nil(t, occurrence.DependencyVulnID)
+		assert.Nil(t, occurrence.State)
+		assert.Equal(t, "contact=ops@example.com", *occurrence.Contact)
+	})
+
+	t.Run("GetPackagesByAssetVersionPaged groups the vulns of an asset version by package", func(t *testing.T) {
+		vulnRepo := repositories.NewDependencyVulnRepository(db)
+		paged, err := vulnRepo.GetPackagesByAssetVersionPaged(ctx, nil, versionA.ID, shared.PageInfo{Page: 1, PageSize: 10}, "", nil, nil)
+		require.NoError(t, err)
+		assert.Equal(t, int64(3), paged.Total)
+		require.Len(t, paged.Data, 3)
+
+		kevPackage, highPackage, mediumPackage := paged.Data[0], paged.Data[1], paged.Data[2]
+		assert.Equal(t, "pkg:npm/kev@1.0.0", kevPackage.Key, "by default the highest risk comes first")
+		assert.Equal(t, 1, kevPackage.Total, "the vuln linked to two artifacts is one CVE")
+		require.NotNil(t, kevPackage.MaxRisk)
+		assert.InDelta(t, 9, *kevPackage.MaxRisk, 0.001, "the artifact join must not change the aggregates")
+		assert.Equal(t, []string{dtos.GroupFlagExploited}, []string(kevPackage.Flags), "the direct fixed version is no purl, so there is no quick fix")
+		assert.Equal(t, "pkg:npm/high@1.0.0", highPackage.Key)
+		assert.Empty(t, highPackage.Flags, "a fixed vuln has no quick fix")
+		assert.Equal(t, "pkg:npm/medium@1.0.0", mediumPackage.Key)
+		assert.Equal(t, []string{dtos.GroupFlagFixable}, []string(mediumPackage.Flags), "the component fix applies to the direct dependency")
+
+		paged, err = vulnRepo.GetPackagesByAssetVersionPaged(ctx, nil, versionA.ID, shared.PageInfo{Page: 1, PageSize: 10}, "", []shared.FilterQuery{{Field: "state", Operator: "is", FieldValue: "open"}}, []shared.SortQuery{{Field: "maxRisk", Operator: "asc"}})
+		require.NoError(t, err)
+		require.Len(t, paged.Data, 2, "the filter applies before grouping")
+		assert.Equal(t, "pkg:npm/medium@1.0.0", paged.Data[0].Key)
+
+		paged, err = vulnRepo.GetPackagesByAssetVersionPaged(ctx, nil, versionA.ID, shared.PageInfo{Page: 1, PageSize: 10}, "", []shared.FilterQuery{{Field: "artifact_dependency_vulns.artifact_artifact_name", Operator: "is", FieldValue: "binary"}}, nil)
 		require.NoError(t, err)
 		require.Len(t, paged.Data, 1)
-		require.NotNil(t, paged.Data[0].Contact)
-		assert.Equal(t, "contact=ops@example.com", *paged.Data[0].Contact)
+		assert.Equal(t, "pkg:npm/kev@1.0.0", paged.Data[0].Key)
 	})
 
-	t.Run("SearchComponentOccurrencesByArtifacts sorts by a known column", func(t *testing.T) {
-		componentRepo := repositories.NewComponentRepository(db)
-		purls := func(direction string) []string {
-			paged, err := componentRepo.SearchComponentOccurrencesByArtifacts(ctx, nil, []uuid.UUID{image.ID}, shared.PageInfo{Page: 1, PageSize: 10}, "", []shared.SortQuery{{Field: "dependencyPurl", Operator: direction}})
-			require.NoError(t, err)
-			names := []string{}
-			for _, occurrence := range paged.Data {
-				names = append(names, *occurrence.DependencyPurl)
-			}
-			return names
-		}
+	t.Run("GetByPackageAndAssetVersionPaged groups the vulns of a package by CVE", func(t *testing.T) {
+		vulnRepo := repositories.NewDependencyVulnRepository(db)
+		paged, err := vulnRepo.GetByPackageAndAssetVersionPaged(ctx, nil, versionA.ID, "pkg:npm/kev@1.0.0", shared.PageInfo{Page: 1, PageSize: 10}, "", nil)
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), paged.Total)
+		require.Len(t, paged.Data, 1)
+		assert.Equal(t, "CVE-2026-80001", paged.Data[0].Key)
+		assert.Equal(t, 1, paged.Data[0].Total)
+		require.Len(t, paged.Data[0].Items, 1)
+		assert.Equal(t, critical, paged.Data[0].Items[0].ID)
+		require.NotNil(t, paged.Data[0].Items[0].CVE, "the CVE is loaded for the row")
+		assert.Len(t, paged.Data[0].Items[0].Artifacts, 2)
+	})
 
-		assert.Equal(t, []string{"pkg:golang/deep@1.0.0", "pkg:npm/direct@1.0.0"}, purls("asc"))
-		assert.Equal(t, []string{"pkg:npm/direct@1.0.0", "pkg:golang/deep@1.0.0"}, purls("desc"))
+	t.Run("GetSelectableIDsByPackages leaves out fixed vulns", func(t *testing.T) {
+		vulnRepo := repositories.NewDependencyVulnRepository(db)
+		ids, err := vulnRepo.GetSelectableIDsByPackages(ctx, nil, versionA.ID, []string{"pkg:npm/kev@1.0.0", "pkg:npm/medium@1.0.0", "pkg:npm/high@1.0.0"}, "", nil)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{critical, medium}, ids)
 	})
 
 	t.Run("GetArtifactIDsByLabels matches a contact through the contact which applies to the asset", func(t *testing.T) {
 		find := func(labels ...string) []uuid.UUID {
-			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, labels)
+			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, nil, labels)
 			require.NoError(t, err)
 			return ids
 		}
@@ -317,22 +398,37 @@ func TestLabelStatisticsQueries(t *testing.T) {
 			return texts
 		}
 
-		labels, err := labelRepo.ListUniqueLabels(ctx, nil, org.ID, nil)
+		labels, err := labelRepo.ListUniqueLabels(ctx, nil, org.ID, nil, nil)
 		require.NoError(t, err)
 		texts := toTexts(labels)
 		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts)
 
-		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID)
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID, nil)
 		require.NoError(t, err)
 		texts = toTexts(labels)
 		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the sub group and the assets are included")
 
-		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &subGroup.ID)
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &subGroup.ID, nil)
 		require.NoError(t, err)
 		texts = toTexts(labels)
 		assert.Equal(t, []string{"contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the parent group are included, the ones of its assets are not")
 
-		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID)
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID, &assetA.ID)
+		require.NoError(t, err)
+		texts = toTexts(labels)
+		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "team"}, texts, "the labels of the asset and its ancestors, not the ones of the sub group")
+		for _, l := range labels {
+			if l.Label == "prod" {
+				assert.Equal(t, "#000000", l.BackgroundColor, "the color of the org label wins over the one of the asset")
+			}
+		}
+
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &subGroup.ID, &assetB.ID)
+		require.NoError(t, err)
+		texts = toTexts(labels)
+		assert.Equal(t, []string{"contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of every ancestor group are included, the ones of other assets are not")
+
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID, nil)
 		require.NoError(t, err)
 		for _, l := range labels {
 			if l.Label == "prod" {
@@ -398,36 +494,79 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Len(t, page.Data, 1)
 	})
 
-	t.Run("GetKnownExploitedVulnsForArtifacts lists a vuln once per artifact", func(t *testing.T) {
-		page, err := statsRepo.GetKnownExploitedVulnsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "")
-		require.NoError(t, err)
-		require.Len(t, page.Data, 2)
-		for _, vuln := range page.Data {
-			assert.Equal(t, critical, vuln.ID)
-			assert.Equal(t, "CVE-2026-80001", vuln.CVEID)
-			assert.Equal(t, assetA.Slug, vuln.AssetSlug)
-			assert.Equal(t, versionA.Slug, vuln.AssetVersionSlug)
-		}
-		assert.ElementsMatch(t, []string{"image", "binary"}, []string{page.Data[0].ArtifactName, page.Data[1].ArtifactName})
-
-		page, err = statsRepo.GetKnownExploitedVulnsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "bin")
+	t.Run("GetKnownExploitedCVEsForArtifacts groups the known exploited vulns by CVE", func(t *testing.T) {
+		page, err := statsRepo.GetKnownExploitedCVEsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "", nil)
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1)
-		assert.Equal(t, "binary", page.Data[0].ArtifactName)
+		assert.Equal(t, int64(1), page.Total)
+		maxRisk, maxCVSS := 9., 9.5
+		assert.Equal(t, dtos.Group{Key: "CVE-2026-80001", Total: 2, MaxRisk: &maxRisk, MaxCVSS: &maxCVSS}, page.Data[0], "counts the artifacts")
+
+		page, err = statsRepo.GetKnownExploitedCVEsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "bin", nil)
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1, "the search matches the artifact name")
 	})
 
-	t.Run("GetMaliciousPackagesForArtifacts lists the malicious package once per ref", func(t *testing.T) {
+	t.Run("GetKnownExploitedCVEsForArtifacts accepts a sort by a known column", func(t *testing.T) {
+		page, err := statsRepo.GetKnownExploitedCVEsForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, firstPage, "", []shared.SortQuery{{Field: "maxCvss", Operator: "asc"}})
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+	})
+
+	t.Run("GetArtifactsForKnownExploitedCVE groups the vulns of a CVE by artifact", func(t *testing.T) {
+		page, err := statsRepo.GetArtifactsForKnownExploitedCVE(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80001", firstPage, "")
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), page.Total, "paged by artifact")
+		require.Len(t, page.Data, 2)
+		assert.Equal(t, []string{binary.ID.String(), image.ID.String()}, []string{page.Data[0].Key, page.Data[1].Key}, "ordered by artifact name")
+		for _, group := range page.Data {
+			require.Len(t, group.Items, 1)
+			vuln := group.Items[0]
+			assert.Equal(t, critical, vuln.ID)
+			assert.Equal(t, group.Key, vuln.ArtifactID.String())
+			assert.Equal(t, "pkg:npm/kev@1.0.0", vuln.ComponentPurl)
+			assert.Equal(t, assetA.Slug, vuln.AssetSlug)
+			assert.Equal(t, versionA.Slug, vuln.AssetVersionSlug)
+			assert.Equal(t, versionA.Name, vuln.AssetVersionName)
+		}
+
+		page, err = statsRepo.GetArtifactsForKnownExploitedCVE(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80001", firstPage, "bin")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, "binary", page.Data[0].Items[0].ArtifactName)
+
+		page, err = statsRepo.GetArtifactsForKnownExploitedCVE(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80002", firstPage, "")
+		require.NoError(t, err)
+		assert.Empty(t, page.Data, "the medium vuln is not known to be exploited")
+	})
+
+	t.Run("GetMaliciousPackagesForArtifacts groups the malicious components by malicious package", func(t *testing.T) {
 		page, err := statsRepo.GetMaliciousPackagesForArtifacts(ctx, nil, allArtifacts, firstPage, "")
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1)
-		assert.Equal(t, "pkg:golang/deep@1.0.0", page.Data[0].Component)
-		assert.Equal(t, "MAL-0002", page.Data[0].MaliciousPackageID)
-		assert.Equal(t, assetA.Name, page.Data[0].AssetName)
-		assert.Equal(t, versionA.Name, page.Data[0].AssetVersionName)
+		assert.Equal(t, dtos.Group{Key: "MAL-0002", Total: 1}, page.Data[0], "counts the artifacts")
 
 		page, err = statsRepo.GetMaliciousPackagesForArtifacts(ctx, nil, []uuid.UUID{binary.ID, worker.ID}, firstPage, "")
 		require.NoError(t, err)
 		assert.Empty(t, page.Data, "only the image has the malicious package")
+	})
+
+	t.Run("GetArtifactsForMaliciousPackage groups the malicious components by artifact", func(t *testing.T) {
+		page, err := statsRepo.GetArtifactsForMaliciousPackage(ctx, nil, allArtifacts, "MAL-0002", firstPage, "")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, image.ID.String(), page.Data[0].Key)
+		require.Len(t, page.Data[0].Items, 1)
+		component := page.Data[0].Items[0]
+		assert.Equal(t, "pkg:golang/deep@1.0.0", component.Component)
+		assert.Equal(t, "image", component.ArtifactName)
+		assert.Equal(t, assetA.Name, component.AssetName)
+		assert.Equal(t, versionA.Slug, component.AssetVersionSlug)
+		assert.Equal(t, versionA.Name, component.AssetVersionName)
+
+		page, err = statsRepo.GetArtifactsForMaliciousPackage(ctx, nil, allArtifacts, "MAL-9999", firstPage, "")
+		require.NoError(t, err)
+		assert.Empty(t, page.Data)
 	})
 
 	t.Run("GetOutdatedArtifacts lists the artifacts without a recent sbom", func(t *testing.T) {
@@ -437,6 +576,7 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		for _, artifact := range page.Data {
 			assert.NotEqual(t, "image", artifact.ArtifactName)
 			assert.Nil(t, artifact.LastSbomAt)
+			assert.NotEmpty(t, artifact.AssetVersionName)
 		}
 
 		page, err = statsRepo.GetOutdatedArtifacts(ctx, nil, allArtifacts, firstPage, "work")

@@ -105,6 +105,8 @@ rec {
       {
         name = "devguard-scanner";
         binPath = "${devguardScanner}/bin/devguard-scanner";
+        # copied out of the store into the scanner image (oci.nix)
+        imagePath = "/usr/local/bin/devguard-scanner";
       }
     ];
     externalReferences = [

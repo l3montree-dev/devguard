@@ -95,11 +95,12 @@ func CopyAutoApplicableRecommendations(ctx context.Context, tx shared.DB, vexRul
 	if err != nil {
 		return nil, err
 	}
-	return CopyRecommendations(ctx, tx, vexRuleRepository, asset.ID, recommendations, "system")
+	return CopyRecommendations(ctx, tx, vexRuleRepository, vexRuleRecommendationRepository, asset.ID, recommendations, "system")
 }
 
 // Returns the copied rules. An existing copy stays as it is, recommendations of the same dataset rule are copied once.
-func CopyRecommendations(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation, createdByID string) ([]models.VEXRule, error) {
+// The recommendations of a copied dataset rule are deleted for every vuln of the asset, the copy replaces them.
+func CopyRecommendations(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation, createdByID string) ([]models.VEXRule, error) {
 	if len(recommendations) == 0 {
 		return nil, nil
 	}
@@ -113,11 +114,15 @@ func CopyRecommendations(ctx context.Context, tx shared.DB, vexRuleRepository sh
 	}
 
 	var copied []models.VEXRule
+	datasetVEXRuleIDs := make(map[string]struct{})
 	for _, recommendation := range recommendations {
 		recommendation.AssetID = assetID
 		rule, ok := transformer.RecommendationToVEXRule(recommendation, createdByID)
 		if !ok {
 			continue
+		}
+		if recommendation.DatasetVEXRuleID != nil {
+			datasetVEXRuleIDs[*recommendation.DatasetVEXRuleID] = struct{}{}
 		}
 		if _, ok := existingIDs[rule.ID]; ok {
 			continue
@@ -125,11 +130,13 @@ func CopyRecommendations(ctx context.Context, tx shared.DB, vexRuleRepository sh
 		existingIDs[rule.ID] = struct{}{}
 		copied = append(copied, rule)
 	}
-	if len(copied) == 0 {
-		return nil, nil
+	if len(copied) > 0 {
+		if err := vexRuleRepository.CreateIfNotExists(ctx, tx, copied); err != nil {
+			return nil, fmt.Errorf("failed to copy the recommendations into the rules of the asset: %w", err)
+		}
 	}
-	if err := vexRuleRepository.CreateIfNotExists(ctx, tx, copied); err != nil {
-		return nil, fmt.Errorf("failed to copy the recommendations into the rules of the asset: %w", err)
+	if err := vexRuleRecommendationRepository.DeleteByAssetIDAndDatasetVEXRuleIDs(ctx, tx, assetID, utils.Keys(datasetVEXRuleIDs)); err != nil {
+		return nil, fmt.Errorf("failed to delete the copied recommendations: %w", err)
 	}
 	return copied, nil
 }
@@ -204,7 +211,7 @@ func ApplyVEXRulesToAsset(ctx context.Context, tx shared.DB, dependencyVulnRepos
 		rulesByState[state] = append(rulesByState[state], rule)
 	}
 	for state, rulesForState := range rulesByState {
-		representativeVulns, err := dependencyVulnRepository.GetVulnsDistinctBySignature(ctx, tx, assetID, nil, state)
+		representativeVulns, err := dependencyVulnRepository.GetVulnsDistinctBySignatureWithEvents(ctx, tx, assetID, nil, state)
 		if err != nil {
 			return fmt.Errorf("failed to fetch the vulns of the asset: %w", err)
 		}

@@ -64,6 +64,8 @@ in
       {
         name = "crane";
         binPath = "${package}/bin/crane";
+        # copied out of the store into the scanner image (oci.nix)
+        imagePath = "/usr/local/bin/crane";
       }
     ];
   };

@@ -486,6 +486,75 @@ func (_c *VEXRuleRepository_DeleteByAssetID_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
+// DeleteUploadedDataset provides a mock function for the type VEXRuleRepository
+func (_mock *VEXRuleRepository) DeleteUploadedDataset(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) error {
+	ret := _mock.Called(ctx, tx, assetID, dataset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteUploadedDataset")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string) error); ok {
+		r0 = returnFunc(ctx, tx, assetID, dataset)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// VEXRuleRepository_DeleteUploadedDataset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteUploadedDataset'
+type VEXRuleRepository_DeleteUploadedDataset_Call struct {
+	*mock.Call
+}
+
+// DeleteUploadedDataset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - assetID uuid.UUID
+//   - dataset string
+func (_e *VEXRuleRepository_Expecter) DeleteUploadedDataset(ctx any, tx any, assetID any, dataset any) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	return &VEXRuleRepository_DeleteUploadedDataset_Call{Call: _e.mock.On("DeleteUploadedDataset", ctx, tx, assetID, dataset)}
+}
+
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string)) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Return(err error) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) error) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindByAssetAndVexSource provides a mock function for the type VEXRuleRepository
 func (_mock *VEXRuleRepository) FindByAssetAndVexSource(ctx context.Context, tx shared.DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error) {
 	ret := _mock.Called(ctx, tx, assetID, vexSource)
@@ -641,22 +710,22 @@ func (_c *VEXRuleRepository_FindByAssetID_Call) RunAndReturn(run func(ctx contex
 }
 
 // FindByAssetIDAndPackagePaged provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindByAssetIDAndPackagePaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[models.VEXRule], error) {
+func (_mock *VEXRuleRepository) FindByAssetIDAndPackagePaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.VEXRule]], error) {
 	ret := _mock.Called(ctx, tx, assetID, packageName, pageInfo, search, filterQuery)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindByAssetIDAndPackagePaged")
 	}
 
-	var r0 shared.Paged[models.VEXRule]
+	var r0 shared.Paged[dtos.GroupWithItems[models.VEXRule]]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string, []shared.FilterQuery) (shared.Paged[models.VEXRule], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string, []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.VEXRule]], error)); ok {
 		return returnFunc(ctx, tx, assetID, packageName, pageInfo, search, filterQuery)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string, []shared.FilterQuery) shared.Paged[models.VEXRule]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string, []shared.FilterQuery) shared.Paged[dtos.GroupWithItems[models.VEXRule]]); ok {
 		r0 = returnFunc(ctx, tx, assetID, packageName, pageInfo, search, filterQuery)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[models.VEXRule])
+		r0 = ret.Get(0).(shared.Paged[dtos.GroupWithItems[models.VEXRule]])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string, []shared.FilterQuery) error); ok {
 		r1 = returnFunc(ctx, tx, assetID, packageName, pageInfo, search, filterQuery)
@@ -726,12 +795,12 @@ func (_c *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call) Return(paged shared.Paged[models.VEXRule], err error) *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call {
+func (_c *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call) Return(paged shared.Paged[dtos.GroupWithItems[models.VEXRule]], err error) *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[models.VEXRule], error)) *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call {
+func (_c *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.VEXRule]], error)) *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -979,22 +1048,22 @@ func (_c *VEXRuleRepository_FindByID_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // FindDatasetPackagesPaged provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindDatasetPackagesPaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.VEXRulePackage], error) {
+func (_mock *VEXRuleRepository) FindDatasetPackagesPaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
 	ret := _mock.Called(ctx, tx, assetID, dataset, pageInfo, search)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindDatasetPackagesPaged")
 	}
 
-	var r0 shared.Paged[dtos.VEXRulePackage]
+	var r0 shared.Paged[dtos.Group]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string) (shared.Paged[dtos.VEXRulePackage], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string) (shared.Paged[dtos.Group], error)); ok {
 		return returnFunc(ctx, tx, assetID, dataset, pageInfo, search)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string) shared.Paged[dtos.VEXRulePackage]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string) shared.Paged[dtos.Group]); ok {
 		r0 = returnFunc(ctx, tx, assetID, dataset, pageInfo, search)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[dtos.VEXRulePackage])
+		r0 = ret.Get(0).(shared.Paged[dtos.Group])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string) error); ok {
 		r1 = returnFunc(ctx, tx, assetID, dataset, pageInfo, search)
@@ -1058,12 +1127,12 @@ func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) Run(run func(ctx cont
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) Return(paged shared.Paged[dtos.VEXRulePackage], err error) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
+func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) Return(paged shared.Paged[dtos.Group], err error) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.VEXRulePackage], error)) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
+func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error)) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1155,22 +1224,22 @@ func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) RunAndReturn(run fun
 }
 
 // FindDatasetRulesByPackagePaged provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[models.DatasetVEXRule], error) {
+func (_mock *VEXRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error) {
 	ret := _mock.Called(ctx, tx, assetID, dataset, packageName, pageInfo, search)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindDatasetRulesByPackagePaged")
 	}
 
-	var r0 shared.Paged[models.DatasetVEXRule]
+	var r0 shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, string, shared.PageInfo, string) (shared.Paged[models.DatasetVEXRule], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, string, shared.PageInfo, string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)); ok {
 		return returnFunc(ctx, tx, assetID, dataset, packageName, pageInfo, search)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, string, shared.PageInfo, string) shared.Paged[models.DatasetVEXRule]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, string, shared.PageInfo, string) shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]]); ok {
 		r0 = returnFunc(ctx, tx, assetID, dataset, packageName, pageInfo, search)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[models.DatasetVEXRule])
+		r0 = ret.Get(0).(shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, string, string, shared.PageInfo, string) error); ok {
 		r1 = returnFunc(ctx, tx, assetID, dataset, packageName, pageInfo, search)
@@ -1240,12 +1309,12 @@ func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) Run(run func(ct
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) Return(paged shared.Paged[models.DatasetVEXRule], err error) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
+func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) Return(paged shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], err error) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[models.DatasetVEXRule], error)) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
+func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1411,22 +1480,22 @@ func (_c *VEXRuleRepository_FindOpenVexRulesByAssetIDs_Call) RunAndReturn(run fu
 }
 
 // FindPackagesByAssetIDPaged provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindPackagesByAssetIDPaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.VEXRulePackage], error) {
+func (_mock *VEXRuleRepository) FindPackagesByAssetIDPaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.Group], error) {
 	ret := _mock.Called(ctx, tx, assetID, pageInfo, search, filterQuery)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindPackagesByAssetIDPaged")
 	}
 
-	var r0 shared.Paged[dtos.VEXRulePackage]
+	var r0 shared.Paged[dtos.Group]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery) (shared.Paged[dtos.VEXRulePackage], error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery) (shared.Paged[dtos.Group], error)); ok {
 		return returnFunc(ctx, tx, assetID, pageInfo, search, filterQuery)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery) shared.Paged[dtos.VEXRulePackage]); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery) shared.Paged[dtos.Group]); ok {
 		r0 = returnFunc(ctx, tx, assetID, pageInfo, search, filterQuery)
 	} else {
-		r0 = ret.Get(0).(shared.Paged[dtos.VEXRulePackage])
+		r0 = ret.Get(0).(shared.Paged[dtos.Group])
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery) error); ok {
 		r1 = returnFunc(ctx, tx, assetID, pageInfo, search, filterQuery)
@@ -1490,12 +1559,12 @@ func (_c *VEXRuleRepository_FindPackagesByAssetIDPaged_Call) Run(run func(ctx co
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindPackagesByAssetIDPaged_Call) Return(paged shared.Paged[dtos.VEXRulePackage], err error) *VEXRuleRepository_FindPackagesByAssetIDPaged_Call {
+func (_c *VEXRuleRepository_FindPackagesByAssetIDPaged_Call) Return(paged shared.Paged[dtos.Group], err error) *VEXRuleRepository_FindPackagesByAssetIDPaged_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindPackagesByAssetIDPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.VEXRulePackage], error)) *VEXRuleRepository_FindPackagesByAssetIDPaged_Call {
+func (_c *VEXRuleRepository_FindPackagesByAssetIDPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery) (shared.Paged[dtos.Group], error)) *VEXRuleRepository_FindPackagesByAssetIDPaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1703,80 +1772,6 @@ func (_c *VEXRuleRepository_ListDatasets_Call) Return(vEXDatasets []dtos.VEXData
 }
 
 func (_c *VEXRuleRepository_ListDatasets_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID) ([]dtos.VEXDataset, error)) *VEXRuleRepository_ListDatasets_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ListSourcesByAssetID provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) ListSourcesByAssetID(ctx context.Context, tx shared.DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error) {
-	ret := _mock.Called(ctx, tx, assetID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ListSourcesByAssetID")
-	}
-
-	var r0 []dtos.VEXRuleSource
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) ([]dtos.VEXRuleSource, error)); ok {
-		return returnFunc(ctx, tx, assetID)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) []dtos.VEXRuleSource); ok {
-		r0 = returnFunc(ctx, tx, assetID)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]dtos.VEXRuleSource)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, tx, assetID)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// VEXRuleRepository_ListSourcesByAssetID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListSourcesByAssetID'
-type VEXRuleRepository_ListSourcesByAssetID_Call struct {
-	*mock.Call
-}
-
-// ListSourcesByAssetID is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - assetID uuid.UUID
-func (_e *VEXRuleRepository_Expecter) ListSourcesByAssetID(ctx any, tx any, assetID any) *VEXRuleRepository_ListSourcesByAssetID_Call {
-	return &VEXRuleRepository_ListSourcesByAssetID_Call{Call: _e.mock.On("ListSourcesByAssetID", ctx, tx, assetID)}
-}
-
-func (_c *VEXRuleRepository_ListSourcesByAssetID_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID)) *VEXRuleRepository_ListSourcesByAssetID_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *VEXRuleRepository_ListSourcesByAssetID_Call) Return(vEXRuleSources []dtos.VEXRuleSource, err error) *VEXRuleRepository_ListSourcesByAssetID_Call {
-	_c.Call.Return(vEXRuleSources, err)
-	return _c
-}
-
-func (_c *VEXRuleRepository_ListSourcesByAssetID_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID) ([]dtos.VEXRuleSource, error)) *VEXRuleRepository_ListSourcesByAssetID_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -217,6 +218,67 @@ func TestVEXRuleController_AcceptRecommendation(t *testing.T) {
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
 		assert.Len(t, pathPatternRules, 1, "the daemon creates the same rule as accepting it")
+	})
+}
+
+func deleteUploadedDataset(t *testing.T, f *TestFixture, asset models.Asset, dataset string) (*httptest.ResponseRecorder, error) {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	ctx := echo.New().NewContext(httptest.NewRequest("DELETE", "/", nil), recorder)
+	ctx.SetParamNames("dataset")
+	ctx.SetParamValues(url.QueryEscape(dataset))
+	shared.SetAsset(ctx, asset)
+	return recorder, f.App.VEXRuleController.DeleteUploadedDataset(ctx)
+}
+
+func createAssetDatasetRule(t *testing.T, f *TestFixture, asset models.Asset, dataset, cveID string) models.DatasetVEXRule {
+	t.Helper()
+	rule := createDatasetRule(t, f, dataset, cveID, nil)
+	require.NoError(t, f.DB.Model(&rule).Update("asset_id", asset.ID).Error)
+	return rule
+}
+
+func TestVEXRuleController_DeleteUploadedDataset(t *testing.T) {
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		_, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
+		otherAsset := f.CreateAsset(project.ID, "other-asset")
+		uploaded := createAssetDatasetRule(t, f, asset, "upload.json", "CVE-2026-5001")
+		upstream := createAssetDatasetRule(t, f, asset, "https://example.com/vex.json", "CVE-2026-5002")
+		require.NoError(t, f.DB.Create(&models.ExternalReference{AssetID: asset.ID, URL: upstream.Dataset, Type: dtos.ExternalReferenceTypeOpenVEX}).Error)
+		instance := createDatasetRule(t, f, "rancher", "CVE-2026-5003", nil)
+
+		ruleExists := func(rule models.DatasetVEXRule) bool {
+			var count int64
+			require.NoError(t, f.DB.Model(&models.DatasetVEXRule{}).Where("id = ?", rule.ID).Count(&count).Error)
+			return count > 0
+		}
+
+		for _, tc := range []struct {
+			name    string
+			asset   models.Asset
+			dataset string
+		}{
+			{"another asset cannot delete the uploaded document", otherAsset, uploaded.Dataset},
+			{"an upstream URL is not deleted as uploaded document", asset, upstream.Dataset},
+			{"an instance dataset is not deleted", asset, instance.Dataset},
+			{"an unknown document is not found", asset, "unknown.json"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := deleteUploadedDataset(t, f, tc.asset, tc.dataset)
+				var httpErr *echo.HTTPError
+				require.ErrorAs(t, err, &httpErr)
+				assert.Equal(t, 404, httpErr.Code)
+			})
+		}
+
+		t.Run("deletes the rules of the uploaded document", func(t *testing.T) {
+			recorder, err := deleteUploadedDataset(t, f, asset, uploaded.Dataset)
+			require.NoError(t, err)
+			assert.Equal(t, 204, recorder.Code)
+			assert.False(t, ruleExists(uploaded))
+			assert.True(t, ruleExists(upstream))
+			assert.True(t, ruleExists(instance))
+		})
 	})
 }
 

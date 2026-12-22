@@ -238,6 +238,23 @@ func (r *Queue) FinishedSince(ctx context.Context, topic NotifyTopic, since time
 	return pgx.CollectRows(rows, pgx.RowTo[json.RawMessage])
 }
 
+func (r *Queue) LatestJobs(ctx context.Context, match any) ([]Job, error) {
+	filter, err := json.Marshal(map[string]any{"payload": match})
+	if err != nil {
+		return nil, fmt.Errorf("could not marshal match: %w", err)
+	}
+	// the payload containment is covered by river_job_args_index
+	rows, err := r.db.Query(ctx, `
+		SELECT DISTINCT ON (kind) id, kind, state, attempted_at, finalized_at
+		FROM river_job
+		WHERE args @> $1::jsonb
+		ORDER BY kind, (state = 'running') DESC, (finalized_at IS NULL) DESC, id DESC`, filter)
+	if err != nil {
+		return nil, fmt.Errorf("could not query latest jobs: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Job])
+}
+
 // It must be called before the fx app is started - river does not support adding workers to a running client.
 func (r *Queue) Listen(topic NotifyTopic, handler NotifyHandler) error {
 	r.mu.Lock()

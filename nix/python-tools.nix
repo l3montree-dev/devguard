@@ -120,6 +120,17 @@ rec {
               | .dependsOn = [(.dependsOn // [])[] | select(. as $d | $valid | index($d))]
             ]
           | .metadata.component = (.components[] | select(.name == "devguard-scanner-tools"))
+          # Keep only what the project root reaches: trivy fs also emits its own
+          # lockfile node ("uv.lock" -> project root), which would otherwise
+          # ride along as a second, dangling parent of the root.
+          | (.metadata.component."bom-ref") as $root
+          | (.dependencies | map({key: .ref, value: .dependsOn}) | from_entries) as $deps
+          | ([$root] | until(
+              ([.[], (.[] | $deps[.][]?)] | unique) as $next | ($next | length) == length;
+              [.[], (.[] | $deps[.][]?)] | unique
+            )) as $reachable
+          | .components = [.components[] | select(."bom-ref" as $r | $reachable | index($r))]
+          | .dependencies = [.dependencies[] | select(.ref as $r | $reachable | index($r))]
         ' raw.json > selected.json
 
         # See sbom-lib.nix / sbom-normalize.jq: trivy's cyclonedx output isn't

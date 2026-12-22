@@ -93,9 +93,8 @@ func CompliancePostureToDTO(c models.CompliancePosture) dtos.CompliancePostureWi
 	}
 }
 
-// ConvertCompliancePosturesToSystemSecurityPlanOSCAL creates an implemented requirement for every framework of a posture,
-// or only for the given framework.
-func ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures []dtos.CompliancePostureWithDetails, framework *string) (oscalTypes.OscalCompleteSchema, error) {
+// ConvertCompliancePosturesToSystemSecurityPlanOSCAL creates an implemented requirement for every posture of the given framework.
+func ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures []dtos.CompliancePostureWithDetails, framework string) (oscalTypes.OscalCompleteSchema, error) {
 
 	//OscalCompleteSchema
 	var schema oscalTypes.OscalCompleteSchema
@@ -167,6 +166,7 @@ func ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures []dto
 
 	controlImplementation := oscalTypes.ControlImplementation{}
 	implementedRequirements := []oscalTypes.ImplementedRequirement{}
+	catalogDocumentID := ""
 
 	for _, compliancePosture := range compliancePostures {
 		var props *[]oscalTypes.Property
@@ -198,10 +198,11 @@ func ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures []dto
 		}
 
 		for i, postureFramework := range compliancePosture.Frameworks {
-			if framework != nil && *framework != postureFramework {
+			if postureFramework != framework {
 				continue
 			}
 			documentID := compliancePosture.DocumentIDs[i]
+			catalogDocumentID = documentID
 			frameworkControlID := postureFramework + ":" + compliancePosture.ControlID
 			requirementUUID := uuid.NewSHA1(uuid.NameSpaceURL, []byte(compliancePosture.CompliancePostureID+":"+frameworkControlID)).String()
 			implementedRequirement := oscalTypes.ImplementedRequirement{
@@ -217,7 +218,7 @@ func ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures []dto
 				ImplementationStatus: &oscalTypes.ImplementationStatus{
 					State: state,
 				},
-				UUID: requirementUUID,
+				UUID: uuid.NewSHA1(uuid.NameSpaceURL, []byte(requirementUUID+":devguard")).String(),
 			}
 			if links := evidenceLinks(description); len(links) > 0 {
 				devGuardByComponent.Links = &links
@@ -270,6 +271,18 @@ func ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures []dto
 
 	controlImplementation.ImplementedRequirements = implementedRequirements
 	systemSecurityPlan.ControlImplementation = controlImplementation
+
+	if catalogDocumentID != "" {
+		catalogResourceUUID := uuid.NewSHA1(uuid.NameSpaceURL, []byte(catalogDocumentID)).String()
+		systemSecurityPlan.ImportProfile = oscalTypes.ImportProfile{Href: "#" + catalogResourceUUID}
+		systemSecurityPlan.BackMatter = &oscalTypes.BackMatter{
+			Resources: &[]oscalTypes.Resource{{
+				UUID:        catalogResourceUUID,
+				Title:       framework,
+				DocumentIds: &[]oscalTypes.DocumentId{{Identifier: catalogDocumentID}},
+			}},
+		}
+	}
 
 	schema.SystemSecurityPlan = &systemSecurityPlan
 

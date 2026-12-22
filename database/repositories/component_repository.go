@@ -23,6 +23,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
@@ -196,117 +197,90 @@ func (c *componentRepository) FindByIDs(ctx context.Context, tx *gorm.DB, ids []
 	return components, err
 }
 
-func (c *componentRepository) SearchComponentOccurrencesByArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[models.ComponentOccurrence], error) {
-	occurrences := []models.ComponentOccurrence{}
-	search = strings.TrimSpace(search)
+const sbomWalkSQL = `
+	WITH RECURSIVE scoped_sboms AS (
+		SELECT DISTINCT artifact_id, root_subtree_hash FROM sboms WHERE artifact_id = ANY (@artifactIDs)
+	), walk AS (
+		SELECT roots.root_subtree_hash AS root_hash, e.direct_dependency_subtree_hash AS node_hash
+		FROM (SELECT DISTINCT root_subtree_hash FROM scoped_sboms) roots
+		JOIN sbom_merkle_edges e ON e.subtree_hash = roots.root_subtree_hash
+	UNION
+		SELECT w.root_hash, e.direct_dependency_subtree_hash
+		FROM walk w
+		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
+	)`
 
+func vulnMatchesSQL(condition string) string {
+	return `
+		SELECT DISTINCT ON (adv.artifact_id, dependency_vulns.cve_id, dependency_vulns.component_purl)
+			dependency_vulns.cve_id AS key, adv.artifact_id, dependency_vulns.component_purl,
+			dependency_vulns.id AS dependency_vuln_id, dependency_vulns.state, COALESCE(dependency_vulns.risk_assessment, 0) AS risk
+		FROM artifact_dependency_vulns adv
+		JOIN dependency_vulns ON dependency_vulns.id = adv.dependency_vuln_id
+		WHERE adv.artifact_id = ANY (@artifactIDs) AND (` + condition + `)
+		ORDER BY adv.artifact_id, dependency_vulns.cve_id, dependency_vulns.component_purl, dependency_vulns.risk_assessment DESC NULLS LAST`
+}
+
+func componentMatchesSQL(condition string) string {
+	return `
+		SELECT DISTINCT n.component_id AS key, s.artifact_id, n.component_id AS component_purl,
+			NULL::uuid AS dependency_vuln_id, NULL::text AS state, NULL::float8 AS risk
+		FROM walk w
+		JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
+		JOIN scoped_sboms s ON s.root_subtree_hash = w.root_hash
+		WHERE n.component_id LIKE 'pkg:%' AND (` + condition + `)`
+}
+
+func (c *componentRepository) SearchImpact(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.Group], error) {
+	rows := c.GetDB(ctx, tx).Raw(sbomWalkSQL+`, matches AS (
+		(`+vulnMatchesSQL(cveAliasSearchSQL)+`)
+		UNION ALL
+		(`+componentMatchesSQL("n.component_id ILIKE @search")+`)
+	)
+	SELECT m.key, m.artifact_id, m.risk, cves.cvss
+	FROM matches m
+	LEFT JOIN cves ON cves.cve = m.key`, map[string]any{
+		"artifactIDs": pq.Array(artifactIDs),
+		"search":      "%" + search + "%",
+	})
+	return findGroupsPaged(rows, grouping{
+		key:   "key",
+		total: "COUNT(DISTINCT artifact_id)",
+		extra: "MAX(risk) AS max_risk, MAX(cvss) AS max_cvss",
+	}, pageInfo, searchOrder(sort, map[string]string{
+		"key":     "group_key",
+		"maxRisk": "max_risk",
+		"maxCvss": "max_cvss",
+	}, "max_risk DESC NULLS LAST, group_key ASC"))
+}
+
+func (c *componentRepository) ListImpactOccurrences(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, key string, pageInfo shared.PageInfo) (shared.Paged[dtos.GroupWithItems[dtos.ImpactOccurrence]], error) {
+	matchesSQL := `WITH matches AS (` + vulnMatchesSQL("dependency_vulns.cve_id = @key") + `)`
+	if strings.HasPrefix(key, "pkg:") {
+		matchesSQL = sbomWalkSQL + `, matches AS (` + componentMatchesSQL("n.component_id = @key") + `)`
+	}
+	args := func(artifactIDs []uuid.UUID) map[string]any {
+		return map[string]any{"artifactIDs": pq.Array(artifactIDs), "key": key}
+	}
 	db := c.GetDB(ctx, tx)
-
-	args := []any{pq.Array(artifactIDs)}
-
-	// omit the LIKE if we have no search string
-	searchFilter := ""
-	if search != "" {
-		searchFilter = "AND LOWER(n.component_id) LIKE LOWER(?)"
-		args = append(args, "%"+search+"%")
-	}
-
-	// Walk every SBOM of the artifacts in scope, carrying only hashes. Stepping to
-	// the child hash rather than the parent's is what reaches leaves: a leaf has
-	// no outgoing edge, so it never appears as a subtree_hash. It also drops the
-	// root, which is the artifact rather than one of its dependencies.
-	//
-	// Keyed by root hash, not by asset version and artifact: identical trees
-	// share one root hash, so walking per sboms row re-expands the same subtree
-	// once per row. project_sboms is joined back afterwards.
-	matches := `
-		WITH RECURSIVE project_sboms AS (
-			SELECT DISTINCT s.asset_id, ar.asset_version_id, av.name AS asset_version_name, ar.artifact_name, s.root_subtree_hash
-			FROM sboms s
-			JOIN artifacts ar ON ar.id = s.artifact_id
-			JOIN asset_versions av ON av.id = ar.asset_version_id
-			WHERE s.artifact_id = ANY (?)
-		), roots AS (
-			SELECT DISTINCT root_subtree_hash FROM project_sboms
-		), walk AS (
-			SELECT r.root_subtree_hash AS root_hash,
-			       e.direct_dependency_subtree_hash AS node_hash
-			FROM roots r
-			JOIN sbom_merkle_edges e ON e.subtree_hash = r.root_subtree_hash
-		UNION
-			SELECT w.root_hash, e.direct_dependency_subtree_hash
-			FROM walk w
-			JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
-		), matches AS (
-			SELECT DISTINCT ps.asset_id, ps.asset_version_id, ps.asset_version_name, ps.artifact_name, n.component_id
-			FROM walk w
-			JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
-			JOIN project_sboms ps ON ps.root_subtree_hash = w.root_hash
-			WHERE n.component_id LIKE 'pkg:%' ` + searchFilter + `
-		)`
-
-	limit, offset := -1, 0
-	if pageInfo.PageSize > 0 {
-		limit = pageInfo.PageSize
-		offset = (max(pageInfo.Page, 1) - 1) * pageInfo.PageSize
-	}
-
-	type rowWithCount struct {
-		models.ComponentOccurrence
-		TotalCount int64
-	}
-	var rows []rowWithCount
-
-	order := searchOrder(sort, map[string]string{
-		"dependencyPurl": "component_id",
-		"artifactName":   "artifact_name",
-		"contact":        "contact",
-	}, "component_id ASC, asset_version_name ASC, artifact_name ASC, asset_id ASC")
-
-	if err := db.Raw(matches+`
-        , contacts AS (`+assetContactsSQL("SELECT asset_id FROM matches")+`
-        ), page AS (
-            SELECT *, COUNT(*) OVER () AS total_count, ROW_NUMBER() OVER (ORDER BY `+order+`) AS position
-            FROM matches
-            LEFT JOIN contacts USING (asset_id)
-            ORDER BY position
-            LIMIT NULLIF(?, -1) OFFSET ?
-        )
-        SELECT
-            projects.id AS project_id,
-            projects.name AS project_name,
-            projects.slug AS project_slug,
-            assets.id AS asset_id,
-            assets.name AS asset_name,
-            assets.slug AS asset_slug,
-            page.asset_version_name AS asset_version_name,
-            asset_versions.slug AS asset_version_slug,
-            page.component_id AS dependency_id,
-            page.artifact_name AS artifact_name,
-            page.asset_version_name AS artifact_asset_version_name,
-            page.contact,
-            page.contact_description,
-            page.total_count
-        FROM page
-        JOIN assets ON page.asset_id = assets.id
-        JOIN projects ON assets.project_id = projects.id
-        JOIN asset_versions ON asset_versions.id = page.asset_version_id
-        ORDER BY page.position`,
-		append(args, limit, offset)...,
-	).Scan(&rows).Error; err != nil {
-		return shared.Paged[models.ComponentOccurrence]{}, err
-	}
-	var total int64
-	if len(rows) > 0 {
-		total = rows[0].TotalCount
-		for _, r := range rows {
-			occurrences = append(occurrences, r.ComponentOccurrence)
-		}
-	} else if offset > 0 {
-		if err := db.Raw(matches+`SELECT COUNT(*) FROM matches`, args...).Scan(&total).Error; err != nil {
-			return shared.Paged[models.ComponentOccurrence]{}, err
-		}
-	}
-
-	return shared.NewPaged(pageInfo, total, occurrences), nil
+	rows := db.Raw(matchesSQL+`
+	SELECT m.artifact_id, m.risk, art.artifact_name
+	FROM matches m
+	JOIN artifacts art ON art.id = m.artifact_id`, args(artifactIDs))
+	return findGroupItemsPaged(rows, artifactGrouping(", MAX(risk) AS max_risk"), pageInfo, "max_risk DESC NULLS LAST, artifact_name ASC, group_key ASC", func(ids []string) ([]dtos.ImpactOccurrence, error) {
+		var items []dtos.ImpactOccurrence
+		err := db.Raw(matchesSQL+`, contacts AS (`+assetContactsSQL("SELECT asset_id FROM artifacts WHERE id IN (SELECT artifact_id FROM matches)")+`)
+		SELECT m.artifact_id, m.component_purl, m.dependency_vuln_id, m.state,
+			art.artifact_name, a.name AS asset_name, p.slug AS project_slug, a.slug AS asset_slug,
+			av.name AS asset_version_name, av.slug AS asset_version_slug,
+			ct.contact, ct.contact_description
+		FROM matches m
+		JOIN artifacts art ON art.id = m.artifact_id
+		JOIN asset_versions av ON av.id = art.asset_version_id
+		JOIN assets a ON a.id = art.asset_id
+		JOIN projects p ON p.id = a.project_id
+		LEFT JOIN contacts ct ON ct.asset_id = a.id
+		ORDER BY m.risk DESC NULLS LAST, m.component_purl ASC`, args(utils.Map(ids, uuid.MustParse))).Scan(&items).Error
+		return items, err
+	}, func(occurrence dtos.ImpactOccurrence) string { return occurrence.ArtifactID.String() })
 }
