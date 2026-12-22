@@ -736,7 +736,8 @@ type StatisticsRepository interface {
 	CVESWithKnownExploitsInAssetVersion(ctx context.Context, tx DB, assetVersion models.AssetVersion) ([]models.CVE, error)
 
 	GetArtifactSummary(ctx context.Context, tx DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error)
-	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.ArtifactStatistics], error)
+	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
+	GetAssetVersionsForAsset(ctx context.Context, tx DB, artifactIDs []uuid.UUID, assetPath string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], error)
 	GetKnownExploitedCVEsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.Group], error)
 	GetArtifactsForKnownExploitedCVE(ctx context.Context, tx DB, artifactIDs []uuid.UUID, cveID string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error)
 	GetMaliciousPackagesForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.Group], error)

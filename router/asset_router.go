@@ -65,6 +65,7 @@ func NewAssetRouter(
 	assetRouter.GET("/stats/labels/", labelController.ListUniqueLabelsOnAssetLevel)
 	assetRouter.GET("/stats/label-statistics/", statisticsController.GetAssetLabelStatistics)
 	assetRouter.GET("/stats/label-statistics/artifacts/", statisticsController.GetAssetLabelArtifacts)
+	assetRouter.GET("/stats/label-statistics/artifacts/asset-versions/", statisticsController.GetAssetLabelAssetVersions)
 	assetRouter.GET("/stats/label-statistics/known-exploited-vulns/cves/", statisticsController.GetAssetLabelKnownExploitedCVEs)
 	assetRouter.GET("/stats/label-statistics/known-exploited-vulns/cves/artifacts/", statisticsController.GetAssetLabelKnownExploitedCVEArtifacts)
 	assetRouter.GET("/stats/label-statistics/malicious-packages/", statisticsController.GetAssetLabelMaliciousPackages)
