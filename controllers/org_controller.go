@@ -288,7 +288,7 @@ func (controller *OrgController) AcceptInvitation(ctx shared.Context) error {
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param body body dtos.InviteRequest true "Request body"
-// @Success 200 {object} dtos.InvitationResponse
+// @Success 200 {object} dtos.InvitedUser
 // @Router /organizations/{organization}/members [post]
 func (controller *OrgController) InviteMember(ctx shared.Context) error {
 	// we expect an email address in the request.
@@ -335,14 +335,12 @@ func (controller *OrgController) InviteMember(ctx shared.Context) error {
 	shared.InvalidateMembersCache(organization.ID)
 
 	// for now return the code - later on we should send an email
-	return ctx.JSON(200, dtos.InvitationResponse{
-		InvitedUser: dtos.InvitedUser{
-			ID:               model.ID.String(),
-			Email:            model.Email,
-			ExpiryDate:       model.ExpiresAt(),
-			InvitationStatus: dtos.InvitationStatusPending,
-		},
-		Code: model.Code,
+	return ctx.JSON(200, dtos.InvitedUser{
+		ID:               model.ID.String(),
+		Email:            model.Email,
+		ExpiryDate:       model.ExpiresAt(),
+		InvitationStatus: dtos.InvitationStatusPending,
+		Code:             model.Code,
 	})
 }
 
@@ -599,20 +597,25 @@ func (controller *OrgController) readDetails(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "could not get invitations of organization").WithInternal(err)
 	}
 
+	canManageInvitations, err := shared.GetRBAC(ctx).IsAllowed(ctx.Request().Context(), shared.GetSession(ctx), &organization, shared.ObjectOrganization, shared.ActionUpdate, shared.GetActorScope(ctx))
+	if err != nil {
+		return echo.NewHTTPError(500, "could not determine if the user has access").WithInternal(err)
+	}
+
 	var invitedUsers []dtos.InvitedUser
 	for _, inv := range invitations {
-		var invitationStatus dtos.InvitationStatus
-		if isInvitationExpired(inv) {
-			invitationStatus = dtos.InvitationStatusExpired
-		} else {
-			invitationStatus = dtos.InvitationStatusPending
-		}
-		invitedUsers = append(invitedUsers, dtos.InvitedUser{
+		invitedUser := dtos.InvitedUser{
 			ID:               inv.ID.String(),
 			Email:            inv.Email,
 			ExpiryDate:       inv.ExpiresAt(),
-			InvitationStatus: invitationStatus,
-		})
+			InvitationStatus: dtos.InvitationStatusPending,
+		}
+		if isInvitationExpired(inv) {
+			invitedUser.InvitationStatus = dtos.InvitationStatusExpired
+		} else if canManageInvitations {
+			invitedUser.Code = inv.Code
+		}
+		invitedUsers = append(invitedUsers, invitedUser)
 	}
 
 	resp := dtos.OrgDetails{
