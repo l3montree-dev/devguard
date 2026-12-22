@@ -371,12 +371,9 @@ func (w *WebhookController) Test(ctx shared.Context) error {
 	} else {
 		// Create example project data
 		project = shared.ProjectObject{
-			ID:          uuid.New(),
-			Name:        "Example Project",
-			Slug:        "example-project",
-			Description: "Example project for webhook testing",
-			IsPublic:    false,
-			Type:        "application",
+			ID:   uuid.New(),
+			Name: "Example Project",
+			Slug: "example-project",
 		}
 	}
 
@@ -385,22 +382,10 @@ func (w *WebhookController) Test(ctx shared.Context) error {
 		asset = shared.ToAssetObject(shared.GetAsset(ctx))
 	} else {
 		asset = shared.AssetObject{
-			ID:                         uuid.New(),
-			Name:                       "Example Asset",
-			Slug:                       "example-asset",
-			Description:                "Example asset for webhook testing",
-			ProjectID:                  project.ID,
-			AvailabilityRequirement:    "high",
-			IntegrityRequirement:       "high",
-			ConfidentialityRequirement: "high",
-			ModifiedAttackVector:       "network",
-			ModifiedAttackComplexity:   "low",
-			ModifiedPrivilegesRequired: "none",
-			ModifiedScope:              "changed",
-			ModifiedUserInteraction:    "required",
-			ModifiedConfidentiality:    "high",
-			ModifiedIntegrity:          "high",
-			ModifiedAvailability:       "high",
+			ID:        uuid.New(),
+			Name:      "Example Asset",
+			Slug:      "example-asset",
+			ProjectID: project.ID,
 		}
 	}
 
