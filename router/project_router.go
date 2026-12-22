@@ -33,7 +33,6 @@ func NewProjectRouter(
 	projectController *controllers.ProjectController,
 	assetController *controllers.AssetController,
 	dependencyProxyController *dependencyfirewall.DependencyProxyController,
-	dependencyVulnController *controllers.DependencyVulnController,
 	compliancePostureController *controllers.CompliancePostureController,
 	complianceComponentController *controllers.ComplianceComponentController,
 	complianceCatalogController *controllers.ComplianceCatalogController,

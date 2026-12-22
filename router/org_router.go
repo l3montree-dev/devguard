@@ -33,7 +33,6 @@ func NewOrgRouter(
 	orgController *controllers.OrgController,
 	projectController *controllers.ProjectController,
 	dependencyProxyController *dependencyfirewall.DependencyProxyController,
-	dependencyVulnController *controllers.DependencyVulnController,
 	firstPartyVulnController *controllers.FirstPartyVulnController,
 	compliancePostureController *controllers.CompliancePostureController,
 	complianceComponentController *controllers.ComplianceComponentController,
