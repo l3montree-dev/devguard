@@ -11624,6 +11624,22 @@ components:
       - 1000000000
       - 60000000000
       - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
+      - -9223372036854775808
+      - 9223372036854775807
+      - 1
+      - 1000
+      - 1000000
+      - 1000000000
+      - 60000000000
+      - 3600000000000
       - 1
       - 1000
       - 1000000
@@ -11632,6 +11648,22 @@ components:
       - 3600000000000
       type: integer
       x-enum-varnames:
+      - minDuration
+      - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
+      - minDuration
+      - maxDuration
+      - Nanosecond
+      - Microsecond
+      - Millisecond
+      - Second
+      - Minute
+      - Hour
       - minDuration
       - maxDuration
       - Nanosecond
@@ -13395,6 +13427,12 @@ paths:
       - description: Organization slug
         in: path
         name: organization
+        required: true
+        schema:
+          type: string
+      - description: Framework to export
+        in: query
+        name: framework
         required: true
         schema:
           type: string
@@ -18845,6 +18883,12 @@ paths:
         required: true
         schema:
           type: string
+      - description: Framework to export
+        in: query
+        name: framework
+        required: true
+        schema:
+          type: string
       responses:
         "200":
           content:
@@ -22854,6 +22898,12 @@ paths:
       - description: Project slug
         in: path
         name: projectSlug
+        required: true
+        schema:
+          type: string
+      - description: Framework to export
+        in: query
+        name: framework
         required: true
         schema:
           type: string
