@@ -201,6 +201,13 @@ func (r *vexRuleRecommendationRepository) ReplaceAll(ctx context.Context, tx *go
 	})
 }
 
+func (r *vexRuleRecommendationRepository) DeleteByAssetIDAndDatasetVEXRuleIDs(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasetVEXRuleIDs []string) error {
+	if len(datasetVEXRuleIDs) == 0 {
+		return nil
+	}
+	return r.GetDB(ctx, tx).Where("asset_id = ? AND dataset_vex_rule_id = ANY (?)", assetID, pq.Array(datasetVEXRuleIDs)).Delete(&models.VEXRuleRecommendation{}).Error
+}
+
 // a recommendation without confidence is authoritative and always applies
 func (r *vexRuleRecommendationRepository) FindAutoApplicable(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, threshold float64) ([]models.VEXRuleRecommendation, error) {
 	var recommendations []models.VEXRuleRecommendation
