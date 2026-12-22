@@ -47,6 +47,7 @@ import (
 type DaemonRunner interface {
 	RunDaemonPipelineForAsset(ctx context.Context, assetID uuid.UUID) error
 	RunAssetPipeline(ctx context.Context, forceAll bool)
+	AssetPipelineStatus(ctx context.Context, assetID uuid.UUID) (dtos.AssetPipelineDTO, error)
 	UpdateFixedVersions(ctx context.Context) error
 	UpdateVulnDB(ctx context.Context) error
 	UpdateOpenSourceInsightInformation(ctx context.Context) error
@@ -220,7 +221,7 @@ type ArtifactRepository interface {
 	CleanupOrphanedRecords(ctx context.Context) error
 	GetByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.Artifact, error)
 	GetByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.Artifact, error)
-	GetArtifactIDsByLabels(ctx context.Context, tx DB, orgID uuid.UUID, projectID *uuid.UUID, labels []string) ([]uuid.UUID, error)
+	GetArtifactIDsByLabels(ctx context.Context, tx DB, orgID uuid.UUID, projectID, assetID *uuid.UUID, labels []string) ([]uuid.UUID, error)
 }
 
 type ReleaseRepository interface {
@@ -439,6 +440,7 @@ type VEXRuleRecommendationRepository interface {
 	ReplaceAll(ctx context.Context, tx DB, recommendations []models.VEXRuleRecommendation) error
 	ReplaceByAssetID(ctx context.Context, tx DB, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation) error
 	FindAutoApplicable(ctx context.Context, tx DB, assetID uuid.UUID, threshold float64) ([]models.VEXRuleRecommendation, error)
+	DeleteByAssetIDAndDatasetVEXRuleIDs(ctx context.Context, tx DB, assetID uuid.UUID, datasetVEXRuleIDs []string) error
 }
 
 type OrganizationRepository interface {
@@ -734,7 +736,8 @@ type StatisticsRepository interface {
 	CVESWithKnownExploitsInAssetVersion(ctx context.Context, tx DB, assetVersion models.AssetVersion) ([]models.CVE, error)
 
 	GetArtifactSummary(ctx context.Context, tx DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error)
-	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.ArtifactStatistics], error)
+	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
+	GetAssetVersionsForAsset(ctx context.Context, tx DB, artifactIDs []uuid.UUID, assetPath string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], error)
 	GetKnownExploitedCVEsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.Group], error)
 	GetArtifactsForKnownExploitedCVE(ctx context.Context, tx DB, artifactIDs []uuid.UUID, cveID string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error)
 	GetMaliciousPackagesForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
@@ -773,7 +776,7 @@ type StatisticsService interface {
 	GetArtifactRiskHistory(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID, start time.Time, end time.Time) ([]models.ArtifactRiskHistory, error)
 	GetArtifactRiskHistoryWithVersion(ctx context.Context, artifactName *string, assetID uuid.UUID, start time.Time, end time.Time) ([]models.ArtifactRiskHistoryWithVersion, error)
 	GetComponentRisk(ctx context.Context, artifactID *uuid.UUID, assetVersionID uuid.UUID) (map[string]models.Distribution, error)
-	GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start, end time.Time) (dtos.LabelStatistics, error)
+	GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID, assetID *uuid.UUID, labels []string, start, end time.Time) (dtos.LabelStatistics, error)
 }
 
 type OpenSourceInsightService interface {
@@ -1117,6 +1120,6 @@ type LabelRepository interface {
 	DeleteLabelAttachmentBatch(ctx context.Context, tx *gorm.DB, labelIDs []uuid.UUID, artifactID uuid.UUID) error
 	DeleteAllLabelAttachments(ctx context.Context, tx *gorm.DB, labelID uuid.UUID) error
 	ListThroughHierarchy(ctx context.Context, tx *gorm.DB, orgID, projectID, assetID *uuid.UUID) ([]models.Label, error)
-	ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error)
+	ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID, assetID *uuid.UUID) ([]models.Label, error)
 	SyncRuleLabels(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error
 }

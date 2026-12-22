@@ -362,7 +362,7 @@ func (c *VexRuleRecommendationController) AcceptRecommendations(ctx shared.Conte
 
 	tx := c.vexRuleRepository.Begin(reqCtx)
 	defer tx.Rollback()
-	rules, err := services.CopyRecommendations(reqCtx, tx, c.vexRuleRepository, asset.ID, recommendations, shared.GetSession(ctx).GetActorName())
+	rules, err := services.CopyRecommendations(reqCtx, tx, c.vexRuleRepository, c.vexRuleRecommendationRepository, asset.ID, recommendations, shared.GetSession(ctx).GetActorName())
 	if err != nil {
 		return echo.NewHTTPError(500, "failed to accept the recommendations").WithInternal(err)
 	}

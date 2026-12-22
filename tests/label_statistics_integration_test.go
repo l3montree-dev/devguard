@@ -191,7 +191,7 @@ func TestLabelStatisticsQueries(t *testing.T) {
 
 	t.Run("GetArtifactIDsByLabels only returns artifacts which have all labels", func(t *testing.T) {
 		find := func(projectID *uuid.UUID, labels ...string) []uuid.UUID {
-			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, projectID, labels)
+			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, projectID, nil, labels)
 			require.NoError(t, err)
 			return ids
 		}
@@ -204,13 +204,27 @@ func TestLabelStatisticsQueries(t *testing.T) {
 	})
 
 	t.Run("GetArtifactIDsByLabels with a project includes its sub projects", func(t *testing.T) {
-		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, []string{"prod"})
+		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, nil, []string{"prod"})
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID}, ids, "the worker of the other group must not show up")
 
-		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &subGroup.ID, []string{"prod"})
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &subGroup.ID, nil, []string{"prod"})
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{service.ID}, ids, "the parent group must not show up in the sub group")
+	})
+
+	t.Run("GetArtifactIDsByLabels with an asset only returns the artifacts of that asset", func(t *testing.T) {
+		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, &assetA.ID, []string{"prod"})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID}, ids)
+
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, &assetA.ID, []string{"prod", "team"})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{image.ID}, ids)
+
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &subGroup.ID, &assetB.ID, []string{"prod"})
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []uuid.UUID{service.ID}, ids)
 	})
 
 	t.Run("GetArtifactIDsByLabels without labels returns every artifact of the scope and nothing outside of it", func(t *testing.T) {
@@ -221,19 +235,19 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		foreignAsset, foreignVersion := createAsset(otherOrgProject, "foreign-asset")
 		foreign := createArtifact("foreign", foreignAsset, foreignVersion)
 
-		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, nil)
+		ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, nil, nil)
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID, worker.ID}, ids, "the artifact of the other org must not show up")
 
-		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, nil)
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &group.ID, nil, nil)
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{image.ID, binary.ID, service.ID}, ids, "only the group and its sub groups")
 
-		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &otherOrgProject.ID, nil)
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, &otherOrgProject.ID, nil, nil)
 		require.NoError(t, err)
 		assert.Empty(t, ids, "a project of another org must not leak its artifacts")
 
-		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, otherOrg.ID, nil, nil)
+		ids, err = artifactRepo.GetArtifactIDsByLabels(ctx, nil, otherOrg.ID, nil, nil, nil)
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []uuid.UUID{foreign.ID}, ids)
 	})
@@ -360,7 +374,7 @@ func TestLabelStatisticsQueries(t *testing.T) {
 
 	t.Run("GetArtifactIDsByLabels matches a contact through the contact which applies to the asset", func(t *testing.T) {
 		find := func(labels ...string) []uuid.UUID {
-			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, labels)
+			ids, err := artifactRepo.GetArtifactIDsByLabels(ctx, nil, org.ID, nil, nil, labels)
 			require.NoError(t, err)
 			return ids
 		}
@@ -384,22 +398,37 @@ func TestLabelStatisticsQueries(t *testing.T) {
 			return texts
 		}
 
-		labels, err := labelRepo.ListUniqueLabels(ctx, nil, org.ID, nil)
+		labels, err := labelRepo.ListUniqueLabels(ctx, nil, org.ID, nil, nil)
 		require.NoError(t, err)
 		texts := toTexts(labels)
 		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts)
 
-		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID)
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID, nil)
 		require.NoError(t, err)
 		texts = toTexts(labels)
 		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the sub group and the assets are included")
 
-		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &subGroup.ID)
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &subGroup.ID, nil)
 		require.NoError(t, err)
 		texts = toTexts(labels)
 		assert.Equal(t, []string{"contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of the parent group are included, the ones of its assets are not")
 
-		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID)
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID, &assetA.ID)
+		require.NoError(t, err)
+		texts = toTexts(labels)
+		assert.Equal(t, []string{"asset-a", "contact=ops@example.com", "prod", "team"}, texts, "the labels of the asset and its ancestors, not the ones of the sub group")
+		for _, l := range labels {
+			if l.Label == "prod" {
+				assert.Equal(t, "#000000", l.BackgroundColor, "the color of the org label wins over the one of the asset")
+			}
+		}
+
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &subGroup.ID, &assetB.ID)
+		require.NoError(t, err)
+		texts = toTexts(labels)
+		assert.Equal(t, []string{"contact=ops@example.com", "prod", "sub", "team"}, texts, "the labels of every ancestor group are included, the ones of other assets are not")
+
+		labels, err = labelRepo.ListUniqueLabels(ctx, nil, org.ID, &group.ID, nil)
 		require.NoError(t, err)
 		for _, l := range labels {
 			if l.Label == "prod" {
@@ -432,14 +461,29 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Equal(t, 2, summary.QuickFixable)
 	})
 
-	t.Run("GetArtifactStatistics counts the open vulns per artifact", func(t *testing.T) {
+	t.Run("GetArtifactStatistics groups the artifacts by asset", func(t *testing.T) {
 		page, err := statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, firstPage, "")
 		require.NoError(t, err)
-		require.Len(t, page.Data, 4)
-		assert.Equal(t, int64(4), page.Total)
-		assert.Equal(t, "image", page.Data[0].ArtifactName, "the artifact with the most open vulns comes first")
+		require.Len(t, page.Data, 3)
+		assert.Equal(t, int64(3), page.Total)
+		assert.Equal(t, group.Slug+"/"+assetA.Slug, page.Data[0].Key, "the asset with the most open vulns comes first")
+		assert.Equal(t, 1, page.Data[0].Total, "the asset versions are counted")
+
+		page, err = statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, shared.PageInfo{Page: 2, PageSize: 2}, "")
+		require.NoError(t, err)
+		assert.Equal(t, int64(3), page.Total)
+		assert.Len(t, page.Data, 1)
+	})
+
+	t.Run("GetAssetVersionsForAsset counts the open vulns per artifact, grouped by asset version", func(t *testing.T) {
+		page, err := statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, group.Slug+"/"+assetA.Slug, firstPage, "")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, versionA.Slug, page.Data[0].Key)
+		require.Len(t, page.Data[0].Items, 2, "only the artifacts of asset A")
+		assert.Equal(t, "image", page.Data[0].Items[0].ArtifactName, "the artifact with the most open vulns comes first")
 		byName := map[string]dtos.ArtifactStatistics{}
-		for _, row := range page.Data {
+		for _, row := range page.Data[0].Items {
 			byName[row.ArtifactName] = row
 		}
 
@@ -457,12 +501,10 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Equal(t, 1, binaryRow.OpenVulns, "the shared vuln is counted in every artifact")
 		assert.Equal(t, 1, binaryRow.KnownExploitedVulns)
 
-		assert.Equal(t, 0, byName["worker"].OpenVulns)
-
-		page, err = statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, shared.PageInfo{Page: 2, PageSize: 3}, "")
+		page, err = statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, otherGroup.Slug+"/"+assetC.Slug, firstPage, "")
 		require.NoError(t, err)
-		assert.Equal(t, int64(4), page.Total)
-		assert.Len(t, page.Data, 1)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, 0, page.Data[0].Items[0].OpenVulns, "an artifact without vulns is listed")
 	})
 
 	t.Run("GetKnownExploitedCVEsForArtifacts groups the known exploited vulns by CVE", func(t *testing.T) {

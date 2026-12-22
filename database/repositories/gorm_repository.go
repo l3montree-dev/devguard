@@ -322,4 +322,8 @@ DELETE FROM vuln_events ve WHERE ve.first_party_vuln_id IS NOT NULL AND NOT EXIS
 DELETE FROM vuln_events ve WHERE ve.license_risk_id IS NOT NULL AND NOT EXISTS(
 	SELECT license_risks.id FROM license_risks WHERE license_risks.id = ve.license_risk_id
 );
+
+DELETE FROM affected_packages ap WHERE NOT EXISTS (
+	SELECT 1 FROM advisories_affected_packages j WHERE j.affected_package_id = ap.id
+);
 `

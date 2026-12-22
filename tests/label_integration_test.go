@@ -773,6 +773,9 @@ func TestLabelControllerIntegration(t *testing.T) {
 
 			c, rec = newCtx(f, http.MethodPost, lvl, "", body)
 			assert.Equal(t, http.StatusConflict, statusOf(f.controller.Create(c), rec), "duplicate create, level %d", lvl)
+
+			c, rec = newCtx(f, http.MethodPost, lvl, "", `{"label":"dup","backgroundColor":"#654321","celExpression":"ref.defaultBranch"}`)
+			assert.Equal(t, http.StatusConflict, statusOf(f.controller.Create(c), rec), "same name with another color and rule, level %d", lvl)
 		}
 
 		// renaming into an existing label of the same level is a conflict too
