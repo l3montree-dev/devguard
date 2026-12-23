@@ -56,7 +56,7 @@ rec {
     # a `go mod download`-style module cache has each dependency's own
     # go.mod, which is what's actually needed.
     proxyVendor = true;
-    vendorHash = "sha256-9R1f+cpzg1I47IodmRQMRfss8SQHFK7tKBwZbkb71Gw=";
+    vendorHash = "sha256-PY2duRESi0ps9EXWZtx1xoR/o8zgesOykFGrqYrzkbE=";
     inherit ldflags;
     buildFlags = [ "-trimpath" ]; # compiler-level flag, mirrors Makefile FLAGS
     doCheck = false;
