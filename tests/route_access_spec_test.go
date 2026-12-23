@@ -181,6 +181,9 @@ var routeAccess = []routeSpec{
 	route("GET", "/api/v1/instance-settings/", Public, NoScope),
 	route("GET", "/api/v1/integrations/repositories/", Public, NoScope),
 	route("GET", "/api/v1/lookup/", Public, NoScope),
+	// the endpoint itself is not authenticated - the tools call the regular routes in-process
+	// with the forwarded bearer token, so their access levels apply (see mcp_integration_test.go)
+	route("POST", "/api/v1/mcp/", Public, NoScope),
 	route("GET", "/api/v1/oauth2/gitlab/:integrationName/", Public, NoScope),
 	route("GET", "/api/v1/oauth2/gitlab/callback/:integrationName/", Public, NoScope),
 	route("GET", "/api/v1/organizations/", Public, NoScope),

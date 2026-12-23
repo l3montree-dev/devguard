@@ -34,6 +34,7 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/database/repositories"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/mcpserver"
 	"github.com/l3montree-dev/devguard/mocks"
 	"github.com/l3montree-dev/devguard/router"
 	"github.com/l3montree-dev/devguard/services"
@@ -685,6 +686,15 @@ func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 			}
 			return shared.NewSession(req.Header.Get(headerActorID), shared.SessionActor(actorType), strings.Fields(req.Header.Get(headerScopes)), false), nil
 		})
+	// bearer token "<actor>:<scope,scope>" - used by the mcp tools
+	patService.On("VerifyAPIToken", mock.Anything, mock.Anything).Maybe().
+		Return(func(_ context.Context, token string) (shared.AuthSession, error) {
+			actor, scopes, ok := strings.Cut(token, ":")
+			if !ok {
+				return nil, fmt.Errorf("invalid token")
+			}
+			return shared.NewSession(actor, shared.SessionActorUser, strings.Split(scopes, ","), false), nil
+		})
 	patService.On("VerifyAdminRequest", mock.Anything).Maybe().Return(false, nil)
 
 	adminClient := mocks.NewAdminClient(t)
@@ -704,6 +714,7 @@ func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 		ExtraOptions: []fx.Option{
 			fx.Provide(api.NewServer),
 			router.RouterModule,
+			mcpserver.Module,
 			fx.Decorate(func(shared.PersonalAccessTokenService) shared.PersonalAccessTokenService {
 				return patService
 			}),

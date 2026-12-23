@@ -27,6 +27,7 @@ type Routers struct {
 	VEXRule           VEXRuleRouter
 	ExternalReference ExternalReferenceRouter
 	Advisory          AdvisoryRouter
+	MCP               MCPRouter
 }
 
 var RouterModule = fx.Options(
@@ -50,4 +51,5 @@ var RouterModule = fx.Options(
 	fx.Provide(NewVEXRuleRouter),
 	fx.Provide(NewExternalReferenceRouter),
 	fx.Provide(NewAdvisoryRouter),
+	fx.Provide(NewMCPRouter),
 )

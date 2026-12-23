@@ -17822,6 +17822,49 @@
                 ]
             }
         },
+        "/mcp/": {
+            "post": {
+                "description": "Streamable HTTP transport (stateless) of the DevGuard MCP server. Accepts JSON-RPC messages as defined by the Model Context Protocol.",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        },
+                        "text/plain": {
+                            "schema": {
+                                "title": "body",
+                                "type": "object"
+                            }
+                        }
+                    },
+                    "description": "JSON-RPC request",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Model Context Protocol endpoint",
+                "tags": [
+                    "MCP"
+                ]
+            }
+        },
         "/oauth2/gitlab/callback/{integrationName}": {
             "get": {
                 "parameters": [
@@ -17888,7 +17931,7 @@
                             "application/json": {
                                 "schema": {
                                     "items": {
-                                        "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Org"
+                                        "$ref": "#/components/schemas/dtos.Org"
                                     },
                                     "type": "array"
                                 }
@@ -21278,7 +21321,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/github_com_l3montree-dev_devguard_database_models.Project"
+                                    "$ref": "#/components/schemas/dtos.Project"
                                 }
                             }
                         },
