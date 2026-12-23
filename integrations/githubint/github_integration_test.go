@@ -670,6 +670,8 @@ func TestDeleteInstallation(t *testing.T) {
 		param        string
 		installation models.GithubAppInstallation
 		readErr      error
+		exists       bool
+		existsErr    error
 		wantDelete   bool
 		wantCode     int // 0: success
 	}{
@@ -677,7 +679,9 @@ func TestDeleteInstallation(t *testing.T) {
 		{name: "answers 404 for an unknown installation", param: "222", readErr: gorm.ErrRecordNotFound, wantCode: 404},
 		{name: "answers 404 for an installation of another org", param: "222", installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &otherOrgID}, wantCode: 404},
 		{name: "answers 404 for an installation bound to no org", param: "222", installation: models.GithubAppInstallation{InstallationID: 222}, wantCode: 404},
-		{name: "deletes the installation and its repository connections", param: "222", installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &orgID}, wantDelete: true},
+		{name: "refuses an installation which still exists on github", param: "222", installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &orgID}, exists: true, wantCode: 409},
+		{name: "refuses if github can not be asked", param: "222", installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &orgID}, existsErr: fmt.Errorf("timeout"), wantCode: 502},
+		{name: "deletes a dead installation and its repository connections", param: "222", installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &orgID}, wantDelete: true},
 	}
 
 	for _, tc := range cases {
@@ -693,7 +697,14 @@ func TestDeleteInstallation(t *testing.T) {
 				installationRepository.On("Delete", mock.Anything, mock.Anything, 222).Return(nil).Once()
 				assetRepository.On("RemoveRepositoryConnectionByPrefix", mock.Anything, mock.Anything, "github:222:").Return(nil).Once()
 			}
-			githubIntegration := GithubIntegration{githubAppInstallationRepository: installationRepository, assetRepository: assetRepository}
+			githubIntegration := GithubIntegration{
+				githubAppInstallationRepository: installationRepository,
+				assetRepository:                 assetRepository,
+				installationExists: func(_ context.Context, id int) (bool, error) {
+					assert.Equal(t, 222, id)
+					return tc.exists, tc.existsErr
+				},
+			}
 
 			ctx := echo.New().NewContext(httptest.NewRequest("DELETE", "/", nil), httptest.NewRecorder())
 			ctx.SetParamNames("github_installation_id")
