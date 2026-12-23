@@ -517,31 +517,6 @@ func (g *projectRepository) GetChildProjectsForParents(ctx context.Context, tx *
 	return projects, err
 }
 
-func (g *projectRepository) EnablePolicyForProject(ctx context.Context, tx *gorm.DB, projectID uuid.UUID, policyID uuid.UUID) error {
-	return g.GetDB(ctx, tx).Model(&models.Project{
-		Model: models.Model{
-			ID: projectID,
-		},
-	}).Association("EnabledPolicies").Append(&models.Policy{ID: policyID})
-}
-func (g *projectRepository) DisablePolicyForProject(ctx context.Context, tx *gorm.DB, projectID uuid.UUID, policyID uuid.UUID) error {
-	return g.GetDB(ctx, tx).Model(&models.Project{
-		Model: models.Model{
-			ID: projectID,
-		},
-	}).Association("EnabledPolicies").Delete(&models.Policy{ID: policyID})
-}
-
-func (g *projectRepository) EnableCommunityManagedPolicies(ctx context.Context, tx *gorm.DB, projectID uuid.UUID) error {
-	// community policies can be identified by their "organization_id" being nil
-	return g.GetDB(ctx, tx).Exec(`
-		INSERT INTO project_enabled_policies (project_id, policy_id)
-		SELECT ?, id
-		FROM policies
-		WHERE organization_id IS NULL
-	`, projectID).Error
-}
-
 func (g *projectRepository) Create(ctx context.Context, tx *gorm.DB, project *models.Project) error {
 	// set the slug if not set
 	freeSlug, err := firstFreeSlug(g.GetDB(ctx, tx).Model(&models.Project{}).Where("organization_id = ?", project.OrganizationID), project.Slug)
@@ -553,6 +528,21 @@ func (g *projectRepository) Create(ctx context.Context, tx *gorm.DB, project *mo
 	return g.GetDB(ctx, tx).Create(project).Error
 }
 
+func splitProjectsByExistence(projects []*models.Project, existingIDs map[string]uuid.UUID) ([]*models.Project, []*models.Project) {
+	newProjects := make([]*models.Project, 0)
+	updatedProjects := make([]*models.Project, 0)
+	for _, p := range projects {
+		existingID, exists := existingIDs[*p.ExternalEntityID]
+		if !exists {
+			newProjects = append(newProjects, p)
+			continue
+		}
+		p.ID = existingID
+		updatedProjects = append(updatedProjects, p)
+	}
+	return newProjects, updatedProjects
+}
+
 func (g *projectRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, externalProviderID string, projects []*models.Project) ([]*models.Project, []*models.Project, error) {
 	// check which projects are already in the database - they can be identified by their external_entity_id and external_entity_provider_id
 	var existingProjects []models.Project
@@ -561,28 +551,20 @@ func (g *projectRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, extern
 		return nil, nil, err
 	}
 
-	existingMap := make(map[string]bool)
+	existingMap := make(map[string]uuid.UUID)
 	for _, p := range existingProjects {
-		existingMap[*p.ExternalEntityID] = true
+		existingMap[*p.ExternalEntityID] = p.ID
 	}
 
 	err = g.Upsert(ctx, tx, &projects, []clause.Column{
 		{Name: "external_entity_provider_id"},
 		{Name: "external_entity_id"},
-	}, []string{"name", "description", "organization_id", "external_entity_parent_id", "avatar"})
+	}, []string{"name", "description", "organization_id", "external_entity_parent_id", "avatar", "state"})
 	if err != nil {
 		return nil, nil, err
 	}
 	// return the splitted results
-	newProjects := make([]*models.Project, 0)
-	updatedProjects := make([]*models.Project, 0)
-	for _, p := range projects {
-		if !existingMap[*p.ExternalEntityID] {
-			newProjects = append(newProjects, p)
-		} else {
-			updatedProjects = append(updatedProjects, p)
-		}
-	}
+	newProjects, updatedProjects := splitProjectsByExistence(projects, existingMap)
 
 	// make sure to set the correct parent ids for the projects. Maybe there is an externalEntityProviderParentID set
 	err = g.GetDB(ctx, tx).Exec(`
@@ -660,59 +642,59 @@ func (g *projectRepository) Upsert(ctx context.Context, tx *gorm.DB, t *[]*model
 // if this is the last asset version, the asset will be deleted as well
 // if this is the last asset in the project, the project will be deleted as well
 func (g *projectRepository) CleanupExternalProjectAssetVersion(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, providerID string, projectExternalEntityID string, assetExternalEntityID string, assetVersionName string, artifactName string) error {
+	return g.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
+		var target struct {
+			ProjectID      uuid.UUID
+			AssetID        uuid.UUID
+			AssetVersionID uuid.UUID
+		}
+		// without the lock, parallel deletes of the last artifacts would each still see
+		// the artifact of the other and leave an empty asset version behind
+		result := tx.Raw(`
+SELECT p.id AS project_id, a.id AS asset_id, av.id AS asset_version_id
+FROM projects p
+JOIN assets a ON a.project_id = p.id AND a.external_entity_id = ?
+JOIN asset_versions av ON av.asset_id = a.id AND av.name = ?
+WHERE p.organization_id = ?
+  AND p.external_entity_provider_id = ?
+  AND p.external_entity_id = ?
+  AND p.type = 'dynamic'
+LIMIT 1
+FOR UPDATE OF p`,
+			assetExternalEntityID, assetVersionName, organizationID, providerID, projectExternalEntityID,
+		).Scan(&target)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return nil
+		}
 
-	query := `
-WITH
-  target AS (
-    SELECT
-      p.id   AS project_id,
-      a.id   AS asset_id,
-      av.id  AS asset_version_id
-    FROM projects p
-    JOIN assets         a  ON a.project_id = p.id AND a.external_entity_id = ?
-    JOIN asset_versions av ON av.asset_id  = a.id AND av.name = ?
-	JOIN artifacts      ar ON ar.asset_version_id = av.id
-    WHERE p.organization_id              = ?
-	  AND p.external_entity_provider_id  = ?
-      AND p.external_entity_id           = ?
-	  AND p.type                         = 'dynamic'
-    LIMIT 1
-  ),
-  del_artifact AS (
-	DELETE FROM artifacts
-	WHERE asset_version_id = (SELECT asset_version_id FROM target)
-	  AND artifact_name = ?
-  ),
-  del_asset_version AS (
-    DELETE FROM asset_versions
-    WHERE id = (SELECT asset_version_id FROM target)
-	  AND NOT EXISTS (
-		SELECT 1 FROM artifacts
-		WHERE asset_version_id = (SELECT asset_version_id FROM target)
-	  )
-  ),
-  del_asset AS (
-    DELETE FROM assets
-    WHERE id = (SELECT asset_id FROM target)
-      AND NOT EXISTS (
-        SELECT 1 FROM asset_versions
-        WHERE asset_id = (SELECT asset_id FROM target)
-      )
-  ),
-  del_project AS (
-    DELETE FROM projects
-    WHERE id = (SELECT project_id FROM target)
-      AND NOT EXISTS (
-        SELECT 1 FROM assets
-        WHERE project_id = (SELECT project_id FROM target)
-      )
-  )
-SELECT 1`
+		// separate statements on purpose: CTEs of a single statement share one snapshot,
+		// so the NOT EXISTS checks would not see the preceding deletes
+		if err := tx.Exec(`DELETE FROM artifacts WHERE asset_version_id = ? AND artifact_name = ?`,
+			target.AssetVersionID, artifactName).Error; err != nil {
+			return err
+		}
 
-	return g.GetDB(ctx, tx).Exec(query,
-		assetExternalEntityID, assetVersionName,
-		organizationID, providerID, projectExternalEntityID, artifactName,
-	).Error
+		if err := tx.Exec(`DELETE FROM asset_versions av WHERE av.id = ?
+  AND NOT EXISTS (SELECT 1 FROM artifacts WHERE asset_version_id = av.id)`,
+			target.AssetVersionID).Error; err != nil {
+			return err
+		}
+
+		if err := tx.Exec(`DELETE FROM assets a WHERE a.id = ?
+  AND NOT EXISTS (SELECT 1 FROM asset_versions WHERE asset_id = a.id)`,
+			target.AssetID).Error; err != nil {
+			return err
+		}
+
+		// deleting a project cascades to its sub-projects
+		return tx.Exec(`DELETE FROM projects p WHERE p.id = ?
+  AND NOT EXISTS (SELECT 1 FROM assets WHERE project_id = p.id)
+  AND NOT EXISTS (SELECT 1 FROM projects child WHERE child.parent_id = p.id)`,
+			target.ProjectID).Error
+	})
 }
 
 func (g *projectRepository) GetOrgProjectSlugsByProjectID(ctx context.Context, tx *gorm.DB, projectID uuid.UUID) (string, string, error) {

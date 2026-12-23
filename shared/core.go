@@ -96,6 +96,7 @@ func BootstrapOrg(ctx context.Context, rbac AccessControl, userID string, userRo
 
 	if err := rbac.AllowRole(ctx, RoleMember, ObjectOrganization, []Action{
 		ActionRead,
+		ActionWrite,
 	}); err != nil {
 		return err
 	}

@@ -70,7 +70,7 @@ const pipelineConcurrency = 10
 func (runner *DaemonRunner) assetPipelineSteps() []assetPipelineStep {
 	return []assetPipelineStep{
 		{events.TopicPipelineDeleteOldAssetVersions, StageDeleteOldAssetVersions, "pipeline.delete-old-versions", runner.deleteOldAssetVersions},
-		{events.TopicPipelineSyncUpstream, StageSyncUpstream, "pipeline.sync-upstream", runner.syncUpstream},
+		{events.TopicPipelineSyncAssetDatasets, StageSyncAssetDatasets, "pipeline.sync-asset-datasets", runner.syncAssetDatasets},
 		{events.TopicPipelineFindLicenseRisks, StageFindLicenseRisks, "pipeline.find-license-risks", runner.findLicenseRisks},
 		{events.TopicPipelineApplyVEXRules, StageApplyVEXRules, "pipeline.apply-vex-rules", runner.applyAssetVEXRules},
 		{events.TopicPipelineRecalculateRisk, StageRecalculateRiskForVulnerabilities, "pipeline.recalculate-risk", runner.recalculateRiskForVulnerabilities},
@@ -78,6 +78,7 @@ func (runner *DaemonRunner) assetPipelineSteps() []assetPipelineStep {
 		{events.TopicPipelineSyncTickets, StageSyncTickets, "pipeline.sync-tickets", runner.syncTickets},
 		{events.TopicPipelineResolveTicketDifferences, StageResolveDifferencesInTicketState, "pipeline.resolve-ticket-differences", runner.resolveDifferencesInTicketState},
 		{events.TopicPipelineCollectStats, StageCollectStats, "pipeline.collect-stats", runner.collectStats},
+		{events.TopicPipelineApplyArtifactLabelRules, StageApplyArtifactLabelRules, "pipeline.apply-artifact-label-rules", runner.applyArtifactLabelRules},
 	}
 }
 
@@ -405,7 +406,7 @@ func (runner *DaemonRunner) deleteOldAssetVersions(ctx context.Context, a *asset
 	return nil
 }
 
-func (runner *DaemonRunner) syncUpstream(ctx context.Context, a *assetWithProjectAndOrg) error {
+func (runner *DaemonRunner) syncAssetDatasets(ctx context.Context, a *assetWithProjectAndOrg) error {
 	asset := a.asset
 	vexRefs, err := runner.externalReferenceRepository.FindByAssetID(ctx, runner.db, asset.ID)
 	if err != nil {
@@ -416,13 +417,15 @@ func (runner *DaemonRunner) syncUpstream(ctx context.Context, a *assetWithProjec
 	rules, valid, invalid := runner.scanService.FetchVexFromUpstream(ctx, asset.ID, utils.Map(vexRefs, func(el models.ExternalReference) string {
 		return el.URL
 	}))
-	if err := runner.externalReferenceRepository.SaveBatch(ctx, tx, append(valid, invalid...)); err != nil {
+	if err := runner.externalReferenceRepository.SaveFetched(ctx, tx, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err)
 	}
-	if err := runner.ingestVEXRules(ctx, tx, map[uuid.UUID]models.Asset{asset.ID: asset}, map[uuid.UUID][]models.VEXRule{asset.ID: rules}); err != nil {
-		slog.Error("could not ingest vex rules", "err", err)
+	if err := runner.scanService.IngestVEXDocuments(ctx, tx, asset, services.ExternalReferenceURLs(valid), rules); err != nil {
+		slog.Error("could not ingest vex documents", "err", err)
+		tx.Rollback()
+	} else {
+		runner.finishTx(tx)
 	}
-	runner.finishTx(tx)
 
 	errs := make([]error, 0)
 	rescannedArtifacts := 0
@@ -500,7 +503,7 @@ func (runner *DaemonRunner) findLicenseRisksOfArtifact(ctx context.Context, asse
 // applyAssetVEXRules re-applies this asset's VEX rules on a schedule, not only at
 // rule-creation time or against whatever a scan just found. This is what catches
 // a rule that starts matching a vuln later - e.g. an upstream rule ingested by
-// syncUpstream above, or a rule whose CEL expression changed since it last ran.
+// syncAssetDatasets above, or a rule whose CEL expression changed since it last ran.
 //
 // False-positive/accepted rules are only evaluated against currently open vulns
 // (closing an already-closed vuln again is a no-op anyway). Reopen rules are the
@@ -516,7 +519,7 @@ func (runner *DaemonRunner) applyAssetVEXRules(ctx context.Context, a *assetWith
 }
 
 // applyVEXRules mirrors what VEXRuleController.Create does for a single
-// newly-created rule, generalized to every rule currently enabled for the asset:
+// newly-created rule, generalized to every rule of the asset:
 // group rules by the vuln state services.VulnStateForVEXRuleEventType says they
 // apply to, fetch one representative vuln per distinct signature in that state,
 // let the VEX rule service compute which group events that implies, and persist
@@ -530,7 +533,7 @@ func (runner *DaemonRunner) applyVEXRules(ctx context.Context, asset models.Asse
 	}
 
 	for state, rulesForState := range rulesByState {
-		representativeVulns, err := runner.dependencyVulnRepository.GetVulnsDistinctBySignature(ctx, runner.db, asset.ID, nil, state)
+		representativeVulns, err := runner.dependencyVulnRepository.GetVulnsDistinctBySignatureWithEvents(ctx, runner.db, asset.ID, nil, state)
 		if err != nil {
 			slog.Error("failed to fetch existing vulns for asset", "error", err, "assetID", asset.ID, "state", state)
 			continue
@@ -696,5 +699,27 @@ func (runner *DaemonRunner) collectStats(ctx context.Context, a *assetWithProjec
 	}
 	runner.finishTx(tx)
 	slog.Info("recalculated risk history for asset", "assetID", a.asset.ID)
+	return nil
+}
+
+func (runner *DaemonRunner) applyArtifactLabelRules(ctx context.Context, a *assetWithProjectAndOrg) error {
+	if runner.debugOptions.LimitToAssetVersionSlug != "" {
+		slog.Warn("skipping artifact label rules, they can not be applied to a single asset version", "assetID", a.asset.ID, "assetVersionSlug", runner.debugOptions.LimitToAssetVersionSlug)
+		return nil
+	}
+
+	labels, err := runner.labelRepository.ListThroughHierarchy(ctx, nil, &a.org.ID, &a.project.ID, &a.asset.ID)
+	if err != nil {
+		return fmt.Errorf("could not fetch labels: %w", err)
+	}
+	labelIDs := celrules.ArtifactLabels(a.assetVersions, labels)
+
+	tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
+	if err := runner.labelRepository.SyncRuleLabels(ctx, tx, a.asset.ID, labelIDs); err != nil {
+		tx.Rollback()
+		return fmt.Errorf("could not sync artifact labels: %w", err)
+	}
+	runner.finishTx(tx)
+	slog.Info("applied artifact label rules", "assetID", a.asset.ID, "labeledArtifacts", len(labelIDs))
 	return nil
 }

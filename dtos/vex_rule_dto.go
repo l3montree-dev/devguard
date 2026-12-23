@@ -39,7 +39,6 @@ type VEXRule struct {
 	CELExpression           string                      `json:"celExpression"`
 	CreatedByID             string                      `json:"createdById"`
 	CreatedAt               string                      `json:"createdAt"`
-	Enabled                 bool                        `json:"enabled"`
 	RecommendedRule         bool                        `json:"recommendedRule"`
 	// pathPattern or cel, a path pattern rule also carries its pathPattern. The cveId is empty for a CEL rule checking
 	// more than a single vulnerability
@@ -47,6 +46,16 @@ type VEXRule struct {
 
 	// Metrics
 	AppliesToAmountOfDependencyVulns int `json:"appliesToAmountOfDependencyVulns"`
+}
+
+type AcceptVEXRuleRecommendationsRequest struct {
+	RecommendationIDs         []string `json:"recommendationIds" validate:"max=1000,dive,max=256"`
+	Packages                  []string `json:"packages" validate:"max=1000,dive,max=1024"`
+	ExcludedRecommendationIDs []string `json:"excludedRecommendationIds" validate:"max=1000,dive,max=256"`
+}
+
+type AcceptVEXRuleRecommendationsResponse struct {
+	CreatedRules int `json:"createdRules"`
 }
 
 // VexRuleRecommendationType identifies how a recommendation was derived,
@@ -93,10 +102,6 @@ type TestVEXRulesRequest struct {
 	CelExpression []string      `json:"celExpression" validate:"required,max=100,dive,max=4000"`
 	EventType     VulnEventType `json:"eventType" validate:"required,oneof=accepted falsePositive reopened comment"`
 }
-type UpdateVEXRuleRequest struct {
-	Enabled *bool `json:"enabled" validate:"required"`
-}
-
 type CreateVEXRuleRequest struct {
 	Title                   string                      `json:"title" validate:"max=256"`
 	Justification           string                      `json:"justification" validate:"required,max=4000"`
@@ -105,22 +110,30 @@ type CreateVEXRuleRequest struct {
 	EventType               VulnEventType               `json:"eventType" validate:"required,oneof=accepted falsePositive reopened comment"`
 }
 
+type VEXDatasetKind string
+
+const (
+	VEXDatasetKindURL    VEXDatasetKind = "url"
+	VEXDatasetKindUpload VEXDatasetKind = "upload"
+	// not scoped to an asset, e.g. synced from the exploitability exchange
+	VEXDatasetKindInstance VEXDatasetKind = "instance"
+)
+
 type VEXDataset struct {
-	Name      string    `json:"name"`
-	RuleCount int64     `json:"ruleCount"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Name             string         `json:"name"`
+	Kind             VEXDatasetKind `json:"kind" enums:"url,upload,instance"`
+	RuleCount        int64          `json:"ruleCount"`
+	AppliedRuleCount int64          `json:"appliedRuleCount"`
+	// nil for an upstream URL that never yielded a rule
+	UpdatedAt *time.Time `json:"updatedAt"`
+	// only set for kind url
+	Type     *ExternalReferenceType `json:"type,omitempty"`
+	Error    *string                `json:"error,omitempty"`
+	Products []string               `json:"products,omitempty" gorm:"serializer:json"`
 }
 
 // a dataset rule in the shape of an asset rule, without confidence it is authoritative
 type DatasetVEXRule struct {
 	VEXRule
 	Confidence *float64 `json:"confidence"`
-}
-
-// the rules of an asset coming from one VEX document, upstream URL or, for a recommended rule, dataset
-type VEXRuleSource struct {
-	VexSource   string    `json:"vexSource"`
-	Recommended bool      `json:"recommended"`
-	RuleCount   int64     `json:"ruleCount"`
-	UpdatedAt   time.Time `json:"updatedAt"`
 }

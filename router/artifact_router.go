@@ -32,7 +32,6 @@ func NewArtifactRouter(
 	assetController *controllers.AssetController,
 	externalReferenceController *controllers.ExternalReferenceController,
 	artifactRepository shared.ArtifactRepository,
-	assetRepository shared.AssetRepository,
 	labelController *controllers.LabelController,
 ) ArtifactRouter {
 	artifactRouter := assetVersionGroup.Group.Group("/artifacts/:artifactName", middlewares.ArtifactMiddleware(artifactRepository))

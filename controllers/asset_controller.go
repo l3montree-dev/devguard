@@ -74,6 +74,24 @@ func (a *AssetController) RunDaemonPipeline(ctx shared.Context) error {
 	return ctx.NoContent(200)
 }
 
+// @Summary Get the background job status of an asset
+// @Tags Assets
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Success 200 {object} dtos.AssetPipelineDTO
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/pipeline/ [get]
+func (a *AssetController) PipelineStatus(ctx shared.Context) error {
+	status, err := a.daemonRunner.AssetPipelineStatus(ctx.Request().Context(), shared.GetAsset(ctx).ID)
+	if err != nil {
+		return echo.NewHTTPError(500, "could not fetch the background job status").WithInternal(err)
+	}
+	return ctx.JSON(200, status)
+}
+
 // @Summary Lookup asset by provider
 // @Tags Assets
 // @Param provider query string true "Provider name"
@@ -247,6 +265,12 @@ func (a *AssetController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
 
+	if req.TicketRangeCelExpression != nil && *req.TicketRangeCelExpression != "" {
+		if _, err := celrules.CompileTicketRangeRule(*req.TicketRangeCelExpression); err != nil {
+			return echo.NewHTTPError(400, fmt.Sprintf("invalid ticket range cel expression: %s", err.Error()))
+		}
+	}
+
 	project := shared.GetProject(ctx)
 
 	newAsset := transformer.AssetCreateRequestToModel(req, project.GetID())
@@ -392,6 +416,12 @@ func (a *AssetController) Update(ctx shared.Context) error {
 		}
 	}
 
+	if patchRequest.TicketRangeCelExpression != nil && *patchRequest.TicketRangeCelExpression != "" {
+		if _, err := celrules.CompileTicketRangeRule(*patchRequest.TicketRangeCelExpression); err != nil {
+			return echo.NewHTTPError(400, fmt.Sprintf("invalid ticket range cel expression: %s", err.Error()))
+		}
+	}
+
 	var changes []string
 	applyChange(&changes, "Confidentiality Requirement", &asset.ConfidentialityRequirement, patchRequest.ConfidentialityRequirement)
 	applyChange(&changes, "Integrity Requirement", &asset.IntegrityRequirement, patchRequest.IntegrityRequirement)
@@ -413,47 +443,16 @@ func (a *AssetController) Update(ctx shared.Context) error {
 
 	enableTicketRangeUpdated := false
 
-	if patchRequest.EnableTicketRange != nil && *patchRequest.EnableTicketRange {
-		if patchRequest.CVSSAutomaticTicketThreshold != nil {
-			if asset.CVSSAutomaticTicketThreshold != nil {
-				if !utils.CompareFirstTwoDecimals(*patchRequest.CVSSAutomaticTicketThreshold, *asset.CVSSAutomaticTicketThreshold) {
-					enableTicketRangeUpdated = true
-					asset.CVSSAutomaticTicketThreshold = patchRequest.CVSSAutomaticTicketThreshold
-				}
+	if patchRequest.TicketRangeCelExpression != nil {
+		oldExpr := utils.SafeDereference(asset.TicketRangeCelExpression)
+		if oldExpr != *patchRequest.TicketRangeCelExpression {
+			if *patchRequest.TicketRangeCelExpression == "" {
+				asset.TicketRangeCelExpression = nil
 			} else {
-				enableTicketRangeUpdated = true
-				asset.CVSSAutomaticTicketThreshold = patchRequest.CVSSAutomaticTicketThreshold
+				asset.TicketRangeCelExpression = patchRequest.TicketRangeCelExpression
 			}
-		} else {
-			if asset.CVSSAutomaticTicketThreshold != nil {
-				enableTicketRangeUpdated = true
-				asset.CVSSAutomaticTicketThreshold = nil
-			}
+			enableTicketRangeUpdated = true
 		}
-
-		if patchRequest.RiskAutomaticTicketThreshold != nil {
-			if asset.RiskAutomaticTicketThreshold != nil {
-				if !utils.CompareFirstTwoDecimals(*patchRequest.RiskAutomaticTicketThreshold, *asset.RiskAutomaticTicketThreshold) {
-					enableTicketRangeUpdated = true
-					asset.RiskAutomaticTicketThreshold = patchRequest.RiskAutomaticTicketThreshold
-				}
-			} else {
-				enableTicketRangeUpdated = true
-				asset.RiskAutomaticTicketThreshold = patchRequest.RiskAutomaticTicketThreshold
-			}
-		} else {
-			if asset.RiskAutomaticTicketThreshold != nil {
-				enableTicketRangeUpdated = true
-				asset.RiskAutomaticTicketThreshold = nil
-			}
-		}
-
-	} else if patchRequest.EnableTicketRange != nil && !*patchRequest.EnableTicketRange {
-		// if the enableTicketRange is set to false, we do need to call the ticket sync
-		asset.CVSSAutomaticTicketThreshold = nil
-		asset.RiskAutomaticTicketThreshold = nil
-
-		enableTicketRangeUpdated = true
 	}
 
 	syncTickets := enableTicketRangeUpdated || len(changes) > 0
@@ -701,21 +700,38 @@ func (a *AssetController) InviteMembers(c shared.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(500, "could not get members of asset").WithInternal(err)
 	}
+	invitations, err := projectInvitationIDs(rbac, asset.ProjectID.String())
+	if err != nil {
+		return err
+	}
 
-	for _, newMemberID := range req.Ids {
-		if !utils.Contains(members, newMemberID) {
-			return echo.NewHTTPError(400, "user is not a member of the asset")
+	session := shared.GetSession(c)
+	for _, newMember := range req.Members {
+		switch newMember.Type {
+		case dtos.MemberTypeUser:
+			if !utils.Contains(members, newMember.ID) {
+				return echo.NewHTTPError(400, "user is not a member of the project")
+			}
+		case dtos.MemberTypeInvitation:
+			if !utils.Contains(invitations, newMember.ID) {
+				return echo.NewHTTPError(400, "invitation is not a member of the project")
+			}
 		}
 
 		// log the invitation for audit
-		session := shared.GetSession(c)
 		slog.Info("adding member to asset",
 			"addedBy", session.GetActorID(),
 			"addedByType", string(session.GetSessionActorType()),
-			"addedUser", newMemberID,
+			"addedUser", newMember.ID,
+			"addedUserType", string(newMember.Type),
 			"assetID", asset.ID.String())
 
-		if err := rbac.GrantRoleInAsset(c.Request().Context(), shared.NewSession(newMemberID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String()); err != nil {
+		if newMember.Type == dtos.MemberTypeInvitation {
+			err = rbac.GrantInvitationRoleInAsset(c.Request().Context(), newMember.ID, shared.RoleMember, asset.ID.String())
+		} else {
+			err = rbac.GrantRoleInAsset(c.Request().Context(), shared.NewSession(newMember.ID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String())
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -744,6 +760,12 @@ func (a *AssetController) RemoveMember(c shared.Context) error {
 	if userID == "" {
 		return echo.NewHTTPError(400, "userID is required")
 	}
+	if err := ensureNotManagedViaTeamInAsset(rbac, userID, asset.ID.String()); err != nil {
+		return err
+	}
+	if err := ensureRoleNotInheritedInAsset(rbac, userID, asset.ID.String(), ""); err != nil {
+		return err
+	}
 	// Log the removal for audit
 	session := shared.GetSession(c)
 	slog.Info("removing member from asset",
@@ -755,6 +777,40 @@ func (a *AssetController) RemoveMember(c shared.Context) error {
 	// revoke admin and member role
 	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the user is not an admin
 	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the user is not a member
+
+	return c.NoContent(200)
+}
+
+// @Summary Remove pending invitation from asset
+// @Tags Assets
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param invitationID path string true "Invitation ID"
+// @Success 200
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/members/invitations/{invitationID}/ [delete]
+func (a *AssetController) RemoveInvitation(c shared.Context) error {
+	reqCtx := c.Request().Context()
+	asset := shared.GetAsset(c)
+	rbac := shared.GetRBAC(c)
+
+	invitationID := c.Param("invitationID")
+	if invitationID == "" {
+		return echo.NewHTTPError(400, "invitationID is required")
+	}
+
+	session := shared.GetSession(c)
+	slog.Info("removing invitation from asset",
+		"removedBy", session.GetActorID(),
+		"removedByType", string(session.GetSessionActorType()),
+		"removedInvitation", invitationID,
+		"assetID", asset.ID.String())
+
+	rbac.RevokeInvitationRoleInAsset(reqCtx, invitationID, shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the invitation is not an admin
+	rbac.RevokeInvitationRoleInAsset(reqCtx, invitationID, shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the invitation is not a member
 
 	return c.NoContent(200)
 }
@@ -785,6 +841,10 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 		return echo.NewHTTPError(400, "userID is required")
 	}
 
+	if err := ensureNotManagedViaTeamInAsset(rbac, userID, asset.ID.String()); err != nil {
+		return err
+	}
+
 	session := shared.GetSession(c)
 	if userID == session.GetActorID() {
 		return echo.NewHTTPError(400, "cannot change your own role")
@@ -801,6 +861,9 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 	// check if role is valid
 	if role := req.Role; role != "admin" && role != "member" {
 		return echo.NewHTTPError(400, "invalid role")
+	}
+	if err := ensureRoleNotInheritedInAsset(rbac, userID, asset.ID.String(), shared.Role(req.Role)); err != nil {
+		return err
 	}
 
 	members, err := rbac.GetAllMembersOfProject(asset.ProjectID.String())
@@ -824,6 +887,59 @@ func (a *AssetController) ChangeRole(c shared.Context) error {
 	rbac.RevokeRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the user is not a member
 
 	if err := rbac.GrantRoleInAsset(reqCtx, shared.NewSession(userID, shared.SessionActorUser, nil, false), shared.Role(req.Role), asset.ID.String()); err != nil {
+		return err
+	}
+
+	return c.NoContent(200)
+}
+
+// @Summary Change role of pending invitation in asset
+// @Tags Assets
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param invitationID path string true "Invitation ID"
+// @Param body body dtos.AssetChangeRoleRequest true "Request body"
+// @Success 200
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/members/invitations/{invitationID}/ [put]
+func (a *AssetController) ChangeInvitationRole(c shared.Context) error {
+	reqCtx := c.Request().Context()
+	asset := shared.GetAsset(c)
+	rbac := shared.GetRBAC(c)
+
+	invitationID := c.Param("invitationID")
+	if invitationID == "" {
+		return echo.NewHTTPError(400, "invitationID is required")
+	}
+
+	role, err := bindMemberRoleRequest(c)
+	if err != nil {
+		return err
+	}
+
+	invitations, err := projectInvitationIDs(rbac, asset.ProjectID.String())
+	if err != nil {
+		return err
+	}
+	if !utils.Contains(invitations, invitationID) {
+		return echo.NewHTTPError(400, "invitation is not a member of the project")
+	}
+
+	session := shared.GetSession(c)
+	slog.Info("changing role of invitation in asset",
+		"changedBy", session.GetActorID(),
+		"changedByType", string(session.GetSessionActorType()),
+		"changedInvitation", invitationID,
+		"assetID", asset.ID.String(),
+		"newRole", string(role))
+
+	rbac.RevokeInvitationRoleInAsset(reqCtx, invitationID, shared.RoleAdmin, asset.ID.String())  // nolint:errcheck // we don't care if the invitation is not an admin
+	rbac.RevokeInvitationRoleInAsset(reqCtx, invitationID, shared.RoleMember, asset.ID.String()) // nolint:errcheck // we don't care if the invitation is not a member
+
+	if err := rbac.GrantInvitationRoleInAsset(reqCtx, invitationID, role, asset.ID.String()); err != nil {
 		return err
 	}
 

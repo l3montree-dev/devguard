@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FRONTEND_URL: "doesntmatter"
+      ERROR_TRACKING_DSN: ${{ secrets.ERROR_TRACKING_DSN }}
+      ENVIRONMENT: "vulndb-workflow"
     services:
       postgres:
         image: ghcr.io/l3montree-dev/devguard/postgresql:16.16@sha256:95d38573cd3fddf47309f53c57f36b1e82fb6130de9c20f9912f7aeb909f9845

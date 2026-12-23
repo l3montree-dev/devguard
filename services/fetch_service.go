@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard-central-vex-exchange/convert"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
@@ -34,11 +35,11 @@ func sniffVexFormat(body []byte) dtos.ExternalReferenceType {
 
 // The exchange converts the documents of the datasets the same way.
 // nosemgrep: service-method-missing-ctx
-func VexRulesFromDocument(body []byte, source string) ([]models.VEXRule, dtos.ExternalReferenceType, error) {
+func VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, []string, dtos.ExternalReferenceType, error) {
 	format := sniffVexFormat(body)
-	statements, err := convert.Document(body)
+	statements, products, err := convert.Document(body)
 	if err != nil {
-		return nil, format, fmt.Errorf("could not convert the VEX document: %w", err)
+		return nil, nil, format, fmt.Errorf("could not convert the VEX document: %w", err)
 	}
-	return transformer.DocumentStatementsToRules(source, statements), format, nil
+	return transformer.DocumentStatementsToDatasetRules(assetID, dataset, statements), products, format, nil
 }

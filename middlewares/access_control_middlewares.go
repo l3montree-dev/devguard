@@ -42,7 +42,7 @@ func InstanceAdminMiddleware(pat shared.PersonalAccessTokenService) echo.Middlew
 					return next(ctx)
 				}
 			}
-			return echo.NewHTTPError(401, "unauthorized")
+			return echo.NewHTTPError(401, "unauthorized").WithInternal(shared.ErrAccessDenied)
 		}
 	}
 }
@@ -82,7 +82,7 @@ func OrganizationAccessControlMiddleware(obj shared.Object, act shared.Action) e
 			// check if the user has the required role
 			if !allowed {
 				slog.Error("access denied in accessControlMiddleware", "actorID", session.GetActorID(), "actorType", session.GetSessionActorType(), "object", obj, "action", act)
-				return echo.NewHTTPError(404, "could not find organization")
+				return echo.NewHTTPError(404, "could not find organization").WithInternal(shared.ErrAccessDenied)
 			}
 
 			return next(ctx)
@@ -98,22 +98,12 @@ func NeededScope(NeededScopes []string) shared.MiddlewareFunc {
 			ok := utils.ContainsAll(userScopes, NeededScopes)
 			if !ok {
 				slog.Error("user does not have the required scopes", "NeededScopes", NeededScopes, "userScopes", userScopes)
-				return echo.NewHTTPError(403, fmt.Sprintf("the token was not accepted or does not have the required scope (%s) - check that the token is valid, not expired and belongs to this DevGuard instance", strings.Join(NeededScopes, ", ")))
+				return echo.NewHTTPError(403, fmt.Sprintf("the token was not accepted or does not have the required scope (%s) - check that the token is valid, not expired and belongs to this DevGuard instance", strings.Join(NeededScopes, ", "))).WithInternal(shared.ErrInsufficientScope)
 			}
 
 			return next(c)
 
 		}
-	}
-}
-
-func DisallowPublicRequests(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(ctx shared.Context) error {
-		if shared.GetSession(ctx).IsAnonymousSession() {
-			slog.Warn("access denied for public request in DisallowPublicRequests middleware")
-			return echo.NewHTTPError(401, "this endpoint is not accessible for public requests")
-		}
-		return next(ctx)
 	}
 }
 
@@ -136,7 +126,7 @@ func AssetAccessControl(obj shared.Object, act shared.Action) shared.MiddlewareF
 			// check if the user has the required role
 			if !allowed {
 				slog.Warn("access denied in AssetAccess", "actor", session.GetActorID(), "actorType", session.GetSessionActorType(), "object", obj, "action", act, "assetSlug", asset.Slug)
-				return echo.NewHTTPError(404, "could not find asset - it does not exist or your token does not have access to it")
+				return echo.NewHTTPError(404, "could not find asset - it does not exist or your token does not have access to it").WithInternal(shared.ErrAccessDenied)
 			}
 			return next(ctx)
 		}
@@ -170,7 +160,7 @@ func ProjectAccessControl(obj shared.Object, act shared.Action) shared.Middlewar
 			// check if the user has the required role
 			if !allowed {
 				slog.Warn("access denied in ProjectAccess", "actor", session.GetActorID(), "actorType", session.GetSessionActorType(), "object", obj, "action", act, "projectSlug", project.Slug)
-				return echo.NewHTTPError(404, "could not find project - it does not exist or your token does not have access to it")
+				return echo.NewHTTPError(404, "could not find project - it does not exist or your token does not have access to it").WithInternal(shared.ErrAccessDenied)
 			}
 
 			return next(ctx)
@@ -231,7 +221,7 @@ func MultiOrganizationMiddlewareRBAC() shared.MiddlewareFunc {
 			if !allowed {
 				// not allowed and not a public organization
 				slog.Error("access denied in multiOrganizationMiddleware", "actor", session.GetActorID(), "actorType", session.GetSessionActorType(), "organization", org.Slug)
-				return echo.NewHTTPError(404, "could not find organization - it does not exist or your token does not have access to it")
+				return echo.NewHTTPError(404, "could not find organization - it does not exist or your token does not have access to it").WithInternal(shared.ErrAccessDenied)
 			}
 
 			// continue to the request
@@ -303,16 +293,15 @@ func ResourceFetchMiddleware(rbacProvider shared.RBACProvider, organizationServi
 				}
 			}
 
-			// Set the ownership scope once, fully resolved - avoids the extra
-			// context.WithValue allocations and read-merge-write round trips a
-			// per-level Set would otherwise cost on every request.
-			ctx.SetRequest(ctx.Request().WithContext(shared.WithOwnershipScope(ctx.Request().Context(), ownershipScope)))
-
+			// before the ownership scope is set: the token's own project or asset may lie outside the requested one,
+			// e.g. an asset token on an org route - whether that's allowed is decided by the RBAC, not this lookup
 			actorScope, err := resolveActorScope(ctx.Request().Context(), shared.GetSession(ctx), resolvedProject, resolvedAsset, projectRepository, assetRepository)
 			if err != nil {
 				return echo.NewHTTPError(404, "could not resolve access token scope").WithInternal(err)
 			}
 			shared.SetActorScope(ctx, actorScope)
+
+			ctx.SetRequest(ctx.Request().WithContext(shared.WithOwnershipScope(ctx.Request().Context(), ownershipScope)))
 
 			return next(ctx)
 		}
@@ -359,10 +348,9 @@ func resolveActorScope(ctx context.Context, session shared.AuthSession, resolved
 	}
 }
 
-func ShareMiddleware(orgRepository shared.OrganizationRepository, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRepository shared.ArtifactRepository) echo.MiddlewareFunc {
+func AssetShareMiddleware(orgRepository shared.OrganizationRepository, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(ctx shared.Context) error {
-			// get the assetID from the url
 			assetID, err := shared.GetURLDecodedParam(ctx, "assetID")
 			if err != nil {
 				slog.Error("could not get assetID from url", "err", err)
@@ -374,13 +362,11 @@ func ShareMiddleware(orgRepository shared.OrganizationRepository, projectReposit
 				slog.Error("invalid assetID format", "assetID", assetID, "err", err)
 				return echo.NewHTTPError(400, "invalid assetID format")
 			}
-			// get the asset
 			asset, err := assetRepository.Read(ctx.Request().Context(), nil, assetUUID)
 			if err != nil {
 				slog.Error("could not find asset in ShareMiddleware", "assetID", assetID, "err", err)
 				return echo.NewHTTPError(404, "could not find asset")
 			}
-			// fetch org and project
 			project, err := projectRepository.Read(ctx.Request().Context(), nil, asset.ProjectID)
 			if err != nil {
 				slog.Error("could not find project in ShareMiddleware", "assetID", assetID, "projectID", asset.ProjectID, "err", err)
@@ -392,13 +378,26 @@ func ShareMiddleware(orgRepository shared.OrganizationRepository, projectReposit
 				return echo.NewHTTPError(404, "could not find asset")
 			}
 
-			// check if sharing is enabled
 			if !asset.SharesInformation {
 				slog.Warn("access denied in ShareMiddleware - sharing not enabled", "assetID", assetID)
 				return echo.NewHTTPError(404, "could not find asset")
 			}
 
-			// resolve asset version from path param
+			shared.SetOrg(ctx, org)
+			shared.SetProject(ctx, project)
+			shared.SetAsset(ctx, asset)
+
+			return next(ctx)
+		}
+	}
+}
+
+func ShareMiddleware(orgRepository shared.OrganizationRepository, projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRepository shared.ArtifactRepository) echo.MiddlewareFunc {
+	assetShare := AssetShareMiddleware(orgRepository, projectRepository, assetRepository)
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return assetShare(func(ctx shared.Context) error {
+			asset := shared.GetAsset(ctx)
+
 			assetVersionSlug, err := shared.GetAssetVersionSlugOrName(ctx)
 			if err != nil {
 				slog.Error("could not get assetVersionSlug from url", "err", err)
@@ -406,11 +405,10 @@ func ShareMiddleware(orgRepository shared.OrganizationRepository, projectReposit
 			}
 			assetVersion, err := readAssetVersionBySlugOrName(ctx.Request().Context(), assetVersionRepository, asset.ID, assetVersionSlug)
 			if err != nil {
-				slog.Error("could not find asset version in ShareMiddleware", "assetID", assetID, "assetVersionSlug", assetVersionSlug, "err", err)
+				slog.Error("could not find asset version in ShareMiddleware", "assetID", asset.ID, "assetVersionSlug", assetVersionSlug, "err", err)
 				return echo.NewHTTPError(404, "could not find asset version")
 			}
 
-			// resolve artifact from path param
 			artifactName, err := shared.GetArtifactName(ctx)
 			if err != nil {
 				slog.Error("could not get artifactName from url", "err", err)
@@ -418,18 +416,15 @@ func ShareMiddleware(orgRepository shared.OrganizationRepository, projectReposit
 			}
 			artifact, err := artifactRepository.ReadArtifact(ctx.Request().Context(), nil, artifactName, assetVersion.ID)
 			if err != nil {
-				slog.Error("could not find artifact in ShareMiddleware", "assetID", assetID, "artifactName", artifactName, "err", err)
+				slog.Error("could not find artifact in ShareMiddleware", "assetID", asset.ID, "artifactName", artifactName, "err", err)
 				return echo.NewHTTPError(404, "could not find artifact")
 			}
-			shared.SetArtifact(ctx, artifact)
 
-			shared.SetOrg(ctx, org)
-			shared.SetProject(ctx, project)
-			shared.SetAsset(ctx, asset)
+			shared.SetArtifact(ctx, artifact)
 			shared.SetAssetVersion(ctx, assetVersion)
 
 			return next(ctx)
-		}
+		})
 	}
 }
 

@@ -20,5 +20,19 @@ type User struct {
 	AvatarURL *string `json:"avatarUrl"`
 	Email     string  `json:"-"`
 
-	Role string `json:"role"`
+	Role          string `json:"role"`
+	Pending       bool   `json:"pending"`
+	InheritedRole string `json:"inheritedRole,omitempty"`
+}
+
+type MemberType string
+
+const (
+	MemberTypeUser       MemberType = "user"
+	MemberTypeInvitation MemberType = "invitation"
+)
+
+type MemberRef struct {
+	ID   string     `json:"id" validate:"required,max=256"`
+	Type MemberType `json:"type" validate:"required,oneof=user invitation"`
 }

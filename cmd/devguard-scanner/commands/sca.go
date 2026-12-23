@@ -537,7 +537,11 @@ func MergeSupplementarySBOMs(bom *cyclonedx.BOM, extras []*cyclonedx.BOM) error 
 		// subtree nests one of those packages somewhere else, that direct edge
 		// is stale, because the package is only really reachable transitively.
 		for candidate := range introduced {
-			if candidate == rootRef {
+			// ref anchors this extra's subtree under the scan root; its root
+			// edge is never stale. Another "parent" of it inside the extra can
+			// be a leftover the scan root doesn't reach (e.g. trivy fs's
+			// lockfile node), and pruning on it would drop the whole subtree.
+			if candidate == rootRef || candidate == ref {
 				continue
 			}
 			for parent, children := range dependencies {

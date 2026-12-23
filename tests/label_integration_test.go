@@ -73,7 +73,7 @@ func newLabelFixture(t *testing.T, db shared.DB) *labelFixture {
 	f.artifactOnAsset1, f.artifactOnAsset2, f.artifactOnAsset3 = newArtifact(f.a1), newArtifact(f.a2), newArtifact(f.a3)
 
 	f.repo = repositories.NewLabelRepository(db)
-	f.controller = controllers.NewLabelController(f.repo)
+	f.controller = controllers.NewLabelController(f.repo, nil)
 
 	ptr := func(id uuid.UUID) *uuid.UUID { return &id }
 	add := func(name string, org models.Org, project *models.Project, asset *models.Asset) {
@@ -773,6 +773,9 @@ func TestLabelControllerIntegration(t *testing.T) {
 
 			c, rec = newCtx(f, http.MethodPost, lvl, "", body)
 			assert.Equal(t, http.StatusConflict, statusOf(f.controller.Create(c), rec), "duplicate create, level %d", lvl)
+
+			c, rec = newCtx(f, http.MethodPost, lvl, "", `{"label":"dup","backgroundColor":"#654321","celExpression":"ref.defaultBranch"}`)
+			assert.Equal(t, http.StatusConflict, statusOf(f.controller.Create(c), rec), "same name with another color and rule, level %d", lvl)
 		}
 
 		// renaming into an existing label of the same level is a conflict too

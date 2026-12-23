@@ -60,7 +60,6 @@ func TestDaemonPipelineApplyVEXRulesAppliesExistingRuleToExistingVuln(t *testing
 		rule := models.VEXRule{
 			AssetID:     asset.ID,
 			CreatedByID: "test-user",
-			Enabled:     true,
 		}
 		rule.VexSource = "manual"
 		rule.Title = "accept this CVE"
@@ -141,7 +140,6 @@ func TestDaemonPipelineApplyVEXRulesReopensAcceptedVuln(t *testing.T) {
 		rule := models.VEXRule{
 			AssetID:     asset.ID,
 			CreatedByID: "test-user",
-			Enabled:     true,
 		}
 		rule.VexSource = "manual"
 		rule.Title = "reopen this CVE"
@@ -160,5 +158,73 @@ func TestDaemonPipelineApplyVEXRulesReopensAcceptedVuln(t *testing.T) {
 		updatedVuln, err := f.App.DependencyVulnRepository.Read(context.Background(), nil, vulnerability.ID)
 		assert.NoError(t, err)
 		assert.Equal(t, dtos.VulnStateOpen, updatedVuln.State, "vuln should have been reopened by the VEX rule")
+	})
+}
+
+func TestDaemonPipelineApplyVEXRulesDoesNotDuplicateCommentEvent(t *testing.T) {
+	t.Parallel()
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		org := f.CreateOrg("test-org-apply-vex-rules-comment")
+		project := f.CreateProject(org.ID, "test-project-apply-vex-rules-comment")
+		asset := f.CreateAsset(project.ID, "test-asset-apply-vex-rules-comment")
+		assetVersion := f.CreateAssetVersion(asset.ID, "main", true)
+
+		cve := models.CVE{
+			CVE:  "CVE-2025-TEST-APPLY-VEX-COMMENT",
+			CVSS: 7.5,
+		}
+		err := f.DB.Create(&cve).Error
+		assert.NoError(t, err)
+
+		artifact := models.Artifact{
+			ArtifactName:   "test-artifact-comment",
+			AssetVersionID: assetVersion.ID,
+			AssetID:        asset.ID,
+		}
+		err = f.DB.Create(&artifact).Error
+		assert.NoError(t, err)
+
+		vulnerability := models.DependencyVuln{
+			Vulnerability: models.Vulnerability{
+				AssetVersionID:  assetVersion.ID,
+				AssetID:         asset.ID,
+				State:           dtos.VulnStateOpen,
+				LastStateChange: time.Now().Add(-1 * time.Hour),
+			},
+			AssetVersionName:  assetVersion.Name,
+			CVEID:             cve.CVE,
+			ComponentPurl:     "pkg:npm/test-package-comment@1.0.0",
+			VulnerabilityPath: []string{"pkg:npm/test-package-comment@1.0.0"},
+			Artifacts:         []models.Artifact{artifact},
+		}
+		err = f.DB.Create(&vulnerability).Error
+		assert.NoError(t, err)
+
+		rule := models.VEXRule{
+			AssetID:     asset.ID,
+			CreatedByID: "test-user",
+		}
+		rule.VexSource = "manual"
+		rule.Title = "comment on this CVE"
+		rule.Justification = "test comment"
+		rule.EventType = dtos.EventTypeComment
+		rule.CELExpression = new(fmt.Sprintf(`vuln.cveId == %q`, cve.CVE))
+		rule.EnsureID()
+		rule.SetVulnerabilityFromCELExpression()
+		err = f.DB.Create(&rule).Error
+		assert.NoError(t, err)
+
+		runner := f.CreateDaemonRunner()
+		for range 3 {
+			err = runner.RunDaemonPipelineForAsset(context.Background(), asset.ID)
+			assert.NoError(t, err)
+		}
+
+		var commentEvents int64
+		err = f.DB.Model(&models.VulnEvent{}).
+			Where("vex_rule_id = ? AND type = ?", rule.ID, dtos.EventTypeComment).
+			Count(&commentEvents).Error
+		assert.NoError(t, err)
+		assert.Equal(t, int64(1), commentEvents, "the same comment should only be written once, not on every daemon run")
 	})
 }

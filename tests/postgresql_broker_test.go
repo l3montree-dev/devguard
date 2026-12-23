@@ -82,7 +82,7 @@ func TestPostgreSQLBroker(t *testing.T) {
 		testTopic := events.PubSubTopic("test_topic")
 
 		rec := &recorder{}
-		require.NoError(t, broker.Subscribe(testTopic, rec.handle))
+		require.NoError(t, broker.Subscribe(testTopic, events.NewSubscriptionHandler(rec.handle, nil)))
 
 		err = broker.Publish(context.Background(), testTopic, map[string]any{
 			"test":   "data",
@@ -103,8 +103,8 @@ func TestPostgreSQLBroker(t *testing.T) {
 		testTopic := events.PubSubTopic("multi_topic")
 
 		rec1, rec2 := &recorder{}, &recorder{}
-		require.NoError(t, broker.Subscribe(testTopic, rec1.handle))
-		require.NoError(t, broker.Subscribe(testTopic, rec2.handle))
+		require.NoError(t, broker.Subscribe(testTopic, events.NewSubscriptionHandler(rec1.handle, nil)))
+		require.NoError(t, broker.Subscribe(testTopic, events.NewSubscriptionHandler(rec2.handle, nil)))
 
 		err = broker.Publish(context.Background(), testTopic, map[string]any{"multi": "test"})
 		require.NoError(t, err)
@@ -120,7 +120,7 @@ func TestPostgreSQLBroker(t *testing.T) {
 		require.NoError(t, err)
 
 		rec := &recorder{}
-		require.NoError(t, broker.Subscribe(events.PolicyChange, rec.handle))
+		require.NoError(t, broker.Subscribe(events.PolicyChange, events.NewSubscriptionHandler(rec.handle, nil)))
 
 		err = broker.Publish(context.Background(), events.PolicyChange, map[string]any{
 			"policy_id": "policy-123",
@@ -144,8 +144,8 @@ func TestPostgreSQLBroker(t *testing.T) {
 		assert.Empty(t, broker.GetActiveTopics())
 
 		noop := func(context.Context, json.RawMessage) {}
-		require.NoError(t, broker.Subscribe(events.PubSubTopic("topic1"), noop))
-		require.NoError(t, broker.Subscribe(events.PubSubTopic("topic2"), noop))
+		require.NoError(t, broker.Subscribe(events.PubSubTopic("topic1"), events.NewSubscriptionHandler(noop, nil)))
+		require.NoError(t, broker.Subscribe(events.PubSubTopic("topic2"), events.NewSubscriptionHandler(noop, nil)))
 
 		topics := broker.GetActiveTopics()
 		assert.Len(t, topics, 2)
@@ -164,7 +164,7 @@ func TestBrokerIntegration(t *testing.T) {
 
 	t.Run("BasicIntegration", func(t *testing.T) {
 		rec := &recorder{}
-		require.NoError(t, broker.Subscribe(events.PolicyChange, rec.handle))
+		require.NoError(t, broker.Subscribe(events.PolicyChange, events.NewSubscriptionHandler(rec.handle, nil)))
 
 		err := broker.Publish(context.Background(), events.PolicyChange, map[string]any{
 			"policy_id": "policy-123",
@@ -183,7 +183,7 @@ func TestBrokerIntegration(t *testing.T) {
 		ctx := context.Background()
 		topic := events.PubSubTopic("listener_health_check")
 
-		require.NoError(t, broker.Subscribe(topic, func(context.Context, json.RawMessage) {}))
+		require.NoError(t, broker.Subscribe(topic, events.NewSubscriptionHandler(func(context.Context, json.RawMessage) {}, nil)))
 		require.True(t, broker.IsHealthy())
 
 		var terminated bool

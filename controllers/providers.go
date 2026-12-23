@@ -109,13 +109,11 @@ var ControllerModule = fx.Options(
 
 	// Security & Compliance
 	fx.Provide(NewCSAFController),
-	fx.Provide(NewComplianceController),
 	fx.Provide(NewCompliancePostureController),
 	fx.Provide(NewComplianceCatalogController),
 	fx.Provide(NewComplianceComponentController),
 	fx.Provide(NewAttestationController),
 	fx.Provide(NewInToToController),
-	fx.Provide(NewPolicyController),
 
 	// Integrations
 	fx.Provide(NewIntegrationController),
@@ -124,7 +122,6 @@ var ControllerModule = fx.Options(
 	fx.Provide(NewSecretController),
 
 	// Release & Statistics
-	fx.Provide(NewReleaseController),
 	fx.Provide(NewStatisticsController),
 
 	// Authentication & Access
@@ -157,4 +154,5 @@ var ControllerModule = fx.Options(
 	fx.Provide(NewSLSAController),
 
 	fx.Provide(NewLabelController),
+	fx.Provide(NewTeamController),
 )

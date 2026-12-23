@@ -77,15 +77,13 @@ func AssetModelToDTO(asset models.Asset) dtos.Asset {
 		RepositoryID:                      asset.RepositoryID,
 		RepositoryName:                    asset.RepositoryName,
 		SigningPubKey:                     asset.SigningPubKey,
-		CVSSAutomaticTicketThreshold:      asset.CVSSAutomaticTicketThreshold,
-		RiskAutomaticTicketThreshold:      asset.RiskAutomaticTicketThreshold,
+		TicketRangeCelExpression:          asset.TicketRangeCelExpression,
 		AssetVersions:                     utils.Map(asset.AssetVersions, AssetVersionModelToDTO),
 		ExternalEntityProviderID:          asset.ExternalEntityProviderID,
 		ExternalEntityID:                  asset.ExternalEntityID,
 		ExternalBotUserLink:               botUserLink,
 		RepositoryProvider:                asset.RepositoryProvider,
 		IsPublic:                          asset.IsPublic,
-		ParanoidMode:                      asset.ParanoidMode,
 		SharesInformation:                 asset.SharesInformation,
 		RecommendationConfidenceThreshold: asset.RecommendationConfidenceThreshold,
 		State:                             string(asset.State),
@@ -125,10 +123,7 @@ func AssetCreateRequestToModel(assetCreateRequest dtos.AssetCreateRequest, proje
 		RepositoryProvider: assetCreateRequest.RepositoryProvider,
 	}
 
-	if assetCreateRequest.EnableTicketRange {
-		asset.CVSSAutomaticTicketThreshold = assetCreateRequest.CVSSAutomaticTicketThreshold
-		asset.RiskAutomaticTicketThreshold = assetCreateRequest.RiskAutomaticTicketThreshold
-	}
+	asset.TicketRangeCelExpression = assetCreateRequest.TicketRangeCelExpression
 
 	return asset
 }
@@ -250,7 +245,7 @@ func ApplyAssetPatchRequestToModel(assetPatch dtos.AssetPatchRequest, asset *mod
 		}
 	}
 
-	if assetPatch.RepositoryProvider != nil && *assetPatch.RepositoryProvider != "" {
+	if assetPatch.RepositoryProvider != nil {
 		updated = true
 		if *assetPatch.RepositoryProvider == "" {
 			asset.RepositoryProvider = nil
@@ -262,11 +257,6 @@ func ApplyAssetPatchRequestToModel(assetPatch dtos.AssetPatchRequest, asset *mod
 	if assetPatch.IsPublic != nil {
 		updated = true
 		asset.IsPublic = *assetPatch.IsPublic
-	}
-
-	if assetPatch.ParanoidMode != nil {
-		updated = true
-		asset.ParanoidMode = *assetPatch.ParanoidMode
 	}
 
 	if assetPatch.RecommendationConfidenceThreshold.Set {

@@ -142,7 +142,10 @@ type CreateEventRequest struct {
 }
 
 type BatchDependencyVulnStatusRequest struct {
-	VulnIDs                 []uuid.UUID                 `json:"vulnIds"`
+	VulnIDs []uuid.UUID `json:"vulnIds" validate:"max=1000"`
+	// every vuln of these packages which is not fixed and matches the filters of the request
+	Packages                []string                    `json:"packages" validate:"max=1000,dive,max=1024"`
+	ExcludedVulnIDs         []uuid.UUID                 `json:"excludedVulnIds" validate:"max=1000"`
 	StatusType              string                      `json:"status" validate:"max=256"`
 	Justification           string                      `json:"justification" validate:"max=4000"`
 	MechanicalJustification MechanicalJustificationType `json:"mechanicalJustification"`

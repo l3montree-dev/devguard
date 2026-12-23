@@ -2,7 +2,6 @@
 # https://github.com/NixOS/nixpkgs/blob/nixos-25.11/pkgs/by-name/gi/gitleaks/package.nix
 {
   pkgs,
-  trivy,
 }:
 
 let
@@ -47,17 +46,14 @@ let
     };
   };
 
-  mkToolSBOM = (import ./sbom-lib.nix { inherit (pkgs) lib runCommand jq; }).mkToolSBOM {
-    inherit trivy;
-  };
+  sbomLib = import ./sbom-lib.nix { inherit (pkgs) lib runCommand jq; };
 in
 {
   inherit package;
 
-  sbom = mkToolSBOM {
+  sbom = sbomLib.mkGoSBOM {
     toolName = "gitleaks";
-    inherit src version modulePurl;
-    inherit (package) goModules;
+    inherit package version modulePurl;
     binaries = [
       {
         name = "gitleaks";

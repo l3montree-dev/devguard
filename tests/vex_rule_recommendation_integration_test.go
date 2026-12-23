@@ -17,8 +17,11 @@ package tests
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -152,17 +155,14 @@ func TestVEXRuleRecommendationDaemon_RecommendsAndAppliesDatasetRules(t *testing
 		require.NoError(t, f.DB.Model(&models.VulnEvent{}).Where("vex_rule_id = ? AND type = ?", celRules[0].ID, dtos.EventTypeComment).Count(&comments).Error)
 		assert.Equal(t, int64(1), comments, "it comments the vuln")
 
-		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].AssetID, pathPatternRules[0].ID, false))
-		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
-		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
-		require.Len(t, pathPatternRules, 1)
-		assert.False(t, pathPatternRules[0].Enabled, "a disabled copy stays disabled")
-
 		require.NoError(t, f.DB.Delete(&rancherRule).Error)
 		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
-		assert.Len(t, pathPatternRules, 1, "a copied rule stays when its dataset withdraws the statement")
+		assert.Empty(t, pathPatternRules, "a copied rule is deleted once its dataset withdraws the statement")
+		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, authoritative.ID)
+		require.NoError(t, err)
+		assert.Equal(t, dtos.VulnStateOpen, vuln.State, "deleting the copy reverts the vuln")
 	})
 }
 
@@ -208,18 +208,107 @@ func TestVEXRuleController_AcceptRecommendation(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, dtos.VulnStateFalsePositive, updated.State)
 
-		require.NoError(t, f.App.VexRuleRepository.UpdateEnabled(ctx, nil, pathPatternRules[0].AssetID, pathPatternRules[0].ID, false))
 		recorder, err = acceptRecommendation(t, f, asset, recommendation.ID)
 		require.NoError(t, err)
 		require.Equal(t, 200, recorder.Code, recorder.Body.String())
 		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
-		require.Len(t, pathPatternRules, 1)
-		assert.False(t, pathPatternRules[0].Enabled, "accepting again does not enable a disabled rule")
+		assert.Len(t, pathPatternRules, 1, "accepting again does not create a second rule")
 
 		require.NoError(t, f.DB.Model(&asset).Update("recommendation_confidence_threshold", 0.4).Error)
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
 		assert.Len(t, pathPatternRules, 1, "the daemon creates the same rule as accepting it")
+	})
+}
+
+func deleteUploadedDataset(t *testing.T, f *TestFixture, asset models.Asset, dataset string) (*httptest.ResponseRecorder, error) {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	ctx := echo.New().NewContext(httptest.NewRequest("DELETE", "/", nil), recorder)
+	ctx.SetParamNames("dataset")
+	ctx.SetParamValues(url.QueryEscape(dataset))
+	shared.SetAsset(ctx, asset)
+	return recorder, f.App.VEXRuleController.DeleteUploadedDataset(ctx)
+}
+
+func createAssetDatasetRule(t *testing.T, f *TestFixture, asset models.Asset, dataset, cveID string) models.DatasetVEXRule {
+	t.Helper()
+	rule := createDatasetRule(t, f, dataset, cveID, nil)
+	require.NoError(t, f.DB.Model(&rule).Update("asset_id", asset.ID).Error)
+	return rule
+}
+
+func TestVEXRuleController_DeleteUploadedDataset(t *testing.T) {
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		_, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
+		otherAsset := f.CreateAsset(project.ID, "other-asset")
+		uploaded := createAssetDatasetRule(t, f, asset, "upload.json", "CVE-2026-5001")
+		upstream := createAssetDatasetRule(t, f, asset, "https://example.com/vex.json", "CVE-2026-5002")
+		require.NoError(t, f.DB.Create(&models.ExternalReference{AssetID: asset.ID, URL: upstream.Dataset, Type: dtos.ExternalReferenceTypeOpenVEX}).Error)
+		instance := createDatasetRule(t, f, "rancher", "CVE-2026-5003", nil)
+
+		ruleExists := func(rule models.DatasetVEXRule) bool {
+			var count int64
+			require.NoError(t, f.DB.Model(&models.DatasetVEXRule{}).Where("id = ?", rule.ID).Count(&count).Error)
+			return count > 0
+		}
+
+		for _, tc := range []struct {
+			name    string
+			asset   models.Asset
+			dataset string
+		}{
+			{"another asset cannot delete the uploaded document", otherAsset, uploaded.Dataset},
+			{"an upstream URL is not deleted as uploaded document", asset, upstream.Dataset},
+			{"an instance dataset is not deleted", asset, instance.Dataset},
+			{"an unknown document is not found", asset, "unknown.json"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := deleteUploadedDataset(t, f, tc.asset, tc.dataset)
+				var httpErr *echo.HTTPError
+				require.ErrorAs(t, err, &httpErr)
+				assert.Equal(t, 404, httpErr.Code)
+			})
+		}
+
+		t.Run("deletes the rules of the uploaded document", func(t *testing.T) {
+			recorder, err := deleteUploadedDataset(t, f, asset, uploaded.Dataset)
+			require.NoError(t, err)
+			assert.Equal(t, 204, recorder.Code)
+			assert.False(t, ruleExists(uploaded))
+			assert.True(t, ruleExists(upstream))
+			assert.True(t, ruleExists(instance))
+		})
+	})
+}
+
+func TestVexRuleRecommendationController_AcceptRecommendations(t *testing.T) {
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		org, _, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+		createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-5001", dtos.VulnStateOpen)
+		createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-5002", dtos.VulnStateOpen)
+		createDatasetRule(t, f, "rancher", "CVE-2026-5001", new(0.5))
+		createDatasetRule(t, f, "rancher", "CVE-2026-5002", new(0.5))
+		require.NoError(t, f.CreateDaemonRunner().RunVEXRuleRecommendationDaemon(context.Background()))
+
+		acceptPackage := func(query string) dtos.AcceptVEXRuleRecommendationsResponse {
+			recorder := httptest.NewRecorder()
+			req := httptest.NewRequest("POST", "/?"+query, strings.NewReader(fmt.Sprintf(`{"packages":[%q]}`, recommendationTestPurl)))
+			req.Header.Set("Content-Type", "application/json")
+			ctx := echo.New().NewContext(req, recorder)
+			shared.SetAsset(ctx, asset)
+			shared.SetSession(ctx, NewUserSession(t, "reviewer"))
+			shared.SetRBAC(ctx, f.App.RBACProvider.GetDomainRBAC(org.ID.String()))
+			require.NoError(t, f.App.VexRuleRecommendationController.AcceptRecommendations(ctx))
+			var response dtos.AcceptVEXRuleRecommendationsResponse
+			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &response))
+			return response
+		}
+
+		assert.Equal(t, 1, acceptPackage("search=CVE-2026-5001").CreatedRules, "a package only accepts the recommendations the search lists")
+		assert.Equal(t, 1, acceptPackage("").CreatedRules, "an accepted recommendation is no longer listed")
+		pathPatternRules, _ := assetRulesByKind(t, f, asset.ID)
+		assert.Len(t, pathPatternRules, 2)
 	})
 }
 
@@ -244,7 +333,7 @@ func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *tes
 		// minVoterThreshold needs two distinct voters
 		secondVoterAsset := f.CreateAsset(voterProject.ID, "second-voter-asset")
 		for _, voterAssetID := range []uuid.UUID{voterAsset.ID, secondVoterAsset.ID} {
-			rule := models.VEXRule{AssetID: voterAssetID, CreatedByID: "voter", Enabled: true}
+			rule := models.VEXRule{AssetID: voterAssetID, CreatedByID: "voter"}
 			rule.VexSource = "manual"
 			rule.Title = "not exploitable"
 			rule.Justification = "the parser is never called"

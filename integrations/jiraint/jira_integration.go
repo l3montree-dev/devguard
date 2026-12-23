@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
@@ -570,7 +571,7 @@ func getOpenAndDoneStatusIDs(transitions []Transition) (openStatusID, doneStatus
 
 }
 
-func (i *JiraIntegration) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
+func (i *JiraIntegration) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string) error {
 	repoID := utils.SafeDereference(asset.RepositoryID)
 	if !strings.HasPrefix(repoID, "jira:") {
 		return nil
@@ -583,7 +584,7 @@ func (i *JiraIntegration) UpdateIssue(ctx context.Context, org models.Org, proje
 
 	switch v := vuln.(type) {
 	case *models.DependencyVuln:
-		err = i.updateDependencyVulnTicket(ctx, v, asset, client, assetVersionSlug, org.Slug, project.Slug)
+		err = i.updateDependencyVulnTicket(ctx, v, asset, refs, client, assetVersionSlug, org.Slug, project.Slug)
 	case *models.FirstPartyVuln:
 		err = i.updateFirstPartyVulnTicket(ctx, v, asset, client, assetVersionSlug, org.Slug, project.Slug)
 	}
@@ -665,7 +666,7 @@ func (i *JiraIntegration) updateIssueState(ctx context.Context, expectedIssueSta
 	return nil
 }
 
-func (i *JiraIntegration) updateDependencyVulnTicket(ctx context.Context, dependencyVuln *models.DependencyVuln, asset models.Asset, client *Client, assetVersionSlug string, orgSlug string, projectSlug string) error {
+func (i *JiraIntegration) updateDependencyVulnTicket(ctx context.Context, dependencyVuln *models.DependencyVuln, asset models.Asset, refs *celrules.Refs, client *Client, assetVersionSlug string, orgSlug string, projectSlug string) error {
 	riskMetrics, vector := vulndb.RiskCalculation(dependencyVuln.CVE, asset.Environmental)
 
 	exp := vulndb.Explain(*dependencyVuln, asset, vector, riskMetrics)
@@ -722,7 +723,10 @@ func (i *JiraIntegration) updateDependencyVulnTicket(ctx context.Context, depend
 		return fmt.Errorf("failed to edit Jira issue: %w", err)
 	}
 
-	expectedIssueState := commonint.GetExpectedIssueState(asset, dependencyVuln)
+	expectedIssueState, err := commonint.LoadExpectedIssueState(ctx, i.assetVersionRepository, asset, dependencyVuln, refs)
+	if err != nil {
+		return err
+	}
 
 	slog.Info("updating jira ticket", "assetID", asset.ID, "vulnID", dependencyVuln.ID, "ticketURL", utils.SafeDereference(dependencyVuln.TicketURL), "expectedState", string(expectedIssueState))
 

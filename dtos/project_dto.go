@@ -35,7 +35,7 @@ type ProjectChangeRoleRequest struct {
 }
 
 type ProjectInviteRequest struct {
-	Ids []string `json:"ids" validate:"required,max=100,dive,max=256"`
+	Members []MemberRef `json:"members" validate:"required,max=100,dive"`
 }
 
 type ProjectPatchRequest struct {

@@ -65,6 +65,8 @@ func TestStatisticsQueriesAgainstMerkleSBOMs(t *testing.T) {
 		"pkg:npm/transitive@1.0.0": {"pkg:golang/deep-transitive@1.0.0"},
 	})
 	require.NoError(t, sbomRepo.SaveTree(ctx, nil, sbomFor(t, db, assetVersion, "artifact-three", "sbom:lock.json"), transitiveTree))
+	// a second artifact of the same ref with the malicious component, the instance wide list shows it once per ref
+	require.NoError(t, sbomRepo.SaveTree(ctx, nil, sbomFor(t, db, assetVersion, "artifact-four", "sbom:lock.json"), transitiveTree))
 
 	// a malicious package, matched against a component in the tree above
 	maliciousPkg := models.MaliciousPackage{
@@ -89,7 +91,7 @@ func TestStatisticsQueriesAgainstMerkleSBOMs(t *testing.T) {
 		Published: &published,
 	}).Error)
 
-	t.Run("FindMaliciousPackagesAcrossInstance matches the same component instance-wide", func(t *testing.T) {
+	t.Run("FindMaliciousPackagesAcrossInstance lists a malicious component once per ref instance-wide", func(t *testing.T) {
 		paged, err := statsRepo.FindMaliciousPackagesAcrossInstance(ctx, nil, shared.PageInfo{Page: 1, PageSize: 10})
 		require.NoError(t, err)
 

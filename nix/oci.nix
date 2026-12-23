@@ -19,7 +19,6 @@ rec {
       jq
       ;
     buildGoModule = buildGo127Module;
-    trivy = trivyFromSource.package;
   };
 
   # tzdata's `now.ck` self-test is time-dependent: since Nov 2026 it fails on
@@ -29,18 +28,23 @@ rec {
     tzdata = pkgs.pkgsStatic.tzdata.overrideAttrs { doCheck = false; };
   };
 
-  # trivy is self-contained (scans its own source with its own freshly-built
-  # binary); gitleaks and crane need it passed in to scan their own sources.
-  trivyFromSource = import ./trivy.nix { inherit pkgs buildGo127Module; };
+  # gitMinimal: devguard-scanner and gitleaks only need core git. Full
+  # `pkgs.git` ships python3/perl scripts (git-p4, send-email, ...) that pull
+  # nixpkgs' default python3 into the image - a second interpreter next to the
+  # venv's python313 (~140 MB) - plus perl and docs.
+  # contrib/libgit-{rs,sys} is never built, but its Cargo.lock files make
+  # trivy report the crates in them (libgit, libz-sys, ...) as image contents.
+  # doInstallCheck: same source upstream already tested; only files are removed.
+  gitForImage = pkgs.gitMinimal.overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      rm -rf $out/share/git/contrib/libgit-rs $out/share/git/contrib/libgit-sys
+    '';
+    doInstallCheck = false;
+  });
 
-  craneFromSource = import ./crane.nix {
-    inherit pkgs buildGo127Module;
-    trivy = trivyFromSource.package;
-  };
-  gitleaksFromSource = import ./gitleaks.nix {
-    inherit pkgs;
-    trivy = trivyFromSource.package;
-  };
+  trivyFromSource = import ./trivy.nix { inherit pkgs buildGo127Module; };
+  craneFromSource = import ./crane.nix { inherit pkgs buildGo127Module; };
+  gitleaksFromSource = import ./gitleaks.nix { inherit pkgs; };
 
   common = import ./common.nix {
     inherit self;
@@ -62,10 +66,7 @@ rec {
     # passed explicitly from flake.nix
     inherit uv2nix pyproject-nix pyproject-build-systems;
   };
-  kratosFromSource = import ./kratos.nix {
-    inherit pkgs;
-    trivy = trivyFromSource.package;
-  };
+  kratosFromSource = import ./kratos.nix { inherit pkgs; };
 
   # Unlike the Go tools above (see gitleaks.nix/trivy.nix/crane.nix, which each
   # own their own supplementary SBOM via nix/sbom-lib.nix), semgrep ships a
@@ -132,10 +133,12 @@ rec {
     tag = dockerTag;
     contents = [
       pkgs.cacert # TLS root certificates (needed for outbound HTTPS)
-      devguardBinaries.devguardScanner
+      # devguard-scanner and crane are deliberately not listed here: they are
+      # only copied to /usr/local/bin below. Listing them too would ship each
+      # binary twice, and trivy would report the store copy as a second,
+      # separate application.
       trivyFromSource.package
       pythonTools.venv
-      craneFromSource.package
       gitleaksFromSource.package
       gitleaksFromSource.sbom
       trivyFromSource.sbom
@@ -146,7 +149,7 @@ rec {
       staticJq
       pkgs.gettext
       pkgs.busybox
-      pkgs.git
+      gitForImage
     ];
 
     fakeRootCommands = ''
@@ -156,6 +159,8 @@ rec {
       mkdir -p nix/var/nix/builds
       # Static binaries as regular files at stable paths, so other images can copy them without knowing the store paths
       # e.g. COPY --from=ghcr.io/l3montree-dev/devguard/scanner:<version> /usr/local/bin/jq /jq
+      # crane and devguard-scanner exist only here; their supplementary SBOMs
+      # are keyed to these paths (imagePath in crane.nix / devguard.nix).
       mkdir -p usr/local/bin
       cp ${staticJq.bin}/bin/jq usr/local/bin/jq
       cp ${craneFromSource.package}/bin/crane usr/local/bin/crane
@@ -163,9 +168,12 @@ rec {
     '';
 
     config = {
-      Cmd = [ "/bin/devguard-scanner" ];
+      Cmd = [ "/usr/local/bin/devguard-scanner" ];
       User = "53111:53111";
       Env = [
+        # same as the runtime default used so far, made explicit now that
+        # devguard-scanner/crane are only reachable via /usr/local/bin
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
         "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
         "EIO_BACKEND=posix"
         "HOME=/tmp"

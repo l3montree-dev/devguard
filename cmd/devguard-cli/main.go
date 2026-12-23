@@ -36,20 +36,27 @@ import (
 	"os/signal"
 	"runtime"
 	"runtime/pprof"
+	"strconv"
 	"sync"
 	"syscall"
+	"time"
 
+	"github.com/getsentry/sentry-go"
 	"github.com/joho/godotenv"
 	"github.com/l3montree-dev/devguard/cmd/devguard-cli/commands"
+	"github.com/l3montree-dev/devguard/monitoring"
 	"github.com/l3montree-dev/devguard/shared"
 )
 
 func Execute() {
 	stopProfile := maybeStartCPUProfile()
+	maybeWatchHeapThreshold()
 	err := commands.GetRootCmd().Execute()
 	// os.Exit skips deferred calls, so the profile has to be flushed before it
 	stopProfile()
 	maybeWriteHeapProfile()
+
+	sentry.Flush(5 * time.Second)
 	if err != nil {
 		slog.Error("Error executing command", "err", err)
 		os.Exit(1)
@@ -108,6 +115,39 @@ func maybeWriteHeapProfile() {
 	}
 }
 
+// A run that gets killed for its memory never reaches maybeWriteHeapProfile, so the profile is also written when the
+// heap first grows past MEMPROFILE_THRESHOLD_MB, while the allocations to blame are still live.
+func maybeWatchHeapThreshold() {
+	path := os.Getenv("MEMPROFILE")
+	thresholdMB, err := strconv.ParseUint(os.Getenv("MEMPROFILE_THRESHOLD_MB"), 10, 64)
+	if path == "" || err != nil {
+		return
+	}
+	go func() {
+		var stats runtime.MemStats
+		for {
+			runtime.ReadMemStats(&stats)
+			if stats.HeapAlloc > thresholdMB<<20 {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		f, err := os.Create(path)
+		if err != nil {
+			slog.Error("could not create memory profile", "err", err)
+			return
+		}
+		defer f.Close()
+		// the profile only reflects the heap as of the last finished GC, which predates the growth that triggered it
+		runtime.GC()
+		if err := pprof.WriteHeapProfile(f); err != nil {
+			slog.Error("could not write memory profile", "err", err)
+			return
+		}
+		slog.Info("wrote memory profile, heap crossed the threshold", "path", path, "heapMB", stats.HeapAlloc>>20)
+	}()
+}
+
 func init() {
 	commands.GetRootCmd().AddCommand(commands.NewVulndbCommand())
 	commands.GetRootCmd().AddCommand(commands.NewDaemonCommand())
@@ -123,5 +163,8 @@ func init() {
 func main() {
 	godotenv.Load() // nolint: errcheck
 	shared.InitLogger()
+	if os.Getenv("ERROR_TRACKING_DSN") != "" {
+		monitoring.InitSentry()
+	}
 	Execute()
 }

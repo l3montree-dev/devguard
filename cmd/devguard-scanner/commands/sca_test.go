@@ -167,3 +167,42 @@ func TestAddSupplementaryUpstreamPURLManually(t *testing.T) {
 		assert.Equal(t, "pkg:npm/does-not-exist@1.0.0", (*bom.Components)[0].PackageURL)
 	})
 }
+
+func TestMergeSupplementarySBOMsKeepsNewRootAttached(t *testing.T) {
+	// A supplementary SBOM whose own root also appears as the child of a node
+	// that nothing else points to (trivy fs leaves its lockfile node behind,
+	// e.g. "component:uv.lock" -> project root). That orphan parent must not
+	// count as a "real" parent - otherwise the stale-edge prune detaches the
+	// whole supplementary subtree from the scan root and it gets dropped.
+	bom := &cyclonedx.BOM{
+		Metadata:     &cyclonedx.Metadata{Component: &cyclonedx.Component{BOMRef: "image", Name: "image"}},
+		Components:   &[]cyclonedx.Component{},
+		Dependencies: &[]cyclonedx.Dependency{{Ref: "image", Dependencies: &[]string{}}},
+	}
+	toolsRoot := "pkg:pypi/tools@0.1.0"
+	semgrep := "pkg:pypi/semgrep@1.0.0"
+	extra := &cyclonedx.BOM{
+		Metadata: &cyclonedx.Metadata{Component: &cyclonedx.Component{BOMRef: toolsRoot, Name: "tools", PackageURL: toolsRoot}},
+		Components: &[]cyclonedx.Component{
+			{BOMRef: "component:uv.lock", Name: "uv.lock", Type: cyclonedx.ComponentTypeApplication},
+			{BOMRef: toolsRoot, Name: "tools", PackageURL: toolsRoot},
+			{BOMRef: semgrep, Name: "semgrep", PackageURL: semgrep},
+		},
+		Dependencies: &[]cyclonedx.Dependency{
+			{Ref: "component:uv.lock", Dependencies: &[]string{toolsRoot}},
+			{Ref: toolsRoot, Dependencies: &[]string{semgrep}},
+		},
+	}
+
+	assert.NoError(t, MergeSupplementarySBOMs(bom, []*cyclonedx.BOM{extra}))
+
+	children := dependencyChildrenByRef(bom.Dependencies)
+	assert.Contains(t, children["image"], toolsRoot)
+	assert.Contains(t, children[toolsRoot], semgrep)
+	refs := map[string]bool{}
+	for _, c := range *bom.Components {
+		refs[c.BOMRef] = true
+	}
+	assert.True(t, refs[toolsRoot])
+	assert.True(t, refs[semgrep])
+}

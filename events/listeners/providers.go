@@ -31,7 +31,7 @@ type DebugOptions struct {
 	LimitToAssetVersionSlug string
 	// LimitToStages, when non-empty, skips all pipeline stages not in the list.
 	// Valid values match the stage method names: "SyncTickets",
-	// "ResolveDifferencesInTicketState", "SyncUpstream",
+	// "ResolveDifferencesInTicketState", "SyncAssetDatasets",
 	// "CollectStats", "RecalculateRiskForVulnerabilities",
 	// "DeleteOldAssetVersions", "ResolveFixedVersions".
 	LimitToStages []string
@@ -71,6 +71,8 @@ type DaemonRunner struct {
 	sbomRepository                  shared.SBOMRepository
 	externalEntityProviderService   shared.ExternalEntityProviderService
 	firstPartyVulnService           shared.FirstPartyVulnService
+	labelRepository                 shared.LabelRepository
+	invitationRepository            shared.InvitationRepository
 	pgxpool                         *pgxpool.Pool
 
 	debugOptions          DebugOptions
@@ -128,6 +130,8 @@ func NewDaemonRunner(
 	externalEntityProviderService shared.ExternalEntityProviderService,
 	firstPartyVulnService shared.FirstPartyVulnService,
 	exploitabilityExchangeClient shared.ExploitabilityExchangeClient,
+	labelRepository shared.LabelRepository,
+	invitationRepository shared.InvitationRepository,
 	pool *pgxpool.Pool,
 ) *DaemonRunner {
 	return &DaemonRunner{
@@ -162,6 +166,8 @@ func NewDaemonRunner(
 		externalEntityProviderService:   externalEntityProviderService,
 		firstPartyVulnService:           firstPartyVulnService,
 		exploitabilityExchangeClient:    exploitabilityExchangeClient,
+		labelRepository:                 labelRepository,
+		invitationRepository:            invitationRepository,
 		pgxpool:                         pool,
 	}
 }

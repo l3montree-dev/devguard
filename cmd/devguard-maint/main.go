@@ -27,7 +27,7 @@ func main() {
 		commands.NewLicensesCommand(),
 	)
 
-	root.AddCommand(commands.LogsCmd, commands.DocsCmd, release)
+	root.AddCommand(commands.LogsCmd, commands.DocsCmd, commands.SemverDecodeCmd, release)
 
 	if err := root.Execute(); err != nil {
 		os.Exit(1)

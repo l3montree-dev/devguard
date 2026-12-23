@@ -62,24 +62,3 @@ type ComponentDependency struct {
 	Component      Component  `json:"component"`
 	Dependency     Component  `json:"dependency"`
 }
-
-type ComponentOccurrence struct {
-	ComponentDependencyID string  `json:"componentDependencyId"`
-	DependencyPurl        *string `json:"dependencyPurl"`
-	OrganizationID        string  `json:"organizationId"`
-	OrganizationName      string  `json:"organizationName"`
-	ProjectID             string  `json:"projectId"`
-	ProjectName           string  `json:"projectName"`
-	ProjectSlug           string  `json:"projectSlug"`
-	AssetID               string  `json:"assetId"`
-	AssetName             string  `json:"assetName"`
-	AssetSlug             string  `json:"assetSlug"`
-	AssetVersionName      string  `json:"assetVersionName"`
-	ComponentPurl         *string `json:"componentPurl"`
-	ComponentVersion      *string `json:"componentVersion"`
-	ArtifactName          *string `json:"artifactName"`
-	ArtifactAssetVersion  *string `json:"artifactAssetVersion"`
-	AssetVersionSlug      string  `json:"assetVersionSlug"`
-	Contact               *string `json:"contact"`
-	ContactDescription    *string `json:"contactDescription"`
-}

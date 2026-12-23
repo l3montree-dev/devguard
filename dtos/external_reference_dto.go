@@ -29,10 +29,9 @@ type ExternalReference struct {
 	VexRuleCount int                   `json:"vexRuleCount"`
 	Type         ExternalReferenceType `json:"type"`
 	Error        *string               `json:"error,omitempty"` // optional error message if the reference could not be processed
+	Products     []string              `json:"products,omitempty" gorm:"serializer:json"`
 }
 
 type CreateExternalReferenceRequest struct {
-	URL              string                `json:"url" validate:"required,url,max=2048"`
-	Type             ExternalReferenceType `json:"type" validate:"required,oneof=cyclonedx csaf openvex"`
-	CSAFPackageScope string                `json:"csafPackageScope" validate:"max=2048"` // only relevant for csaf references - NEEDS TO BE A VALID PURL
+	URL string `json:"url" validate:"required,url,max=2048"`
 }

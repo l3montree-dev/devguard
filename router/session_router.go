@@ -30,7 +30,6 @@ func NewSessionRouter(
 	apiV1Router APIV1Router,
 	adminClient shared.PublicClient,
 	configService shared.ConfigService,
-	patService shared.PersonalAccessTokenService,
 	externalEntityProviderService shared.ExternalEntityProviderService,
 	externalEntityProviderController *controllers.ExternalEntityProviderController,
 	integrationController *controllers.IntegrationController,
@@ -38,10 +37,8 @@ func NewSessionRouter(
 	scanController *controllers.ScanController,
 	attestationController *controllers.AttestationController,
 	patController *controllers.PatController,
-	slsaController *controllers.SLSAController,
 	assetRepository shared.AssetRepository,
 	projectRepository shared.ProjectRepository,
-	organizationRepository shared.OrganizationRepository,
 	casbinRBACProvider shared.RBACProvider,
 	orgService shared.OrgService,
 	assetVersionRepository shared.AssetVersionRepository,
@@ -71,7 +68,7 @@ func NewSessionRouter(
 		middlewares.ResourceFetchMiddleware(casbinRBACProvider, orgService, projectRepository, assetRepository),
 		middlewares.MultiOrganizationMiddlewareRBAC(),
 		middlewares.ProjectAccessControl(shared.ObjectProject, shared.ActionRead),
-		middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionRead),
+		middlewares.AssetAccessControl(shared.ObjectAsset, shared.ActionWrite),
 	}
 
 	fastAccessRoutes := sessionRouter.Group("",

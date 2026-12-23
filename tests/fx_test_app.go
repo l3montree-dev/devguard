@@ -71,21 +71,22 @@ type TestApp struct {
 	DataTransferService      shared.DataTransferService
 
 	// Controllers
-	AssetController             *controllers.AssetController
-	AssetVersionController      *controllers.AssetVersionController
-	ScanController              *controllers.ScanController
-	ProjectController           *controllers.ProjectController
-	OrgController               *controllers.OrgController
-	DependencyVulnController    *controllers.DependencyVulnController
-	FirstPartyVulnController    *controllers.FirstPartyVulnController
-	ComponentController         *controllers.ComponentController
-	ArtifactController          *controllers.ArtifactController
-	CSAFController              *controllers.CSAFController
-	VEXRuleController           *controllers.VEXRuleController
-	ExternalReferenceController *controllers.ExternalReferenceController
-	StatisticsController        *controllers.StatisticsController
-	VulnDBController            *controllers.VulnDBController
-	AdvisoryController          *controllers.AdvisoryController
+	AssetController                 *controllers.AssetController
+	AssetVersionController          *controllers.AssetVersionController
+	ScanController                  *controllers.ScanController
+	ProjectController               *controllers.ProjectController
+	OrgController                   *controllers.OrgController
+	DependencyVulnController        *controllers.DependencyVulnController
+	FirstPartyVulnController        *controllers.FirstPartyVulnController
+	ComponentController             *controllers.ComponentController
+	ArtifactController              *controllers.ArtifactController
+	CSAFController                  *controllers.CSAFController
+	VEXRuleController               *controllers.VEXRuleController
+	VexRuleRecommendationController *controllers.VexRuleRecommendationController
+	ExternalReferenceController     *controllers.ExternalReferenceController
+	StatisticsController            *controllers.StatisticsController
+	VulnDBController                *controllers.VulnDBController
+	AdvisoryController              *controllers.AdvisoryController
 
 	// Repositories
 	AssetRepository                 shared.AssetRepository
@@ -100,6 +101,7 @@ type TestApp struct {
 	AffectedComponentRepository     shared.AffectedComponentRepository
 	ProjectRepository               shared.ProjectRepository
 	OrgRepository                   shared.OrganizationRepository
+	InvitationRepository            shared.InvitationRepository
 	ArtifactRepository              shared.ArtifactRepository
 	VulnEventRepository             shared.VulnEventRepository
 	ComponentProjectRepository      shared.ComponentProjectRepository
@@ -113,6 +115,7 @@ type TestApp struct {
 	VexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
 	TrustedEntityRepository         shared.TrustedEntityRepository
 	ExternalReferenceRepository     shared.ExternalReferenceRepository
+	LabelRepository                 shared.LabelRepository
 	LogRepository                   shared.LogRepository
 	FrameworkControlRepository      shared.FrameworkControlRepository
 	CompliancePostureRepository     shared.CompliancePostureRepository
@@ -209,8 +212,8 @@ func NewTestApp(t testing.TB, db shared.DB, pool *pgxpool.Pool, opts *TestAppOpt
 	}
 
 	if opts.DryRunIntegrations {
-		fxOptions = append(fxOptions, fx.Decorate(func(aggregate shared.IntegrationAggregate) shared.IntegrationAggregate {
-			return integrations.NewDryRunIntegration(aggregate)
+		fxOptions = append(fxOptions, fx.Decorate(func(aggregate shared.IntegrationAggregate, assetVersionRepository shared.AssetVersionRepository) shared.IntegrationAggregate {
+			return integrations.NewDryRunIntegration(aggregate, assetVersionRepository)
 		}))
 	}
 

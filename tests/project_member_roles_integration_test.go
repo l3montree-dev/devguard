@@ -121,7 +121,7 @@ func (f *TestFixture) CreateProjectViaController(t testing.TB, e *echo.Echo, org
 func (f *TestFixture) InviteToProject(t testing.TB, e *echo.Echo, org models.Org, project models.Project, callerUserID string, targetUserID string) {
 	t.Helper()
 
-	body, err := json.Marshal(dtos.ProjectInviteRequest{Ids: []string{targetUserID}})
+	body, err := json.Marshal(dtos.ProjectInviteRequest{Members: []dtos.MemberRef{{ID: targetUserID, Type: dtos.MemberTypeUser}}})
 	require.NoError(t, err)
 
 	req := httptest.NewRequest("POST", "/", bytes.NewReader(body))
@@ -220,7 +220,7 @@ func (f *TestFixture) CreateAssetViaController(t testing.TB, e *echo.Echo, org m
 func (f *TestFixture) InviteToAsset(t testing.TB, e *echo.Echo, org models.Org, project models.Project, asset models.Asset, callerUserID string, targetUserID string) {
 	t.Helper()
 
-	body, err := json.Marshal(dtos.AssetInviteToAssetRequest{Ids: []string{targetUserID}})
+	body, err := json.Marshal(dtos.AssetInviteToAssetRequest{Members: []dtos.MemberRef{{ID: targetUserID, Type: dtos.MemberTypeUser}}})
 	require.NoError(t, err)
 
 	req := httptest.NewRequest("POST", "/", bytes.NewReader(body))

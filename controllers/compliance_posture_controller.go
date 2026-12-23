@@ -373,6 +373,7 @@ func (c *CompliancePostureController) CreateEvent(ctx shared.Context) error {
 // @Security PATAuth
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
+// @Param framework query string true "Framework to export"
 // @Success 200 {object} interface{}
 // @Router /organizations/{organization}/compliance-postures/oscal [get]
 func (c *CompliancePostureController) OrgGetOSCAL(ctx shared.Context) error {
@@ -386,6 +387,7 @@ func (c *CompliancePostureController) OrgGetOSCAL(ctx shared.Context) error {
 // @Security BearerAuth
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
+// @Param framework query string true "Framework to export"
 // @Success 200 {object} interface{}
 // @Router /organizations/{organization}/projects/{projectSlug}/compliance-postures/oscal [get]
 func (c *CompliancePostureController) ProjectGetOSCAL(ctx shared.Context) error {
@@ -401,6 +403,7 @@ func (c *CompliancePostureController) ProjectGetOSCAL(ctx shared.Context) error 
 // @Param projectSlug path string true "Project slug"
 // @Param assetSlug path string true "Asset slug"
 // @Param assetVersionSlug path string true "Asset version slug"
+// @Param framework query string true "Framework to export"
 // @Success 200 {object} interface{}
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/refs/{assetVersionSlug}/compliance-postures/oscal [get]
 func (c *CompliancePostureController) AssetVersionGetOSCAL(ctx shared.Context) error {
@@ -425,18 +428,16 @@ func (c *CompliancePostureController) GetOSCAL(ctx shared.Context) error {
 		}
 	}
 
-	var framework *string
-	var filter []shared.FilterQuery
+	// an SSP can import exactly one catalog, so the export is always per framework
 	frameworkParam := ctx.QueryParam("framework")
-	if frameworkParam != "" {
-		framework = &frameworkParam
-		filter = append(filter, shared.FilterQuery{
-			Field:      "framework",
-			Operator:   "is",
-			FieldValue: frameworkParam,
-		})
-
+	if frameworkParam == "" {
+		return echo.NewHTTPError(400, "framework query parameter is required")
 	}
+	filter := []shared.FilterQuery{{
+		Field:      "framework",
+		Operator:   "is",
+		FieldValue: frameworkParam,
+	}}
 
 	compliancePostures, err := c.compliancePostureService.GetAllControls(ctx.Request().Context(), nil, assetVersionID, assetID, projectID, orgID, "", filter, nil)
 	if err != nil {
@@ -452,7 +453,7 @@ func (c *CompliancePostureController) GetOSCAL(ctx shared.Context) error {
 		compliancePostures[i].CompliancePostureID = models.CalculateCompliancePostureHash(compliancePostures[i].ControlHash, postureOrgID, compliancePostures[i].ProjectID, compliancePostures[i].AssetID, compliancePostures[i].AssetVersionName).String()
 	}
 
-	oscal, err := transformer.ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures, framework)
+	oscal, err := transformer.ConvertCompliancePosturesToSystemSecurityPlanOSCAL(compliancePostures, frameworkParam)
 	if err != nil {
 		return err
 	}

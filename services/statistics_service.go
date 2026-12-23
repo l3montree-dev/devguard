@@ -108,8 +108,8 @@ func (s *statisticsService) RecalculateRiskHistory(ctx context.Context, tx share
 	return s.artifactRiskHistoryRepository.RecalculateForAsset(ctx, tx, assetID)
 }
 
-func (s *statisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID *uuid.UUID, labels []string, start, end time.Time) (dtos.LabelStatistics, error) {
-	artifactIDs, err := s.artifactRepository.GetArtifactIDsByLabels(ctx, nil, orgID, projectID, labels)
+func (s *statisticsService) GetLabelStatistics(ctx context.Context, orgID uuid.UUID, projectID, assetID *uuid.UUID, labels []string, start, end time.Time) (dtos.LabelStatistics, error) {
+	artifactIDs, err := s.artifactRepository.GetArtifactIDsByLabels(ctx, nil, orgID, projectID, assetID, labels)
 	if err != nil {
 		return dtos.LabelStatistics{}, fmt.Errorf("could not get artifacts by labels: %w", err)
 	}

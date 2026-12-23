@@ -25,6 +25,7 @@ import (
 	"testing"
 
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/database/repositories"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events/listeners"
 	"github.com/l3montree-dev/devguard/mocks"
@@ -99,6 +100,49 @@ func TestLicenseRiskArtifactAssociation(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, 1, len(events))
 		})
+	})
+}
+
+func TestLicenseRiskFromOtherBranchIsAssociatedWithArtifact(t *testing.T) {
+	t.Parallel()
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		_, _, asset, mainVersion := f.CreateOrgProjectAssetAndVersion()
+
+		featureVersion := models.AssetVersion{
+			Name:          "feature-branch",
+			AssetID:       asset.ID,
+			DefaultBranch: false,
+			Slug:          "feature-branch",
+			Type:          "branch",
+		}
+		assert.NoError(t, f.DB.Create(&featureVersion).Error)
+
+		comp := models.Component{
+			ID:      "pkg:npm/branch-license-package@1.0.0",
+			License: new("PROPRIETARY"),
+		}
+		assert.NoError(t, f.DB.Create(&comp).Error)
+
+		mainArtifact := models.Artifact{ArtifactName: "artifact", AssetVersionID: mainVersion.ID, AssetID: asset.ID}
+		featureArtifact := models.Artifact{ArtifactName: "artifact", AssetVersionID: featureVersion.ID, AssetID: asset.ID}
+		assert.NoError(t, f.DB.Create(&mainArtifact).Error)
+		assert.NoError(t, f.DB.Create(&featureArtifact).Error)
+
+		// detected on main first - the feature branch takes the risk over from main
+		assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, mainVersion, []models.Component{comp}, []string{comp.ID}, mainArtifact))
+		assert.NoError(t, f.App.LicenseRiskService.FindLicenseRisksInComponents(context.Background(), nil, "system", nil, featureVersion, []models.Component{comp}, []string{comp.ID}, featureArtifact))
+
+		var featureRisks []models.LicenseRisk
+		assert.NoError(t, f.DB.Preload("Artifacts").Where("asset_version_id = ?", featureVersion.ID).Find(&featureRisks).Error)
+		assert.Len(t, featureRisks, 1)
+		assert.Len(t, featureRisks[0].Artifacts, 1)
+
+		// an orphaned risk would be deleted here
+		assert.NoError(t, f.DB.Exec(repositories.CleanupOrphanedRecordsSQL).Error)
+
+		var count int64
+		assert.NoError(t, f.DB.Model(&models.LicenseRisk{}).Where("asset_version_id = ?", featureVersion.ID).Count(&count).Error)
+		assert.Equal(t, int64(1), count)
 	})
 }
 

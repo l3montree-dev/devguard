@@ -39,6 +39,20 @@ func (runner *DaemonRunner) enqueueStep(step events.NotifyTopic) events.NotifyHa
 	})
 }
 
+// enqueueLabelRules applies the label rules to every asset below the scope of the changed label
+func (runner *DaemonRunner) enqueueLabelRules() events.NotifyHandler {
+	return job("could not enqueue the artifact label rules", func(ctx context.Context, payload events.LabelRuleChangedPayload) error {
+		if payload.AssetID != nil {
+			return runner.enqueueAssetPipeline(ctx, []uuid.UUID{*payload.AssetID}, events.TopicPipelineApplyArtifactLabelRules)
+		}
+		assetIDs, err := runner.assetRepository.GetAssetIDs(ctx, nil, payload.OrganizationID, payload.ProjectID)
+		if err != nil {
+			return fmt.Errorf("could not fetch the assets of the label: %w", err)
+		}
+		return runner.enqueueAssetPipeline(ctx, assetIDs, events.TopicPipelineApplyArtifactLabelRules)
+	})
+}
+
 // enqueueDaemon enqueues the daemon - bursts of events collapse into a single job
 func (runner *DaemonRunner) enqueueDaemon(daemon events.NotifyTopic) events.NotifyHandler {
 	return job("could not enqueue "+string(daemon), func(ctx context.Context, _ events.EmptyPayload) error {

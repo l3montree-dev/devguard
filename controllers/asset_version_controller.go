@@ -463,6 +463,7 @@ func (a *AssetVersionController) MakeDefault(ctx shared.Context) error {
 	if err != nil {
 		return err
 	}
+	events.NotifyDefaultBranchChanged(ctx.Request().Context(), a.broker, assetVersion.AssetID)
 	assetVersion.DefaultBranch = true
 	return ctx.JSON(200, assetVersion)
 }

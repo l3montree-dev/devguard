@@ -1,8 +1,6 @@
 package shared
 
 import (
-	"time"
-
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
@@ -44,33 +42,19 @@ type FirstPartyVulnsDetectedEvent struct {
 	AssetVersion AssetVersionObject
 }
 
+// The objects below are sent to external systems (e.g. webhooks).
+// Keep them minimal: only the details needed to identify the entity and associate the payload with an asset.
 type OrgObject struct {
-	ID                       uuid.UUID `json:"id"`
-	Name                     string    `json:"name"`
-	ContactPhoneNumber       *string   `json:"contactPhoneNumber"`
-	NumberOfEmployees        *int      `json:"numberOfEmployees"`
-	Country                  *string   `json:"country"`
-	Industry                 *string   `json:"industry"`
-	CriticalInfrastructure   bool      `json:"criticalInfrastructure"`
-	ISO27001                 bool      `json:"iso27001"`
-	NIST                     bool      `json:"nist"`
-	Grundschutz              bool      `json:"grundschutz"`
-	Slug                     string    `json:"slug"`
-	Description              string    `json:"description"`
-	IsPublic                 bool      `json:"isPublic"`
-	Language                 string    `json:"language"`
-	ExternalEntityProviderID *string   `json:"externalEntityProviderId,omitempty"`
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	Slug string    `json:"slug"`
 }
 
 type ProjectObject struct {
-	ID          uuid.UUID      `json:"id"`
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Slug        string         `json:"slug"`
-	ParentID    *uuid.UUID     `json:"parentId,omitempty"`
-	Parent      *ProjectObject `json:"parent,omitempty"` // recursive structure
-	IsPublic    bool           `json:"isPublic"`
-	Type        string         `json:"type"`
+	ID       uuid.UUID  `json:"id"`
+	Name     string     `json:"name"`
+	Slug     string     `json:"slug"`
+	ParentID *uuid.UUID `json:"parentId,omitempty"`
 
 	RepositoryID   *string `json:"repositoryId"`
 	RepositoryName *string `json:"repositoryName"`
@@ -80,51 +64,24 @@ type ProjectObject struct {
 }
 
 type AssetObject struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Slug        string    `json:"slug"`
-	Description string    `json:"description"`
-	ProjectID   uuid.UUID `json:"projectId"`
-
-	AvailabilityRequirement    string `json:"availabilityRequirement"`
-	IntegrityRequirement       string `json:"integrityRequirement"`
-	ConfidentialityRequirement string `json:"confidentialityRequirement"`
-	ModifiedAttackVector       string `json:"modifiedAttackVector"`
-	ModifiedAttackComplexity   string `json:"modifiedAttackComplexity"`
-	ModifiedPrivilegesRequired string `json:"modifiedPrivilegesRequired"`
-	ModifiedScope              string `json:"modifiedScope"`
-	ModifiedUserInteraction    string `json:"modifiedUserInteraction"`
-	ModifiedConfidentiality    string `json:"modifiedConfidentiality"`
-	ModifiedIntegrity          string `json:"modifiedIntegrity"`
-	ModifiedAvailability       string `json:"modifiedAvailability"`
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	Slug      string    `json:"slug"`
+	ProjectID uuid.UUID `json:"projectId"`
 
 	RepositoryID   *string `json:"repositoryId"`
 	RepositoryName *string `json:"repositoryName"`
-
-	LastSecretScan    *time.Time `json:"lastSecretScan"`
-	LastSastScan      *time.Time `json:"lastSastScan"`
-	LastScaScan       *time.Time `json:"lastScaScan"`
-	LastIacScan       *time.Time `json:"lastIacScan"`
-	LastContainerScan *time.Time `json:"lastContainerScan"`
-	LastDastScan      *time.Time `json:"lastDastScan"`
-	SigningPubKey     *string    `json:"signingPubKey"`
-
-	EnableTicketRange            bool     `json:"enableTicketRange"`
-	CVSSAutomaticTicketThreshold *float64 `json:"cvssAutomaticTicketThreshold"`
-	RiskAutomaticTicketThreshold *float64 `json:"riskAutomaticTicketThreshold"`
 
 	ExternalEntityProviderID *string `json:"externalEntityProviderId,omitempty"`
 	ExternalEntityID         *string `json:"externalEntityId,omitempty"`
 }
 
 type AssetVersionObject struct {
-	Name          string         `json:"name"`
-	AssetID       uuid.UUID      `json:"assetId"`
-	Slug          string         `json:"slug"`
-	DefaultBranch bool           `json:"defaultBranch"`
-	Type          string         `json:"type"`
-	SigningPubKey *string        `json:"signingPubKey"`
-	Metadata      map[string]any `json:"metadata"`
+	Name          string    `json:"name"`
+	AssetID       uuid.UUID `json:"assetId"`
+	Slug          string    `json:"slug"`
+	DefaultBranch bool      `json:"defaultBranch"`
+	Type          string    `json:"type"`
 }
 
 type ArtifactObject struct {
@@ -138,52 +95,30 @@ func ToAssetVersionObject(av models.AssetVersion) AssetVersionObject {
 		Slug:          av.Slug,
 		DefaultBranch: av.DefaultBranch,
 		Type:          string(av.Type),
-		SigningPubKey: av.SigningPubKey,
-		Metadata:      av.Metadata,
 	}
 }
 
 func ToAssetObject(a models.Asset) AssetObject {
 	return AssetObject{
-		ID:          a.ID,
-		Name:        a.Name,
-		Slug:        a.Slug,
-		Description: a.Description,
-		ProjectID:   a.ProjectID,
-
-		AvailabilityRequirement:    string(a.AvailabilityRequirement),
-		IntegrityRequirement:       string(a.IntegrityRequirement),
-		ConfidentialityRequirement: string(a.ConfidentialityRequirement),
-		ModifiedAttackVector:       string(a.ModifiedAttackVector),
-		ModifiedAttackComplexity:   string(a.ModifiedAttackComplexity),
-		ModifiedPrivilegesRequired: string(a.ModifiedPrivilegesRequired),
-		ModifiedScope:              string(a.ModifiedScope),
-		ModifiedUserInteraction:    string(a.ModifiedUserInteraction),
-		ModifiedConfidentiality:    string(a.ModifiedConfidentiality),
-		ModifiedIntegrity:          string(a.ModifiedIntegrity),
-		ModifiedAvailability:       string(a.ModifiedAvailability),
+		ID:        a.ID,
+		Name:      a.Name,
+		Slug:      a.Slug,
+		ProjectID: a.ProjectID,
 
 		RepositoryID:   a.RepositoryID,
 		RepositoryName: a.RepositoryName,
-
-		SigningPubKey:                a.SigningPubKey,
-		CVSSAutomaticTicketThreshold: a.CVSSAutomaticTicketThreshold,
-		RiskAutomaticTicketThreshold: a.RiskAutomaticTicketThreshold,
 
 		ExternalEntityProviderID: a.ExternalEntityProviderID,
 		ExternalEntityID:         a.ExternalEntityID,
 	}
 }
+
 func ToProjectObject(p models.Project) ProjectObject {
 	return ProjectObject{
-		ID:          p.ID,
-		Name:        p.Name,
-		Description: p.Description,
-		Slug:        p.Slug,
-		ParentID:    p.ParentID,
-		Parent:      nil, // recursive structure not implemented here
-		IsPublic:    p.IsPublic,
-		Type:        string(p.Type),
+		ID:       p.ID,
+		Name:     p.Name,
+		Slug:     p.Slug,
+		ParentID: p.ParentID,
 
 		RepositoryID:   p.RepositoryID,
 		RepositoryName: p.RepositoryName,
@@ -195,19 +130,8 @@ func ToProjectObject(p models.Project) ProjectObject {
 
 func ToOrgObject(o models.Org) OrgObject {
 	return OrgObject{
-		ID:                     o.ID,
-		Name:                   o.Name,
-		ContactPhoneNumber:     o.ContactPhoneNumber,
-		NumberOfEmployees:      o.NumberOfEmployees,
-		Country:                o.Country,
-		Industry:               o.Industry,
-		CriticalInfrastructure: o.CriticalInfrastructure,
-		ISO27001:               o.ISO27001,
-		NIST:                   o.NIST,
-		Grundschutz:            o.Grundschutz,
-		Description:            o.Description,
-		IsPublic:               o.IsPublic,
-		Slug:                   o.Slug,
-		Language:               o.Language,
+		ID:   o.ID,
+		Name: o.Name,
+		Slug: o.Slug,
 	}
 }

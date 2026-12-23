@@ -17,7 +17,6 @@ package dependencyfirewall
 import (
 	"log/slog"
 
-	"github.com/blang/semver"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/shared"
@@ -69,41 +68,12 @@ func semverMatchesVersion(comp models.MaliciousAffectedComponent, version string
 		return stored == requested
 	}
 
-	v, err := parseSemver(version)
+	inRange, err := normalize.SemverInRange(version, comp.SemverIntroduced, comp.SemverFixed)
 	if err != nil {
 		slog.Debug("could not parse version for malicious range match", "version", version, "error", err)
-		return true // if we cannot parse the version, we assume it is affected to be safe
+		return true // if we cannot parse a version, we assume it is affected to be safe
 	}
-
-	if comp.SemverIntroduced != nil {
-		introduced, err := semver.ParseTolerant(comp.SemverIntroduced.String())
-		if err != nil {
-			return true // if we cannot parse the introduced version, we assume it is affected to be safe
-		}
-		if v.LT(introduced) {
-			return false
-		}
-	}
-
-	if comp.SemverFixed != nil {
-		fixed, err := semver.ParseTolerant(comp.SemverFixed.String())
-		if err != nil {
-			return true // if we cannot parse the fixed version, we assume it is affected to be safe
-		}
-		if v.GTE(fixed) {
-			return false
-		}
-	}
-
-	return true
-}
-
-func parseSemver(version string) (semver.Version, error) {
-	normalized, err := normalize.ConvertToSemver(version)
-	if err != nil {
-		return semver.Version{}, err
-	}
-	return semver.ParseTolerant(normalized)
+	return inRange
 }
 
 func EcosystemFromString(eco string) ecosystem {

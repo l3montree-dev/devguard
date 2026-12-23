@@ -118,7 +118,7 @@ func (s *assetService) BootstrapAsset(ctx context.Context, rbac shared.AccessCon
 		return err
 	}
 
-	if err := rbac.AllowRoleInAsset(ctx, asset.GetID().String(), shared.RoleMember, shared.ObjectAsset, []shared.Action{shared.ActionRead}); err != nil {
+	if err := rbac.AllowRoleInAsset(ctx, asset.GetID().String(), shared.RoleMember, shared.ObjectAsset, []shared.Action{shared.ActionRead, shared.ActionWrite}); err != nil {
 		return err
 	}
 	if err := rbac.AllowRoleInAsset(ctx, asset.GetID().String(), shared.RoleAdmin, shared.ObjectAsset, []shared.Action{shared.ActionRead, shared.ActionUpdate, shared.ActionDelete}); err != nil {
@@ -201,8 +201,19 @@ func FetchMembersOfAsset(ctx shared.Context) ([]dtos.User, error) {
 	if err != nil {
 		return nil, echo.NewHTTPError(500, "could not get members of project").WithInternal(err)
 	}
+	members = utils.Filter(members, func(user string) bool {
+		if shared.IsSessionActor(ctx, user) {
+			return true
+		}
+		managed, err := rbac.IsManagedViaTeamInAsset(user, asset.ID.String())
+		return err != nil || !managed
+	})
+	invitations, err := rbac.GetInvitationsOfAsset(asset.ID.String())
+	if err != nil {
+		return nil, echo.NewHTTPError(500, "could not get invitations of asset").WithInternal(err)
+	}
 	if len(members) == 0 {
-		return []dtos.User{}, nil
+		return shared.PendingInvitationUsers(invitations), nil
 	}
 
 	// get the auth admin client from the context
@@ -223,14 +234,16 @@ func FetchMembersOfAsset(ctx shared.Context) ([]dtos.User, error) {
 				Name: name,
 			}
 		}
+		inherited, _ := rbac.GetInheritedAssetRole(i.Id, asset.ID.String())
 		return dtos.User{
-			ID:   i.Id,
-			Name: name,
-			Role: string(role),
+			ID:            i.Id,
+			Name:          name,
+			Role:          string(role),
+			InheritedRole: string(inherited),
 		}
 	})
 
-	return users, nil
+	return append(users, shared.PendingInvitationUsers(invitations)...), nil
 }
 
 func (s *assetService) UpdateAssetSlug(ctx context.Context, assetID uuid.UUID, newSlug string) error {

@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/config"
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/monitoring"
@@ -55,6 +58,38 @@ func (runner *DaemonRunner) CollectExternalEntityGarbage(ctx context.Context) er
 
 func (runner *DaemonRunner) CollectDebReleaseTimes(ctx context.Context) error {
 	return runner.debReleaseTimeService.Collect(ctx)
+}
+
+// The invitation rows are kept so admins still see them as expired; only their casbin roles go,
+// which would otherwise keep them listed as pending members of projects, assets and teams.
+func (runner *DaemonRunner) RevokeExpiredInvitations(ctx context.Context) error {
+	expired, err := runner.invitationRepository.FindExpired(ctx, nil, time.Now())
+	if err != nil {
+		return err
+	}
+	byOrg := map[uuid.UUID][]string{}
+	for _, invitation := range expired {
+		byOrg[invitation.OrganizationID] = append(byOrg[invitation.OrganizationID], invitation.ID.String())
+	}
+	revoked := 0
+	for orgID, invitationIDs := range byOrg {
+		rbac := runner.rbacProvider.GetDomainRBAC(orgID.String())
+		withRoles, err := rbac.GetAllInvitationsOfOrganization()
+		if err != nil {
+			return err
+		}
+		for _, invitationID := range invitationIDs {
+			if !slices.Contains(withRoles, invitationID) {
+				continue
+			}
+			if err := rbac.RevokeAllRolesOfInvitation(ctx, invitationID); err != nil {
+				return err
+			}
+			revoked++
+		}
+	}
+	slog.Info("revoked roles of expired invitations", "revoked", revoked)
+	return nil
 }
 
 func (runner *DaemonRunner) SendTelemetry(ctx context.Context) error {
@@ -114,6 +149,7 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicSyncComponents, "25 * * * *", "could not sync components", runner.SyncComponents, new(events.TopicEnrichComponents)},
 		{events.TopicEnrichComponents, "", "could not enrich components", runner.EnrichComponents, nil},
 		{events.TopicCollectDebReleaseTimes, "40 */12 * * *", "could not collect debian release times", runner.CollectDebReleaseTimes, nil},
+		{events.TopicRevokeExpiredInvitations, "45 * * * *", "could not revoke roles of expired invitations", runner.RevokeExpiredInvitations, nil},
 		// the sweep only enqueues the due steps of every asset, see assetPipelineSteps
 		{events.TopicAssetPipeline, "*/5 * * * *", "could not sweep asset pipeline", runner.sweepAssetPipeline, nil},
 
@@ -160,10 +196,12 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		// components without a license yet are skipped by the license risks, the next pipeline run after their enrichment picks them up
 		{events.TopicSBOMCreated, runner.enqueueStep(events.TopicPipelineFindLicenseRisks)},
 		{events.TopicSBOMCreated, runner.enqueueDaemon(events.TopicSyncComponents)},
+		{events.TopicSBOMCreated, runner.enqueueLabelRules()},
 		{events.TopicSBOMCreated, runner.artifactJob("could not handle sbom created event", runner.sendSBOMCreatedEvent)},
 		{events.TopicDependencyVulnsDetected, runner.artifactJob("could not handle dependency vulns detected event", runner.sendDependencyVulnsDetectedEvent)},
 		// the ticket sync is followed by the ticket differences and the stats
 		{events.TopicFirstPartyScanned, runner.enqueueStep(events.TopicPipelineSyncTickets)},
+		{events.TopicFirstPartyScanned, runner.enqueueLabelRules()},
 		{events.TopicFirstPartyScanned, runner.artifactJob("could not handle first party vulns detected event", runner.sendFirstPartyVulnsDetectedEvent)},
 		{events.TopicVEXRuleCreated, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		{events.TopicVEXRuleDeleted, runner.enqueueStep(events.TopicPipelineSyncTickets)},
@@ -172,6 +210,10 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicAssetImported, runner.enqueueDaemon(events.TopicSyncComponents)},
 		{events.TopicArtifactDeleted, runner.enqueueCleanup()},
 		{events.TopicAssetVersionDeleted, runner.enqueueCleanup()},
+		{events.TopicArtifactDeleted, runner.enqueueStep(events.TopicPipelineApplyArtifactLabelRules)},
+		{events.TopicAssetVersionDeleted, runner.enqueueStep(events.TopicPipelineApplyArtifactLabelRules)},
+		{events.TopicDefaultBranchChanged, runner.enqueueStep(events.TopicPipelineApplyArtifactLabelRules)},
+		{events.TopicLabelRuleChanged, runner.enqueueLabelRules()},
 	}
 	for _, listener := range listeners {
 		if err := runner.broker.Listen(listener.topic, listener.handler); err != nil {

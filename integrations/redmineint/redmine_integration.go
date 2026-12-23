@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/integrations/commonint"
@@ -40,6 +41,7 @@ type RedmineIntegration struct {
 	firstPartyVulnRepository     shared.FirstPartyVulnRepository
 	orgRepository                shared.OrganizationRepository
 	projectRepository            shared.ProjectRepository
+	assetVersionRepository       shared.AssetVersionRepository
 	frontendURL                  string
 	utils.FireAndForgetSynchronizer
 }
@@ -52,6 +54,7 @@ func NewRedmineIntegration(redmineIntegrationRepository shared.RedmineIntegratio
 	firstPartyVulnRepository shared.FirstPartyVulnRepository,
 	orgRepository shared.OrganizationRepository,
 	projectRepository shared.ProjectRepository,
+	assetVersionRepository shared.AssetVersionRepository,
 	synchronizer utils.FireAndForgetSynchronizer) *RedmineIntegration {
 	frontendURL := os.Getenv("FRONTEND_URL")
 	if frontendURL == "" {
@@ -65,6 +68,7 @@ func NewRedmineIntegration(redmineIntegrationRepository shared.RedmineIntegratio
 		firstPartyVulnRepository:     firstPartyVulnRepository,
 		projectRepository:            projectRepository,
 		orgRepository:                orgRepository,
+		assetVersionRepository:       assetVersionRepository,
 		frontendURL:                  frontendURL,
 		FireAndForgetSynchronizer:    synchronizer,
 	}
@@ -370,6 +374,7 @@ func (i *RedmineIntegration) UpdateIssue(
 	asset models.Asset,
 	assetVersionSlug string,
 	vuln models.Vuln,
+	refs *celrules.Refs,
 	userAgent *string,
 ) error {
 	repoID := utils.SafeDereference(asset.RepositoryID)
@@ -390,7 +395,7 @@ func (i *RedmineIntegration) UpdateIssue(
 
 	switch v := vuln.(type) {
 	case *models.DependencyVuln:
-		err = i.updateDependencyVulnTicket(ctx, v, ticketID, asset, client, settings, assetVersionSlug, org.Slug, project.Slug)
+		err = i.updateDependencyVulnTicket(ctx, v, ticketID, asset, refs, client, settings, assetVersionSlug, org.Slug, project.Slug)
 	case *models.FirstPartyVuln:
 		err = i.updateFirstPartyVulnTicket(ctx, v, ticketID, asset, client, settings, assetVersionSlug, org.Slug, project.Slug)
 	}
@@ -414,6 +419,7 @@ func (i *RedmineIntegration) updateDependencyVulnTicket(
 	dependencyVuln *models.DependencyVuln,
 	ticketID int,
 	asset models.Asset,
+	refs *celrules.Refs,
 	client *Client,
 	settings *models.RedmineIntegration,
 	assetVersionSlug string,
@@ -425,7 +431,11 @@ func (i *RedmineIntegration) updateDependencyVulnTicket(
 	priority := riskToPriorityID(*settings, *dependencyVuln.RiskAssessment)
 	componentTree := FormatComponentTree(*settings, dependencyVuln)
 
-	expectedIssueState, err := expectedIssueStateToID(ctx, client, ticketID, *settings, commonint.GetExpectedIssueState(asset, dependencyVuln))
+	expectedState, err := commonint.LoadExpectedIssueState(ctx, i.assetVersionRepository, asset, dependencyVuln, refs)
+	if err != nil {
+		return err
+	}
+	expectedIssueState, err := expectedIssueStateToID(ctx, client, ticketID, *settings, expectedState)
 	if err != nil {
 		slog.Warn("failed to get expected issue state for dependency vuln, status will not be updated", "err", err, "vulnID", dependencyVuln.GetID(), "ticketID", ticketID)
 		expectedIssueState = nil

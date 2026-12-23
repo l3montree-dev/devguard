@@ -55,7 +55,7 @@ func TestTriggerSync(t *testing.T) {
 			projectRepo := mocks.NewProjectRepository(t)
 			rbacProvider := mocks.NewRBACProvider(t)
 			orgRepo := mocks.NewOrganizationRepository(t)
-			service := NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo)
+			service := NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo, nil)
 
 			// Create echo context
 			e := echo.New()
@@ -191,41 +191,6 @@ func TestUpsertProjects(t *testing.T) {
 	})
 }
 
-func TestEnableCommunityPoliciesForNewProjects(t *testing.T) {
-	t.Run("successful enable", func(t *testing.T) {
-		projectRepo := mocks.NewProjectRepository(t)
-		service := createTestServiceWithRepo(t, projectRepo)
-
-		projects := []models.Project{
-			{Model: models.Model{ID: uuid.New()}, Slug: "project1"},
-			{Model: models.Model{ID: uuid.New()}, Slug: "project2"},
-		}
-
-		for _, project := range projects {
-			projectRepo.On("EnableCommunityManagedPolicies", mock.Anything, mock.Anything, project.ID).Return(nil)
-		}
-
-		err := service.enableCommunityPoliciesForNewProjects(context.Background(), projects)
-
-		assert.NoError(t, err)
-		projectRepo.AssertExpectations(t)
-	})
-
-	t.Run("repository error", func(t *testing.T) {
-		projectRepo := mocks.NewProjectRepository(t)
-		service := createTestServiceWithRepo(t, projectRepo)
-
-		projects := []models.Project{{Model: models.Model{ID: uuid.New()}, Slug: "project1"}}
-
-		projectRepo.On("EnableCommunityManagedPolicies", mock.Anything, mock.Anything, projects[0].ID).Return(errors.New("policy error"))
-
-		err := service.enableCommunityPoliciesForNewProjects(context.Background(), projects)
-
-		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "could not enable community managed policies for project project1")
-	})
-}
-
 func TestSyncOrgs(t *testing.T) {
 	t.Run("successful sync with new organizations", func(t *testing.T) {
 		ctx := createTestContext()
@@ -286,8 +251,8 @@ func TestSyncOrgs(t *testing.T) {
 		domainRBAC1.On("AllowRole", mock.Anything, shared.RoleAdmin, shared.ObjectProject, []shared.Action{shared.ActionCreate, shared.ActionRead, shared.ActionUpdate, shared.ActionDelete}).Return(nil)
 		domainRBAC2.On("AllowRole", mock.Anything, shared.RoleAdmin, shared.ObjectProject, []shared.Action{shared.ActionCreate, shared.ActionRead, shared.ActionUpdate, shared.ActionDelete}).Return(nil)
 
-		domainRBAC1.On("AllowRole", mock.Anything, shared.RoleMember, shared.ObjectOrganization, []shared.Action{shared.ActionRead}).Return(nil)
-		domainRBAC2.On("AllowRole", mock.Anything, shared.RoleMember, shared.ObjectOrganization, []shared.Action{shared.ActionRead}).Return(nil)
+		domainRBAC1.On("AllowRole", mock.Anything, shared.RoleMember, shared.ObjectOrganization, []shared.Action{shared.ActionRead, shared.ActionWrite}).Return(nil)
+		domainRBAC2.On("AllowRole", mock.Anything, shared.RoleMember, shared.ObjectOrganization, []shared.Action{shared.ActionRead, shared.ActionWrite}).Return(nil)
 
 		// Create service with mocked org repo
 		serviceWithOrgRepo := NewExternalEntityProviderService(
@@ -297,6 +262,7 @@ func TestSyncOrgs(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			rbacProvider,
 			orgRepo,
+			nil,
 		)
 
 		err := serviceWithOrgRepo.TriggerOrgSync(ctx)
@@ -366,6 +332,7 @@ func TestSyncOrgs(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			mocks.NewRBACProvider(t),
 			orgRepo,
+			nil,
 		)
 
 		err := serviceWithOrgRepo.TriggerOrgSync(ctx)
@@ -417,6 +384,7 @@ func TestSyncOrgs(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			rbacProvider,
 			orgRepo,
+			nil,
 		)
 
 		// Should not return error even if RBAC fails (it just logs a warning)
@@ -455,6 +423,7 @@ func TestSyncOrgs(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			mocks.NewRBACProvider(t),
 			orgRepo,
+			nil,
 		)
 
 		err := serviceWithOrgRepo.TriggerOrgSync(ctx)
@@ -536,6 +505,7 @@ func TestSyncProjectAssets(t *testing.T) {
 			mocks.NewProjectRepository(t),
 			mocks.NewRBACProvider(t),
 			mocks.NewOrganizationRepository(t),
+			nil,
 		)
 
 		ctx := createTestContext()
@@ -613,6 +583,27 @@ func TestSyncProjectAssets(t *testing.T) {
 	})
 }
 
+func TestSyncSingleProject(t *testing.T) {
+	t.Run("project without database id returns an error before bootstrapping or granting roles", func(t *testing.T) {
+		service := createTestService(t)
+		ctx := createTestContext()
+		project := &models.Project{
+			ExternalEntityProviderID: new("gitlab"),
+			ExternalEntityID:         new("123"),
+		}
+
+		// mocks without expectations fail the test on any call, e.g. a role grant on the nil project id
+		domainRBAC := mocks.NewAccessControl(t)
+		shared.SetThirdPartyIntegration(ctx, mocks.NewIntegrationAggregate(t))
+		shared.SetRBAC(ctx, domainRBAC)
+
+		result, err := service.syncSingleProject(ctx, domainRBAC, "user123", project, shared.RoleMember, project)
+
+		assert.Nil(t, result)
+		assert.ErrorContains(t, err, "has no database id")
+	})
+}
+
 func TestRevokeAccessForRemovedProjects(t *testing.T) {
 	service := createTestService(t)
 
@@ -660,7 +651,7 @@ func createTestService(t *testing.T) externalEntityProviderService {
 	rbacProvider := mocks.NewRBACProvider(t)
 	orgRepo := mocks.NewOrganizationRepository(t)
 
-	return NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo)
+	return NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo, nil)
 }
 
 func createTestServiceWithRepo(t *testing.T, projectRepo shared.ProjectRepository) externalEntityProviderService {
@@ -670,7 +661,7 @@ func createTestServiceWithRepo(t *testing.T, projectRepo shared.ProjectRepositor
 	rbacProvider := mocks.NewRBACProvider(t)
 	orgRepo := mocks.NewOrganizationRepository(t)
 
-	return NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo)
+	return NewExternalEntityProviderService(projectService, assetService, assetRepo, projectRepo, rbacProvider, orgRepo, nil)
 }
 
 func createTestContext() shared.Context {

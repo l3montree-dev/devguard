@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/services"
@@ -370,12 +371,9 @@ func (w *WebhookController) Test(ctx shared.Context) error {
 	} else {
 		// Create example project data
 		project = shared.ProjectObject{
-			ID:          uuid.New(),
-			Name:        "Example Project",
-			Slug:        "example-project",
-			Description: "Example project for webhook testing",
-			IsPublic:    false,
-			Type:        "application",
+			ID:   uuid.New(),
+			Name: "Example Project",
+			Slug: "example-project",
 		}
 	}
 
@@ -384,22 +382,10 @@ func (w *WebhookController) Test(ctx shared.Context) error {
 		asset = shared.ToAssetObject(shared.GetAsset(ctx))
 	} else {
 		asset = shared.AssetObject{
-			ID:                         uuid.New(),
-			Name:                       "Example Asset",
-			Slug:                       "example-asset",
-			Description:                "Example asset for webhook testing",
-			ProjectID:                  project.ID,
-			AvailabilityRequirement:    "high",
-			IntegrityRequirement:       "high",
-			ConfidentialityRequirement: "high",
-			ModifiedAttackVector:       "network",
-			ModifiedAttackComplexity:   "low",
-			ModifiedPrivilegesRequired: "none",
-			ModifiedScope:              "changed",
-			ModifiedUserInteraction:    "required",
-			ModifiedConfidentiality:    "high",
-			ModifiedIntegrity:          "high",
-			ModifiedAvailability:       "high",
+			ID:        uuid.New(),
+			Name:      "Example Asset",
+			Slug:      "example-asset",
+			ProjectID: project.ID,
 		}
 	}
 
@@ -563,7 +549,7 @@ func (w *WebhookController) CreateIssue(ctx context.Context, asset models.Asset,
 	return nil
 }
 
-func (w *WebhookController) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
+func (w *WebhookController) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string) error {
 	// Logic to update an issue
 	return nil
 }

@@ -1,4 +1,4 @@
-// Copyright (C) 2024 Tim Bastin, l3montree GmbH
+// Copyright (C) 2026 Tim Bastin, l3montree GmbH
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -18,7 +18,6 @@ package router
 import (
 	"github.com/l3montree-dev/devguard/controllers"
 	"github.com/l3montree-dev/devguard/controllers/dependencyfirewall"
-	"github.com/l3montree-dev/devguard/integrations/gitlabint"
 	"github.com/l3montree-dev/devguard/middlewares"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
@@ -34,12 +33,10 @@ func NewOrgRouter(
 	orgController *controllers.OrgController,
 	projectController *controllers.ProjectController,
 	dependencyProxyController *dependencyfirewall.DependencyProxyController,
-	dependencyVulnController *controllers.DependencyVulnController,
 	firstPartyVulnController *controllers.FirstPartyVulnController,
 	compliancePostureController *controllers.CompliancePostureController,
 	complianceComponentController *controllers.ComplianceComponentController,
 	complianceCatalogController *controllers.ComplianceCatalogController,
-	policyController *controllers.PolicyController,
 	componentController *controllers.ComponentController,
 	integrationController *controllers.IntegrationController,
 	webhookIntegration *controllers.WebhookController,
@@ -48,13 +45,13 @@ func NewOrgRouter(
 	externalEntityProviderController *controllers.ExternalEntityProviderController,
 	logController *controllers.LogController,
 	orgService shared.OrgService,
-	gitlabOauth2Integrations map[string]*gitlabint.GitlabOauth2Config,
 	casbinRBACProvider shared.RBACProvider,
 	statisticsController *controllers.StatisticsController,
 	patController *controllers.PatController,
 	projectRepository shared.ProjectRepository,
 	assetRepository shared.AssetRepository,
 	labelController *controllers.LabelController,
+	teamController *controllers.TeamController,
 ) OrgRouter {
 	/**
 	Organization router
@@ -79,47 +76,46 @@ func NewOrgRouter(
 	organizationRouter.GET("/stats/label-statistics/", statisticsController.GetOrgLabelStatistics, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 	organizationRouter.GET("/stats/labels/", labelController.ListUniqueLabelsOnOrgLevel, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 
-	organizationRouter.GET("/logs/", logController.ListPagedForOrganization, middlewares.NeededScope([]string{"scan"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionRead))
+	organizationRouter.GET("/logs/", logController.ListPagedForOrganization, middlewares.NeededScope([]string{"scan"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 	organizationRouter.GET("/config-files/:config-file/", orgController.GetConfigFile)
-	organizationRouter.GET("/dependency-proxy-urls/", dependencyProxyController.GetOrgDependencyProxyURLs)
+	organizationRouter.GET("/dependency-proxy-urls/", dependencyProxyController.GetOrgDependencyProxyURLs, middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionWrite))
 	organizationRouter.GET("/dependency-proxy/cache-stats/", dependencyProxyController.GetSecretCacheStats, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 	organizationRouter.GET("/trigger-sync/", externalEntityProviderController.TriggerSync)
 	organizationRouter.GET("/settings/", orgController.AdminSettings, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 	organizationRouter.GET("/", orgController.Read)
 	organizationRouter.GET("/metrics/", orgController.Metrics)
 	organizationRouter.GET("/content-tree/", orgController.ContentTree)
-	organizationRouter.GET("/dependency-vulns/", dependencyVulnController.ListByOrgPaged, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
-	organizationRouter.GET("/first-party-vulns/", firstPartyVulnController.ListByOrgPaged)
-	organizationRouter.GET("/components/", componentController.SearchComponentOccurrencesByOrganization, middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
+	organizationRouter.GET("/first-party-vulns/", firstPartyVulnController.ListByOrgPaged, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 	organizationRouter.GET("/compliance-postures/", compliancePostureController.OrgListPaged)
 	organizationRouter.GET("/compliance-postures/oscal/", compliancePostureController.OrgGetOSCAL)
 	organizationRouter.GET("/compliance-postures/stats/", compliancePostureController.OrgStats)
 
 	organizationRouter.GET("/compliance-postures/catalogs/", complianceCatalogController.OrgListCatalogs)
-	organizationRouter.POST("/compliance-postures/catalogs/", complianceCatalogController.OrgSaveCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
-	organizationRouter.DELETE("/compliance-postures/catalogs/:name/", complianceCatalogController.OrgDeleteCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+	organizationRouter.POST("/compliance-postures/catalogs/", complianceCatalogController.OrgSaveCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
+	organizationRouter.DELETE("/compliance-postures/catalogs/:name/", complianceCatalogController.OrgDeleteCatalog, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 
-	organizationRouter.POST("/compliance-components/", complianceComponentController.OrgUpload, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
-	organizationRouter.DELETE("/compliance-components/:complianceComponentID/", complianceComponentController.OrgDelete, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+	organizationRouter.POST("/compliance-components/", complianceComponentController.OrgUpload, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
+	organizationRouter.DELETE("/compliance-components/:complianceComponentID/", complianceComponentController.OrgDelete, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
 
 	organizationRouter.GET("/compliance-components/", complianceComponentController.OrgList)
 	organizationRouter.GET("/compliance-components/:complianceComponentID/", complianceComponentController.OrgDetails)
 
 	organizationRouter.GET("/compliance-postures/:controlHash/", compliancePostureController.OrgRead)
-	organizationRouter.POST("/compliance-postures/:controlHash/", compliancePostureController.OrgCreateEvent, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+	organizationRouter.POST("/compliance-postures/:controlHash/", compliancePostureController.OrgCreateEvent, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionWrite))
 
-	organizationRouter.POST("/compliance-postures/:controlHash/components/:complianceComponentID/", complianceComponentController.OrgCreateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
+	organizationRouter.POST("/compliance-postures/:controlHash/components/:complianceComponentID/", complianceComponentController.OrgCreateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionWrite))
 
-	organizationRouter.PUT("/compliance-postures/components/:statementID/", complianceComponentController.OrgUpdateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
-	organizationRouter.DELETE("/compliance-postures/components/:statementID/", complianceComponentController.OrgDeleteStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate), middlewares.DisallowPublicRequests)
-	organizationRouter.GET("/policies/", policyController.GetOrganizationPolicies)
-	organizationRouter.GET("/policies/:policyID/", policyController.GetPolicy)
+	organizationRouter.PUT("/compliance-postures/components/:statementID/", complianceComponentController.OrgUpdateStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionWrite))
+	organizationRouter.DELETE("/compliance-postures/components/:statementID/", complianceComponentController.OrgDeleteStatement, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionWrite))
+
 	organizationRouter.GET("/members/", orgController.Members)
-	organizationRouter.GET("/integrations/finish-installation/", integrationController.FinishInstallation)
 	organizationRouter.GET("/projects/", projectController.List)
 	organizationRouter.GET("/projects/search/", projectController.SearchProjectsWithSubProjectsAndAssets)
 	organizationRouter.GET("/integrations/repositories/", integrationController.OrgListRepositories)
 	organizationRouter.GET("/labels/", labelController.ListOnOrgLevel)
+	organizationRouter.GET("/teams/", teamController.List)
+	organizationRouter.GET("/teams/:teamID/", teamController.Read)
+	organizationRouter.GET("/teams/:teamID/members/", teamController.ListMembers)
 
 	organizationRouter.POST("/projects/", projectController.Create, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectProject, shared.ActionCreate))
 
@@ -128,10 +124,15 @@ func NewOrgRouter(
 	organizationRouter.DELETE("/", orgController.Delete, middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionDelete))
 
 	organizationUpdateAccessControlRequired := organizationRouter.Group("", middlewares.NeededScope([]string{"manage"}), middlewares.OrganizationAccessControlMiddleware(shared.ObjectOrganization, shared.ActionUpdate))
+	organizationUpdateAccessControlRequired.GET("/impact/", componentController.SearchImpactByOrganization)
+	organizationUpdateAccessControlRequired.GET("/impact/occurrences/", componentController.ListImpactOccurrencesByOrganization)
 
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/artifacts/", statisticsController.GetOrgLabelArtifacts)
-	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/", statisticsController.GetOrgLabelKnownExploitedVulns)
+	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/artifacts/asset-versions/", statisticsController.GetOrgLabelAssetVersions)
+	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/", statisticsController.GetOrgLabelKnownExploitedCVEs)
+	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/known-exploited-vulns/cves/artifacts/", statisticsController.GetOrgLabelKnownExploitedCVEArtifacts)
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/malicious-packages/", statisticsController.GetOrgLabelMaliciousPackages)
+	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/malicious-packages/artifacts/", statisticsController.GetOrgLabelMaliciousPackageArtifacts)
 	organizationUpdateAccessControlRequired.GET("/stats/label-statistics/outdated-artifacts/", statisticsController.GetOrgLabelOutdatedArtifacts)
 	organizationUpdateAccessControlRequired.GET("/devguard-secrets/", secretController.OrgList)
 	organizationUpdateAccessControlRequired.POST("/devguard-secrets/", secretController.OrgCreate)
@@ -144,12 +145,13 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.PUT("/integrations/redmine/:redmine_integration_id/settings/", integrationController.UpdateRedmineIntegrationSettings)
 	organizationUpdateAccessControlRequired.POST("/integrations/webhook/test-and-save/", webhookIntegration.OrgSave)
 	organizationUpdateAccessControlRequired.POST("/integrations/webhook/test/", webhookIntegration.OrgTest)
-	organizationUpdateAccessControlRequired.POST("/policies/", policyController.CreatePolicy)
+	organizationUpdateAccessControlRequired.POST("/integrations/finish-installation/", integrationController.FinishInstallation)
 	organizationUpdateAccessControlRequired.POST("/integrations/gitlab/test-and-save/", integrationController.TestAndSaveGitlabIntegration)
 	organizationUpdateAccessControlRequired.POST("/pats/", patController.CreateForOrg)
 	organizationUpdateAccessControlRequired.POST("/labels/", labelController.Create)
+	organizationUpdateAccessControlRequired.POST("/teams/", teamController.Create)
+	organizationUpdateAccessControlRequired.POST("/teams/:teamID/members/", teamController.AddMembers)
 
-	organizationUpdateAccessControlRequired.DELETE("/policies/:policyID/", policyController.DeletePolicy)
 	organizationUpdateAccessControlRequired.DELETE("/integrations/gitlab/:gitlab_integration_id/", integrationController.DeleteGitLabAccessToken)
 	organizationUpdateAccessControlRequired.DELETE("/members/:userID/", orgController.RemoveMember)
 	organizationUpdateAccessControlRequired.DELETE("/invitation/:ID/", orgController.RevokeInvitation)
@@ -158,12 +160,15 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.OrgDelete)
 	organizationUpdateAccessControlRequired.DELETE("/pats/:tokenID/", patController.DeleteByOrg)
 	organizationUpdateAccessControlRequired.DELETE("/labels/:labelID/", labelController.Delete)
+	organizationUpdateAccessControlRequired.DELETE("/teams/:teamID/", teamController.Delete)
+	organizationUpdateAccessControlRequired.DELETE("/teams/:teamID/members/:userID/", teamController.RemoveMember)
+	organizationUpdateAccessControlRequired.DELETE("/teams/:teamID/members/invitations/:invitationID/", teamController.RemoveInvitation)
 
 	organizationUpdateAccessControlRequired.PATCH("/", orgController.Update)
-	organizationUpdateAccessControlRequired.PUT("/policies/:policyID/", policyController.UpdatePolicy)
 	organizationUpdateAccessControlRequired.PUT("/members/:userID/", orgController.ChangeRole)
 	organizationUpdateAccessControlRequired.PUT("/integrations/webhook/:id/", webhookIntegration.OrgUpdate)
 	organizationUpdateAccessControlRequired.PUT("/labels/:labelID/", labelController.Update)
+	organizationUpdateAccessControlRequired.PUT("/teams/:teamID/", teamController.Update)
 
 	return OrgRouter{Group: organizationRouter}
 }

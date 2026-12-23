@@ -227,6 +227,8 @@ func (f *TestFixture) CreateDaemonRunner() *listeners.DaemonRunner {
 		f.App.ExternalEntityProviderService,
 		f.App.FirstPartyVulnService,
 		f.App.ExploitabilityExchangeClient,
+		f.App.LabelRepository,
+		f.App.InvitationRepository,
 		f.Pool,
 	)
 }

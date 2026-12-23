@@ -28,7 +28,6 @@ import (
 	"github.com/getsentry/sentry-go"
 	"github.com/l3montree-dev/devguard/accesscontrol"
 	"github.com/l3montree-dev/devguard/cmd/devguard/api"
-	"github.com/l3montree-dev/devguard/config"
 	"github.com/l3montree-dev/devguard/controllers"
 	"github.com/l3montree-dev/devguard/events/listeners"
 
@@ -112,7 +111,7 @@ func main() {
 	}
 
 	if os.Getenv("ERROR_TRACKING_DSN") != "" {
-		initSentry()
+		monitoring.InitSentry()
 
 		// Catch panics
 		defer func() {
@@ -314,31 +313,6 @@ func initTracer(sampleRate float64) {
 		propagation.Baggage{},
 	))
 	slog.Info("tracing initialized", "sample_rate", sampleRate)
-}
-
-func initSentry() {
-	environment := os.Getenv("ENVIRONMENT")
-	if environment == "" {
-		environment = "dev"
-	}
-
-	err := sentry.Init(sentry.ClientOptions{
-		Dsn:         os.Getenv("ERROR_TRACKING_DSN"),
-		Environment: environment,
-		Release:     config.Version,
-
-		// Configures whether SDK should generate and attach stack traces to pure
-		// capture message calls.
-		AttachStacktrace: true,
-
-		// If this flag is enabled, certain personally identifiable information (PII) is added by active integrations.
-		// By default, no such data is sent.
-		SendDefaultPII: false,
-	})
-
-	if err != nil {
-		slog.Error("Failed to init logger", "err", err)
-	}
 }
 
 // AllModules combines all FX modules for easy import

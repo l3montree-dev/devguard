@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/shared"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -76,15 +77,16 @@ func callMCPTool(t *testing.T, session *mcp.ClientSession, name string, args map
 
 func TestMCPEndpoint(t *testing.T) {
 	e, app := buildFullRouterServer(t, false)
-	seed := seedRBACFixture(t, e, app, false, "mcp")
+	owned := seedWorld(t, app, false, actor{name: "mcp-owner", kind: user, orgRole: shared.RoleOwner})
+	membership := seedWorld(t, app, false, actor{name: "mcp-member", kind: user, orgRole: shared.RoleMember})
 	srv := httptest.NewServer(e)
 	t.Cleanup(srv.Close)
 
 	acceptVulnArgs := map[string]any{
-		"organization":  seed.orgSlug,
-		"project":       seed.projectSlug,
-		"asset":         seed.assetSlug,
-		"assetVersion":  seed.assetVersionSlug,
+		"organization":  owned.org.orgSlug,
+		"project":       owned.project.projectSlug,
+		"asset":         owned.asset.assetSlug,
+		"assetVersion":  "main",
 		"vulnType":      "dependency",
 		"vulnID":        uuid.NewString(),
 		"justification": "not reachable",
@@ -97,18 +99,18 @@ func TestMCPEndpoint(t *testing.T) {
 			"session cookie": func(req *http.Request) {
 				req.AddCookie(&http.Cookie{Name: "ory_kratos_session", Value: "session"})
 			},
-			"invalid bearer token": bearer(actorPublicVisitor + ":scan"),
+			"invalid bearer token": bearer("invalid"),
 		} {
 			t.Run(name, func(t *testing.T) {
 				session := connectMCP(t, srv.URL, setAuth)
 
 				text, isError := callMCPTool(t, session, "list_organizations", nil)
 				require.False(t, isError, text)
-				assert.NotContains(t, text, seed.orgSlug)
+				assert.NotContains(t, text, owned.org.orgSlug)
 
 				text, isError = callMCPTool(t, session, "list_assets", map[string]any{
-					"organization": seed.orgSlug,
-					"project":      seed.projectSlug,
+					"organization": owned.org.orgSlug,
+					"project":      owned.project.projectSlug,
 				})
 				assert.True(t, isError, text)
 			})
@@ -116,11 +118,11 @@ func TestMCPEndpoint(t *testing.T) {
 	})
 
 	t.Run("should list the organizations of the token owner", func(t *testing.T) {
-		session := connectMCP(t, srv.URL, bearer(actorReadOnlyMemberID+":scan"))
+		session := connectMCP(t, srv.URL, bearer(membership.userID+":scan"))
 
 		text, isError := callMCPTool(t, session, "list_organizations", nil)
 		require.False(t, isError, text)
-		assert.Contains(t, text, seed.orgSlug)
+		assert.Contains(t, text, membership.org.orgSlug)
 	})
 
 	t.Run("should not expose resources of other organizations", func(t *testing.T) {
@@ -128,17 +130,17 @@ func TestMCPEndpoint(t *testing.T) {
 
 		text, isError := callMCPTool(t, session, "list_organizations", nil)
 		require.False(t, isError, text)
-		assert.NotContains(t, text, seed.orgSlug)
+		assert.NotContains(t, text, owned.org.orgSlug)
 
 		text, isError = callMCPTool(t, session, "list_assets", map[string]any{
-			"organization": seed.orgSlug,
-			"project":      seed.projectSlug,
+			"organization": owned.org.orgSlug,
+			"project":      owned.project.projectSlug,
 		})
 		assert.True(t, isError, text)
 	})
 
 	t.Run("should require the manage scope to change a vuln", func(t *testing.T) {
-		session := connectMCP(t, srv.URL, bearer(actorOwnerID+":scan"))
+		session := connectMCP(t, srv.URL, bearer(owned.userID+":scan"))
 
 		text, isError := callMCPTool(t, session, "accept_vuln", acceptVulnArgs)
 		assert.True(t, isError)
@@ -146,7 +148,7 @@ func TestMCPEndpoint(t *testing.T) {
 	})
 
 	t.Run("should pass the scope check with the manage scope", func(t *testing.T) {
-		session := connectMCP(t, srv.URL, bearer(actorOwnerID+":manage,scan"))
+		session := connectMCP(t, srv.URL, bearer(owned.userID+":manage,scan"))
 
 		// the vuln does not exist - but the request made it past scope and RBAC checks
 		text, isError := callMCPTool(t, session, "accept_vuln", acceptVulnArgs)

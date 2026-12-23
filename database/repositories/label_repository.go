@@ -130,13 +130,21 @@ func (l *LabelRepository) DeleteLabelAttachmentBatch(ctx context.Context, tx *go
 		artifactID, pq.Array(labelIDs)).Error
 }
 
-func (l *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID) ([]models.Label, error) {
+func (l *LabelRepository) DeleteAllLabelAttachments(ctx context.Context, tx *gorm.DB, labelID uuid.UUID) error {
+	return l.GetDB(ctx, tx).Exec("DELETE FROM projects_assets_artifacts_labels WHERE label_id = ?", labelID).Error
+}
+
+func (l *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID, assetID *uuid.UUID) ([]models.Label, error) {
 	labels := []models.Label{}
 	query := l.GetDB(ctx, tx).Model(&models.Label{}).
 		Select("DISTINCT ON (label) *").
 		Where("organization_id = ?", orgID)
 
-	if projectID != nil {
+	if assetID != nil {
+		query = query.Where(`(project_id IS NULL AND asset_id IS NULL) OR
+			(asset_id IS NULL AND project_id IN (SELECT id FROM (`+ancestorProjectsSQL("(SELECT project_id FROM assets WHERE id = ?)")+`) ancestor_projects)) OR
+			asset_id = ?`, *assetID, *assetID)
+	} else if projectID != nil {
 		query = query.Where(`(project_id IS NULL AND asset_id IS NULL) OR
 			(asset_id IS NULL AND project_id IN (`+ancestorProjectIDsSQL+`)) OR
 			project_id IN (`+descendantProjectIDsSQL+`)`, *projectID, *projectID)
@@ -147,4 +155,33 @@ func (l *LabelRepository) ListUniqueLabels(ctx context.Context, tx *gorm.DB, org
 		return []models.Label{}, err
 	}
 	return labels, nil
+}
+
+func (l *LabelRepository) SyncRuleLabels(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, labelIDs map[uuid.UUID][]uuid.UUID) error {
+	artifactIDs := make([]uuid.UUID, 0, len(labelIDs))
+	flatLabelIDs := make([]uuid.UUID, 0, len(labelIDs))
+	for artifactID, ids := range labelIDs {
+		for _, labelID := range ids {
+			artifactIDs = append(artifactIDs, artifactID)
+			flatLabelIDs = append(flatLabelIDs, labelID)
+		}
+	}
+
+	// labels with a cel rule can not be attached manually, so every attachment of them comes from the rule
+	db := l.GetDB(ctx, tx)
+	err := db.Exec(`DELETE FROM public.projects_assets_artifacts_labels
+	WHERE label_id IN (SELECT id FROM public.labels WHERE cel_expression IS NOT NULL)
+	AND artifact_id IN (SELECT id FROM public.artifacts WHERE asset_id = ?)
+	AND (artifact_id, label_id) NOT IN (SELECT a, l FROM unnest(CAST(? AS uuid[]), CAST(? AS uuid[])) AS t(a, l))`,
+		assetID, pq.Array(artifactIDs), pq.Array(flatLabelIDs)).Error
+	if err != nil {
+		return err
+	}
+	if len(artifactIDs) == 0 {
+		return nil
+	}
+
+	return db.Exec(`INSERT INTO public.projects_assets_artifacts_labels (artifact_id, label_id)
+	SELECT a, l FROM unnest(CAST(? AS uuid[]), CAST(? AS uuid[])) AS t(a, l) ON CONFLICT DO NOTHING`,
+		pq.Array(artifactIDs), pq.Array(flatLabelIDs)).Error
 }

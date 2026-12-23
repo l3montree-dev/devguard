@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/integrations/commonint"
@@ -17,14 +18,15 @@ import (
 // Read-only operations are forwarded to the real implementation so log
 // output reflects actual remote state.
 type dryRunIntegration struct {
-	real shared.IntegrationAggregate
+	real                   shared.IntegrationAggregate
+	assetVersionRepository shared.AssetVersionRepository
 }
 
 var _ shared.IntegrationAggregate = &dryRunIntegration{}
 
-func NewDryRunIntegration(real shared.IntegrationAggregate) shared.IntegrationAggregate {
+func NewDryRunIntegration(real shared.IntegrationAggregate, assetVersionRepository shared.AssetVersionRepository) shared.IntegrationAggregate {
 	slog.Warn("[DRY-RUN] ticket operations are disabled — no writes to any external system will occur")
-	return &dryRunIntegration{real: real}
+	return &dryRunIntegration{real: real, assetVersionRepository: assetVersionRepository}
 }
 
 func (d *dryRunIntegration) CreateIssue(ctx context.Context, asset models.Asset, assetVersionName string, vuln models.Vuln, projectSlug string, orgSlug string, justification string, userID string, userAgent *string) error {
@@ -32,11 +34,15 @@ func (d *dryRunIntegration) CreateIssue(ctx context.Context, asset models.Asset,
 	return nil
 }
 
-func (d *dryRunIntegration) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
+func (d *dryRunIntegration) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string) error {
 	var expectedState string
 	switch v := vuln.(type) {
 	case *models.DependencyVuln:
-		expectedState = string(commonint.GetExpectedIssueState(asset, v))
+		state, err := commonint.LoadExpectedIssueState(ctx, d.assetVersionRepository, asset, v, refs)
+		if err != nil {
+			return err
+		}
+		expectedState = string(state)
 	case *models.FirstPartyVuln:
 		expectedState = string(commonint.GetExpectedIssueStateForFirstPartyVuln(asset, v))
 	default:

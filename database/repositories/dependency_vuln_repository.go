@@ -14,11 +14,11 @@ import (
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/statemachine"
-	"github.com/l3montree-dev/devguard/utils"
 
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type dependencyVulnRepository struct {
@@ -64,6 +64,27 @@ func (repository *dependencyVulnRepository) applyAndSave(ctx context.Context, tx
 	return *ev, nil
 }
 
+// events[i] is applied to vulns[i]
+func (repository *dependencyVulnRepository) ApplyAndSaveBatch(ctx context.Context, tx *gorm.DB, vulns []models.DependencyVuln, events []models.VulnEvent) error {
+	if len(vulns) != len(events) {
+		return fmt.Errorf("got %d vulns but %d events", len(vulns), len(events))
+	}
+	if len(vulns) == 0 {
+		return nil
+	}
+	for i := range vulns {
+		statemachine.Apply(&vulns[i], events[i])
+	}
+	// the preloaded events include the group events of the signature, saving them as associations would attach them
+	// to the vuln. Chunked because a single statement is limited to 65535 parameters.
+	for chunk := range slices.Chunk(vulns, 1000) {
+		if err := repository.GetDB(ctx, tx).Omit(clause.Associations).Save(&chunk).Error; err != nil {
+			return err
+		}
+	}
+	return repository.GetDB(ctx, tx).CreateInBatches(events, 1000).Error
+}
+
 func (repository *dependencyVulnRepository) GetByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]models.DependencyVuln, error) {
 	var dependencyVulns = []models.DependencyVuln{}
 	err := repository.Repository.GetDB(ctx, tx).Preload("Events", func(db *gorm.DB) *gorm.DB {
@@ -76,10 +97,17 @@ func (repository *dependencyVulnRepository) GetByAssetID(ctx context.Context, tx
 }
 
 func (repository *dependencyVulnRepository) GetByVexRuleID(ctx context.Context, tx *gorm.DB, vexRuleID string) ([]models.DependencyVuln, error) {
+	return repository.GetByVexRuleIDs(ctx, tx, []string{vexRuleID})
+}
+
+func (repository *dependencyVulnRepository) GetByVexRuleIDs(ctx context.Context, tx *gorm.DB, vexRuleIDs []string) ([]models.DependencyVuln, error) {
+	if len(vexRuleIDs) == 0 {
+		return nil, nil
+	}
 	var dependencyVulns = []models.DependencyVuln{}
 	err := repository.Repository.GetDB(ctx, tx).Model(&models.VulnEvent{}).Select("DISTINCT dependency_vulns.*").
 		Joins("JOIN dependency_vulns ON vuln_events.dependency_vuln_id = dependency_vulns.id OR (vuln_events.asset_signature IS NOT NULL AND vuln_events.asset_signature = dependency_vulns.asset_signature)").
-		Where("vuln_events.vex_rule_id = ?", vexRuleID).Preload("Events", func(db *gorm.DB) *gorm.DB {
+		Where("vuln_events.vex_rule_id = ANY (?)", pq.Array(vexRuleIDs)).Preload("Events", func(db *gorm.DB) *gorm.DB {
 		return db.Order("created_at ASC")
 	}).Preload("Events.VexRule").Preload("Artifacts").Find(&dependencyVulns).Error
 	if err != nil {
@@ -246,13 +274,17 @@ func (repository *dependencyVulnRepository) ListUnfixedByAssetAndAssetVersion(ct
 	return dependencyVulns, nil
 }
 
-type riskStats struct {
-	TotalRisk           float64 `json:"total_risk"`
-	AvgRisk             float64 `json:"avg_risk"`
-	MaxRisk             float64 `json:"max_risk"`
-	MaxCVSS             float64 `json:"max_cvss"`
-	DependencyVulnCount int64   `json:"dependency_vuln_count"`
-	PackageName         string  `json:"package_name"`
+func (repository *dependencyVulnRepository) ListUnfixedByAssetID(ctx context.Context, tx *gorm.DB, assetID uuid.UUID) ([]models.DependencyVuln, error) {
+	var dependencyVulns = []models.DependencyVuln{}
+	if err := repository.Repository.GetDB(ctx, tx).Preload("Artifacts").Preload("CVE").Preload("Events", func(db *gorm.DB) *gorm.DB {
+		return db.Order("created_at ASC")
+	}).Preload("CVE.Exploits").Where("dependency_vulns.asset_id = ? AND dependency_vulns.state != ?", assetID, dtos.VulnStateFixed).Find(&dependencyVulns).Error; err != nil {
+		return nil, err
+	}
+	if err := repository.AttachGroupEvents(ctx, tx, dependencyVulns, nil); err != nil {
+		return nil, err
+	}
+	return dependencyVulns, nil
 }
 
 // FindByCVEAndComponentPurl finds all dependency vulnerabilities in an asset with the
@@ -270,104 +302,88 @@ func (repository *dependencyVulnRepository) FindByCVEAndComponentPurl(ctx contex
 		Find(&vulns).Error
 	return vulns, err
 }
-func dependencyVulnSortSQL(s shared.SortQuery) string {
-	switch s.Field {
-	case "max_risk":
-		s.Field = "dependency_vulns.risk_assessment"
-	case "max_cvss":
-		s.Field = "CVE.cvss"
-	default:
-		s.Field = "dependency_vulns.risk_assessment"
-	}
-	return s.SQL()
-}
 
 const cveAliasSearchSQL = `dependency_vulns.cve_id ILIKE @search OR dependency_vulns.cve_id IN (
 	SELECT target_cve FROM cve_relationships WHERE relationship_type = 'alias' AND source_cve ILIKE @search
 	UNION
 	SELECT source_cve FROM cve_relationships WHERE relationship_type = 'alias' AND target_cve ILIKE @search)`
 
-func (repository *dependencyVulnRepository) GetByAssetVersionPaged(ctx context.Context, tx *gorm.DB, assetVersionID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[models.DependencyVuln], map[string]int, error) {
-	var count int64
-	var dependencyVulns = []models.DependencyVuln{}
+// Mirrors isDirectDependencyUpdateAvailable of the frontend, the ecosystems are
+// the ones it can render an upgrade command for.
+const dependencyVulnFixableSQL = `dependency_vulns.state <> 'fixed'
+	AND jsonb_array_length(dependency_vulns.vulnerability_path) > 0
+	AND COALESCE(dependency_vulns.direct_dependency_fixed_version,
+		CASE WHEN dependency_vulns.component_fixed_version IS NOT NULL AND jsonb_array_length(dependency_vulns.vulnerability_path) = 1
+			THEN dependency_vulns.vulnerability_path->>0 END) ~ '^pkg:(npm|golang|pypi|cargo|nuget|apk|deb)/'`
 
-	q := repository.Repository.GetDB(ctx, tx).Model(&models.DependencyVuln{}).Preload("Artifacts").Joins("LEFT JOIN artifact_dependency_vulns ON artifact_dependency_vulns.dependency_vuln_id = dependency_vulns.id").Joins("CVE").Where("dependency_vulns.asset_version_id = ?", assetVersionID).Distinct()
+const dependencyVulnFlagsSQL = `array_remove(ARRAY[
+	CASE WHEN bool_or(exploited) THEN '` + dtos.GroupFlagExploited + `' END,
+	CASE WHEN bool_or(fixable) THEN '` + dtos.GroupFlagFixable + `' END], NULL) AS flags`
 
-	// apply filters
+var dependencyVulnPackageGrouping = grouping{
+	key:   "component_purl",
+	total: "COUNT(DISTINCT cve_id)",
+	extra: "MAX(risk_assessment) AS max_risk, MAX(cvss) AS max_cvss, " + dependencyVulnFlagsSQL,
+}
+
+var dependencyVulnCVEGrouping = grouping{
+	key:   "cve_id",
+	total: "COUNT(*)",
+	extra: "MAX(risk_assessment) AS max_risk, MAX(cvss) AS max_cvss, " + dependencyVulnFlagsSQL,
+}
+
+// One row per vuln: the artifact join is only there for the artifact filter and
+// would otherwise repeat a vuln once per artifact.
+func (repository *dependencyVulnRepository) dependencyVulnRows(ctx context.Context, tx *gorm.DB, assetVersionID uuid.UUID, search string, filter []shared.FilterQuery) *gorm.DB {
+	q := repository.GetDB(ctx, tx).Table("dependency_vulns").
+		Select(`DISTINCT dependency_vulns.id, dependency_vulns.component_purl, dependency_vulns.cve_id, dependency_vulns.state,
+			dependency_vulns.risk_assessment, "CVE".cvss,
+			("CVE".cisa_exploit_add IS NOT NULL OR "CVE".euvd_exploit_add IS NOT NULL) AS exploited,
+			(`+dependencyVulnFixableSQL+`) AS fixable`).
+		Joins("LEFT JOIN artifact_dependency_vulns ON artifact_dependency_vulns.dependency_vuln_id = dependency_vulns.id").
+		Joins(`INNER JOIN cves "CVE" ON dependency_vulns.cve_id = "CVE".cve`).
+		Where("dependency_vulns.asset_version_id = ?", assetVersionID)
 	for _, f := range filter {
 		q = f.Where(q)
 	}
-
-	searchQuery := "(\"CVE\".description ILIKE @search OR component_purl ILIKE @search OR " + cveAliasSearchSQL + ")"
-	searchArg := sql.Named("search", "%"+search+"%")
-
-	if search != "" && len(search) > 2 {
-		q.Where(searchQuery, searchArg)
+	if len(search) > 2 {
+		q = q.Where(`("CVE".description ILIKE @search OR dependency_vulns.component_purl ILIKE @search OR `+cveAliasSearchSQL+")", sql.Named("search", "%"+search+"%"))
 	}
+	return q
+}
 
-	err := q.Session(&gorm.Session{}).Distinct("dependency_vulns.component_purl").Count(&count).Error
-	if err != nil {
-		return shared.Paged[models.DependencyVuln]{}, map[string]int{}, err
+func (repository *dependencyVulnRepository) GetPackagesByAssetVersionPaged(ctx context.Context, tx *gorm.DB, assetVersionID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[dtos.Group], error) {
+	return findGroupsPaged(repository.dependencyVulnRows(ctx, tx, assetVersionID, search, filter), dependencyVulnPackageGrouping, pageInfo, searchOrder(sort, map[string]string{
+		"key":     "group_key",
+		"total":   "total",
+		"maxRisk": "max_risk",
+		"maxCvss": "max_cvss",
+	}, "max_risk DESC NULLS LAST, group_key ASC"))
+}
+
+func (repository *dependencyVulnRepository) GetByPackageAndAssetVersionPaged(ctx context.Context, tx *gorm.DB, assetVersionID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery) (shared.Paged[dtos.GroupWithItems[models.DependencyVuln]], error) {
+	rows := func() *gorm.DB {
+		return repository.dependencyVulnRows(ctx, tx, assetVersionID, search, filter).Where("dependency_vulns.component_purl = ?", packageName)
 	}
+	return findGroupItemsPaged(rows(), dependencyVulnCVEGrouping, pageInfo, "max_risk DESC NULLS LAST, group_key ASC", func(cveIDs []string) ([]models.DependencyVuln, error) {
+		var vulns []models.DependencyVuln
+		// nosemgrep: sql-use-of-where-in -- subquery, not a slice; renders as 2 bind params
+		err := repository.GetDB(ctx, tx).Model(&models.DependencyVuln{}).Preload("Artifacts").Joins("CVE").
+			Where("dependency_vulns.id IN (?)", repository.GetDB(ctx, tx).Table("(?) AS vulns", rows()).Select("id").Where("cve_id = ANY (?)", pq.Array(cveIDs))).
+			Order("dependency_vulns.risk_assessment DESC NULLS LAST, dependency_vulns.id").
+			Find(&vulns).Error
+		return vulns, err
+	}, func(vuln models.DependencyVuln) string { return vuln.CVEID })
+}
 
-	// dependency_vuln_count must match what the handler reports per package:
-	// distinct CVEs. A CVE reached through several paths (or listed by several
-	// artifacts via the join below) is more than one row, so COUNT(id) sorted
-	// packages by a number the UI never shows.
-	packageNameQuery := repository.GetDB(ctx, tx).Table("dependency_vulns").
-		Select("SUM(dependency_vulns.risk_assessment) as total_risk, AVG(dependency_vulns.risk_assessment) as avg_risk, MAX(dependency_vulns.risk_assessment) as max_risk, MAX(\"CVE\".cvss) as max_cvss, COUNT(DISTINCT dependency_vulns.cve_id) as dependency_vuln_count, dependency_vulns.component_purl as package_name").
-		Joins("LEFT JOIN artifact_dependency_vulns ON artifact_dependency_vulns.dependency_vuln_id = dependency_vulns.id").
-		Joins("INNER JOIN cves \"CVE\" ON dependency_vulns.cve_id = \"CVE\".cve").
-		Where("dependency_vulns.asset_version_id = ?", assetVersionID).
-		Group("dependency_vulns.component_purl").Limit(pageInfo.PageSize).Offset((pageInfo.Page - 1) * pageInfo.PageSize)
-	// apply the same filters to the packageNameQuery
-	for _, f := range filter {
-		packageNameQuery = f.Where(packageNameQuery)
-	}
-
-	if search != "" && len(search) > 2 {
-		packageNameQuery.Where(searchQuery, searchArg)
-	}
-
-	// apply sorting
-	if len(sort) > 0 {
-		for _, s := range sort {
-			packageNameQuery = s.Order(packageNameQuery)
-		}
-	} else {
-		packageNameQuery = packageNameQuery.Order("max_risk DESC")
-	}
-
-	res := []riskStats{}
-	if err := packageNameQuery.Scan(&res).Error; err != nil {
-		return shared.Paged[models.DependencyVuln]{}, map[string]int{}, err
-	}
-
-	packageNames := utils.Map(res, func(repository riskStats) string {
-		return repository.PackageName
-	})
-
-	q = q.Where("dependency_vulns.component_purl = ANY (?)", pq.Array(packageNames))
-	if len(sort) > 0 {
-		for _, s := range sort {
-			q = q.Order(dependencyVulnSortSQL(s))
-		}
-	} else {
-		q = q.Order("risk_assessment DESC")
-	}
-
-	err = q.Preload("CVE").Find(&dependencyVulns).Error
-
-	if err != nil {
-		return shared.Paged[models.DependencyVuln]{}, map[string]int{}, err
-	}
-	// order the dependencyVulns based on the package name ordering
-	packageNameIndexMap := make(map[string]int)
-	for i, name := range packageNames {
-		packageNameIndexMap[name] = i
-	}
-
-	return shared.NewPaged(pageInfo, count, dependencyVulns), packageNameIndexMap, nil
+// Selecting a package selects what the list shows of it, so the filters and the
+// search of the list apply.
+func (repository *dependencyVulnRepository) GetSelectableIDsByPackages(ctx context.Context, tx *gorm.DB, assetVersionID uuid.UUID, packages []string, search string, filter []shared.FilterQuery) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	err := repository.GetDB(ctx, tx).Table("(?) AS vulns", repository.dependencyVulnRows(ctx, tx, assetVersionID, search, filter)).
+		Where("component_purl = ANY (?) AND state <> ?", pq.Array(packages), dtos.VulnStateFixed).
+		Pluck("id", &ids).Error
+	return ids, err
 }
 
 func (repository *dependencyVulnRepository) GetDependencyVulnsByAssetVersionPagedAndFlat(ctx context.Context, tx *gorm.DB, assetVersionID uuid.UUID, pageInfo shared.PageInfo, search string, filter []shared.FilterQuery, sort []shared.SortQuery) (shared.Paged[models.DependencyVuln], error) {
@@ -448,71 +464,6 @@ func (repository *dependencyVulnRepository) GetDependencyVulnsPaged(ctx context.
 	}
 
 	return shared.NewPaged(pageInfo, count, dependencyVulns), nil
-}
-
-func (repository *dependencyVulnRepository) SearchDependencyVulnsByArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.DependencyVulnInArtifact], error) {
-	var rows []struct {
-		dtos.DependencyVulnInArtifact
-		TotalCount int64
-	}
-	searchFilter := ""
-	if search != "" {
-		searchFilter = " AND (" + cveAliasSearchSQL + ")"
-	}
-	order := searchOrder(sort, map[string]string{
-		"cveID":        "m.cve_id",
-		"artifactName": "art.artifact_name",
-		"contact":      "ct.contact",
-		"state":        "m.state",
-	}, "m.risk DESC, m.cve_id ASC, art.artifact_name ASC, m.artifact_id ASC, m.component_purl ASC")
-	matches := `
-	WITH matches AS (
-		SELECT DISTINCT ON (adv.artifact_id, dependency_vulns.cve_id, dependency_vulns.component_purl)
-			dependency_vulns.id, dependency_vulns.cve_id, dependency_vulns.component_purl, dependency_vulns.state,
-			COALESCE(dependency_vulns.risk_assessment, 0) AS risk, adv.artifact_id
-		FROM artifact_dependency_vulns adv
-		JOIN dependency_vulns ON dependency_vulns.id = adv.dependency_vuln_id
-		WHERE adv.artifact_id = ANY (@artifactIDs)` + searchFilter + `
-		ORDER BY adv.artifact_id, dependency_vulns.cve_id, dependency_vulns.component_purl, dependency_vulns.risk_assessment DESC NULLS LAST
-	)`
-	args := map[string]any{
-		"artifactIDs": pq.Array(artifactIDs),
-		"search":      "%" + search + "%",
-		"limit":       pageInfo.PageSize,
-		"offset":      (pageInfo.Page - 1) * pageInfo.PageSize,
-	}
-	db := repository.GetDB(ctx, tx)
-	err := db.Raw(matches+`, contacts AS (`+assetContactsSQL("SELECT asset_id FROM artifacts WHERE id IN (SELECT artifact_id FROM matches)")+`)
-	SELECT m.id, m.cve_id, m.component_purl, m.state, m.risk, COALESCE(c.cvss, 0) AS cvss,
-		art.artifact_name, a.name AS asset_name, p.slug AS project_slug, a.slug AS asset_slug,
-		av.name AS asset_version_name, av.slug AS asset_version_slug,
-		ct.contact, ct.contact_description,
-		COUNT(*) OVER () AS total_count
-	FROM matches m
-	JOIN artifacts art ON art.id = m.artifact_id
-	JOIN asset_versions av ON av.id = art.asset_version_id
-	JOIN assets a ON a.id = art.asset_id
-	JOIN projects p ON p.id = a.project_id
-	LEFT JOIN contacts ct ON ct.asset_id = a.id
-	LEFT JOIN cves c ON c.cve = m.cve_id
-	ORDER BY `+order+`
-	LIMIT @limit OFFSET @offset`, args).Scan(&rows).Error
-	if err != nil {
-		return shared.Paged[dtos.DependencyVulnInArtifact]{}, err
-	}
-
-	vulns := make([]dtos.DependencyVulnInArtifact, 0, len(rows))
-	var total int64
-	for _, row := range rows {
-		vulns = append(vulns, row.DependencyVulnInArtifact)
-		total = row.TotalCount
-	}
-	if len(rows) == 0 && pageInfo.Page > 1 {
-		if err := db.Raw(matches+` SELECT COUNT(*) FROM matches`, args).Scan(&total).Error; err != nil {
-			return shared.Paged[dtos.DependencyVulnInArtifact]{}, err
-		}
-	}
-	return shared.NewPaged(pageInfo, total, vulns), nil
 }
 
 func (repository *dependencyVulnRepository) GetDependencyVulnAssetIDByDependencyVulnID(ctx context.Context, tx *gorm.DB, dependencyVulnID uuid.UUID) (string, error) {
@@ -686,6 +637,17 @@ func (repository *dependencyVulnRepository) GetVulnsDistinctBySignature(ctx cont
 	return vulns, nil
 }
 
+func (repository *dependencyVulnRepository) GetVulnsDistinctBySignatureWithEvents(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, assetVersionID *uuid.UUID, state dtos.VulnState) ([]models.DependencyVuln, error) {
+	vulns, err := repository.GetVulnsDistinctBySignature(ctx, tx, assetID, assetVersionID, state)
+	if err != nil {
+		return nil, err
+	}
+	if err := repository.AttachGroupEvents(ctx, tx, vulns, nil); err != nil {
+		return nil, err
+	}
+	return vulns, nil
+}
+
 func (repository *dependencyVulnRepository) GetVulnsByAssetSignatures(ctx context.Context, tx *gorm.DB, assetSignatures []int64) ([]models.DependencyVuln, error) {
 	var vulns = []models.DependencyVuln{}
 	if len(assetSignatures) == 0 {
@@ -699,7 +661,8 @@ func (repository *dependencyVulnRepository) GetVulnsByAssetSignatures(ctx contex
 	return vulns, nil
 }
 
-// Pages by id. Without cve ids every open vuln is returned. The artifacts are not loaded, a VEX rule only needs them for
+// Pages by cve, so the vulns of a page share few cves and the dataset rules of a cve are loaded about once. Without cve
+// ids every open vuln is returned. The artifacts are not loaded, a VEX rule only needs them for
 // some vulns, see GetArtifactsByVulnIDs.
 //
 // The cve ids are paged in small chunks: the statement is prepared, after five executions postgres switches to a
@@ -722,7 +685,7 @@ func (repository *dependencyVulnRepository) GetOpenVulns(ctx context.Context, tx
 // Returns false once the caller stopped or an error was yielded.
 func (repository *dependencyVulnRepository) pageOpenVulns(ctx context.Context, tx *gorm.DB, cveIDs []string, batchSize int, yield func([]models.DependencyVuln, error) bool) bool {
 	db := repository.GetDB(ctx, tx)
-	var lastID *uuid.UUID
+	var last *models.DependencyVuln
 	for {
 		query := db.Preload("CVE", func(db *gorm.DB) *gorm.DB {
 			return db.Omit("Description", "References")
@@ -730,11 +693,11 @@ func (repository *dependencyVulnRepository) pageOpenVulns(ctx context.Context, t
 		if cveIDs != nil {
 			query = query.Where("cve_id = ANY (?)", pq.Array(cveIDs))
 		}
-		if lastID != nil {
-			query = query.Where("id > ?", *lastID)
+		if last != nil {
+			query = query.Where("(cve_id, id) > (?, ?)", last.CVEID, last.ID)
 		}
 		var vulns []models.DependencyVuln
-		if err := query.Order("id").Limit(batchSize).Find(&vulns).Error; err != nil {
+		if err := query.Order("cve_id, id").Limit(batchSize).Find(&vulns).Error; err != nil {
 			yield(nil, err)
 			return false
 		}
@@ -747,7 +710,7 @@ func (repository *dependencyVulnRepository) pageOpenVulns(ctx context.Context, t
 		if len(vulns) < batchSize {
 			return true
 		}
-		lastID = &vulns[len(vulns)-1].ID
+		last = &vulns[len(vulns)-1]
 	}
 }
 
@@ -899,27 +862,6 @@ func (repository *dependencyVulnRepository) GetDependencyVulnByCVEIDAndAssetID(c
 	}
 	return vuln, nil
 }
-
-func (repository *dependencyVulnRepository) GetDirectDependencyFixedVersionByPackageName(ctx context.Context, tx *gorm.DB, packageName string) (*string, error) {
-	var directDependencyFixedVersion *string
-
-	err := repository.GetDB(ctx, tx).
-		WithContext(ctx).
-		Table("dependency_vulns").
-		Where("direct_dependency_fixed_version IS NOT NULL AND direct_dependency_fixed_version != ''").
-		Where("vulnerability_path ->> 0 LIKE '%/' || ? || '@%'", packageName).
-		Select("direct_dependency_fixed_version").
-		Order("last_state_change DESC").
-		Limit(1).
-		Scan(&directDependencyFixedVersion).Error
-
-	if err != nil {
-		return nil, err
-	}
-
-	return directDependencyFixedVersion, nil
-}
-
 func (repository *dependencyVulnRepository) GetArtifactsByVulnIDs(ctx context.Context, tx *gorm.DB, vulnIDs []uuid.UUID) (map[uuid.UUID][]models.Artifact, error) {
 	type artifactOfVuln struct {
 		DependencyVulnID uuid.UUID

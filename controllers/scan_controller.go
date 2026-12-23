@@ -100,8 +100,7 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 	tx := s.assetVersionRepository.GetDB(reqCtx, nil).Begin()
 	defer tx.Rollback()
 
-	systemVexRules, format, err := s.VexRulesFromDocument(body, origin)
-	rules := transformer.RulesForAsset(systemVexRules, shared.GetSession(ctx).GetActorName(), asset.ID)
+	rules, _, format, err := s.VexDatasetFromDocument(body, asset.ID, origin)
 
 	switch format {
 	case dtos.ExternalReferenceTypeCycloneDX:
@@ -113,12 +112,16 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 			return echo.NewHTTPError(400, "could not decode vex file as CycloneDX BOM").WithInternal(err)
 		}
 
-		if err := s.IngestVEXRules(reqCtx, tx, asset, rules); err != nil {
-			tx.Rollback()
-			slog.Error("could not ingest uploaded vex", "err", err)
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
-			return err
+		// a BOM only referencing VEX documents has no statements to convert, an unread document must not replace the
+		// stored one
+		if err == nil {
+			if err := s.IngestVEXDocuments(reqCtx, tx, asset, []string{origin}, rules); err != nil {
+				tx.Rollback()
+				slog.Error("could not ingest uploaded vex", "err", err)
+				span.RecordError(err)
+				span.SetStatus(codes.Error, err.Error())
+				return err
+			}
 		}
 
 		// also ingest any VEX documents referenced by the uploaded BOM
@@ -135,7 +138,7 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 			span.SetStatus(codes.Error, err.Error())
 			return echo.NewHTTPError(400, fmt.Sprintf("could not parse vex document: %v", err.Error())).WithInternal(err)
 		}
-		if err := s.IngestVEXRules(reqCtx, tx, asset, rules); err != nil {
+		if err := s.IngestVEXDocuments(reqCtx, tx, asset, []string{origin}, rules); err != nil {
 			tx.Rollback()
 			slog.Error("could not ingest vex rules", "err", err, "format", format)
 			span.RecordError(err)

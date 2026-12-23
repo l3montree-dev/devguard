@@ -47,20 +47,21 @@ import (
 )
 
 type scanService struct {
-	sbomScanner                 shared.SBOMScanner
-	dependencyVulnService       shared.DependencyVulnService
-	firstPartyVulnRepository    shared.FirstPartyVulnRepository
-	dependencyVulnRepository    shared.DependencyVulnRepository
-	thirdPartyIntegration       shared.IntegrationAggregate
-	firstPartyVulnService       shared.FirstPartyVulnService
-	cveRepository               shared.CveRepository
-	csafService                 shared.CSAFService
-	assetVersionService         shared.AssetVersionService
-	vexRuleRepository           shared.VEXRuleRepository
-	vulnEventRepository         shared.VulnEventRepository
-	externalReferenceRepository shared.ExternalReferenceRepository
-	componentService            shared.ComponentService
-	broker                      events.Broker
+	sbomScanner                     shared.SBOMScanner
+	dependencyVulnService           shared.DependencyVulnService
+	firstPartyVulnRepository        shared.FirstPartyVulnRepository
+	dependencyVulnRepository        shared.DependencyVulnRepository
+	thirdPartyIntegration           shared.IntegrationAggregate
+	firstPartyVulnService           shared.FirstPartyVulnService
+	cveRepository                   shared.CveRepository
+	csafService                     shared.CSAFService
+	assetVersionService             shared.AssetVersionService
+	vexRuleRepository               shared.VEXRuleRepository
+	vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository
+	vulnEventRepository             shared.VulnEventRepository
+	externalReferenceRepository     shared.ExternalReferenceRepository
+	componentService                shared.ComponentService
+	broker                          events.Broker
 }
 
 var _ shared.ScanService = (*scanService)(nil)
@@ -75,28 +76,30 @@ func NewScanService(
 	csafService shared.CSAFService,
 	assetVersionService shared.AssetVersionService,
 	vexRuleRepository shared.VEXRuleRepository,
+	vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository,
 	vulnEventRepository shared.VulnEventRepository,
 	externalReferenceRepository shared.ExternalReferenceRepository,
 	componentService shared.ComponentService,
 	purlComparer *scan.PurlComparer,
 	broker events.Broker,
 ) *scanService {
-	scanner := scan.NewSBOMScanner(purlComparer, cveRepository)
+	scanner := scan.NewSBOMScanner(purlComparer)
 	return &scanService{
-		sbomScanner:                 scanner,
-		dependencyVulnService:       dependencyVulnService,
-		firstPartyVulnRepository:    firstPartyVulnRepository,
-		firstPartyVulnService:       firstPartyVulnService,
-		broker:                      broker,
-		dependencyVulnRepository:    dependencyVulnRepository,
-		thirdPartyIntegration:       thirdPartyIntegration,
-		cveRepository:               cveRepository,
-		csafService:                 csafService,
-		assetVersionService:         assetVersionService,
-		vexRuleRepository:           vexRuleRepository,
-		vulnEventRepository:         vulnEventRepository,
-		externalReferenceRepository: externalReferenceRepository,
-		componentService:            componentService,
+		sbomScanner:                     scanner,
+		dependencyVulnService:           dependencyVulnService,
+		firstPartyVulnRepository:        firstPartyVulnRepository,
+		firstPartyVulnService:           firstPartyVulnService,
+		broker:                          broker,
+		dependencyVulnRepository:        dependencyVulnRepository,
+		thirdPartyIntegration:           thirdPartyIntegration,
+		cveRepository:                   cveRepository,
+		csafService:                     csafService,
+		assetVersionService:             assetVersionService,
+		vexRuleRepository:               vexRuleRepository,
+		vexRuleRecommendationRepository: vexRuleRecommendationRepository,
+		vulnEventRepository:             vulnEventRepository,
+		externalReferenceRepository:     externalReferenceRepository,
+		componentService:                componentService,
 	}
 }
 
@@ -137,6 +140,22 @@ func (s *scanService) ScanNormalizedSBOM(ctx context.Context, tx shared.DB, org 
 	resultSpan.End()
 	if err != nil {
 		slog.Error("could not handle scan result", "err", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		return nil, nil, nil, err
+	}
+
+	// opened holds the vulns before they were saved, without their ids
+	openedHashes := make(map[uuid.UUID]struct{}, len(opened))
+	for _, vuln := range opened {
+		openedHashes[vuln.CalculateHash()] = struct{}{}
+	}
+	savedOpened := utils.Filter(newState, func(vuln models.DependencyVuln) bool {
+		_, ok := openedHashes[vuln.ID]
+		return ok
+	})
+	if err := s.copyAutoApplicableRecommendationsOf(ctx, tx, asset, savedOpened); err != nil {
+		slog.Error("could not copy the recommendations of the newly detected vulns", "err", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		return nil, nil, nil, err
@@ -404,8 +423,7 @@ func (s *scanService) handleFirstPartyVulnResult(ctx context.Context, tx *gorm.D
 
 	branchDiff := statemachine.DiffVulnsBetweenBranches(utils.Map(newVulns, utils.Ptr), utils.Map(existingVulnsOnOtherBranch, utils.Ptr))
 
-	// get a transaction
-	if err := s.firstPartyVulnRepository.Transaction(ctx, func(tx shared.DB) error {
+	process := func(tx shared.DB) error {
 		// Process new vulnerabilities that exist on other branches with lifecycle management
 		if err := s.firstPartyVulnService.UserDetectedExistingFirstPartyVulnOnDifferentBranch(ctx, tx, scannerID, branchDiff.ExistingOnOtherBranches, *assetVersion, asset); err != nil {
 			slog.Error("error when trying to add events for existing first party vulnerability on different branch", "err", err)
@@ -430,7 +448,13 @@ func (s *scanService) handleFirstPartyVulnResult(ctx context.Context, tx *gorm.D
 			}
 		}
 		return nil
-	}); err != nil {
+	}
+	if tx != nil {
+		err = process(tx)
+	} else {
+		err = s.firstPartyVulnRepository.Transaction(ctx, process)
+	}
+	if err != nil {
 		slog.Error("could not save vulns", "err", err)
 		return []models.FirstPartyVuln{}, []models.FirstPartyVuln{}, []models.FirstPartyVuln{}, err
 	}
@@ -442,7 +466,7 @@ func (s *scanService) handleFirstPartyVulnResult(ctx context.Context, tx *gorm.D
 		UserAgent:        utils.OrDefault(userAgent, ""),
 	}, utils.Map(branchDiff.NewToAllBranches, func(v *models.FirstPartyVuln) uuid.UUID { return v.ID }))
 
-	v, err := s.firstPartyVulnRepository.ListUnfixedByAssetAndAssetVersionAndScanner(ctx, nil, assetVersion.ID, scannerID)
+	v, err := s.firstPartyVulnRepository.ListUnfixedByAssetAndAssetVersionAndScanner(ctx, tx, assetVersion.ID, scannerID)
 	if err != nil {
 		slog.Error("could not get existing first party vulns", "err", err)
 		return []models.FirstPartyVuln{}, []models.FirstPartyVuln{}, []models.FirstPartyVuln{}, err
@@ -540,7 +564,7 @@ func (s *scanService) attachEventsTo(ctx context.Context, tx shared.DB, vulns []
 
 func (s *scanService) HandleScanResultForVulns(ctx context.Context, tx shared.DB, userID string, userAgent *string, artifact models.Artifact, assetVersion *models.AssetVersion, forest normalize.MerkleForest, dependencyVulns []models.DependencyVuln, asset models.Asset) ([]models.DependencyVuln, []models.DependencyVuln, []models.DependencyVuln, error) {
 	artifactName := artifact.ArtifactName
-	existingDependencyVulns, err := s.dependencyVulnRepository.ListByAssetAndAssetVersionWithoutEvents(ctx, nil, assetVersion.ID)
+	existingDependencyVulns, err := s.dependencyVulnRepository.ListByAssetAndAssetVersionWithoutEvents(ctx, tx, assetVersion.ID)
 	if err != nil {
 		slog.Error("could not get existing dependencyVulns", "err", err)
 		return []models.DependencyVuln{}, []models.DependencyVuln{}, []models.DependencyVuln{}, err
@@ -723,15 +747,13 @@ func fetchUpstreamURL(ctx context.Context, url string) (cyclonedx.BOM, error) {
 }
 
 // nosemgrep: service-method-missing-ctx
-func (s *scanService) VexRulesFromDocument(body []byte, source string) ([]models.VEXRule, dtos.ExternalReferenceType, error) {
-	return VexRulesFromDocument(body, source)
+func (s *scanService) VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, []string, dtos.ExternalReferenceType, error) {
+	return VexDatasetFromDocument(body, assetID, dataset)
 }
 
-// FetchVexFromUpstream downloads VEX from the given external references and converts it into
-// VEX rules scoped to the given asset version. Both CSAF and CycloneDX are parsed to rules by
-// their respective transformers; the returned rules carry their VexSource (the reference URL).
-func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.VEXRule, []models.ExternalReference, []models.ExternalReference) {
-	rules := make([]models.VEXRule, 0)
+// The dataset of every reference is its url. Only the valid references were read, only their datasets may be replaced.
+func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.DatasetVEXRule, []models.ExternalReference, []models.ExternalReference) {
+	rules := make([]models.DatasetVEXRule, 0)
 	valid := make([]models.ExternalReference, 0, len(upstreamURLs))
 	invalid := make([]models.ExternalReference, 0, len(upstreamURLs))
 	mut := sync.Mutex{}
@@ -747,14 +769,15 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 			Error:   new(reason),
 		})
 	}
-	recordValid := func(url string, format dtos.ExternalReferenceType, vexRules []models.VEXRule) {
+	recordValid := func(url string, format dtos.ExternalReferenceType, datasetRules []models.DatasetVEXRule, products []string) {
 		mut.Lock()
 		defer mut.Unlock()
-		rules = append(rules, transformer.RulesForAsset(vexRules, "system", assetID)...)
+		rules = append(rules, datasetRules...)
 		valid = append(valid, models.ExternalReference{
-			URL:     url,
-			AssetID: assetID,
-			Type:    format,
+			URL:      url,
+			AssetID:  assetID,
+			Type:     format,
+			Products: products,
 		})
 	}
 
@@ -784,12 +807,12 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 				recordInvalid(url, dtos.ExternalReferenceTypeUnknown, fmt.Sprintf("could not read response body: %v", err))
 				return
 			}
-			vexRules, format, err := s.VexRulesFromDocument(body, url)
+			datasetRules, products, format, err := s.VexDatasetFromDocument(body, assetID, url)
 			if err != nil {
 				recordInvalid(url, format, fmt.Sprintf("could not parse vex file from url: %v", err))
 				return
 			}
-			recordValid(url, format, vexRules)
+			recordValid(url, format, datasetRules, products)
 		})
 	}
 	wg.Wait()
@@ -835,7 +858,7 @@ func (s *scanService) SyncArtifactUpstreamSBOMSourcesIfChanged(ctx context.Conte
 
 // storeChangedUpstreamSBOMs refetches the upstream SBOMs of the artifact and stores the ones whose content changed
 func (s *scanService) storeChangedUpstreamSBOMs(ctx context.Context, tx shared.DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact) (changed bool, err error) {
-	sboms, err := s.assetVersionService.ListSBOMs(ctx, nil, assetVersion, artifact.ArtifactName)
+	sboms, err := s.assetVersionService.ListSBOMs(ctx, tx, assetVersion, artifact.ArtifactName)
 	if err != nil {
 		slog.Error("failed to fetch sbom sources", "error", err, "artifactName", artifact.ArtifactName)
 		return false, fmt.Errorf("failed to fetch sbom sources: %w", err)
@@ -1007,14 +1030,14 @@ func (s *scanService) IngestVexFromExternalReferences(ctx context.Context, tx sh
 
 	rules, valid, invalid := s.FetchVexFromUpstream(ctx, asset.ID, externalURLs)
 
-	if err := s.externalReferenceRepository.SaveBatch(ctx, tx, append(valid, invalid...)); err != nil {
+	if err := s.externalReferenceRepository.SaveFetched(ctx, tx, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err)
 		return err
 	}
 
-	if len(rules) == 0 {
-		return nil
-	}
+	return s.IngestVEXDocuments(ctx, tx, asset, ExternalReferenceURLs(valid), rules)
+}
 
-	return s.IngestVEXRules(ctx, tx, asset, rules)
+func ExternalReferenceURLs(refs []models.ExternalReference) []string {
+	return utils.Map(refs, func(ref models.ExternalReference) string { return ref.URL })
 }

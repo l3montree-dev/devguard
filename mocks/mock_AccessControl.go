@@ -48,6 +48,132 @@ func (_m *AccessControl) EXPECT() *AccessControl_Expecter {
 	return &AccessControl_Expecter{mock: &_m.Mock}
 }
 
+// AddInvitationToTeam provides a mock function for the type AccessControl
+func (_mock *AccessControl) AddInvitationToTeam(ctx context.Context, invitation string, team string) error {
+	ret := _mock.Called(ctx, invitation, team)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddInvitationToTeam")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, invitation, team)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_AddInvitationToTeam_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddInvitationToTeam'
+type AccessControl_AddInvitationToTeam_Call struct {
+	*mock.Call
+}
+
+// AddInvitationToTeam is a helper method to define mock.On call
+//   - ctx context.Context
+//   - invitation string
+//   - team string
+func (_e *AccessControl_Expecter) AddInvitationToTeam(ctx any, invitation any, team any) *AccessControl_AddInvitationToTeam_Call {
+	return &AccessControl_AddInvitationToTeam_Call{Call: _e.mock.On("AddInvitationToTeam", ctx, invitation, team)}
+}
+
+func (_c *AccessControl_AddInvitationToTeam_Call) Run(run func(ctx context.Context, invitation string, team string)) *AccessControl_AddInvitationToTeam_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_AddInvitationToTeam_Call) Return(err error) *AccessControl_AddInvitationToTeam_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_AddInvitationToTeam_Call) RunAndReturn(run func(ctx context.Context, invitation string, team string) error) *AccessControl_AddInvitationToTeam_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// AddUserToTeam provides a mock function for the type AccessControl
+func (_mock *AccessControl) AddUserToTeam(ctx context.Context, user string, team string) error {
+	ret := _mock.Called(ctx, user, team)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddUserToTeam")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, user, team)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_AddUserToTeam_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddUserToTeam'
+type AccessControl_AddUserToTeam_Call struct {
+	*mock.Call
+}
+
+// AddUserToTeam is a helper method to define mock.On call
+//   - ctx context.Context
+//   - user string
+//   - team string
+func (_e *AccessControl_Expecter) AddUserToTeam(ctx any, user any, team any) *AccessControl_AddUserToTeam_Call {
+	return &AccessControl_AddUserToTeam_Call{Call: _e.mock.On("AddUserToTeam", ctx, user, team)}
+}
+
+func (_c *AccessControl_AddUserToTeam_Call) Run(run func(ctx context.Context, user string, team string)) *AccessControl_AddUserToTeam_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_AddUserToTeam_Call) Return(err error) *AccessControl_AddUserToTeam_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_AddUserToTeam_Call) RunAndReturn(run func(ctx context.Context, user string, team string) error) *AccessControl_AddUserToTeam_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AllowRole provides a mock function for the type AccessControl
 func (_mock *AccessControl) AllowRole(ctx context.Context, role shared.Role, object shared.Object, action []shared.Action) error {
 	ret := _mock.Called(ctx, role, object, action)
@@ -449,6 +575,61 @@ func (_c *AccessControl_GetAllAssetsForSession_Call) Return(strings []string, er
 }
 
 func (_c *AccessControl_GetAllAssetsForSession_Call) RunAndReturn(run func(ctx context.Context, session shared.AuthSession) ([]string, error)) *AccessControl_GetAllAssetsForSession_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAllInvitationsOfOrganization provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetAllInvitationsOfOrganization() ([]string, error) {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAllInvitationsOfOrganization")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func() ([]string, error)); ok {
+		return returnFunc()
+	}
+	if returnFunc, ok := ret.Get(0).(func() []string); ok {
+		r0 = returnFunc()
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func() error); ok {
+		r1 = returnFunc()
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetAllInvitationsOfOrganization_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAllInvitationsOfOrganization'
+type AccessControl_GetAllInvitationsOfOrganization_Call struct {
+	*mock.Call
+}
+
+// GetAllInvitationsOfOrganization is a helper method to define mock.On call
+func (_e *AccessControl_Expecter) GetAllInvitationsOfOrganization() *AccessControl_GetAllInvitationsOfOrganization_Call {
+	return &AccessControl_GetAllInvitationsOfOrganization_Call{Call: _e.mock.On("GetAllInvitationsOfOrganization")}
+}
+
+func (_c *AccessControl_GetAllInvitationsOfOrganization_Call) Run(run func()) *AccessControl_GetAllInvitationsOfOrganization_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetAllInvitationsOfOrganization_Call) Return(strings []string, err error) *AccessControl_GetAllInvitationsOfOrganization_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *AccessControl_GetAllInvitationsOfOrganization_Call) RunAndReturn(run func() ([]string, error)) *AccessControl_GetAllInvitationsOfOrganization_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -925,6 +1106,262 @@ func (_c *AccessControl_GetExternalEntityProviderID_Call) RunAndReturn(run func(
 	return _c
 }
 
+// GetInheritedAssetRole provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetInheritedAssetRole(user string, asset string) (shared.Role, error) {
+	ret := _mock.Called(user, asset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetInheritedAssetRole")
+	}
+
+	var r0 shared.Role
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string, string) (shared.Role, error)); ok {
+		return returnFunc(user, asset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string, string) shared.Role); ok {
+		r0 = returnFunc(user, asset)
+	} else {
+		r0 = ret.Get(0).(shared.Role)
+	}
+	if returnFunc, ok := ret.Get(1).(func(string, string) error); ok {
+		r1 = returnFunc(user, asset)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetInheritedAssetRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetInheritedAssetRole'
+type AccessControl_GetInheritedAssetRole_Call struct {
+	*mock.Call
+}
+
+// GetInheritedAssetRole is a helper method to define mock.On call
+//   - user string
+//   - asset string
+func (_e *AccessControl_Expecter) GetInheritedAssetRole(user any, asset any) *AccessControl_GetInheritedAssetRole_Call {
+	return &AccessControl_GetInheritedAssetRole_Call{Call: _e.mock.On("GetInheritedAssetRole", user, asset)}
+}
+
+func (_c *AccessControl_GetInheritedAssetRole_Call) Run(run func(user string, asset string)) *AccessControl_GetInheritedAssetRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetInheritedAssetRole_Call) Return(role shared.Role, err error) *AccessControl_GetInheritedAssetRole_Call {
+	_c.Call.Return(role, err)
+	return _c
+}
+
+func (_c *AccessControl_GetInheritedAssetRole_Call) RunAndReturn(run func(user string, asset string) (shared.Role, error)) *AccessControl_GetInheritedAssetRole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetInheritedProjectRole provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetInheritedProjectRole(user string, project string) (shared.Role, error) {
+	ret := _mock.Called(user, project)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetInheritedProjectRole")
+	}
+
+	var r0 shared.Role
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string, string) (shared.Role, error)); ok {
+		return returnFunc(user, project)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string, string) shared.Role); ok {
+		r0 = returnFunc(user, project)
+	} else {
+		r0 = ret.Get(0).(shared.Role)
+	}
+	if returnFunc, ok := ret.Get(1).(func(string, string) error); ok {
+		r1 = returnFunc(user, project)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetInheritedProjectRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetInheritedProjectRole'
+type AccessControl_GetInheritedProjectRole_Call struct {
+	*mock.Call
+}
+
+// GetInheritedProjectRole is a helper method to define mock.On call
+//   - user string
+//   - project string
+func (_e *AccessControl_Expecter) GetInheritedProjectRole(user any, project any) *AccessControl_GetInheritedProjectRole_Call {
+	return &AccessControl_GetInheritedProjectRole_Call{Call: _e.mock.On("GetInheritedProjectRole", user, project)}
+}
+
+func (_c *AccessControl_GetInheritedProjectRole_Call) Run(run func(user string, project string)) *AccessControl_GetInheritedProjectRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetInheritedProjectRole_Call) Return(role shared.Role, err error) *AccessControl_GetInheritedProjectRole_Call {
+	_c.Call.Return(role, err)
+	return _c
+}
+
+func (_c *AccessControl_GetInheritedProjectRole_Call) RunAndReturn(run func(user string, project string) (shared.Role, error)) *AccessControl_GetInheritedProjectRole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetInvitationsOfAsset provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetInvitationsOfAsset(asset string) (map[string]shared.Role, error) {
+	ret := _mock.Called(asset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetInvitationsOfAsset")
+	}
+
+	var r0 map[string]shared.Role
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (map[string]shared.Role, error)); ok {
+		return returnFunc(asset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) map[string]shared.Role); ok {
+		r0 = returnFunc(asset)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]shared.Role)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(asset)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetInvitationsOfAsset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetInvitationsOfAsset'
+type AccessControl_GetInvitationsOfAsset_Call struct {
+	*mock.Call
+}
+
+// GetInvitationsOfAsset is a helper method to define mock.On call
+//   - asset string
+func (_e *AccessControl_Expecter) GetInvitationsOfAsset(asset any) *AccessControl_GetInvitationsOfAsset_Call {
+	return &AccessControl_GetInvitationsOfAsset_Call{Call: _e.mock.On("GetInvitationsOfAsset", asset)}
+}
+
+func (_c *AccessControl_GetInvitationsOfAsset_Call) Run(run func(asset string)) *AccessControl_GetInvitationsOfAsset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetInvitationsOfAsset_Call) Return(stringToRole map[string]shared.Role, err error) *AccessControl_GetInvitationsOfAsset_Call {
+	_c.Call.Return(stringToRole, err)
+	return _c
+}
+
+func (_c *AccessControl_GetInvitationsOfAsset_Call) RunAndReturn(run func(asset string) (map[string]shared.Role, error)) *AccessControl_GetInvitationsOfAsset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetInvitationsOfProject provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetInvitationsOfProject(project string) (map[string]shared.Role, error) {
+	ret := _mock.Called(project)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetInvitationsOfProject")
+	}
+
+	var r0 map[string]shared.Role
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (map[string]shared.Role, error)); ok {
+		return returnFunc(project)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) map[string]shared.Role); ok {
+		r0 = returnFunc(project)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]shared.Role)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(project)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetInvitationsOfProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetInvitationsOfProject'
+type AccessControl_GetInvitationsOfProject_Call struct {
+	*mock.Call
+}
+
+// GetInvitationsOfProject is a helper method to define mock.On call
+//   - project string
+func (_e *AccessControl_Expecter) GetInvitationsOfProject(project any) *AccessControl_GetInvitationsOfProject_Call {
+	return &AccessControl_GetInvitationsOfProject_Call{Call: _e.mock.On("GetInvitationsOfProject", project)}
+}
+
+func (_c *AccessControl_GetInvitationsOfProject_Call) Run(run func(project string)) *AccessControl_GetInvitationsOfProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetInvitationsOfProject_Call) Return(stringToRole map[string]shared.Role, err error) *AccessControl_GetInvitationsOfProject_Call {
+	_c.Call.Return(stringToRole, err)
+	return _c
+}
+
+func (_c *AccessControl_GetInvitationsOfProject_Call) RunAndReturn(run func(project string) (map[string]shared.Role, error)) *AccessControl_GetInvitationsOfProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetOwnerOfOrganization provides a mock function for the type AccessControl
 func (_mock *AccessControl) GetOwnerOfOrganization() (string, error) {
 	ret := _mock.Called()
@@ -1040,6 +1477,392 @@ func (_c *AccessControl_GetProjectRole_Call) Return(role shared.Role, err error)
 }
 
 func (_c *AccessControl_GetProjectRole_Call) RunAndReturn(run func(user string, project string) (shared.Role, error)) *AccessControl_GetProjectRole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetTeamInvitations provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetTeamInvitations(team string) ([]string, error) {
+	ret := _mock.Called(team)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetTeamInvitations")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) ([]string, error)); ok {
+		return returnFunc(team)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) []string); ok {
+		r0 = returnFunc(team)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(team)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetTeamInvitations_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetTeamInvitations'
+type AccessControl_GetTeamInvitations_Call struct {
+	*mock.Call
+}
+
+// GetTeamInvitations is a helper method to define mock.On call
+//   - team string
+func (_e *AccessControl_Expecter) GetTeamInvitations(team any) *AccessControl_GetTeamInvitations_Call {
+	return &AccessControl_GetTeamInvitations_Call{Call: _e.mock.On("GetTeamInvitations", team)}
+}
+
+func (_c *AccessControl_GetTeamInvitations_Call) Run(run func(team string)) *AccessControl_GetTeamInvitations_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetTeamInvitations_Call) Return(strings []string, err error) *AccessControl_GetTeamInvitations_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *AccessControl_GetTeamInvitations_Call) RunAndReturn(run func(team string) ([]string, error)) *AccessControl_GetTeamInvitations_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetTeamMembers provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetTeamMembers(team string) ([]string, error) {
+	ret := _mock.Called(team)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetTeamMembers")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) ([]string, error)); ok {
+		return returnFunc(team)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) []string); ok {
+		r0 = returnFunc(team)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(team)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetTeamMembers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetTeamMembers'
+type AccessControl_GetTeamMembers_Call struct {
+	*mock.Call
+}
+
+// GetTeamMembers is a helper method to define mock.On call
+//   - team string
+func (_e *AccessControl_Expecter) GetTeamMembers(team any) *AccessControl_GetTeamMembers_Call {
+	return &AccessControl_GetTeamMembers_Call{Call: _e.mock.On("GetTeamMembers", team)}
+}
+
+func (_c *AccessControl_GetTeamMembers_Call) Run(run func(team string)) *AccessControl_GetTeamMembers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetTeamMembers_Call) Return(strings []string, err error) *AccessControl_GetTeamMembers_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *AccessControl_GetTeamMembers_Call) RunAndReturn(run func(team string) ([]string, error)) *AccessControl_GetTeamMembers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetTeamsOfAsset provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetTeamsOfAsset(asset string) (map[string]shared.TeamRole, error) {
+	ret := _mock.Called(asset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetTeamsOfAsset")
+	}
+
+	var r0 map[string]shared.TeamRole
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (map[string]shared.TeamRole, error)); ok {
+		return returnFunc(asset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) map[string]shared.TeamRole); ok {
+		r0 = returnFunc(asset)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]shared.TeamRole)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(asset)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetTeamsOfAsset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetTeamsOfAsset'
+type AccessControl_GetTeamsOfAsset_Call struct {
+	*mock.Call
+}
+
+// GetTeamsOfAsset is a helper method to define mock.On call
+//   - asset string
+func (_e *AccessControl_Expecter) GetTeamsOfAsset(asset any) *AccessControl_GetTeamsOfAsset_Call {
+	return &AccessControl_GetTeamsOfAsset_Call{Call: _e.mock.On("GetTeamsOfAsset", asset)}
+}
+
+func (_c *AccessControl_GetTeamsOfAsset_Call) Run(run func(asset string)) *AccessControl_GetTeamsOfAsset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetTeamsOfAsset_Call) Return(stringToTeamRole map[string]shared.TeamRole, err error) *AccessControl_GetTeamsOfAsset_Call {
+	_c.Call.Return(stringToTeamRole, err)
+	return _c
+}
+
+func (_c *AccessControl_GetTeamsOfAsset_Call) RunAndReturn(run func(asset string) (map[string]shared.TeamRole, error)) *AccessControl_GetTeamsOfAsset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetTeamsOfProject provides a mock function for the type AccessControl
+func (_mock *AccessControl) GetTeamsOfProject(project string) (map[string]shared.TeamRole, error) {
+	ret := _mock.Called(project)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetTeamsOfProject")
+	}
+
+	var r0 map[string]shared.TeamRole
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string) (map[string]shared.TeamRole, error)); ok {
+		return returnFunc(project)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) map[string]shared.TeamRole); ok {
+		r0 = returnFunc(project)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string]shared.TeamRole)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(string) error); ok {
+		r1 = returnFunc(project)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_GetTeamsOfProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetTeamsOfProject'
+type AccessControl_GetTeamsOfProject_Call struct {
+	*mock.Call
+}
+
+// GetTeamsOfProject is a helper method to define mock.On call
+//   - project string
+func (_e *AccessControl_Expecter) GetTeamsOfProject(project any) *AccessControl_GetTeamsOfProject_Call {
+	return &AccessControl_GetTeamsOfProject_Call{Call: _e.mock.On("GetTeamsOfProject", project)}
+}
+
+func (_c *AccessControl_GetTeamsOfProject_Call) Run(run func(project string)) *AccessControl_GetTeamsOfProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GetTeamsOfProject_Call) Return(stringToTeamRole map[string]shared.TeamRole, err error) *AccessControl_GetTeamsOfProject_Call {
+	_c.Call.Return(stringToTeamRole, err)
+	return _c
+}
+
+func (_c *AccessControl_GetTeamsOfProject_Call) RunAndReturn(run func(project string) (map[string]shared.TeamRole, error)) *AccessControl_GetTeamsOfProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GrantInvitationRoleInAsset provides a mock function for the type AccessControl
+func (_mock *AccessControl) GrantInvitationRoleInAsset(ctx context.Context, invitation string, role shared.Role, asset string) error {
+	ret := _mock.Called(ctx, invitation, role, asset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GrantInvitationRoleInAsset")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, shared.Role, string) error); ok {
+		r0 = returnFunc(ctx, invitation, role, asset)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_GrantInvitationRoleInAsset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GrantInvitationRoleInAsset'
+type AccessControl_GrantInvitationRoleInAsset_Call struct {
+	*mock.Call
+}
+
+// GrantInvitationRoleInAsset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - invitation string
+//   - role shared.Role
+//   - asset string
+func (_e *AccessControl_Expecter) GrantInvitationRoleInAsset(ctx any, invitation any, role any, asset any) *AccessControl_GrantInvitationRoleInAsset_Call {
+	return &AccessControl_GrantInvitationRoleInAsset_Call{Call: _e.mock.On("GrantInvitationRoleInAsset", ctx, invitation, role, asset)}
+}
+
+func (_c *AccessControl_GrantInvitationRoleInAsset_Call) Run(run func(ctx context.Context, invitation string, role shared.Role, asset string)) *AccessControl_GrantInvitationRoleInAsset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 shared.Role
+		if args[2] != nil {
+			arg2 = args[2].(shared.Role)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GrantInvitationRoleInAsset_Call) Return(err error) *AccessControl_GrantInvitationRoleInAsset_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_GrantInvitationRoleInAsset_Call) RunAndReturn(run func(ctx context.Context, invitation string, role shared.Role, asset string) error) *AccessControl_GrantInvitationRoleInAsset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GrantInvitationRoleInProject provides a mock function for the type AccessControl
+func (_mock *AccessControl) GrantInvitationRoleInProject(ctx context.Context, invitation string, role shared.Role, project string) error {
+	ret := _mock.Called(ctx, invitation, role, project)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GrantInvitationRoleInProject")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, shared.Role, string) error); ok {
+		r0 = returnFunc(ctx, invitation, role, project)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_GrantInvitationRoleInProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GrantInvitationRoleInProject'
+type AccessControl_GrantInvitationRoleInProject_Call struct {
+	*mock.Call
+}
+
+// GrantInvitationRoleInProject is a helper method to define mock.On call
+//   - ctx context.Context
+//   - invitation string
+//   - role shared.Role
+//   - project string
+func (_e *AccessControl_Expecter) GrantInvitationRoleInProject(ctx any, invitation any, role any, project any) *AccessControl_GrantInvitationRoleInProject_Call {
+	return &AccessControl_GrantInvitationRoleInProject_Call{Call: _e.mock.On("GrantInvitationRoleInProject", ctx, invitation, role, project)}
+}
+
+func (_c *AccessControl_GrantInvitationRoleInProject_Call) Run(run func(ctx context.Context, invitation string, role shared.Role, project string)) *AccessControl_GrantInvitationRoleInProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 shared.Role
+		if args[2] != nil {
+			arg2 = args[2].(shared.Role)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GrantInvitationRoleInProject_Call) Return(err error) *AccessControl_GrantInvitationRoleInProject_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_GrantInvitationRoleInProject_Call) RunAndReturn(run func(ctx context.Context, invitation string, role shared.Role, project string) error) *AccessControl_GrantInvitationRoleInProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1241,6 +2064,207 @@ func (_c *AccessControl_GrantRoleInProject_Call) Return(err error) *AccessContro
 }
 
 func (_c *AccessControl_GrantRoleInProject_Call) RunAndReturn(run func(ctx context.Context, session shared.AuthSession, role shared.Role, project string) error) *AccessControl_GrantRoleInProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GrantRoleToInvitation provides a mock function for the type AccessControl
+func (_mock *AccessControl) GrantRoleToInvitation(ctx context.Context, invitation string, role shared.Role) error {
+	ret := _mock.Called(ctx, invitation, role)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GrantRoleToInvitation")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, shared.Role) error); ok {
+		r0 = returnFunc(ctx, invitation, role)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_GrantRoleToInvitation_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GrantRoleToInvitation'
+type AccessControl_GrantRoleToInvitation_Call struct {
+	*mock.Call
+}
+
+// GrantRoleToInvitation is a helper method to define mock.On call
+//   - ctx context.Context
+//   - invitation string
+//   - role shared.Role
+func (_e *AccessControl_Expecter) GrantRoleToInvitation(ctx any, invitation any, role any) *AccessControl_GrantRoleToInvitation_Call {
+	return &AccessControl_GrantRoleToInvitation_Call{Call: _e.mock.On("GrantRoleToInvitation", ctx, invitation, role)}
+}
+
+func (_c *AccessControl_GrantRoleToInvitation_Call) Run(run func(ctx context.Context, invitation string, role shared.Role)) *AccessControl_GrantRoleToInvitation_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 shared.Role
+		if args[2] != nil {
+			arg2 = args[2].(shared.Role)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GrantRoleToInvitation_Call) Return(err error) *AccessControl_GrantRoleToInvitation_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_GrantRoleToInvitation_Call) RunAndReturn(run func(ctx context.Context, invitation string, role shared.Role) error) *AccessControl_GrantRoleToInvitation_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GrantTeamRoleInAsset provides a mock function for the type AccessControl
+func (_mock *AccessControl) GrantTeamRoleInAsset(ctx context.Context, team string, role shared.Role, asset string) error {
+	ret := _mock.Called(ctx, team, role, asset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GrantTeamRoleInAsset")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, shared.Role, string) error); ok {
+		r0 = returnFunc(ctx, team, role, asset)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_GrantTeamRoleInAsset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GrantTeamRoleInAsset'
+type AccessControl_GrantTeamRoleInAsset_Call struct {
+	*mock.Call
+}
+
+// GrantTeamRoleInAsset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - team string
+//   - role shared.Role
+//   - asset string
+func (_e *AccessControl_Expecter) GrantTeamRoleInAsset(ctx any, team any, role any, asset any) *AccessControl_GrantTeamRoleInAsset_Call {
+	return &AccessControl_GrantTeamRoleInAsset_Call{Call: _e.mock.On("GrantTeamRoleInAsset", ctx, team, role, asset)}
+}
+
+func (_c *AccessControl_GrantTeamRoleInAsset_Call) Run(run func(ctx context.Context, team string, role shared.Role, asset string)) *AccessControl_GrantTeamRoleInAsset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 shared.Role
+		if args[2] != nil {
+			arg2 = args[2].(shared.Role)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GrantTeamRoleInAsset_Call) Return(err error) *AccessControl_GrantTeamRoleInAsset_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_GrantTeamRoleInAsset_Call) RunAndReturn(run func(ctx context.Context, team string, role shared.Role, asset string) error) *AccessControl_GrantTeamRoleInAsset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GrantTeamRoleInProject provides a mock function for the type AccessControl
+func (_mock *AccessControl) GrantTeamRoleInProject(ctx context.Context, team string, role shared.Role, project string) error {
+	ret := _mock.Called(ctx, team, role, project)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GrantTeamRoleInProject")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, shared.Role, string) error); ok {
+		r0 = returnFunc(ctx, team, role, project)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_GrantTeamRoleInProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GrantTeamRoleInProject'
+type AccessControl_GrantTeamRoleInProject_Call struct {
+	*mock.Call
+}
+
+// GrantTeamRoleInProject is a helper method to define mock.On call
+//   - ctx context.Context
+//   - team string
+//   - role shared.Role
+//   - project string
+func (_e *AccessControl_Expecter) GrantTeamRoleInProject(ctx any, team any, role any, project any) *AccessControl_GrantTeamRoleInProject_Call {
+	return &AccessControl_GrantTeamRoleInProject_Call{Call: _e.mock.On("GrantTeamRoleInProject", ctx, team, role, project)}
+}
+
+func (_c *AccessControl_GrantTeamRoleInProject_Call) Run(run func(ctx context.Context, team string, role shared.Role, project string)) *AccessControl_GrantTeamRoleInProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 shared.Role
+		if args[2] != nil {
+			arg2 = args[2].(shared.Role)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_GrantTeamRoleInProject_Call) Return(err error) *AccessControl_GrantTeamRoleInProject_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_GrantTeamRoleInProject_Call) RunAndReturn(run func(ctx context.Context, team string, role shared.Role, project string) error) *AccessControl_GrantTeamRoleInProject_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1851,6 +2875,138 @@ func (_c *AccessControl_IsAllowedInProject_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// IsManagedViaTeamInAsset provides a mock function for the type AccessControl
+func (_mock *AccessControl) IsManagedViaTeamInAsset(user string, asset string) (bool, error) {
+	ret := _mock.Called(user, asset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IsManagedViaTeamInAsset")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string, string) (bool, error)); ok {
+		return returnFunc(user, asset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string, string) bool); ok {
+		r0 = returnFunc(user, asset)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(string, string) error); ok {
+		r1 = returnFunc(user, asset)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_IsManagedViaTeamInAsset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IsManagedViaTeamInAsset'
+type AccessControl_IsManagedViaTeamInAsset_Call struct {
+	*mock.Call
+}
+
+// IsManagedViaTeamInAsset is a helper method to define mock.On call
+//   - user string
+//   - asset string
+func (_e *AccessControl_Expecter) IsManagedViaTeamInAsset(user any, asset any) *AccessControl_IsManagedViaTeamInAsset_Call {
+	return &AccessControl_IsManagedViaTeamInAsset_Call{Call: _e.mock.On("IsManagedViaTeamInAsset", user, asset)}
+}
+
+func (_c *AccessControl_IsManagedViaTeamInAsset_Call) Run(run func(user string, asset string)) *AccessControl_IsManagedViaTeamInAsset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_IsManagedViaTeamInAsset_Call) Return(b bool, err error) *AccessControl_IsManagedViaTeamInAsset_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *AccessControl_IsManagedViaTeamInAsset_Call) RunAndReturn(run func(user string, asset string) (bool, error)) *AccessControl_IsManagedViaTeamInAsset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// IsManagedViaTeamInProject provides a mock function for the type AccessControl
+func (_mock *AccessControl) IsManagedViaTeamInProject(user string, project string) (bool, error) {
+	ret := _mock.Called(user, project)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IsManagedViaTeamInProject")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(string, string) (bool, error)); ok {
+		return returnFunc(user, project)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string, string) bool); ok {
+		r0 = returnFunc(user, project)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(string, string) error); ok {
+		r1 = returnFunc(user, project)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// AccessControl_IsManagedViaTeamInProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IsManagedViaTeamInProject'
+type AccessControl_IsManagedViaTeamInProject_Call struct {
+	*mock.Call
+}
+
+// IsManagedViaTeamInProject is a helper method to define mock.On call
+//   - user string
+//   - project string
+func (_e *AccessControl_Expecter) IsManagedViaTeamInProject(user any, project any) *AccessControl_IsManagedViaTeamInProject_Call {
+	return &AccessControl_IsManagedViaTeamInProject_Call{Call: _e.mock.On("IsManagedViaTeamInProject", user, project)}
+}
+
+func (_c *AccessControl_IsManagedViaTeamInProject_Call) Run(run func(user string, project string)) *AccessControl_IsManagedViaTeamInProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_IsManagedViaTeamInProject_Call) Return(b bool, err error) *AccessControl_IsManagedViaTeamInProject_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *AccessControl_IsManagedViaTeamInProject_Call) RunAndReturn(run func(user string, project string) (bool, error)) *AccessControl_IsManagedViaTeamInProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LinkDomainAndProjectRole provides a mock function for the type AccessControl
 func (_mock *AccessControl) LinkDomainAndProjectRole(ctx context.Context, domainRoleWhichGetsPermission shared.Role, projectRoleWhichProvidesPermissions shared.Role, project string) error {
 	ret := _mock.Called(ctx, domainRoleWhichGetsPermission, projectRoleWhichProvidesPermissions, project)
@@ -1991,6 +3147,189 @@ func (_c *AccessControl_LinkProjectAndAssetRole_Call) Return(err error) *AccessC
 }
 
 func (_c *AccessControl_LinkProjectAndAssetRole_Call) RunAndReturn(run func(ctx context.Context, projectRoleWhichGetsPermission shared.Role, assetRoleWhichProvidesPermissions shared.Role, project string, asset string) error) *AccessControl_LinkProjectAndAssetRole_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemoveInvitationFromTeam provides a mock function for the type AccessControl
+func (_mock *AccessControl) RemoveInvitationFromTeam(ctx context.Context, invitation string, team string) error {
+	ret := _mock.Called(ctx, invitation, team)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveInvitationFromTeam")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, invitation, team)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RemoveInvitationFromTeam_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveInvitationFromTeam'
+type AccessControl_RemoveInvitationFromTeam_Call struct {
+	*mock.Call
+}
+
+// RemoveInvitationFromTeam is a helper method to define mock.On call
+//   - ctx context.Context
+//   - invitation string
+//   - team string
+func (_e *AccessControl_Expecter) RemoveInvitationFromTeam(ctx any, invitation any, team any) *AccessControl_RemoveInvitationFromTeam_Call {
+	return &AccessControl_RemoveInvitationFromTeam_Call{Call: _e.mock.On("RemoveInvitationFromTeam", ctx, invitation, team)}
+}
+
+func (_c *AccessControl_RemoveInvitationFromTeam_Call) Run(run func(ctx context.Context, invitation string, team string)) *AccessControl_RemoveInvitationFromTeam_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RemoveInvitationFromTeam_Call) Return(err error) *AccessControl_RemoveInvitationFromTeam_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RemoveInvitationFromTeam_Call) RunAndReturn(run func(ctx context.Context, invitation string, team string) error) *AccessControl_RemoveInvitationFromTeam_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemoveUserFromAllTeams provides a mock function for the type AccessControl
+func (_mock *AccessControl) RemoveUserFromAllTeams(ctx context.Context, user string) error {
+	ret := _mock.Called(ctx, user)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveUserFromAllTeams")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, user)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RemoveUserFromAllTeams_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveUserFromAllTeams'
+type AccessControl_RemoveUserFromAllTeams_Call struct {
+	*mock.Call
+}
+
+// RemoveUserFromAllTeams is a helper method to define mock.On call
+//   - ctx context.Context
+//   - user string
+func (_e *AccessControl_Expecter) RemoveUserFromAllTeams(ctx any, user any) *AccessControl_RemoveUserFromAllTeams_Call {
+	return &AccessControl_RemoveUserFromAllTeams_Call{Call: _e.mock.On("RemoveUserFromAllTeams", ctx, user)}
+}
+
+func (_c *AccessControl_RemoveUserFromAllTeams_Call) Run(run func(ctx context.Context, user string)) *AccessControl_RemoveUserFromAllTeams_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RemoveUserFromAllTeams_Call) Return(err error) *AccessControl_RemoveUserFromAllTeams_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RemoveUserFromAllTeams_Call) RunAndReturn(run func(ctx context.Context, user string) error) *AccessControl_RemoveUserFromAllTeams_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemoveUserFromTeam provides a mock function for the type AccessControl
+func (_mock *AccessControl) RemoveUserFromTeam(ctx context.Context, user string, team string) error {
+	ret := _mock.Called(ctx, user, team)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveUserFromTeam")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, user, team)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RemoveUserFromTeam_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveUserFromTeam'
+type AccessControl_RemoveUserFromTeam_Call struct {
+	*mock.Call
+}
+
+// RemoveUserFromTeam is a helper method to define mock.On call
+//   - ctx context.Context
+//   - user string
+//   - team string
+func (_e *AccessControl_Expecter) RemoveUserFromTeam(ctx any, user any, team any) *AccessControl_RemoveUserFromTeam_Call {
+	return &AccessControl_RemoveUserFromTeam_Call{Call: _e.mock.On("RemoveUserFromTeam", ctx, user, team)}
+}
+
+func (_c *AccessControl_RemoveUserFromTeam_Call) Run(run func(ctx context.Context, user string, team string)) *AccessControl_RemoveUserFromTeam_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RemoveUserFromTeam_Call) Return(err error) *AccessControl_RemoveUserFromTeam_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RemoveUserFromTeam_Call) RunAndReturn(run func(ctx context.Context, user string, team string) error) *AccessControl_RemoveUserFromTeam_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2235,6 +3574,258 @@ func (_c *AccessControl_RevokeAllRolesInProjectForUser_Call) RunAndReturn(run fu
 	return _c
 }
 
+// RevokeAllRolesOfInvitation provides a mock function for the type AccessControl
+func (_mock *AccessControl) RevokeAllRolesOfInvitation(ctx context.Context, invitation string) error {
+	ret := _mock.Called(ctx, invitation)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RevokeAllRolesOfInvitation")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, invitation)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RevokeAllRolesOfInvitation_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RevokeAllRolesOfInvitation'
+type AccessControl_RevokeAllRolesOfInvitation_Call struct {
+	*mock.Call
+}
+
+// RevokeAllRolesOfInvitation is a helper method to define mock.On call
+//   - ctx context.Context
+//   - invitation string
+func (_e *AccessControl_Expecter) RevokeAllRolesOfInvitation(ctx any, invitation any) *AccessControl_RevokeAllRolesOfInvitation_Call {
+	return &AccessControl_RevokeAllRolesOfInvitation_Call{Call: _e.mock.On("RevokeAllRolesOfInvitation", ctx, invitation)}
+}
+
+func (_c *AccessControl_RevokeAllRolesOfInvitation_Call) Run(run func(ctx context.Context, invitation string)) *AccessControl_RevokeAllRolesOfInvitation_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RevokeAllRolesOfInvitation_Call) Return(err error) *AccessControl_RevokeAllRolesOfInvitation_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RevokeAllRolesOfInvitation_Call) RunAndReturn(run func(ctx context.Context, invitation string) error) *AccessControl_RevokeAllRolesOfInvitation_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RevokeAllRolesOfTeam provides a mock function for the type AccessControl
+func (_mock *AccessControl) RevokeAllRolesOfTeam(ctx context.Context, team string) error {
+	ret := _mock.Called(ctx, team)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RevokeAllRolesOfTeam")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, team)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RevokeAllRolesOfTeam_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RevokeAllRolesOfTeam'
+type AccessControl_RevokeAllRolesOfTeam_Call struct {
+	*mock.Call
+}
+
+// RevokeAllRolesOfTeam is a helper method to define mock.On call
+//   - ctx context.Context
+//   - team string
+func (_e *AccessControl_Expecter) RevokeAllRolesOfTeam(ctx any, team any) *AccessControl_RevokeAllRolesOfTeam_Call {
+	return &AccessControl_RevokeAllRolesOfTeam_Call{Call: _e.mock.On("RevokeAllRolesOfTeam", ctx, team)}
+}
+
+func (_c *AccessControl_RevokeAllRolesOfTeam_Call) Run(run func(ctx context.Context, team string)) *AccessControl_RevokeAllRolesOfTeam_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RevokeAllRolesOfTeam_Call) Return(err error) *AccessControl_RevokeAllRolesOfTeam_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RevokeAllRolesOfTeam_Call) RunAndReturn(run func(ctx context.Context, team string) error) *AccessControl_RevokeAllRolesOfTeam_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RevokeInvitationRoleInAsset provides a mock function for the type AccessControl
+func (_mock *AccessControl) RevokeInvitationRoleInAsset(ctx context.Context, invitation string, role shared.Role, asset string) error {
+	ret := _mock.Called(ctx, invitation, role, asset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RevokeInvitationRoleInAsset")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, shared.Role, string) error); ok {
+		r0 = returnFunc(ctx, invitation, role, asset)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RevokeInvitationRoleInAsset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RevokeInvitationRoleInAsset'
+type AccessControl_RevokeInvitationRoleInAsset_Call struct {
+	*mock.Call
+}
+
+// RevokeInvitationRoleInAsset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - invitation string
+//   - role shared.Role
+//   - asset string
+func (_e *AccessControl_Expecter) RevokeInvitationRoleInAsset(ctx any, invitation any, role any, asset any) *AccessControl_RevokeInvitationRoleInAsset_Call {
+	return &AccessControl_RevokeInvitationRoleInAsset_Call{Call: _e.mock.On("RevokeInvitationRoleInAsset", ctx, invitation, role, asset)}
+}
+
+func (_c *AccessControl_RevokeInvitationRoleInAsset_Call) Run(run func(ctx context.Context, invitation string, role shared.Role, asset string)) *AccessControl_RevokeInvitationRoleInAsset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 shared.Role
+		if args[2] != nil {
+			arg2 = args[2].(shared.Role)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RevokeInvitationRoleInAsset_Call) Return(err error) *AccessControl_RevokeInvitationRoleInAsset_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RevokeInvitationRoleInAsset_Call) RunAndReturn(run func(ctx context.Context, invitation string, role shared.Role, asset string) error) *AccessControl_RevokeInvitationRoleInAsset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RevokeInvitationRoleInProject provides a mock function for the type AccessControl
+func (_mock *AccessControl) RevokeInvitationRoleInProject(ctx context.Context, invitation string, role shared.Role, project string) error {
+	ret := _mock.Called(ctx, invitation, role, project)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RevokeInvitationRoleInProject")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, shared.Role, string) error); ok {
+		r0 = returnFunc(ctx, invitation, role, project)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RevokeInvitationRoleInProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RevokeInvitationRoleInProject'
+type AccessControl_RevokeInvitationRoleInProject_Call struct {
+	*mock.Call
+}
+
+// RevokeInvitationRoleInProject is a helper method to define mock.On call
+//   - ctx context.Context
+//   - invitation string
+//   - role shared.Role
+//   - project string
+func (_e *AccessControl_Expecter) RevokeInvitationRoleInProject(ctx any, invitation any, role any, project any) *AccessControl_RevokeInvitationRoleInProject_Call {
+	return &AccessControl_RevokeInvitationRoleInProject_Call{Call: _e.mock.On("RevokeInvitationRoleInProject", ctx, invitation, role, project)}
+}
+
+func (_c *AccessControl_RevokeInvitationRoleInProject_Call) Run(run func(ctx context.Context, invitation string, role shared.Role, project string)) *AccessControl_RevokeInvitationRoleInProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 shared.Role
+		if args[2] != nil {
+			arg2 = args[2].(shared.Role)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RevokeInvitationRoleInProject_Call) Return(err error) *AccessControl_RevokeInvitationRoleInProject_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RevokeInvitationRoleInProject_Call) RunAndReturn(run func(ctx context.Context, invitation string, role shared.Role, project string) error) *AccessControl_RevokeInvitationRoleInProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RevokeRole provides a mock function for the type AccessControl
 func (_mock *AccessControl) RevokeRole(ctx context.Context, session shared.AuthSession, role shared.Role) error {
 	ret := _mock.Called(ctx, session, role)
@@ -2432,6 +4023,207 @@ func (_c *AccessControl_RevokeRoleInProject_Call) Return(err error) *AccessContr
 }
 
 func (_c *AccessControl_RevokeRoleInProject_Call) RunAndReturn(run func(ctx context.Context, session shared.AuthSession, role shared.Role, project string) error) *AccessControl_RevokeRoleInProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RevokeTeamRoleInAsset provides a mock function for the type AccessControl
+func (_mock *AccessControl) RevokeTeamRoleInAsset(ctx context.Context, team string, role shared.Role, asset string) error {
+	ret := _mock.Called(ctx, team, role, asset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RevokeTeamRoleInAsset")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, shared.Role, string) error); ok {
+		r0 = returnFunc(ctx, team, role, asset)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RevokeTeamRoleInAsset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RevokeTeamRoleInAsset'
+type AccessControl_RevokeTeamRoleInAsset_Call struct {
+	*mock.Call
+}
+
+// RevokeTeamRoleInAsset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - team string
+//   - role shared.Role
+//   - asset string
+func (_e *AccessControl_Expecter) RevokeTeamRoleInAsset(ctx any, team any, role any, asset any) *AccessControl_RevokeTeamRoleInAsset_Call {
+	return &AccessControl_RevokeTeamRoleInAsset_Call{Call: _e.mock.On("RevokeTeamRoleInAsset", ctx, team, role, asset)}
+}
+
+func (_c *AccessControl_RevokeTeamRoleInAsset_Call) Run(run func(ctx context.Context, team string, role shared.Role, asset string)) *AccessControl_RevokeTeamRoleInAsset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 shared.Role
+		if args[2] != nil {
+			arg2 = args[2].(shared.Role)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RevokeTeamRoleInAsset_Call) Return(err error) *AccessControl_RevokeTeamRoleInAsset_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RevokeTeamRoleInAsset_Call) RunAndReturn(run func(ctx context.Context, team string, role shared.Role, asset string) error) *AccessControl_RevokeTeamRoleInAsset_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RevokeTeamRoleInProject provides a mock function for the type AccessControl
+func (_mock *AccessControl) RevokeTeamRoleInProject(ctx context.Context, team string, role shared.Role, project string) error {
+	ret := _mock.Called(ctx, team, role, project)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RevokeTeamRoleInProject")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, shared.Role, string) error); ok {
+		r0 = returnFunc(ctx, team, role, project)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_RevokeTeamRoleInProject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RevokeTeamRoleInProject'
+type AccessControl_RevokeTeamRoleInProject_Call struct {
+	*mock.Call
+}
+
+// RevokeTeamRoleInProject is a helper method to define mock.On call
+//   - ctx context.Context
+//   - team string
+//   - role shared.Role
+//   - project string
+func (_e *AccessControl_Expecter) RevokeTeamRoleInProject(ctx any, team any, role any, project any) *AccessControl_RevokeTeamRoleInProject_Call {
+	return &AccessControl_RevokeTeamRoleInProject_Call{Call: _e.mock.On("RevokeTeamRoleInProject", ctx, team, role, project)}
+}
+
+func (_c *AccessControl_RevokeTeamRoleInProject_Call) Run(run func(ctx context.Context, team string, role shared.Role, project string)) *AccessControl_RevokeTeamRoleInProject_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 shared.Role
+		if args[2] != nil {
+			arg2 = args[2].(shared.Role)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_RevokeTeamRoleInProject_Call) Return(err error) *AccessControl_RevokeTeamRoleInProject_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_RevokeTeamRoleInProject_Call) RunAndReturn(run func(ctx context.Context, team string, role shared.Role, project string) error) *AccessControl_RevokeTeamRoleInProject_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// TransferInvitation provides a mock function for the type AccessControl
+func (_mock *AccessControl) TransferInvitation(ctx context.Context, invitation string, user string) error {
+	ret := _mock.Called(ctx, invitation, user)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TransferInvitation")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, invitation, user)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AccessControl_TransferInvitation_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TransferInvitation'
+type AccessControl_TransferInvitation_Call struct {
+	*mock.Call
+}
+
+// TransferInvitation is a helper method to define mock.On call
+//   - ctx context.Context
+//   - invitation string
+//   - user string
+func (_e *AccessControl_Expecter) TransferInvitation(ctx any, invitation any, user any) *AccessControl_TransferInvitation_Call {
+	return &AccessControl_TransferInvitation_Call{Call: _e.mock.On("TransferInvitation", ctx, invitation, user)}
+}
+
+func (_c *AccessControl_TransferInvitation_Call) Run(run func(ctx context.Context, invitation string, user string)) *AccessControl_TransferInvitation_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *AccessControl_TransferInvitation_Call) Return(err error) *AccessControl_TransferInvitation_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AccessControl_TransferInvitation_Call) RunAndReturn(run func(ctx context.Context, invitation string, user string) error) *AccessControl_TransferInvitation_Call {
 	_c.Call.Return(run)
 	return _c
 }

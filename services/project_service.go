@@ -16,15 +16,45 @@ import (
 type projectService struct {
 	projectRepository shared.ProjectRepository
 	assetRepository   shared.AssetRepository
+	labelRepository   shared.LabelRepository
 }
 
 var _ shared.ProjectService = (*projectService)(nil) // Ensure projectService implements shared.ProjectService interface
 
-func NewProjectService(projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository) *projectService {
+func NewProjectService(projectRepository shared.ProjectRepository, assetRepository shared.AssetRepository, labelRepository shared.LabelRepository) *projectService {
 	return &projectService{
 		projectRepository: projectRepository,
 		assetRepository:   assetRepository,
+		labelRepository:   labelRepository,
 	}
+}
+
+var defaultProjectLabels = []models.Label{
+	{
+		Label:           "latest",
+		Description:     "The artifacts of the most recently created tag",
+		BackgroundColor: "#2563eb",
+		CelExpression:   new("ref.isLatestTagByCreatedAt"),
+	},
+	{
+		Label:           "default-branch",
+		Description:     "The artifacts of the default branch",
+		BackgroundColor: "#16a34a",
+		CelExpression:   new("ref.defaultBranch"),
+	},
+}
+
+func createDefaultProjectLabels(ctx context.Context, tx shared.DB, labelRepository shared.LabelRepository, project models.Project) error {
+	if (project.ParentID != nil && *project.ParentID != uuid.Nil) || len(defaultProjectLabels) == 0 {
+		return nil
+	}
+	labels := make([]models.Label, len(defaultProjectLabels))
+	for i, label := range defaultProjectLabels {
+		label.OrganizationID = project.OrganizationID
+		label.ProjectID = &project.ID
+		labels[i] = label
+	}
+	return labelRepository.CreateBatch(ctx, tx, labels)
 }
 
 func (s *projectService) ReadBySlug(ctx shared.Context, organizationID uuid.UUID, slug string) (models.Project, error) {
@@ -84,14 +114,14 @@ func (s *projectService) CreateProject(ctx shared.Context, project *models.Proje
 
 				slog.Info("project activated", "projectSlug", project.Slug, "projectID", project.GetID())
 				newProject = &project
-
+				// a reactivated project still has its labels
+				return nil
 			} else {
 				return echo.NewHTTPError(500, "could not create project").WithInternal(err)
 			}
 		}
 
-		// enable the default community policies
-		return s.projectRepository.EnableCommunityManagedPolicies(ctx.Request().Context(), tx, newProject.ID)
+		return createDefaultProjectLabels(ctx.Request().Context(), tx, s.labelRepository, *newProject)
 	})
 	if err != nil {
 		slog.Error("could not create project", "err", err, "projectSlug", project.Slug, "projectID", project.ID)
@@ -144,6 +174,7 @@ func (s *projectService) BootstrapProject(ctx context.Context, rbac shared.Acces
 
 	if err := rbac.AllowRoleInProject(ctx, project.ID.String(), shared.RoleMember, shared.ObjectProject, []shared.Action{
 		shared.ActionRead,
+		shared.ActionWrite,
 	}); err != nil {
 		return err
 	}

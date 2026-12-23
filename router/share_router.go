@@ -35,6 +35,8 @@ func NewShareRouter(apiV1Router APIV1Router,
 	artifactRepository shared.ArtifactRepository,
 	artifactController *controllers.ArtifactController,
 ) ShareRouter {
+	apiV1Router.GET("/public/:assetID/csaf.json/", artifactController.AssetCSAFJSON, middlewares.AssetShareMiddleware(orgRepository, projectRepository, assetRepository))
+
 	shareRouter := apiV1Router.Group.Group("/public/:assetID/refs/:assetVersionSlug/artifacts/:artifactName", middlewares.ShareMiddleware(orgRepository, projectRepository, assetRepository, assetVersionRepository, artifactRepository))
 	shareRouter.GET("/vex.json/", artifactController.CycloneDXVexJSON)
 	shareRouter.GET("/openvex.json/", artifactController.OpenCycloneDXVexJSON)

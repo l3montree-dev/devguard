@@ -25,6 +25,7 @@ import (
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
+	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
@@ -104,21 +105,41 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(400, fmt.Sprintf("could not validate request: %s", err.Error()))
 	}
 
-	ref := models.ExternalReference{
-		AssetID: asset.ID,
-		URL:     req.URL,
-		Type:    req.Type, // already validated by struct tags
+	reqCtx := ctx.Request().Context()
+	rules, valid, invalid := c.FetchVexFromUpstream(reqCtx, asset.ID, []string{req.URL})
+	if len(valid) == 0 {
+		reason := "could not detect the VEX format of the url"
+		if len(invalid) > 0 && invalid[0].Error != nil {
+			reason = *invalid[0].Error
+		}
+		return echo.NewHTTPError(400, fmt.Sprintf("could not import the VEX document: %s", reason))
 	}
 
-	if err := c.externalReferenceRepository.Create(ctx.Request().Context(), nil, &ref); err != nil {
+	ref := valid[0]
+
+	tx := c.artifactRepository.Begin(reqCtx)
+	defer tx.Rollback()
+
+	if err := c.externalReferenceRepository.Create(reqCtx, tx, &ref); err != nil {
 		slog.Error("failed to create external reference", "error", err)
 		return echo.NewHTTPError(500, "failed to create external reference").WithInternal(err)
 	}
 
+	if err := c.IngestVEXDocuments(reqCtx, tx, asset, []string{ref.URL}, rules); err != nil {
+		slog.Error("could not ingest the rules of the external reference", "err", err, "assetID", asset.ID, "url", ref.URL)
+		return echo.NewHTTPError(500, "could not ingest the rules of the external reference").WithInternal(err)
+	}
+
+	if commitResult := tx.Commit(); commitResult.Error != nil {
+		slog.Error("could not commit the external reference", "err", commitResult.Error, "assetID", asset.ID)
+		return echo.NewHTTPError(500, "could not persist the external reference").WithInternal(commitResult.Error)
+	}
+
 	return ctx.JSON(201, dtos.ExternalReference{
-		AssetID: ref.AssetID.String(),
-		URL:     ref.URL,
-		Type:    ref.Type,
+		AssetID:      ref.AssetID.String(),
+		URL:          ref.URL,
+		Type:         ref.Type,
+		VexRuleCount: len(rules),
 	})
 }
 
@@ -162,11 +183,11 @@ func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, ass
 	tx := c.artifactRepository.Begin(reqCtx)
 	defer tx.Rollback()
 
-	if err := c.externalReferenceRepository.SaveBatch(reqCtx, tx, append(valid, invalid...)); err != nil {
+	if err := c.externalReferenceRepository.SaveFetched(reqCtx, tx, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err, "assetID", asset.ID)
 	}
 
-	if err := c.IngestVEXRules(reqCtx, tx, asset, rules); err != nil {
+	if err := c.IngestVEXDocuments(reqCtx, tx, asset, services.ExternalReferenceURLs(valid), rules); err != nil {
 		tx.Rollback()
 		slog.Error("could not sync vex external references", "err", err, "assetID", asset.ID)
 		return echo.NewHTTPError(500, "could not sync vex external references").WithInternal(err)
@@ -255,9 +276,20 @@ func (c *ExternalReferenceController) Delete(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "invalid url path parameter").WithInternal(err)
 	}
 
-	if err := c.externalReferenceRepository.DeleteByURL(ctx.Request().Context(), nil, asset.ID, url); err != nil {
+	reqCtx := ctx.Request().Context()
+	tx := c.artifactRepository.Begin(reqCtx)
+	defer tx.Rollback()
+
+	if err := c.externalReferenceRepository.DeleteByURL(reqCtx, tx, asset.ID, url); err != nil {
 		slog.Error("failed to delete external reference", "error", err)
 		return echo.NewHTTPError(500, "failed to delete external reference").WithInternal(err)
+	}
+	// the reference no longer lists any statement
+	if err := c.IngestVEXDocuments(reqCtx, tx, asset, []string{url}, nil); err != nil {
+		return echo.NewHTTPError(500, "failed to delete the VEX rules of the external reference").WithInternal(err)
+	}
+	if err := tx.Commit().Error; err != nil {
+		return echo.NewHTTPError(500, "failed to commit the deletion of the external reference").WithInternal(err)
 	}
 
 	return ctx.NoContent(204)

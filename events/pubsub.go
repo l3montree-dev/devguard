@@ -30,7 +30,24 @@ import (
 	"github.com/lib/pq"
 )
 
-type SubscribeHandler = func(ctx context.Context, payload json.RawMessage)
+type SubscriptionOptions struct {
+	DisableSelfDelivery bool
+}
+type SubscribeHandler struct {
+	options *SubscriptionOptions
+	handle  func(ctx context.Context, payload json.RawMessage)
+}
+
+func NewSubscriptionHandler(handle func(ctx context.Context, payload json.RawMessage), options *SubscriptionOptions) SubscribeHandler {
+	return SubscribeHandler{
+		options: options,
+		handle:  handle,
+	}
+}
+
+func (h SubscribeHandler) Handle(ctx context.Context, payload json.RawMessage) {
+	h.handle(ctx, payload)
+}
 
 type PostgreSQLMessage struct {
 	ID        string          `json:"id"`
@@ -164,8 +181,14 @@ func (b *PostgreSQLBroker) processMessages(topic PubSubTopic, conn *pgxpool.Conn
 			wg := sync.WaitGroup{}
 			// Send message to all subscribers
 			for _, subscriber := range subscribers.Subscribers {
+				if message.SenderID == b.ID {
+					if subscriber.options != nil && subscriber.options.DisableSelfDelivery {
+						slog.Debug("not delivering message to subscription handler since DisableSelfDeliver option is enabled")
+						continue
+					}
+				}
 				wg.Go(func() {
-					subscriber(context.TODO(), message.Payload)
+					subscriber.handle(context.TODO(), message.Payload)
 				})
 			}
 

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 	"go.uber.org/fx"
 )
 
@@ -30,6 +31,9 @@ type Broker interface {
 	// match filters by payload containment (jsonb @>) - nil matches every job.
 	// finished jobs are only kept for completedJobRetention, since must not lie further back.
 	FinishedSince(ctx context.Context, topic NotifyTopic, since time.Time, match any) ([]json.RawMessage, error)
+	// LatestJobs returns one job per topic whose payload contains match (jsonb @>) - an unfinished job wins over finished ones.
+	// finished jobs are only kept for completedJobRetention.
+	LatestJobs(ctx context.Context, match any) ([]Job, error)
 
 	IsHealthy() bool
 }
@@ -62,13 +66,14 @@ const (
 	TopicDirectDependencyFixedVersion NotifyTopic = "daemon.directDependencyFixedVersion"
 	TopicCollectDebReleaseTimes       NotifyTopic = "daemon.collectDebReleaseTimes"
 	TopicTelemetry                    NotifyTopic = "daemon.telemetry"
+	TopicRevokeExpiredInvitations     NotifyTopic = "daemon.revokeExpiredInvitations"
 	TopicSyncComponents               NotifyTopic = "daemon.syncComponents"
 	TopicEnrichComponents             NotifyTopic = "daemon.enrichComponents"
 
 	// asset pipeline steps - one job per asset and step, the payload is an AssetPipelinePayload.
 	// they run on QueueAssetPipeline, see assetPipelineTopicPrefix
 	TopicPipelineDeleteOldAssetVersions   NotifyTopic = "pipeline.deleteOldAssetVersions"
-	TopicPipelineSyncUpstream             NotifyTopic = "pipeline.syncUpstream"
+	TopicPipelineSyncAssetDatasets        NotifyTopic = "pipeline.syncAssetDatasets"
 	TopicPipelineFindLicenseRisks         NotifyTopic = "pipeline.findLicenseRisks"
 	TopicPipelineApplyVEXRules            NotifyTopic = "pipeline.applyVEXRules"
 	TopicPipelineRecalculateRisk          NotifyTopic = "pipeline.recalculateRisk"
@@ -76,7 +81,16 @@ const (
 	TopicPipelineSyncTickets              NotifyTopic = "pipeline.syncTickets"
 	TopicPipelineResolveTicketDifferences NotifyTopic = "pipeline.resolveTicketDifferences"
 	TopicPipelineCollectStats             NotifyTopic = "pipeline.collectStats"
+	TopicPipelineApplyArtifactLabelRules  NotifyTopic = "pipeline.applyArtifactLabelRules"
 )
+
+type Job struct {
+	ID          int64
+	Topic       NotifyTopic
+	State       rivertype.JobState
+	AttemptedAt *time.Time
+	FinalizedAt *time.Time
+}
 
 type EventBrokerImpl struct {
 	*PostgreSQLBroker
@@ -90,7 +104,7 @@ func (EventBrokerStub) Publish(ctx context.Context, topic PubSubTopic, payload a
 	return nil
 }
 
-func (EventBrokerStub) Subscribe(topic PubSubTopic, handler func(ctx context.Context, payload json.RawMessage)) error {
+func (EventBrokerStub) Subscribe(topic PubSubTopic, handler SubscribeHandler) error {
 	return nil
 }
 
@@ -107,6 +121,10 @@ func (EventBrokerStub) Schedule(topic NotifyTopic, cronExpr string) error {
 }
 
 func (EventBrokerStub) FinishedSince(ctx context.Context, topic NotifyTopic, since time.Time, match any) ([]json.RawMessage, error) {
+	return nil, nil
+}
+
+func (EventBrokerStub) LatestJobs(ctx context.Context, match any) ([]Job, error) {
 	return nil, nil
 }
 

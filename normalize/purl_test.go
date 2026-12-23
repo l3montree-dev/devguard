@@ -140,3 +140,15 @@ func TestOCIPurlMatching(t *testing.T) {
 		assert.Equal(t, "pkg:deb/debian/git", ToPurlWithoutVersion(p))
 	})
 }
+
+func TestPurlify(t *testing.T) {
+	t.Run("keeps a scoped name", func(t *testing.T) {
+		assert.Equal(t, "pkg:devguard/@opencode/govdata/docs@main", Purlify("pkg:devguard/@opencode/govdata/docs", "main"))
+	})
+	t.Run("replaces the version of a scoped name", func(t *testing.T) {
+		assert.Equal(t, "pkg:npm/@angular/core@main", Purlify("pkg:npm/@angular/core@17.0.0", "main"))
+	})
+	t.Run("replaces the version before the qualifiers", func(t *testing.T) {
+		assert.Equal(t, "pkg:oci/web@main?arch=arm64", Purlify("pkg:oci/web@1.0.0?arch=arm64", "main"))
+	})
+}

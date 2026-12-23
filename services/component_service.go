@@ -60,6 +60,11 @@ func (s *ComponentService) RefreshComponentProjectInformation(ctx context.Contex
 	project.Description = projectResp.Description
 	project.Homepage = projectResp.Homepage
 	project.ScoreCard = jsonbScorecard
+	// keep the score column in sync with the scorecard, the dependency table reads it
+	project.ScoreCardScore = nil
+	if projectResp.Scorecard != nil {
+		project.ScoreCardScore = &projectResp.Scorecard.OverallScore
+	}
 
 	// save the project
 	if err := s.componentProjectRepository.Save(ctx, nil, &project); err != nil {
@@ -225,7 +230,7 @@ func (s *ComponentService) GetAndSaveLicenseInformation(ctx context.Context, tx 
 		return known, nil
 	}
 
-	components, err := s.EnrichComponents(ctx, nil, componentsNeedingEnrichment)
+	components, err := s.EnrichComponents(ctx, tx, componentsNeedingEnrichment)
 	if err != nil {
 		return nil, err
 	}

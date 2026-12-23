@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events/listeners"
@@ -141,7 +142,7 @@ func BenchmarkScanAllAssets(b *testing.B) {
 // are replaced by an offline stand in and every outbound http request is refused,
 // so their network time is not part of the estimate.
 //
-//	DEVGUARD_BENCH_ASSETS_PER_BUCKET=5 DEVGUARD_BENCH_SEED=1 DEVGUARD_BENCH_STAGES=CollectStats,SyncUpstream \
+//	DEVGUARD_BENCH_ASSETS_PER_BUCKET=5 DEVGUARD_BENCH_SEED=1 DEVGUARD_BENCH_STAGES=CollectStats,SyncAssetDatasets \
 //		go test -run=^$ -bench=BenchmarkAssetPipeline -benchtime=1x -timeout=60m ./tests/
 func BenchmarkAssetPipeline(b *testing.B) {
 	db, pool, cleanup := initDevDatabase()
@@ -379,7 +380,7 @@ func (offline *offlineIntegrationAggregate) CreateIssue(ctx context.Context, ass
 	return nil
 }
 
-func (offline *offlineIntegrationAggregate) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, userAgent *string) error {
+func (offline *offlineIntegrationAggregate) UpdateIssue(ctx context.Context, org models.Org, project models.Project, asset models.Asset, assetVersionSlug string, vuln models.Vuln, refs *celrules.Refs, userAgent *string) error {
 	offline.issuesUpdated.Add(1)
 	return nil
 }

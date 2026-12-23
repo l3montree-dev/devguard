@@ -20,7 +20,6 @@ import (
 
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/normalize"
-	"github.com/l3montree-dev/devguard/shared"
 	"github.com/package-url/packageurl-go"
 )
 
@@ -37,7 +36,7 @@ type comparer interface {
 	GetVulns(ctx context.Context, purls []packageurl.PackageURL) ([]models.VulnInPackage, error)
 }
 
-func NewSBOMScanner(purlComparer comparer, cveRepository shared.CveRepository) *sbomScanner {
+func NewSBOMScanner(purlComparer comparer) *sbomScanner {
 	return &sbomScanner{
 		purlComparer: purlComparer,
 	}

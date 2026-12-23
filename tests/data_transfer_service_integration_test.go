@@ -148,7 +148,6 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 		CELExpression: new("true"),
 		AssetID:       asset.ID,
 		CreatedByID:   "test-user",
-		Enabled:       true,
 	}
 	vexRule.EnsureID()
 	if err := f.DB.Create(&vexRule).Error; err != nil {
@@ -287,6 +286,7 @@ var dataTransferExportedTables = []string{
 	"sbom_merkle_nodes",
 	"sboms",
 	"asset_vex_rules",
+	"dataset_vex_rules",
 	"vuln_events",
 }
 
@@ -312,7 +312,6 @@ var dataTransferNotExportedTables = []string{
 	"cves",
 	"cwes",
 	"dependency_proxy_secrets",
-	"dataset_vex_rules",
 	"exploits",
 	"github_app_installations",
 	"gitlab_integrations",
@@ -324,10 +323,6 @@ var dataTransferNotExportedTables = []string{
 	"logs",
 	"malicious_affected_components",
 	"malicious_packages",
-	"mapped_controls",
-	"policies",
-	"project_enabled_policies",
-	"project_risk_history",
 	"release_items",
 	"releases",
 	"schema_migrations",
@@ -339,6 +334,7 @@ var dataTransferNotExportedTables = []string{
 	"webhook_integrations",
 	"secrets",
 	"redmine_integrations",
+	"teams",
 }
 
 // called from TestRunMigrations to reuse its migrated database instead of starting another container

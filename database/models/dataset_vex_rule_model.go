@@ -18,14 +18,22 @@ package models
 import (
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
+	"github.com/l3montree-dev/devguard/utils"
+	"gorm.io/gorm"
 )
 
 const (
-	// a rule a user created. The source of a rule from a VEX document is the url or file name of the document, the
-	// one of a copied recommendation its dataset.
+	// a rule a user created. Every other rule is copied from a dataset and its source is the dataset, for a VEX
+	// document of the asset its url or origin.
 	AssetVEXRuleSourceManual = "manual"
 )
+
+// A copy of an instance dataset only echoes the dataset, it neither votes in crowdsourced vexing nor is submitted to
+// the exchange. A copy of a VEX document of the asset is a statement of the asset like a manual rule.
+const AssetOwnVEXRuleCondition = `(asset_vex_rules.was_recommended = false OR EXISTS (
+	SELECT 1 FROM dataset_vex_rules d WHERE d.asset_id = asset_vex_rules.asset_id AND d.dataset = asset_vex_rules.vex_source))`
 
 // crowdsourced vexing of the instance, computed from the asset rules of all its assets. The exchange never lists it.
 const CrowdsourcedVexingDataset = "crowdsourced-vexing"
@@ -37,10 +45,14 @@ const CrowdsourcedVexingDataset = "crowdsourced-vexing"
 // Like an asset rule, either a path pattern, looked up by its vulnerability and purl, or a CEL expression, whose
 // vulnerability is set when it only checks one.
 type DatasetVEXRule struct {
-	ID            string               `json:"id" gorm:"primaryKey"`
-	Dataset       string               `json:"dataset" gorm:"type:text;not null"`
+	ID      string `json:"id" gorm:"primaryKey"`
+	Dataset string `json:"dataset" gorm:"type:text;not null"`
+	// a VEX document of the asset, uploaded or upstream. It is only recommended to the asset. Without asset the
+	// dataset belongs to the instance.
+	AssetID       *uuid.UUID           `json:"assetId" gorm:"type:uuid"`
 	Vulnerability *string              `json:"vulnerability" gorm:"type:text"`
 	PathPattern   *schemas.PathPattern `json:"pathPattern" gorm:"type:text"`
+	StatedPackage string               `gorm:"type:text;not null"`
 	CELExpression *string              `json:"celExpression" gorm:"type:text"`
 	schemas.PurlIndex
 
@@ -58,8 +70,18 @@ func (DatasetVEXRule) TableName() string {
 	return "dataset_vex_rules"
 }
 
+// keep this hook: every write has to set the stated package, all frontend views group and order the rules by it
+func (r *DatasetVEXRule) BeforeSave(*gorm.DB) error {
+	r.StatedPackage = utils.OrDefault(r.PathPattern, nil).StatedPackage()
+	return nil
+}
+
 func (r DatasetVEXRule) IsPathPattern() bool {
 	return r.PathPattern != nil
+}
+
+func (r DatasetVEXRule) VulnerabilityName() string {
+	return utils.SafeDereference(r.Vulnerability)
 }
 
 // a CEL statement has no vulnerability, the one of the rule only narrows the vulns it is evaluated for

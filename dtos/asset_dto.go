@@ -96,7 +96,7 @@ type AssetChangeRoleRequest struct {
 }
 
 type AssetInviteToAssetRequest struct {
-	Ids []string `json:"ids" validate:"required,max=100,dive,max=256"`
+	Members []MemberRef `json:"members" validate:"required,max=100,dive"`
 }
 
 type Environmental struct {
@@ -126,19 +126,16 @@ type Asset struct {
 	RepositoryID   *string `json:"repositoryId"`
 	RepositoryName *string `json:"repositoryName"`
 
-	SigningPubKey                *string        `json:"signingPubKey"`
-	EnableTicketRange            bool           `json:"enableTicketRange"`
-	CVSSAutomaticTicketThreshold *float64       `json:"cvssAutomaticTicketThreshold"`
-	RiskAutomaticTicketThreshold *float64       `json:"riskAutomaticTicketThreshold"`
-	AssetVersions                []AssetVersion `json:"refs"`
+	SigningPubKey            *string        `json:"signingPubKey"`
+	TicketRangeCelExpression *string        `json:"ticketRangeCelExpression"`
+	AssetVersions            []AssetVersion `json:"refs"`
 
 	ExternalEntityProviderID *string `json:"externalEntityProviderId,omitempty"`
 	ExternalEntityID         *string `json:"externalEntityId,omitempty"`
 	ExternalBotUserLink      *string `json:"externalBotUserLink,omitempty"`
 
-	RepositoryProvider                *string  `json:"repositoryProvider,omitempty"`
+	RepositoryProvider                *string  `json:"repositoryProvider"`
 	IsPublic                          bool     `json:"isPublic"`
-	ParanoidMode                      bool     `json:"paranoidMode"`
 	SharesInformation                 bool     `json:"sharesInformation"`
 	RecommendationConfidenceThreshold *float64 `json:"recommendationConfidenceThreshold"`
 	CentralDependencyVulnManagement   bool     `json:"centralDependencyVulnManagement"`
@@ -166,9 +163,7 @@ type AssetCreateRequest struct {
 	Name        string `json:"name" validate:"required,max=256"`
 	Description string `json:"description" validate:"max=4000"`
 
-	CVSSAutomaticTicketThreshold *float64 `json:"cvssAutomaticTicketThreshold"`
-	RiskAutomaticTicketThreshold *float64 `json:"riskAutomaticTicketThreshold"`
-	EnableTicketRange            bool     `json:"enableTicketRange"`
+	TicketRangeCelExpression *string `json:"ticketRangeCelExpression" validate:"omitempty,max=4000"`
 
 	CentralDependencyVulnManagement bool `json:"centralDependencyVulnManagement"`
 
@@ -193,9 +188,7 @@ type AssetPatchRequest struct {
 	Name        *string `json:"name" validate:"omitempty,max=256"`
 	Description *string `json:"description" validate:"omitempty,max=4000"`
 
-	CVSSAutomaticTicketThreshold *float64 `json:"cvssAutomaticTicketThreshold"`
-	RiskAutomaticTicketThreshold *float64 `json:"riskAutomaticTicketThreshold"`
-	EnableTicketRange            *bool    `json:"enableTicketRange"`
+	TicketRangeCelExpression *string `json:"ticketRangeCelExpression" validate:"omitempty,max=4000"`
 
 	CentralDependencyVulnManagement *bool `json:"centralDependencyVulnManagement"`
 
@@ -218,9 +211,8 @@ type AssetPatchRequest struct {
 
 	WebhookSecret *string `json:"webhookSecret" validate:"omitempty,max=1024"`
 
-	RepositoryProvider *string `json:"repositoryProvider" validate:"omitempty,oneof=github gitlab"` // either null or github or gitlab, etc.
+	RepositoryProvider *string `json:"repositoryProvider" validate:"omitempty,oneof='' github gitlab"` // either null or github or gitlab, etc.
 	IsPublic           *bool   `json:"isPublic"`
-	ParanoidMode       *bool   `json:"paranoidMode"`
 
 	SharesInformation *bool `json:"sharesInformation"`
 

@@ -47,7 +47,7 @@ func (r *artifactRepository) GetByAssetIDs(ctx context.Context, tx *gorm.DB, ass
 	return artifacts, nil
 }
 
-func (r *artifactRepository) GetArtifactIDsByLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID *uuid.UUID, labels []string) ([]uuid.UUID, error) {
+func (r *artifactRepository) GetArtifactIDsByLabels(ctx context.Context, tx *gorm.DB, orgID uuid.UUID, projectID, assetID *uuid.UUID, labels []string) ([]uuid.UUID, error) {
 	labels = utils.UniqBy(labels, func(label string) string { return label })
 
 	contacts := []string{}
@@ -68,6 +68,10 @@ func (r *artifactRepository) GetArtifactIDsByLabels(ctx context.Context, tx *gor
 
 	if projectID != nil {
 		query = query.Where("p.id IN ("+descendantProjectIDsSQL+")", *projectID)
+	}
+
+	if assetID != nil {
+		query = query.Where("a.id = ?", *assetID)
 	}
 
 	if len(artifactLabels) > 0 {

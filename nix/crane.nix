@@ -2,7 +2,6 @@
 # https://github.com/NixOS/nixpkgs/blob/nixos-25.11/pkgs/by-name/go/go-containerregistry/package.nix
 {
   pkgs,
-  trivy,
   buildGo127Module ? pkgs.buildGo127Module,
 }:
 
@@ -21,12 +20,9 @@ let
   package = buildGo127Module {
     inherit pname version src;
 
-    # Source tree includes a vendor/ directory, but that only records
-    # versions (vendor/modules.txt), not which module requires which - not
-    # enough for the supplementary SBOM below to build a real transitive
-    # tree. Fetch modules via the Go module proxy instead (like trivy.nix)
-    # so a `goModules` module-cache derivation is available to hand to
-    # mkToolSBOM - which requires deleting the committed vendor/ dir first.
+    # mkGoSBOM runs `go list` against a `goModules` module cache, which only
+    # exists with proxyVendor - and that requires deleting the committed
+    # vendor/ dir first.
     deleteVendor = true;
     proxyVendor = true;
     vendorHash = "sha256-5g3AyDEqPxkjjsPjQzaKV8AVLgPuhdLgrHYhcYsvj58=";
@@ -56,21 +52,20 @@ let
     };
   };
 
-  mkToolSBOM = (import ./sbom-lib.nix { inherit (pkgs) lib runCommand jq; }).mkToolSBOM {
-    inherit trivy;
-  };
+  sbomLib = import ./sbom-lib.nix { inherit (pkgs) lib runCommand jq; };
 in
 {
   inherit package;
 
-  sbom = mkToolSBOM {
+  sbom = sbomLib.mkGoSBOM {
     toolName = "crane";
-    inherit src version modulePurl;
-    inherit (package) goModules;
+    inherit package version modulePurl;
     binaries = [
       {
         name = "crane";
         binPath = "${package}/bin/crane";
+        # copied out of the store into the scanner image (oci.nix)
+        imagePath = "/usr/local/bin/crane";
       }
     ];
   };

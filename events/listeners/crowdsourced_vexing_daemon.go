@@ -27,10 +27,12 @@ import (
 	"github.com/l3montree-dev/devguard/crowdsourcevexing"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
+	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
+	"github.com/lib/pq"
 	"github.com/pkg/errors"
 )
 
@@ -64,23 +66,26 @@ func (runner *DaemonRunner) computeCrowdsourcedVexingDataset(ctx context.Context
 		}
 	}
 
-	changes, _, err := transformExchangeStatements(models.CrowdsourcedVexingDataset, statements)
+	rules, _, err := transformer.DatasetStatementsToRules(models.CrowdsourcedVexingDataset, statements)
 	if err != nil {
 		return err
 	}
-	changes.full = true
 	return runner.db.WithContext(ctx).Transaction(func(tx shared.DB) error {
-		return replaceDatasetVEXRules(tx, models.CrowdsourcedVexingDataset, changes)
+		return replaceDatasetVEXRules(tx, models.CrowdsourcedVexingDataset, rules)
 	})
 }
 
 // Only the vulns of the rules' vulnerabilities are loaded, unless a CEL rule is not scoped to a vulnerability: it may
-// match any vuln, then all open vulns are loaded. A recommended rule does not vote, it would echo its dataset.
+// match any vuln, then all open vulns are loaded. A copy of an instance dataset does not vote, it would echo its dataset.
 func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]crowdsourcedVexingWinner, error) {
 	winners := make(map[string]crowdsourcedVexingWinner)
 	var rules []models.VEXRule
-	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ? AND was_recommended = ?", dtos.EventTypeReopened, false).Find(&rules).Error; err != nil {
+	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ?", dtos.EventTypeReopened).Where(models.AssetOwnVEXRuleCondition).Find(&rules).Error; err != nil {
 		return nil, errors.Wrap(err, "failed to fetch the asset rules")
+	}
+	rules, err := runner.expandRootRules(ctx, rules)
+	if err != nil {
+		return nil, err
 	}
 	if len(rules) == 0 {
 		return winners, nil
@@ -123,6 +128,58 @@ func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]cr
 		}
 	}
 	return winners, nil
+}
+
+// ROOT stands for the artifacts of the rule's own asset, so the same ROOT pattern of two assets makes two different
+// statements and must not count as one vote. Every ROOT rule becomes one rule per artifact of its asset, the elements
+// before ROOT are dropped since ROOT anchors the pattern at the start of the path.
+func (runner *DaemonRunner) expandRootRules(ctx context.Context, rules []models.VEXRule) ([]models.VEXRule, error) {
+	rootIndex := func(rule models.VEXRule) int {
+		if rule.PathPattern == nil {
+			return -1
+		}
+		return slices.Index(*rule.PathPattern, schemas.PathElement(normalize.GraphRootNodeID))
+	}
+	assetIDs := make(map[uuid.UUID]struct{})
+	for _, rule := range rules {
+		if rootIndex(rule) >= 0 {
+			assetIDs[rule.AssetID] = struct{}{}
+		}
+	}
+	if len(assetIDs) == 0 {
+		return rules, nil
+	}
+
+	var artifacts []models.Artifact
+	if err := runner.artifactRepository.GetDB(ctx, nil).Preload("AssetVersion").Where("asset_id = ANY (?)", pq.Array(utils.Keys(assetIDs))).Find(&artifacts).Error; err != nil {
+		return nil, errors.Wrap(err, "failed to fetch the artifacts of the assets with ROOT rules")
+	}
+	artifactPurls := make(map[uuid.UUID][]string)
+	for _, artifact := range artifacts {
+		purl := normalize.Purlify(artifact.ArtifactName, artifact.AssetVersion.Name)
+		if !slices.Contains(artifactPurls[artifact.AssetID], purl) {
+			artifactPurls[artifact.AssetID] = append(artifactPurls[artifact.AssetID], purl)
+		}
+	}
+
+	expanded := make([]models.VEXRule, 0, len(rules))
+	for _, rule := range rules {
+		root := rootIndex(rule)
+		if root < 0 {
+			expanded = append(expanded, rule)
+			continue
+		}
+		for _, purl := range artifactPurls[rule.AssetID] {
+			pattern := append(schemas.PathPattern{schemas.PathElement(purl)}, (*rule.PathPattern)[root+1:]...)
+			artifactRule := rule
+			artifactRule.PathPattern = &pattern
+			artifactRule.SetPurlIndex(pattern)
+			// the electorate maps the rule ids to their statements, the expansions of one rule need their own ids
+			artifactRule.ID = utils.HashString(rule.ID + "/" + purl)
+			expanded = append(expanded, artifactRule)
+		}
+	}
+	return expanded, nil
 }
 
 type openVulnBatch struct {

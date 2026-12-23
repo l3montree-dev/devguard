@@ -236,7 +236,9 @@ func TestOrgControllerReadDoesNotExposeWebhooks(t *testing.T) {
 
 	mockRBAC := mocks.NewAccessControl(t)
 	mockRBAC.On("GetAllMembersOfOrganization").Return([]string{}, nil)
+	mockRBAC.On("IsAllowed", mock.Anything, mock.Anything, mock.Anything, shared.ObjectOrganization, shared.ActionUpdate, mock.Anything).Return(false, nil)
 	shared.SetRBAC(ctx, mockRBAC)
+	shared.SetSession(ctx, mocks.NewAuthSession(t))
 
 	mockIntegrations := mocks.NewIntegrationAggregate(t)
 	mockIntegrations.On("GetUsers", org).Return([]dtos.User{})
