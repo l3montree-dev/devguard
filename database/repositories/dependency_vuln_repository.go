@@ -35,6 +35,20 @@ func NewDependencyVulnRepository(db *gorm.DB) *dependencyVulnRepository {
 	}
 }
 
+// LockDependencyVulns locks the vulns selected by idQuery in the order of their id until the end of
+// the transaction. Scans and the asset pipeline update many vulns of an asset version in a single
+// transaction. Without a common order two of them end up waiting for the locks of each other and
+// postgres aborts one as a deadlock.
+//
+// idQuery is a subquery returning the ids, it must not contain user input.
+func LockDependencyVulns(ctx context.Context, tx *gorm.DB, idQuery string, args ...any) error {
+	err := tx.WithContext(ctx).Exec("SELECT 1 FROM dependency_vulns WHERE id IN ("+idQuery+") ORDER BY id FOR NO KEY UPDATE", args...).Error
+	if err != nil {
+		return fmt.Errorf("could not lock dependency vulns: %w", err)
+	}
+	return nil
+}
+
 func (repository *dependencyVulnRepository) ApplyAndSave(ctx context.Context, tx *gorm.DB, dependencyVuln *models.DependencyVuln, vulnEvent *models.VulnEvent) error {
 	if tx == nil {
 		// we are not part of a parent transaction - create a new one
@@ -602,6 +616,9 @@ func (repository *dependencyVulnRepository) ApplyGroupEventsAndSave(ctx context.
 	}
 
 	if len(changedSignatures) > 0 {
+		if err := LockDependencyVulns(ctx, repository.GetDB(ctx, tx), "SELECT id FROM dependency_vulns WHERE asset_signature = ANY(?)", pq.Array(changedSignatures)); err != nil {
+			return nil, err
+		}
 		if err := repository.GetDB(ctx, tx).Exec(`
 			UPDATE dependency_vulns dv
 			SET state = v.state, last_state_change = now()

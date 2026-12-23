@@ -30,6 +30,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/database/repositories"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
 	"github.com/l3montree-dev/devguard/integrations/commonint"
@@ -633,6 +634,10 @@ outer:
 	if len(ids) > 0 {
 		// only the resolved column is written - two array parameters, whatever the number of vulns
 		tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
+		if err := repositories.LockDependencyVulns(ctx, tx, "SELECT unnest(?::uuid[])", pq.Array(ids)); err != nil {
+			tx.Rollback()
+			return err
+		}
 		if err := tx.WithContext(ctx).Exec(`
 			UPDATE dependency_vulns SET direct_dependency_fixed_version = resolved.fixed_version
 			FROM unnest(?::uuid[], ?::text[]) AS resolved(id, fixed_version)

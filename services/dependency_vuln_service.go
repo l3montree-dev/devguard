@@ -16,10 +16,12 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,6 +36,7 @@ import (
 
 	"github.com/l3montree-dev/devguard/celrules"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/database/repositories"
 
 	"github.com/l3montree-dev/devguard/utils"
 )
@@ -55,6 +58,20 @@ func NewDependencyVulnService(dependencyVulnRepository shared.DependencyVulnRepo
 		vulnEventRepository:      vulnEventRepository,
 		thirdPartyIntegration:    thirdPartyIntegration,
 		assetVersionRepository:   assetVersionRepository,
+	}
+}
+
+// sortByHash brings new vulns into the order of their future id, so that parallel scans which detect
+// the same vulns insert them in the same order and do not deadlock.
+func sortByHash(vulns []models.DependencyVuln) {
+	type hashedVuln struct {
+		hash uuid.UUID
+		vuln models.DependencyVuln
+	}
+	hashed := utils.Map(vulns, func(v models.DependencyVuln) hashedVuln { return hashedVuln{v.CalculateHash(), v} })
+	slices.SortFunc(hashed, func(a, b hashedVuln) int { return bytes.Compare(a.hash[:], b.hash[:]) })
+	for i := range hashed {
+		vulns[i] = hashed[i].vuln
 	}
 }
 
@@ -154,6 +171,8 @@ func (s *DependencyVulnService) UserDetectedExistingVulnOnDifferentBranch(ctx co
 		return el.EventsToCopy
 	})
 
+	sortByHash(vulns)
+
 	// gorm would otherwise insert the artifact links itself and saveArtifactAssociations could not tell which ones are new
 	err := s.dependencyVulnRepository.SaveBatch(ctx, withoutAssociations(tx), vulns)
 	if err != nil {
@@ -172,6 +191,8 @@ func (s *DependencyVulnService) UserDetectedDependencyVulns(ctx context.Context,
 	if len(dependencyVulns) == 0 {
 		return nil
 	}
+
+	sortByHash(dependencyVulns)
 
 	// create a new VulnEvent for each detected dependencyVuln
 	events := make([]models.VulnEvent, len(dependencyVulns))
@@ -315,6 +336,11 @@ func (s *DependencyVulnService) RecalculateRawRiskAssessment(ctx context.Context
 
 	// rewriting every row of an unchanged vuln just to bump the timestamp produces huge upserts - one array parameter is enough
 	save := func(tx shared.DB) error {
+		// the unchanged and the changed vulns are updated one after the other
+		ids := utils.Map(dependencyVulns, func(v models.DependencyVuln) string { return v.CalculateHash().String() })
+		if err := repositories.LockDependencyVulns(ctx, tx, "SELECT unnest(?::uuid[])", pq.Array(ids)); err != nil {
+			return err
+		}
 		if len(unchangedIDs) > 0 {
 			if err := tx.Exec("UPDATE dependency_vulns SET risk_recalculated_at = ? WHERE id = ANY(?::uuid[])", now, pq.Array(unchangedIDs)).Error; err != nil {
 				return fmt.Errorf("could not update risk recalculation time: %v", err)
