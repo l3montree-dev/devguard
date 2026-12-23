@@ -240,6 +240,10 @@ func (d *ComposerDependencyProxyController) proxyComposerDist(c shared.Context) 
 		slog.Warn("Could not resolve dist url", "proxy", "composer", "package", packageName, "version", version, "error", err)
 		return echo.NewHTTPError(http.StatusNotFound, fmt.Sprintf("could not resolve %s@%s", packageName, version))
 	}
+	if releaseTime.IsZero() && len(configs.Rules) > 0 {
+		slog.Warn("Could not determine release time", "proxy", "composer", "package", packageName, "version", version)
+		return echo.NewHTTPError(http.StatusForbidden, fmt.Sprintf("could not determine release time of %s@%s", packageName, version))
+	}
 
 	registryURL, err := url.Parse(registry)
 	if err != nil {
@@ -509,10 +513,7 @@ func (d *ComposerDependencyProxyController) resolveComposerDist(ctx context.Cont
 			return "", time.Time{}, fmt.Errorf("%s@%s has no dist url", packageName, version)
 		}
 
-		releaseTime, err := time.Parse(time.RFC3339, fields.Time)
-		if err != nil {
-			releaseTime = time.Time{}
-		}
+		releaseTime, _ := time.Parse(time.RFC3339, fields.Time)
 		return fields.Dist.URL, releaseTime, nil
 	}
 
