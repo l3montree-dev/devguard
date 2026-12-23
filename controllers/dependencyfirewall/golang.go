@@ -196,6 +196,9 @@ func (d *GoDependencyProxyController) proxyGoExplicitVersion(c shared.Context, c
 	releaseTime, err := d.fetchGoReleaseTime(ctx, moduleName, version, registry, secretCache)
 	if err != nil {
 		slog.Warn("Could not determine release time", "proxy", "go", "module", moduleName, "version", version, "error", err)
+		if len(configs.Rules) > 0 {
+			return echo.NewHTTPError(http.StatusForbidden, "failed to determine release time").WithInternal(err)
+		}
 	}
 
 	notAllowed, notAllowedReason := d.CheckNotAllowedPackage(newPackage(golang, registry, moduleName, version, releaseTime), configs)
@@ -288,7 +291,10 @@ func (d *GoDependencyProxyController) proxyGoLatest(c shared.Context, ctx contex
 				if isMaliciousVersion(eco, malicious, version) {
 					return false
 				}
-				releaseTime, _ := d.fetchGoReleaseTime(ctx, packageName, version, registry, secretCache)
+				releaseTime, err := d.fetchGoReleaseTime(ctx, packageName, version, registry, secretCache)
+				if err != nil && len(configs.Rules) > 0 {
+					return false
+				}
 				blocked, _ := d.CheckNotAllowedPackage(newPackage(golang, registry, packageName, version, releaseTime), configs)
 				return !blocked
 			})
