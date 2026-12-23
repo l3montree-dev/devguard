@@ -20,8 +20,6 @@ import (
 	"os"
 
 	"github.com/l3montree-dev/devguard/controllers"
-	"github.com/l3montree-dev/devguard/middlewares"
-	"github.com/l3montree-dev/devguard/shared"
 )
 
 type MCPRouter struct{}
@@ -29,14 +27,12 @@ type MCPRouter struct{}
 func NewMCPRouter(
 	apiV1Router APIV1Router,
 	mcpController *controllers.MCPController,
-	configService shared.ConfigService,
-	patVerifier shared.PersonalAccessTokenService,
 ) MCPRouter {
 	if os.Getenv("MCP_ENABLED") == "false" {
 		slog.Info("mcp endpoint disabled")
 		return MCPRouter{}
 	}
 
-	apiV1Router.POST("/mcp/", mcpController.Handle, middlewares.BearerTokenAuthMiddleware(configService, patVerifier))
+	apiV1Router.POST("/mcp/", mcpController.Handle)
 	return MCPRouter{}
 }

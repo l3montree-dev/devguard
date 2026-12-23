@@ -35,7 +35,7 @@ type fakeClient struct {
 	response string
 }
 
-func (c *fakeClient) Do(_ context.Context, _, path string, body any, response any) error {
+func (c *fakeClient) Do(_ context.Context, _ *mcp.CallToolRequest, _, path string, body any, response any) error {
 	c.paths = append(c.paths, path)
 	if body != nil {
 		c.bodies = append(c.bodies, body)

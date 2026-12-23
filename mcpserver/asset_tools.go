@@ -93,13 +93,13 @@ func registerAssetTools(srv *mcp.Server, client APIClient) {
 }
 
 func listAssets(client APIClient) mcp.ToolHandlerFor[projectArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args projectArgs) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, args projectArgs) (*mcp.CallToolResult, any, error) {
 		path, err := projectPath(args.Organization, args.Project)
 		if err != nil {
 			return nil, nil, err
 		}
 		var assets []dtos.Asset
-		if err := client.Do(ctx, http.MethodGet, path+"/assets/", nil, &assets); err != nil {
+		if err := client.Do(ctx, req, http.MethodGet, path+"/assets/", nil, &assets); err != nil {
 			return nil, nil, fmt.Errorf("could not fetch assets: %w", err)
 		}
 		return nil, map[string]any{"assets": utils.Map(assets, assetToSummary)}, nil
@@ -107,13 +107,13 @@ func listAssets(client APIClient) mcp.ToolHandlerFor[projectArgs, any] {
 }
 
 func listAssetVersions(client APIClient) mcp.ToolHandlerFor[assetArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args assetArgs) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, args assetArgs) (*mcp.CallToolResult, any, error) {
 		path, err := assetPath(args.Organization, args.Project, args.Asset)
 		if err != nil {
 			return nil, nil, err
 		}
 		var assetVersions []dtos.AssetVersion
-		if err := client.Do(ctx, http.MethodGet, path+"/refs/", nil, &assetVersions); err != nil {
+		if err := client.Do(ctx, req, http.MethodGet, path+"/refs/", nil, &assetVersions); err != nil {
 			return nil, nil, fmt.Errorf("could not fetch asset versions: %w", err)
 		}
 		return nil, map[string]any{"assetVersions": utils.Map(assetVersions, assetVersionToSummary)}, nil
@@ -121,7 +121,7 @@ func listAssetVersions(client APIClient) mcp.ToolHandlerFor[assetArgs, any] {
 }
 
 func createAsset(client APIClient) mcp.ToolHandlerFor[createAssetArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args createAssetArgs) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, args createAssetArgs) (*mcp.CallToolResult, any, error) {
 		path, err := projectPath(args.Organization, args.Project)
 		if err != nil {
 			return nil, nil, err
@@ -134,7 +134,7 @@ func createAsset(client APIClient) mcp.ToolHandlerFor[createAssetArgs, any] {
 			AvailabilityRequirement:    args.AvailabilityRequirement,
 		}
 		var asset dtos.Asset
-		if err := client.Do(ctx, http.MethodPost, path+"/assets/", body, &asset); err != nil {
+		if err := client.Do(ctx, req, http.MethodPost, path+"/assets/", body, &asset); err != nil {
 			return nil, nil, fmt.Errorf("could not create asset: %w", err)
 		}
 		return nil, assetToSummary(asset), nil

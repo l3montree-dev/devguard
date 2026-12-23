@@ -81,17 +81,17 @@ func registerOrgTools(srv *mcp.Server, client APIClient) {
 	}, listAllAssets(client))
 }
 
-func listOrgs(ctx context.Context, client APIClient) ([]orgSummary, error) {
+func listOrgs(ctx context.Context, req *mcp.CallToolRequest, client APIClient) ([]orgSummary, error) {
 	var orgs []dtos.Org
-	if err := client.Do(ctx, http.MethodGet, "/organizations/", nil, &orgs); err != nil {
+	if err := client.Do(ctx, req, http.MethodGet, "/organizations/", nil, &orgs); err != nil {
 		return nil, fmt.Errorf("could not fetch organizations: %w", err)
 	}
 	return utils.Map(orgs, orgToSummary), nil
 }
 
 func listOrganizations(client APIClient) mcp.ToolHandlerFor[struct{}, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
-		orgs, err := listOrgs(ctx, client)
+	return func(ctx context.Context, req *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		orgs, err := listOrgs(ctx, req, client)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -100,8 +100,8 @@ func listOrganizations(client APIClient) mcp.ToolHandlerFor[struct{}, any] {
 }
 
 func listAllAssets(client APIClient) mcp.ToolHandlerFor[struct{}, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
-		orgs, err := listOrgs(ctx, client)
+	return func(ctx context.Context, req *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		orgs, err := listOrgs(ctx, req, client)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -113,7 +113,7 @@ func listAllAssets(client APIClient) mcp.ToolHandlerFor[struct{}, any] {
 			}
 			// the content tree already contains the assets of every project
 			var projects []dtos.Project
-			if err := client.Do(ctx, http.MethodGet, path+"/content-tree/", nil, &projects); err != nil {
+			if err := client.Do(ctx, req, http.MethodGet, path+"/content-tree/", nil, &projects); err != nil {
 				return nil, nil, fmt.Errorf("could not fetch projects of organization %s: %w", org.Slug, err)
 			}
 			orgs[i].Projects = utils.Map(projects, projectToSummary)

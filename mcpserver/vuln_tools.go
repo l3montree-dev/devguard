@@ -259,7 +259,7 @@ func listQuery(args listVulnsArgs) url.Values {
 }
 
 func listDependencyVulns(client APIClient) mcp.ToolHandlerFor[listVulnsArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args listVulnsArgs) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, args listVulnsArgs) (*mcp.CallToolResult, any, error) {
 		path, err := assetVersionPath(args.Organization, args.Project, args.Asset, args.AssetVersion)
 		if err != nil {
 			return nil, nil, err
@@ -269,7 +269,7 @@ func listDependencyVulns(client APIClient) mcp.ToolHandlerFor[listVulnsArgs, any
 		query.Set("sort[CVE.cvss]", "desc")
 
 		var paged shared.Paged[dtos.DependencyVuln]
-		if err := client.Do(ctx, http.MethodGet, path+"/dependency-vulns/?"+query.Encode(), nil, &paged); err != nil {
+		if err := client.Do(ctx, req, http.MethodGet, path+"/dependency-vulns/?"+query.Encode(), nil, &paged); err != nil {
 			return nil, nil, fmt.Errorf("could not fetch dependency vulnerabilities: %w", err)
 		}
 		return nil, vulnPage[dtos.DependencyVuln]{
@@ -283,13 +283,13 @@ func listDependencyVulns(client APIClient) mcp.ToolHandlerFor[listVulnsArgs, any
 }
 
 func listFirstPartyVulns(client APIClient) mcp.ToolHandlerFor[listVulnsArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args listVulnsArgs) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, args listVulnsArgs) (*mcp.CallToolResult, any, error) {
 		path, err := assetVersionPath(args.Organization, args.Project, args.Asset, args.AssetVersion)
 		if err != nil {
 			return nil, nil, err
 		}
 		var paged shared.Paged[dtos.FirstPartyVuln]
-		if err := client.Do(ctx, http.MethodGet, path+"/first-party-vulns/?"+listQuery(args).Encode(), nil, &paged); err != nil {
+		if err := client.Do(ctx, req, http.MethodGet, path+"/first-party-vulns/?"+listQuery(args).Encode(), nil, &paged); err != nil {
 			return nil, nil, fmt.Errorf("could not fetch first-party vulnerabilities: %w", err)
 		}
 		return nil, vulnPage[dtos.FirstPartyVuln]{
@@ -302,7 +302,7 @@ func listFirstPartyVulns(client APIClient) mcp.ToolHandlerFor[listVulnsArgs, any
 }
 
 func getVulnDetails(client APIClient) mcp.ToolHandlerFor[vulnArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args vulnArgs) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, args vulnArgs) (*mcp.CallToolResult, any, error) {
 		path, err := args.path()
 		if err != nil {
 			return nil, nil, err
@@ -310,19 +310,19 @@ func getVulnDetails(client APIClient) mcp.ToolHandlerFor[vulnArgs, any] {
 
 		if args.VulnType == vulnTypeFirstParty {
 			var vuln dtos.DetailedFirstPartyVuln
-			if err := client.Do(ctx, http.MethodGet, path, nil, &vuln); err != nil {
+			if err := client.Do(ctx, req, http.MethodGet, path, nil, &vuln); err != nil {
 				return nil, nil, fmt.Errorf("could not fetch vulnerability details: %w", err)
 			}
 			return nil, map[string]any{"vuln": vuln}, nil
 		}
 
 		var vuln dtos.DetailedDependencyVulnWithRelations
-		if err := client.Do(ctx, http.MethodGet, path, nil, &vuln); err != nil {
+		if err := client.Do(ctx, req, http.MethodGet, path, nil, &vuln); err != nil {
 			return nil, nil, fmt.Errorf("could not fetch vulnerability details: %w", err)
 		}
 		// hints only exist for dependency vulns
 		var hints dtos.DependencyVulnHints
-		if err := client.Do(ctx, http.MethodGet, path+"hints/", nil, &hints); err != nil {
+		if err := client.Do(ctx, req, http.MethodGet, path+"hints/", nil, &hints); err != nil {
 			return nil, nil, fmt.Errorf("could not fetch vulnerability hints: %w", err)
 		}
 		return nil, map[string]any{
@@ -334,8 +334,8 @@ func getVulnDetails(client APIClient) mcp.ToolHandlerFor[vulnArgs, any] {
 }
 
 func acceptVuln(client APIClient) mcp.ToolHandlerFor[acceptVulnArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args acceptVulnArgs) (*mcp.CallToolResult, any, error) {
-		return createVulnEvent(ctx, client, args.vulnArgs, dtos.CreateEventRequest{
+	return func(ctx context.Context, req *mcp.CallToolRequest, args acceptVulnArgs) (*mcp.CallToolResult, any, error) {
+		return createVulnEvent(ctx, req, client, args.vulnArgs, dtos.CreateEventRequest{
 			StatusType:    string(dtos.EventTypeAccepted),
 			Justification: args.Justification,
 		})
@@ -343,8 +343,8 @@ func acceptVuln(client APIClient) mcp.ToolHandlerFor[acceptVulnArgs, any] {
 }
 
 func markVulnFalsePositive(client APIClient) mcp.ToolHandlerFor[falsePositiveArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args falsePositiveArgs) (*mcp.CallToolResult, any, error) {
-		return createVulnEvent(ctx, client, args.vulnArgs, dtos.CreateEventRequest{
+	return func(ctx context.Context, req *mcp.CallToolRequest, args falsePositiveArgs) (*mcp.CallToolResult, any, error) {
+		return createVulnEvent(ctx, req, client, args.vulnArgs, dtos.CreateEventRequest{
 			StatusType:              string(dtos.EventTypeFalsePositive),
 			Justification:           args.Justification,
 			MechanicalJustification: args.MechanicalJustification,
@@ -353,20 +353,20 @@ func markVulnFalsePositive(client APIClient) mcp.ToolHandlerFor[falsePositiveArg
 }
 
 func commentVuln(client APIClient) mcp.ToolHandlerFor[commentVulnArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args commentVulnArgs) (*mcp.CallToolResult, any, error) {
-		return createVulnEvent(ctx, client, args.vulnArgs, dtos.CreateEventRequest{
+	return func(ctx context.Context, req *mcp.CallToolRequest, args commentVulnArgs) (*mcp.CallToolResult, any, error) {
+		return createVulnEvent(ctx, req, client, args.vulnArgs, dtos.CreateEventRequest{
 			StatusType:    string(dtos.EventTypeComment),
 			Justification: args.Comment,
 		})
 	}
 }
 
-func createVulnEvent(ctx context.Context, client APIClient, args vulnArgs, event dtos.CreateEventRequest) (*mcp.CallToolResult, any, error) {
+func createVulnEvent(ctx context.Context, req *mcp.CallToolRequest, client APIClient, args vulnArgs, event dtos.CreateEventRequest) (*mcp.CallToolResult, any, error) {
 	path, err := args.path()
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := client.Do(ctx, http.MethodPost, path, event, nil); err != nil {
+	if err := client.Do(ctx, req, http.MethodPost, path, event, nil); err != nil {
 		return nil, nil, fmt.Errorf("could not create vuln event: %w", err)
 	}
 	return nil, map[string]string{"vulnID": args.VulnID, "status": event.StatusType}, nil

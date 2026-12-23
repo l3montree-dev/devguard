@@ -57,13 +57,13 @@ func registerProjectTools(srv *mcp.Server, client APIClient) {
 }
 
 func listProjects(client APIClient) mcp.ToolHandlerFor[orgArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args orgArgs) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, args orgArgs) (*mcp.CallToolResult, any, error) {
 		path, err := orgPath(args.Organization)
 		if err != nil {
 			return nil, nil, err
 		}
 		var projects []dtos.Project
-		if err := client.Do(ctx, http.MethodGet, path+"/content-tree/", nil, &projects); err != nil {
+		if err := client.Do(ctx, req, http.MethodGet, path+"/content-tree/", nil, &projects); err != nil {
 			return nil, nil, fmt.Errorf("could not fetch projects: %w", err)
 		}
 		return nil, map[string]any{"projects": utils.Map(projects, projectToSummary)}, nil
@@ -71,7 +71,7 @@ func listProjects(client APIClient) mcp.ToolHandlerFor[orgArgs, any] {
 }
 
 func createProject(client APIClient) mcp.ToolHandlerFor[createProjectArgs, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, args createProjectArgs) (*mcp.CallToolResult, any, error) {
+	return func(ctx context.Context, req *mcp.CallToolRequest, args createProjectArgs) (*mcp.CallToolResult, any, error) {
 		path, err := orgPath(args.Organization)
 		if err != nil {
 			return nil, nil, err
@@ -81,7 +81,7 @@ func createProject(client APIClient) mcp.ToolHandlerFor[createProjectArgs, any] 
 			Description: args.Description,
 		}
 		var project dtos.Project
-		if err := client.Do(ctx, http.MethodPost, path+"/projects/", body, &project); err != nil {
+		if err := client.Do(ctx, req, http.MethodPost, path+"/projects/", body, &project); err != nil {
 			return nil, nil, fmt.Errorf("could not create project: %w", err)
 		}
 		return nil, projectToSummary(project), nil

@@ -29,24 +29,31 @@ import (
 
 const mcpEndpoint = "/api/v1/mcp/"
 
-// bearerTransport authenticates every request with a bearer token the mocked
-// PersonalAccessTokenService of buildFullRouterServer understands ("<actor>:<scopes>").
-type bearerTransport struct {
-	token string
+// authTransport sets the credentials of every request of the mcp client.
+type authTransport struct {
+	setAuth func(*http.Request)
 }
 
-func (b bearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+func (a authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
-	req.Header.Set("Authorization", "Bearer "+b.token)
+	a.setAuth(req)
 	return http.DefaultTransport.RoundTrip(req)
 }
 
-func connectMCP(t *testing.T, serverURL, token string) *mcp.ClientSession {
+// bearer returns a bearer token the mocked PersonalAccessTokenService of
+// buildFullRouterServer understands ("<actor>:<scopes>").
+func bearer(token string) func(*http.Request) {
+	return func(req *http.Request) {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+}
+
+func connectMCP(t *testing.T, serverURL string, setAuth func(*http.Request)) *mcp.ClientSession {
 	t.Helper()
 	client := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil)
 	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
 		Endpoint:             serverURL + mcpEndpoint,
-		HTTPClient:           &http.Client{Transport: bearerTransport{token: token}},
+		HTTPClient:           &http.Client{Transport: authTransport{setAuth: setAuth}},
 		DisableStandaloneSSE: true,
 	}, nil)
 	require.NoError(t, err)
@@ -83,32 +90,33 @@ func TestMCPEndpoint(t *testing.T) {
 		"justification": "not reachable",
 	}
 
-	t.Run("should only accept bearer tokens", func(t *testing.T) {
+	t.Run("should run the tools as anonymous without a valid bearer token", func(t *testing.T) {
 		for name, setAuth := range map[string]func(*http.Request){
 			"no credentials": func(*http.Request) {},
-			// a cookie authenticated endpoint could be triggered cross-site
+			// the cookie is not forwarded to the loopback requests
 			"session cookie": func(req *http.Request) {
 				req.AddCookie(&http.Cookie{Name: "ory_kratos_session", Value: "session"})
 			},
-			"invalid bearer token": func(req *http.Request) {
-				req.Header.Set("Authorization", "Bearer "+actorPublicVisitor+":scan")
-			},
+			"invalid bearer token": bearer(actorPublicVisitor + ":scan"),
 		} {
 			t.Run(name, func(t *testing.T) {
-				req := httptest.NewRequest(http.MethodPost, mcpEndpoint, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
-				req.Header.Set("Content-Type", "application/json")
-				setAuth(req)
-				rec := httptest.NewRecorder()
-				e.ServeHTTP(rec, req)
+				session := connectMCP(t, srv.URL, setAuth)
 
-				assert.Equal(t, http.StatusUnauthorized, rec.Code)
-				assert.NotEmpty(t, rec.Header().Get("WWW-Authenticate"))
+				text, isError := callMCPTool(t, session, "list_organizations", nil)
+				require.False(t, isError, text)
+				assert.NotContains(t, text, seed.orgSlug)
+
+				text, isError = callMCPTool(t, session, "list_assets", map[string]any{
+					"organization": seed.orgSlug,
+					"project":      seed.projectSlug,
+				})
+				assert.True(t, isError, text)
 			})
 		}
 	})
 
 	t.Run("should list the organizations of the token owner", func(t *testing.T) {
-		session := connectMCP(t, srv.URL, actorReadOnlyMemberID+":scan")
+		session := connectMCP(t, srv.URL, bearer(actorReadOnlyMemberID+":scan"))
 
 		text, isError := callMCPTool(t, session, "list_organizations", nil)
 		require.False(t, isError, text)
@@ -116,7 +124,7 @@ func TestMCPEndpoint(t *testing.T) {
 	})
 
 	t.Run("should not expose resources of other organizations", func(t *testing.T) {
-		session := connectMCP(t, srv.URL, uuid.NewString()+":manage,scan")
+		session := connectMCP(t, srv.URL, bearer(uuid.NewString()+":manage,scan"))
 
 		text, isError := callMCPTool(t, session, "list_organizations", nil)
 		require.False(t, isError, text)
@@ -130,7 +138,7 @@ func TestMCPEndpoint(t *testing.T) {
 	})
 
 	t.Run("should require the manage scope to change a vuln", func(t *testing.T) {
-		session := connectMCP(t, srv.URL, actorOwnerID+":scan")
+		session := connectMCP(t, srv.URL, bearer(actorOwnerID+":scan"))
 
 		text, isError := callMCPTool(t, session, "accept_vuln", acceptVulnArgs)
 		assert.True(t, isError)
@@ -138,7 +146,7 @@ func TestMCPEndpoint(t *testing.T) {
 	})
 
 	t.Run("should pass the scope check with the manage scope", func(t *testing.T) {
-		session := connectMCP(t, srv.URL, actorOwnerID+":manage,scan")
+		session := connectMCP(t, srv.URL, bearer(actorOwnerID+":manage,scan"))
 
 		// the vuln does not exist - but the request made it past scope and RBAC checks
 		text, isError := callMCPTool(t, session, "accept_vuln", acceptVulnArgs)

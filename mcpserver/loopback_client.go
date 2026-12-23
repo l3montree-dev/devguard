@@ -26,12 +26,12 @@ import (
 	"strings"
 
 	"github.com/l3montree-dev/devguard/cmd/devguard/api"
-	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type APIClient interface {
-	Do(ctx context.Context, method, path string, body any, response any) error
+	Do(ctx context.Context, toolReq *mcp.CallToolRequest, method, path string, body any, response any) error
 }
 
 type loopbackClient struct {
@@ -44,11 +44,7 @@ func NewLoopbackClient(srv api.Server) APIClient {
 
 var _ APIClient = (*loopbackClient)(nil)
 
-func (c *loopbackClient) Do(ctx context.Context, method, path string, body any, response any) error {
-	if _, ok := shared.VerifiedSessionFrom(ctx); !ok {
-		return fmt.Errorf("no verified session in context")
-	}
-
+func (c *loopbackClient) Do(ctx context.Context, toolReq *mcp.CallToolRequest, method, path string, body any, response any) error {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -64,6 +60,11 @@ func (c *loopbackClient) Do(ctx context.Context, method, path string, body any, 
 
 	req.Header.Set("User-Agent", "devguard-mcp-server")
 	req.Header.Set("Accept", "application/json")
+	if toolReq != nil && toolReq.Extra != nil {
+		if authorization := toolReq.Extra.Header.Get("Authorization"); authorization != "" {
+			req.Header.Set("Authorization", authorization)
+		}
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
