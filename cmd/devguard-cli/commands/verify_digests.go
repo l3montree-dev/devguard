@@ -50,10 +50,10 @@ func (p imagePair) tagFor(ref string) string {
 }
 
 var imageRepoPairs = []imagePair{
-	{name: "devguard", ghcr: "ghcr.io/l3montree-dev/devguard", gitlab: "registry.opencode.de/oci-community/images/l3montree/devguard/devguard"},
-	{name: "scanner", ghcr: "ghcr.io/l3montree-dev/devguard/scanner", gitlab: "registry.opencode.de/oci-community/images/l3montree/devguard/devguard/scanner"},
-	{name: "kratos", ghcr: "ghcr.io/l3montree-dev/devguard/kratos", gitlab: "registry.opencode.de/oci-community/images/l3montree/devguard/devguard/kratos", upstreamVersion: "v26.2.0"},
-	{name: "postgresql", ghcr: "ghcr.io/l3montree-dev/devguard/postgresql", gitlab: "registry.opencode.de/oci-community/images/l3montree/devguard/devguard/postgresql", upstreamVersion: "16.16"},
+	{name: "devguard", ghcr: "ghcr.io/l3montree-dev/devguard", gitlab: "registry.opencode.de/open-code/devguard/devguard-api-server"},
+	{name: "scanner", ghcr: "ghcr.io/l3montree-dev/devguard/scanner", gitlab: "registry.opencode.de/open-code/devguard/devguard-api-server/scanner"},
+	{name: "kratos", ghcr: "ghcr.io/l3montree-dev/devguard/kratos", gitlab: "registry.opencode.de/open-code/devguard/devguard-api-server/kratos", upstreamVersion: "v26.2.0"},
+	{name: "postgresql", ghcr: "ghcr.io/l3montree-dev/devguard/postgresql", gitlab: "registry.opencode.de/open-code/devguard/devguard-api-server/postgresql", upstreamVersion: "16.16"},
 }
 
 // mismatch describes one tag whose digest didn't match (or was missing)

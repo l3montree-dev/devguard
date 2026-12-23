@@ -26,7 +26,7 @@ project:
       url: https://github.com/l3montree-dev/devguard
       comment: The DevGuard backend, scanner CLI and vulnerability database.
     - name: devguard (openCode mirror)
-      url: https://gitlab.opencode.de/oci-community/images/l3montree/devguard/devguard
+      url: https://gitlab.opencode.de/open-code/devguard/devguard-api-server
       comment: Mirror of the GitHub repository on openCode.
   vulnerability-reporting:
     reports-accepted: true
@@ -73,15 +73,15 @@ repository:
         comment: GitHub releases, including the devguard-scanner CLI binaries for Linux, macOS and Windows.
       - uri: pkg:oci/devguard?repository_url=ghcr.io/l3montree-dev/devguard
         comment: DevGuard API container image on GitHub.
-      - uri: pkg:oci/devguard?repository_url=registry.opencode.de/oci-community/images/l3montree/devguard/devguard
+      - uri: pkg:oci/devguard?repository_url=registry.opencode.de/open-code/devguard/devguard-api-server
         comment: DevGuard API container image on openCode.
       - uri: pkg:oci/scanner?repository_url=ghcr.io/l3montree-dev/devguard/scanner
         comment: devguard-scanner CLI container image on GitHub.
-      - uri: pkg:oci/scanner?repository_url=registry.opencode.de/oci-community/images/l3montree/devguard/devguard/scanner
+      - uri: pkg:oci/scanner?repository_url=registry.opencode.de/open-code/devguard/devguard-api-server/scanner
         comment: devguard-scanner CLI container image on openCode.
       - uri: pkg:oci/kratos?repository_url=ghcr.io/l3montree-dev/devguard/kratos
         comment: Patched Ory Kratos container image on GitHub, tagged with the upstream Kratos version.
-      - uri: pkg:oci/kratos?repository_url=registry.opencode.de/oci-community/images/l3montree/devguard/devguard/kratos
+      - uri: pkg:oci/kratos?repository_url=registry.opencode.de/open-code/devguard/devguard-api-server/kratos
         comment: Patched Ory Kratos container image on openCode, tagged with the upstream Kratos version.
     attestations:
       - name: Release VEX
