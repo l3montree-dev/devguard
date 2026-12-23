@@ -133,7 +133,7 @@ func (s queryShape) key() string {
 // GetAffectedComponents finds the affected components for a single software
 // package.
 func (comparer *PurlComparer) GetAffectedComponents(ctx context.Context, purl packageurl.PackageURL) ([]models.AffectedComponent, error) {
-	candidates, err := comparer.resolveCandidates(ctx, []packageurl.PackageURL{purl})
+	candidates, err := comparer.resolveCandidates(ctx, nil, []packageurl.PackageURL{purl})
 	if err != nil {
 		return nil, err
 	}
@@ -145,13 +145,13 @@ func (comparer *PurlComparer) GetAffectedComponents(ctx context.Context, purl pa
 
 // wrapper for calling resolve candidates itself with multiple purls
 func (comparer *PurlComparer) GetAffectedComponentsBatch(ctx context.Context, purls []packageurl.PackageURL) ([]*candidate, error) {
-	return comparer.resolveCandidates(ctx, purls)
+	return comparer.resolveCandidates(ctx, nil, purls)
 }
 
 // GetVulns resolves the vulnerabilities for a set of purls. Callers looking at a
-// single purl pass a one element slice.
-func (comparer *PurlComparer) GetVulns(ctx context.Context, purls []packageurl.PackageURL) ([]models.VulnInPackage, error) {
-	candidates, err := comparer.resolveCandidates(ctx, purls)
+// single purl pass a one element slice. tx may be nil.
+func (comparer *PurlComparer) GetVulns(ctx context.Context, tx shared.DB, purls []packageurl.PackageURL) ([]models.VulnInPackage, error) {
+	candidates, err := comparer.resolveCandidates(ctx, tx, purls)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +161,13 @@ func (comparer *PurlComparer) GetVulns(ctx context.Context, purls []packageurl.P
 		vulns = append(vulns, VulnsFromAffectedComponents(c.Purl, c.Components)...)
 	}
 	return vulns, nil
+}
+
+func (comparer *PurlComparer) getDB(ctx context.Context, tx shared.DB) shared.DB {
+	if tx != nil {
+		return tx.WithContext(ctx)
+	}
+	return comparer.db.WithContext(ctx)
 }
 
 // flush cache externally (e.g. vulndb import)
@@ -244,7 +251,7 @@ func (acc *AffectedComponentsCache) SetForCandidates(candidates []*candidate, ca
 // their version string has to be interpreted plus the ecosystem pattern their
 // distro qualifier implies) and one lookup runs per shape. A container SBOM with
 // a thousand packages typically collapses to a handful of queries.
-func (comparer *PurlComparer) resolveCandidates(ctx context.Context, purls []packageurl.PackageURL) ([]*candidate, error) {
+func (comparer *PurlComparer) resolveCandidates(ctx context.Context, tx shared.DB, purls []packageurl.PackageURL) ([]*candidate, error) {
 	candidates := make([]*candidate, 0, len(purls))
 	if len(purls) == 0 {
 		return candidates, nil
@@ -286,7 +293,7 @@ func (comparer *PurlComparer) resolveCandidates(ctx context.Context, purls []pac
 
 	// only non cached purls are now in the byShape map (if all were cached we skip the loop)
 	for _, group := range byShape {
-		componentsByKey, err := comparer.matchAffectedComponents(ctx, group.shape, group.candidates)
+		componentsByKey, err := comparer.matchAffectedComponents(ctx, tx, group.shape, group.candidates)
 		if err != nil {
 			return nil, err
 		}
@@ -305,7 +312,7 @@ func (comparer *PurlComparer) resolveCandidates(ctx context.Context, purls []pac
 // matchAffectedComponents runs the lookup for one query shape and returns the
 // matching affected components per candidate lookup key, with the same preloads
 // GetAffectedComponents uses.
-func (comparer *PurlComparer) matchAffectedComponents(ctx context.Context, shape queryShape, candidates []*candidate) (map[string][]models.AffectedComponent, error) {
+func (comparer *PurlComparer) matchAffectedComponents(ctx context.Context, tx shared.DB, shape queryShape, candidates []*candidate) (map[string][]models.AffectedComponent, error) {
 	seen := make(map[string]struct{}, len(candidates))
 	searchPurls := make([]string, 0, len(candidates))
 	versions := make([]string, 0, len(candidates))
@@ -389,7 +396,7 @@ func (comparer *PurlComparer) matchAffectedComponents(ctx context.Context, shape
 		ComponentVersionIntroduced *string
 		ComponentVersionFixed      *string
 	}
-	if err := comparer.db.WithContext(ctx).Raw(query, args...).Scan(&matches).Error; err != nil {
+	if err := comparer.getDB(ctx, tx).Raw(query, args...).Scan(&matches).Error; err != nil {
 		slog.Error("error executing batched affected components query", "error", err, "interpretation", shape.interpretation)
 		return nil, errors.Wrap(err, "could not match affected components")
 	}
@@ -415,7 +422,7 @@ func (comparer *PurlComparer) matchAffectedComponents(ctx context.Context, shape
 	}
 
 	// build the hydration query using all preloads from purl comparer
-	hydrateQuery := comparer.db.WithContext(ctx).Model(&models.AffectedComponent{}).
+	hydrateQuery := comparer.getDB(ctx, tx).Model(&models.AffectedComponent{}).
 		Where("id = ANY(?)", pq.Array(ids))
 	for _, preload := range comparer.preloads {
 		hydrateQuery = preload(hydrateQuery)

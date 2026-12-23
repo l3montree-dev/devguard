@@ -123,7 +123,7 @@ func (s *scanService) ScanNormalizedSBOM(ctx context.Context, tx shared.DB, org 
 	}
 
 	scanCtx, scanSpan := servicesTracer.Start(ctx, "SBOMScanner.Scan")
-	vulns, err := s.sbomScanner.Scan(scanCtx, forest)
+	vulns, err := s.sbomScanner.Scan(scanCtx, tx, forest)
 	scanSpan.SetAttributes(attribute.Int("vulns.found", len(vulns)))
 	scanSpan.End()
 
@@ -988,7 +988,7 @@ func (s *scanService) ScanSBOMWithoutSaving(ctx context.Context, bom *cyclonedx.
 	// nothing is persisted here, so this is a forest of exactly one SBOM
 	normalized := normalize.MerkleForest{parsed.Tree}
 
-	vulns, err := s.sbomScanner.Scan(ctx, normalized)
+	vulns, err := s.sbomScanner.Scan(ctx, nil, normalized)
 	if err != nil {
 		return dtos.ScanResponse{}, err
 	}

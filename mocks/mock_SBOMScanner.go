@@ -9,6 +9,7 @@ import (
 
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/normalize"
+	"github.com/l3montree-dev/devguard/shared"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -49,8 +50,8 @@ func (_m *SBOMScanner) EXPECT() *SBOMScanner_Expecter {
 }
 
 // Scan provides a mock function for the type SBOMScanner
-func (_mock *SBOMScanner) Scan(ctx context.Context, forest normalize.MerkleForest) ([]models.VulnInPackage, error) {
-	ret := _mock.Called(ctx, forest)
+func (_mock *SBOMScanner) Scan(ctx context.Context, tx shared.DB, forest normalize.MerkleForest) ([]models.VulnInPackage, error) {
+	ret := _mock.Called(ctx, tx, forest)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Scan")
@@ -58,18 +59,18 @@ func (_mock *SBOMScanner) Scan(ctx context.Context, forest normalize.MerkleFores
 
 	var r0 []models.VulnInPackage
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, normalize.MerkleForest) ([]models.VulnInPackage, error)); ok {
-		return returnFunc(ctx, forest)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, normalize.MerkleForest) ([]models.VulnInPackage, error)); ok {
+		return returnFunc(ctx, tx, forest)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, normalize.MerkleForest) []models.VulnInPackage); ok {
-		r0 = returnFunc(ctx, forest)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, normalize.MerkleForest) []models.VulnInPackage); ok {
+		r0 = returnFunc(ctx, tx, forest)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]models.VulnInPackage)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, normalize.MerkleForest) error); ok {
-		r1 = returnFunc(ctx, forest)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, normalize.MerkleForest) error); ok {
+		r1 = returnFunc(ctx, tx, forest)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -83,24 +84,30 @@ type SBOMScanner_Scan_Call struct {
 
 // Scan is a helper method to define mock.On call
 //   - ctx context.Context
+//   - tx shared.DB
 //   - forest normalize.MerkleForest
-func (_e *SBOMScanner_Expecter) Scan(ctx any, forest any) *SBOMScanner_Scan_Call {
-	return &SBOMScanner_Scan_Call{Call: _e.mock.On("Scan", ctx, forest)}
+func (_e *SBOMScanner_Expecter) Scan(ctx any, tx any, forest any) *SBOMScanner_Scan_Call {
+	return &SBOMScanner_Scan_Call{Call: _e.mock.On("Scan", ctx, tx, forest)}
 }
 
-func (_c *SBOMScanner_Scan_Call) Run(run func(ctx context.Context, forest normalize.MerkleForest)) *SBOMScanner_Scan_Call {
+func (_c *SBOMScanner_Scan_Call) Run(run func(ctx context.Context, tx shared.DB, forest normalize.MerkleForest)) *SBOMScanner_Scan_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 normalize.MerkleForest
+		var arg1 shared.DB
 		if args[1] != nil {
-			arg1 = args[1].(normalize.MerkleForest)
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 normalize.MerkleForest
+		if args[2] != nil {
+			arg2 = args[2].(normalize.MerkleForest)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -111,7 +118,7 @@ func (_c *SBOMScanner_Scan_Call) Return(vulnInPackages []models.VulnInPackage, e
 	return _c
 }
 
-func (_c *SBOMScanner_Scan_Call) RunAndReturn(run func(ctx context.Context, forest normalize.MerkleForest) ([]models.VulnInPackage, error)) *SBOMScanner_Scan_Call {
+func (_c *SBOMScanner_Scan_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, forest normalize.MerkleForest) ([]models.VulnInPackage, error)) *SBOMScanner_Scan_Call {
 	_c.Call.Return(run)
 	return _c
 }
