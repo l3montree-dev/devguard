@@ -75,12 +75,13 @@ func (runner *DaemonRunner) computeCrowdsourcedVexingDataset(ctx context.Context
 	})
 }
 
-// Only the vulns of the rules' vulnerabilities are loaded, unless a CEL rule is not scoped to a vulnerability: it may
-// match any vuln, then all open vulns are loaded. A copy of an instance dataset does not vote, it would echo its dataset.
+// A rule without vulnerability, e.g. vuln.risk < 4, does not vote: it is the risk policy of a single asset and would have
+// to be matched against the open vulns of all assets. A copy of an instance dataset does not vote, it would echo its
+// dataset.
 func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]crowdsourcedVexingWinner, error) {
 	winners := make(map[string]crowdsourcedVexingWinner)
 	var rules []models.VEXRule
-	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ?", dtos.EventTypeReopened).Where(models.AssetOwnVEXRuleCondition).Find(&rules).Error; err != nil {
+	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ? AND vulnerability IS NOT NULL", dtos.EventTypeReopened).Where(models.AssetOwnVEXRuleCondition).Find(&rules).Error; err != nil {
 		return nil, errors.Wrap(err, "failed to fetch the asset rules")
 	}
 	rules, err := runner.expandRootRules(ctx, rules)
@@ -90,13 +91,9 @@ func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]cr
 	if len(rules) == 0 {
 		return winners, nil
 	}
-	var cveIDs []string
-	if !slices.ContainsFunc(rules, func(rule models.VEXRule) bool { return rule.Vulnerability == nil }) {
-		vulnerabilities := make(map[string]struct{}, len(rules))
-		for _, rule := range rules {
-			vulnerabilities[*rule.Vulnerability] = struct{}{}
-		}
-		cveIDs = utils.Keys(vulnerabilities)
+	vulnerabilities := make(map[string]struct{}, len(rules))
+	for _, rule := range rules {
+		vulnerabilities[*rule.Vulnerability] = struct{}{}
 	}
 
 	crowdsourcedCtx, err := runner.buildCrowdsourcedVexingContext(ctx, nil, rules)
@@ -105,7 +102,7 @@ func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]cr
 	}
 
 	electorate := crowdsourcevexing.NewElectorate(crowdsourcedCtx.CrowdSourceVexingOrgs, crowdsourcedCtx.CrowdSourceVexingProj, crowdsourcedCtx.Assets)
-	for batch := range runner.prefetchOpenVulns(ctx, cveIDs) {
+	for batch := range runner.prefetchOpenVulns(ctx, utils.Keys(vulnerabilities)) {
 		if batch.err != nil {
 			return nil, errors.Wrap(batch.err, "failed to fetch the open vulns")
 		}
