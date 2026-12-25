@@ -10,6 +10,7 @@ import (
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/convert"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/dtos/sarif"
@@ -129,6 +130,57 @@ func TestMarkdownTableFromSBOM(t *testing.T) {
 
 func buildVeXTestService(t *testing.T) *assetVersionService {
 	return &assetVersionService{}
+}
+
+func TestBuildVeXMechanicalJustificationSurvivesImport(t *testing.T) {
+	tests := []struct {
+		name                    string
+		state                   dtos.VulnState
+		eventType               dtos.VulnEventType
+		mechanicalJustification dtos.MechanicalJustificationType
+		exported                cdx.ImpactAnalysisJustification
+		imported                string
+	}{
+		{"component not present", dtos.VulnStateFalsePositive, dtos.EventTypeFalsePositive, dtos.ComponentNotPresent, cdx.IAJRequiresDependency, string(dtos.ComponentNotPresent)},
+		{"code not present", dtos.VulnStateFalsePositive, dtos.EventTypeFalsePositive, dtos.VulnerableCodeNotPresent, cdx.IAJCodeNotPresent, string(dtos.VulnerableCodeNotPresent)},
+		{"code not in execute path", dtos.VulnStateFalsePositive, dtos.EventTypeFalsePositive, dtos.VulnerableCodeNotInExecutePath, cdx.IAJCodeNotReachable, string(dtos.VulnerableCodeNotInExecutePath)},
+		{"inline mitigations", dtos.VulnStateFalsePositive, dtos.EventTypeFalsePositive, dtos.InlineMitigationsAlreadyExist, cdx.IAJProtectedByMitigatingControl, string(dtos.InlineMitigationsAlreadyExist)},
+		{"not controllable by adversary has no counterpart", dtos.VulnStateFalsePositive, dtos.EventTypeFalsePositive, dtos.VulnerableCodeCannotBeControlledByAdversary, "", ""},
+		{"accepted", dtos.VulnStateAccepted, dtos.EventTypeAccepted, dtos.ComponentNotPresent, "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := buildVeXTestService(t)
+			asset := models.Asset{Model: models.Model{ID: uuid.New()}, Name: "test-asset", Slug: "test-asset"}
+			assetVersion := models.AssetVersion{Name: "v1.0.0", AssetID: asset.ID, Slug: "v1-0-0"}
+
+			bom := s.BuildVeX(context.Background(), nil, normalize.BOMMetadata{}, asset, assetVersion, []models.DependencyVuln{{
+				CVEID:             "CVE-2023-12345",
+				ComponentPurl:     "pkg:npm/test-component@1.0.0",
+				VulnerabilityPath: []string{"pkg:npm/test-component@1.0.0"},
+				CVE:               &models.CVE{CVE: "CVE-2023-12345", CVSS: 5, Vector: "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:L"},
+				Vulnerability:     models.Vulnerability{State: tt.state},
+				Events: []models.VulnEvent{{
+					Type:                    tt.eventType,
+					Justification:           new("not relevant for us"),
+					MechanicalJustification: tt.mechanicalJustification,
+					CreatedAt:               time.Date(2023, 1, 1, 12, 0, 0, 0, time.UTC),
+				}},
+			}})
+
+			require.Len(t, *bom.Vulnerabilities, 1)
+			assert.Equal(t, tt.exported, (*bom.Vulnerabilities)[0].Analysis.Justification)
+
+			statements := convert.CycloneDX(bom)
+			require.Len(t, statements, 1)
+			if tt.imported == "" {
+				assert.Nil(t, statements[0].Justification)
+				return
+			}
+			require.NotNil(t, statements[0].Justification)
+			assert.Equal(t, tt.imported, string(*statements[0].Justification))
+		})
+	}
 }
 
 func TestBuildVeX(t *testing.T) {

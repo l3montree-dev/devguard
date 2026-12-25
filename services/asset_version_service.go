@@ -330,7 +330,10 @@ func (s *assetVersionService) BuildVeX(ctx context.Context, tx *gorm.DB, metadat
 			vuln.Analysis.Response = &[]cdx.ImpactAnalysisResponse{response}
 		}
 
-		justification, _ := getJustificationAndMechanicalJustification(dependencyVuln)
+		justification, mechanicalJustification := getJustificationAndMechanicalJustification(dependencyVuln)
+		if dependencyVuln.State == dtos.VulnStateFalsePositive {
+			vuln.Analysis.Justification = cycloneDXJustifications[mechanicalJustification]
+		}
 		if justification != nil {
 			vuln.Analysis.Detail = *justification
 		} else if response == cdx.IARUpdate {
@@ -362,6 +365,15 @@ func (s *assetVersionService) BuildVeX(ctx context.Context, tx *gorm.DB, metadat
 	}
 
 	return transformer.CycloneDXVEXFromVulnerabilities(vulnerabilities, metadata)
+}
+
+// inverse of the mapping the VEX import uses, so that a justification survives an export and import.
+// VulnerableCodeCannotBeControlledByAdversary is missing because CycloneDX has no counterpart the import maps back to it
+var cycloneDXJustifications = map[dtos.MechanicalJustificationType]cdx.ImpactAnalysisJustification{
+	dtos.ComponentNotPresent:            cdx.IAJRequiresDependency,
+	dtos.VulnerableCodeNotPresent:       cdx.IAJCodeNotPresent,
+	dtos.VulnerableCodeNotInExecutePath: cdx.IAJCodeNotReachable,
+	dtos.InlineMitigationsAlreadyExist:  cdx.IAJProtectedByMitigatingControl,
 }
 
 func dependencyVulnStateToImpactAnalysisState(state dtos.VulnState) cdx.ImpactAnalysisState {
