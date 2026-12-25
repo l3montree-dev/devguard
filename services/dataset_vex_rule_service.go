@@ -18,48 +18,58 @@ package services
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
-	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
 )
 
-func datasetRuleCandidateKeys(vulns []models.DependencyVuln) ([]string, []string) {
-	vulnerabilities := make(map[string]struct{}, len(vulns))
-	purls := make(map[string]struct{})
-	addPurl := func(purl string) {
-		if _, purlWithoutVersion, _, ok := schemas.PathElement(purl).Split(); ok {
-			purls[purlWithoutVersion] = struct{}{}
-		}
-	}
+// Nearly all rules of a vulnerability end with the same package, only their first element tells them apart. It has to be
+// part of the path or an artifact of the vuln.
+func datasetRuleLookupKeys(vulns []models.DependencyVuln) (vulnerabilities []string, firstElements []string) {
+	seen := make(map[[2]string]struct{})
 	for _, vuln := range vulns {
-		vulnerabilities[vuln.CVEID] = struct{}{}
-		addPurl(vuln.ComponentPurl)
-		for _, element := range vuln.VulnerabilityPath {
-			addPurl(element)
+		for _, element := range slices.Concat([]string{vuln.ComponentPurl}, vuln.VulnerabilityPath, vuln.ArtifactPurls()) {
+			key := [2]string{vuln.CVEID, element}
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			vulnerabilities = append(vulnerabilities, vuln.CVEID)
+			firstElements = append(firstElements, element)
 		}
 	}
-	return utils.Keys(vulnerabilities), utils.Keys(purls)
+	return vulnerabilities, firstElements
 }
 
-// Only the dataset rules sharing a vulnerability and a purl with the vulns are matched, which keeps the product of
-// rules and vulns small.
 // A dataset rule already copied into the asset rules is no candidate of that asset, otherwise a copy whose vuln stays
 // open (an affected statement only comments) would be recommended again on every run.
 func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VEXRuleRepository, tx shared.DB, vulns []models.DependencyVuln, loadArtifacts ArtifactLoader) ([]models.VEXRuleRecommendation, error) {
 	if len(vulns) == 0 {
 		return nil, nil
 	}
-	vulnerabilities, purls := datasetRuleCandidateKeys(vulns)
-	vulnsByAsset := make(map[uuid.UUID][]models.DependencyVuln)
-	for _, vuln := range vulns {
-		vulnsByAsset[vuln.AssetID] = append(vulnsByAsset[vuln.AssetID], vuln)
+	if loadArtifacts != nil {
+		artifacts, err := loadArtifacts(ctx, utils.Map(vulns, func(vuln models.DependencyVuln) uuid.UUID { return vuln.ID }))
+		if err != nil {
+			return nil, fmt.Errorf("failed to load the artifacts of the vulns: %w", err)
+		}
+		// a copy, the caller may save its vulns and must not save the artifacts with them
+		vulns = slices.Clone(vulns)
+		for i := range vulns {
+			vulns[i].Artifacts = artifacts[vulns[i].ID]
+		}
 	}
-	assetIDs := utils.Keys(vulnsByAsset)
-	datasetRules, err := vexRuleRepository.FindDatasetRuleCandidates(ctx, tx, assetIDs, vulnerabilities, purls)
+
+	assets := make(map[uuid.UUID]struct{})
+	for _, vuln := range vulns {
+		assets[vuln.AssetID] = struct{}{}
+	}
+	assetIDs := utils.Keys(assets)
+	vulnerabilities, firstElements := datasetRuleLookupKeys(vulns)
+	datasetRules, err := vexRuleRepository.FindDatasetRuleCandidates(ctx, tx, assetIDs, vulnerabilities, firstElements)
 	if err != nil {
 		return nil, fmt.Errorf("could not load the dataset rule candidates: %w", err)
 	}
@@ -75,42 +85,38 @@ func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VE
 		copyIDs[copy.ID] = struct{}{}
 	}
 
+	rules := make([]models.VEXRule, 0, len(datasetRules))
+	datasetRuleByID := make(map[string]models.DatasetVEXRule, len(datasetRules))
+	for _, datasetRule := range datasetRules {
+		if rule, ok := transformer.DatasetVEXRuleToVEXRule(datasetRule); ok {
+			rules = append(rules, rule)
+			datasetRuleByID[rule.ID] = datasetRule
+		}
+	}
+	matches, err := MatchVEXRules(ctx, vulns, rules, nil)
+	if err != nil {
+		return nil, err
+	}
+
 	var recommendations []models.VEXRuleRecommendation
-	for assetID, assetVulns := range vulnsByAsset {
-		var rules []models.VEXRule
-		recommendationOf := make(map[string]models.VEXRuleRecommendation)
-		for _, datasetRule := range datasetRules {
-			if datasetRule.AssetID != nil && *datasetRule.AssetID != assetID {
+	for _, vuln := range vulns {
+		for _, rule := range matches[vuln.ID] {
+			datasetRule := datasetRuleByID[rule.ID]
+			if datasetRule.AssetID != nil && *datasetRule.AssetID != vuln.AssetID {
 				continue
 			}
-			copy, ok := transformer.RecommendationToVEXRule(models.VEXRuleRecommendation{AssetID: assetID, DatasetVEXRule: &datasetRule}, "")
-			if !ok {
-				continue
-			}
+			copy, _ := transformer.RecommendationToVEXRule(models.VEXRuleRecommendation{AssetID: vuln.AssetID, DatasetVEXRule: &datasetRule}, "")
 			if _, copied := copyIDs[copy.ID]; copied {
 				continue
 			}
-			rule, _ := transformer.DatasetVEXRuleToVEXRule(datasetRule)
-			rules = append(rules, rule)
-			recommendationOf[rule.ID] = models.VEXRuleRecommendation{DatasetVEXRuleID: new(datasetRule.ID), Confidence: datasetRule.Confidence}
-		}
-		if len(rules) == 0 {
-			continue
-		}
-
-		matches, err := MatchVEXRules(ctx, assetVulns, rules, loadArtifacts)
-		if err != nil {
-			return nil, err
-		}
-		for _, vuln := range assetVulns {
-			for _, rule := range matches[vuln.ID] {
-				recommendation := recommendationOf[rule.ID]
-				recommendation.ID = utils.HashString(fmt.Sprintf("%s/%s", vuln.ID, rule.ID))
-				recommendation.AssetID = vuln.AssetID
-				recommendation.DependencyVulnID = vuln.ID
-				recommendation.DependencyVulnSignature = vuln.Signature
-				recommendations = append(recommendations, recommendation)
-			}
+			recommendations = append(recommendations, models.VEXRuleRecommendation{
+				ID:                      utils.HashString(fmt.Sprintf("%s/%s", vuln.ID, rule.ID)),
+				AssetID:                 vuln.AssetID,
+				DependencyVulnID:        vuln.ID,
+				DependencyVulnSignature: vuln.Signature,
+				DatasetVEXRuleID:        &datasetRule.ID,
+				Confidence:              datasetRule.Confidence,
+			})
 		}
 	}
 	return recommendations, nil

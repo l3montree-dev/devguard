@@ -17,6 +17,7 @@ package repositories
 
 import (
 	"context"
+	"database/sql"
 
 	"fmt"
 
@@ -260,36 +261,42 @@ func (r *vexRuleRepository) FindByAssetID(ctx context.Context, tx *gorm.DB, asse
 	return rules, err
 }
 
+func purlWithoutVersionSQL(element string) string {
+	return "replace(regexp_replace(lower(" + element + "), @version_and_qualifiers, ''), '%40', chr(64))"
+}
+
 // candidates only, the path pattern or the CEL expression still has to match and a document rule only applies to its
-// own asset. A path pattern is looked up by its last purl, which is the vulnerable component or a path element.
+// own asset. vulnerabilities and firstElements are pairs, a path pattern is looked up by both. The versions are ignored
+// since a pattern may contain a version range.
 //
-// The purls are filtered in go: with both arrays in the query, the generic plan postgres switches to after five
-// executions probes the index for every vulnerability-purl combination, which took 12s per call instead of 30ms.
-func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error) {
+// The CTE has to stay materialized, otherwise postgres may read all rules of a vulnerability again for every pair. The
+// repeated vulnerabilities have to be removed, they made postgres choose a plan which took 400ms longer.
+func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error) {
 	if len(vulnerabilities) == 0 {
 		return nil, nil
 	}
 	var rules []models.DatasetVEXRule
-	if err := r.GetDB(ctx, tx).
-		Where("asset_id IS NULL OR asset_id = ANY (?)", pq.Array(assetIDs)).
-		Where("vulnerability IS NULL OR vulnerability = ANY (?)", pq.Array(vulnerabilities)).
-		Find(&rules).Error; err != nil {
-		return nil, err
-	}
-	purls := make(map[string]struct{}, len(purlsWithoutVersion))
-	for _, purl := range purlsWithoutVersion {
-		purls[purl] = struct{}{}
-	}
-	candidates := rules[:0]
-	for _, rule := range rules {
-		if rule.PathPattern != nil {
-			if _, ok := purls[rule.PurlWithoutVersion]; !ok {
-				continue
-			}
-		}
-		candidates = append(candidates, rule)
-	}
-	return candidates, nil
+	err := r.GetDB(ctx, tx).Raw(`
+		WITH rules AS MATERIALIZED (
+			SELECT id, vulnerability, path_pattern, split_part(path_pattern, ' ', 1) AS first_element
+			FROM dataset_vex_rules
+			WHERE (asset_id IS NULL OR asset_id = ANY (@asset_ids))
+				AND (vulnerability IS NULL OR vulnerability = ANY (ARRAY(SELECT DISTINCT unnest(CAST(@vulnerabilities AS text[])))))
+		)
+		SELECT * FROM dataset_vex_rules WHERE id IN (
+			SELECT id FROM rules WHERE path_pattern IS NULL OR first_element IN ('*', 'ROOT')
+			UNION
+			SELECT id FROM rules WHERE (vulnerability, `+purlWithoutVersionSQL("first_element")+`) IN (
+				SELECT vulnerability, `+purlWithoutVersionSQL("element")+`
+				FROM unnest(CAST(@vulnerabilities AS text[]), CAST(@first_elements AS text[])) AS keys(vulnerability, element)
+			)
+		)`,
+		sql.Named("version_and_qualifiers", "(@[^@/]*)?([?#].*)?$"),
+		sql.Named("asset_ids", pq.Array(assetIDs)),
+		sql.Named("vulnerabilities", pq.Array(vulnerabilities)),
+		sql.Named("first_elements", pq.Array(firstElements)),
+	).Scan(&rules).Error
+	return rules, err
 }
 
 // the dataset rules a copy in the asset rules may come from
