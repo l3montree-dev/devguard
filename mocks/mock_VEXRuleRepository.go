@@ -1138,8 +1138,8 @@ func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) RunAndReturn(run func
 }
 
 // FindDatasetRuleCandidates provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error) {
-	ret := _mock.Called(ctx, tx, assetIDs, vulnerabilities, purlsWithoutVersion)
+func (_mock *VEXRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error) {
+	ret := _mock.Called(ctx, tx, assetIDs, vulnerabilities, firstElements)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindDatasetRuleCandidates")
@@ -1148,17 +1148,17 @@ func (_mock *VEXRuleRepository) FindDatasetRuleCandidates(ctx context.Context, t
 	var r0 []models.DatasetVEXRule
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, []string) ([]models.DatasetVEXRule, error)); ok {
-		return returnFunc(ctx, tx, assetIDs, vulnerabilities, purlsWithoutVersion)
+		return returnFunc(ctx, tx, assetIDs, vulnerabilities, firstElements)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, []string) []models.DatasetVEXRule); ok {
-		r0 = returnFunc(ctx, tx, assetIDs, vulnerabilities, purlsWithoutVersion)
+		r0 = returnFunc(ctx, tx, assetIDs, vulnerabilities, firstElements)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]models.DatasetVEXRule)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, []string, []string) error); ok {
-		r1 = returnFunc(ctx, tx, assetIDs, vulnerabilities, purlsWithoutVersion)
+		r1 = returnFunc(ctx, tx, assetIDs, vulnerabilities, firstElements)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1175,12 +1175,12 @@ type VEXRuleRepository_FindDatasetRuleCandidates_Call struct {
 //   - tx shared.DB
 //   - assetIDs []uuid.UUID
 //   - vulnerabilities []string
-//   - purlsWithoutVersion []string
-func (_e *VEXRuleRepository_Expecter) FindDatasetRuleCandidates(ctx any, tx any, assetIDs any, vulnerabilities any, purlsWithoutVersion any) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
-	return &VEXRuleRepository_FindDatasetRuleCandidates_Call{Call: _e.mock.On("FindDatasetRuleCandidates", ctx, tx, assetIDs, vulnerabilities, purlsWithoutVersion)}
+//   - firstElements []string
+func (_e *VEXRuleRepository_Expecter) FindDatasetRuleCandidates(ctx any, tx any, assetIDs any, vulnerabilities any, firstElements any) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+	return &VEXRuleRepository_FindDatasetRuleCandidates_Call{Call: _e.mock.On("FindDatasetRuleCandidates", ctx, tx, assetIDs, vulnerabilities, firstElements)}
 }
 
-func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) Run(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, vulnerabilities []string, purlsWithoutVersion []string)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) Run(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1218,7 +1218,7 @@ func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) Return(datasetVEXRul
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, vulnerabilities []string, purlsWithoutVersion []string) ([]models.DatasetVEXRule, error)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
 	_c.Call.Return(run)
 	return _c
 }
