@@ -634,7 +634,7 @@ outer:
 	if len(ids) > 0 {
 		// only the resolved column is written - two array parameters, whatever the number of vulns
 		tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
-		if err := repositories.LockDependencyVulns(ctx, tx, "SELECT unnest(?::uuid[])", pq.Array(ids)); err != nil {
+		if err := repositories.LockDependencyVulns(ctx, tx, tx.Raw("SELECT unnest(?::uuid[])", pq.Array(ids))); err != nil {
 			tx.Rollback()
 			return err
 		}

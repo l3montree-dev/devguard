@@ -338,7 +338,7 @@ func (s *DependencyVulnService) RecalculateRawRiskAssessment(ctx context.Context
 	save := func(tx shared.DB) error {
 		// the unchanged and the changed vulns are updated one after the other
 		ids := utils.Map(dependencyVulns, func(v models.DependencyVuln) string { return v.CalculateHash().String() })
-		if err := repositories.LockDependencyVulns(ctx, tx, "SELECT unnest(?::uuid[])", pq.Array(ids)); err != nil {
+		if err := repositories.LockDependencyVulns(ctx, tx, tx.Raw("SELECT unnest(?::uuid[])", pq.Array(ids))); err != nil {
 			return err
 		}
 		if len(unchangedIDs) > 0 {

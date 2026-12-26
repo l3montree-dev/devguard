@@ -569,10 +569,11 @@ func (s *scanService) HandleScanResultForVulns(ctx context.Context, tx shared.DB
 
 	// everything this scan is going to update: the vulns it found and the ones the artifact had before
 	scannedIDs := utils.Map(dependencyVulns, func(v models.DependencyVuln) string { return v.CalculateHash().String() })
-	if err := repositories.LockDependencyVulns(ctx, tx,
+	vulnIDs := tx.Raw(
 		"SELECT unnest(?::uuid[]) UNION SELECT dependency_vuln_id FROM artifact_dependency_vulns WHERE artifact_id = ?",
 		pq.Array(scannedIDs), artifact.ID,
-	); err != nil {
+	)
+	if err := repositories.LockDependencyVulns(ctx, tx, vulnIDs); err != nil {
 		return []models.DependencyVuln{}, []models.DependencyVuln{}, []models.DependencyVuln{}, err
 	}
 
