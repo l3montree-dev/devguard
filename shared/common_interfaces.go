@@ -116,7 +116,7 @@ type CSAFService interface {
 }
 
 type SBOMScanner interface {
-	Scan(ctx context.Context, forest normalize.MerkleForest) ([]models.VulnInPackage, error)
+	Scan(ctx context.Context, tx DB, forest normalize.MerkleForest) ([]models.VulnInPackage, error)
 }
 type ProjectRepository interface {
 	Read(ctx context.Context, tx DB, projectID uuid.UUID) (models.Project, error)

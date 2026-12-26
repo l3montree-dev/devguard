@@ -20,6 +20,7 @@ import (
 
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/normalize"
+	"github.com/l3montree-dev/devguard/shared"
 	"github.com/package-url/packageurl-go"
 )
 
@@ -33,7 +34,7 @@ type sbomScanner struct {
 
 // comparer resolves the vulnerabilities for a whole set of purls at once.
 type comparer interface {
-	GetVulns(ctx context.Context, purls []packageurl.PackageURL) ([]models.VulnInPackage, error)
+	GetVulns(ctx context.Context, tx shared.DB, purls []packageurl.PackageURL) ([]models.VulnInPackage, error)
 }
 
 func NewSBOMScanner(purlComparer comparer) *sbomScanner {
@@ -42,7 +43,10 @@ func NewSBOMScanner(purlComparer comparer) *sbomScanner {
 	}
 }
 
-func (s *sbomScanner) Scan(ctx context.Context, forest normalize.MerkleForest) ([]models.VulnInPackage, error) {
+// Scan looks up the vulnerabilities of all components in the forest. Callers which already run
+// inside a transaction have to pass it: the lookup would otherwise take a second connection from
+// the pool while the first one is held, and enough parallel scans then wait for each other forever.
+func (s *sbomScanner) Scan(ctx context.Context, tx shared.DB, forest normalize.MerkleForest) ([]models.VulnInPackage, error) {
 	// Collect all PURLs first
 	var purls []packageurl.PackageURL
 	for _, id := range forest.ComponentIDs() {
@@ -58,5 +62,5 @@ func (s *sbomScanner) Scan(ctx context.Context, forest normalize.MerkleForest) (
 		return []models.VulnInPackage{}, nil
 	}
 
-	return s.purlComparer.GetVulns(ctx, purls)
+	return s.purlComparer.GetVulns(ctx, tx, purls)
 }
