@@ -117,3 +117,27 @@ func TestProxyAwareTransport(t *testing.T) {
 		})
 	}
 }
+
+func TestEgressAllowLoopback(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer server.Close()
+	client := &http.Client{Transport: newGuardedTransport(rejectBlockedAddress)}
+
+	for value, allowed := range map[string]bool{"true": true, "false": false, "": false} {
+		t.Run("EGRESS_ALLOW_LOOPBACK="+value, func(t *testing.T) {
+			t.Setenv("EGRESS_ALLOW_LOOPBACK", value)
+			client.CloseIdleConnections()
+
+			resp, err := client.Get(server.URL)
+			if err == nil {
+				resp.Body.Close()
+			}
+			assert.Equal(t, allowed, err == nil)
+			assert.Equal(t, !allowed, isBlockedIP(net.ParseIP("::1")))
+
+			for _, ip := range []string{"0.0.0.0", "::", "169.254.169.254", "fe80::1", "fd00:ec2::254"} {
+				assert.True(t, isBlockedIP(net.ParseIP(ip)), "%s has to stay blocked", ip)
+			}
+		})
+	}
+}

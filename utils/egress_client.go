@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"syscall"
@@ -123,10 +124,17 @@ const (
 // awsMetadataIPv6 is the IPv6 counterpart of 169.254.169.254, it is not a link-local address
 var awsMetadataIPv6 = net.ParseIP("fd00:ec2::254")
 
+// loopbackAllowed is an opt-in for instances which talk to a service on the same server, e.g. a
+// self-hosted forge. Read on every call, since .env is loaded after the package is initialized.
+func loopbackAllowed() bool {
+	return os.Getenv("EGRESS_ALLOW_LOOPBACK") == "true"
+}
+
 // isBlockedIP reports whether the address reaches the local host or a cloud metadata service.
+// Loopback addresses can be allowed with EGRESS_ALLOW_LOOPBACK, the others are always blocked.
 // Private ranges are allowed on purpose, self-hosted registries and integrations live there.
 func isBlockedIP(ip net.IP) bool {
-	return ip.IsLoopback() ||
+	return (ip.IsLoopback() && !loopbackAllowed()) ||
 		ip.IsUnspecified() || // 0.0.0.0 and :: are delivered to the local host
 		ip.IsLinkLocalUnicast() || // includes 169.254.169.254
 		ip.Equal(awsMetadataIPv6)
@@ -150,7 +158,7 @@ func isBlockedHost(host string) bool {
 	}
 
 	if strings.EqualFold(host, "localhost") {
-		return true
+		return !loopbackAllowed()
 	}
 
 	if ip := net.ParseIP(host); ip != nil {
