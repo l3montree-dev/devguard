@@ -21,7 +21,12 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
+	"os"
+	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -34,8 +39,63 @@ import (
 // EgressTransport is the shared RoundTripper for all outgoing HTTP calls.
 // It adds User-Agent and OpenTelemetry trace propagation headers.
 var EgressTransport http.RoundTripper = otelhttp.NewTransport(EgressRoundTripper{
-	R: http.DefaultTransport,
+	R: proxyAwareTransport{
+		proxy:   http.ProxyFromEnvironment,
+		direct:  newGuardedTransport(guardDial),
+		proxied: http.DefaultTransport,
+	},
 })
+
+// proxyAwareTransport sends requests through the guarded transport, unless an HTTP proxy is
+// configured for them. The dialed address is the one of the proxy then, which was chosen by the
+// operator and may well be a sidecar on localhost.
+type proxyAwareTransport struct {
+	proxy           func(*http.Request) (*url.URL, error)
+	direct, proxied http.RoundTripper
+}
+
+func (t proxyAwareTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if proxyURL, err := t.proxy(r); err != nil || proxyURL != nil {
+		return t.proxied.RoundTrip(r)
+	}
+	return t.direct.RoundTrip(r)
+}
+
+// dialControl has the signature of net.Dialer.Control: it is called for every address right
+// before the connection is made, after the hostname has been resolved.
+type dialControl func(network, address string, c syscall.RawConn) error
+
+// newGuardedTransport is http.DefaultTransport with control applied to every dialed address.
+func newGuardedTransport(control dialControl) *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = (&net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   control,
+	}).DialContext
+	return transport
+}
+
+func guardDial(network, address string, c syscall.RawConn) error {
+	if testing.Testing() {
+		// see isBlockedHost
+		return nil
+	}
+	return rejectBlockedAddress(network, address, c)
+}
+
+// rejectBlockedAddress checks the address which is actually dialed. Checking only the hostname
+// is not enough: a name can resolve to several addresses, or to another one the next time.
+func rejectBlockedAddress(_, address string, _ syscall.RawConn) error {
+	addr, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return fmt.Errorf("egress to unexpected address %q is blocked: %w", address, err)
+	}
+	if isBlockedIP(net.IP(addr.Addr().AsSlice())) {
+		return fmt.Errorf("egress to address %q is blocked", address)
+	}
+	return nil
+}
 
 func NewEgressClient(timeout time.Duration) *http.Client {
 	return &http.Client{
@@ -61,8 +121,23 @@ const (
 	hostLimiterTTL  = 10 * time.Minute
 )
 
+// awsMetadataIPv6 is the IPv6 counterpart of 169.254.169.254, it is not a link-local address
+var awsMetadataIPv6 = net.ParseIP("fd00:ec2::254")
+
+// loopbackAllowed is an opt-in for instances which talk to a service on the same server, e.g. a
+// self-hosted forge. Read on every call, since .env is loaded after the package is initialized.
+func loopbackAllowed() bool {
+	return os.Getenv("EGRESS_ALLOW_LOOPBACK") == "true"
+}
+
+// isBlockedIP reports whether the address reaches the local host or a cloud metadata service.
+// Loopback addresses can be allowed with EGRESS_ALLOW_LOOPBACK, the others are always blocked.
+// Private ranges are allowed on purpose, self-hosted registries and integrations live there.
 func isBlockedIP(ip net.IP) bool {
-	return ip.IsLoopback() || ip.String() == "169.254.169.254"
+	return (ip.IsLoopback() && !loopbackAllowed()) ||
+		ip.IsUnspecified() || // 0.0.0.0 and :: are delivered to the local host
+		ip.IsLinkLocalUnicast() || // includes 169.254.169.254
+		ip.Equal(awsMetadataIPv6)
 }
 
 func limiterForHost(host string) *rate.Limiter {
@@ -83,11 +158,10 @@ func isBlockedHost(host string) bool {
 	}
 
 	if strings.EqualFold(host, "localhost") {
-		return true
+		return !loopbackAllowed()
 	}
 
 	if ip := net.ParseIP(host); ip != nil {
-		// this is a cloud-metadata IP address, block it
 		return isBlockedIP(ip)
 	}
 
@@ -99,11 +173,7 @@ func isBlockedHost(host string) bool {
 		return false
 	}
 
-	for _, ip := range ips {
-		return isBlockedIP(ip)
-	}
-
-	return false
+	return slices.ContainsFunc(ips, isBlockedIP)
 }
 
 func (mrt EgressRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
