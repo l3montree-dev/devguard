@@ -24,6 +24,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestGithubIntegrationHandleEvent(t *testing.T) {
@@ -658,4 +659,67 @@ func TestHandleWebhookRejectsUnsignedRequests(t *testing.T) {
 		ctx := echo.New().NewContext(httptest.NewRequest("POST", "/webhook", nil), httptest.NewRecorder())
 		assert.False(t, (&GithubIntegration{}).WantsToHandleWebhook(ctx))
 	})
+}
+
+func TestDeleteInstallation(t *testing.T) {
+	orgID := uuid.New()
+	otherOrgID := uuid.New()
+
+	cases := []struct {
+		name         string
+		param        string
+		installation models.GithubAppInstallation
+		readErr      error
+		exists       bool
+		existsErr    error
+		wantDelete   bool
+		wantCode     int // 0: success
+	}{
+		{name: "rejects a malformed installation id", param: "abc", wantCode: 400},
+		{name: "answers 404 for an unknown installation", param: "222", readErr: gorm.ErrRecordNotFound, wantCode: 404},
+		{name: "answers 404 for an installation of another org", param: "222", installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &otherOrgID}, wantCode: 404},
+		{name: "answers 404 for an installation bound to no org", param: "222", installation: models.GithubAppInstallation{InstallationID: 222}, wantCode: 404},
+		{name: "refuses an installation which still exists on github", param: "222", installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &orgID}, exists: true, wantCode: 409},
+		{name: "refuses if github can not be asked", param: "222", installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &orgID}, existsErr: fmt.Errorf("timeout"), wantCode: 502},
+		{name: "deletes a dead installation and its repository connections", param: "222", installation: models.GithubAppInstallation{InstallationID: 222, OrgID: &orgID}, wantDelete: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// strict mocks: any repository call without an expectation fails the test
+			installationRepository := mocks.NewGithubAppInstallationRepository(t)
+			assetRepository := mocks.NewAssetRepository(t)
+			if tc.param == "222" {
+				installationRepository.On("Read", mock.Anything, mock.Anything, 222).Return(tc.installation, tc.readErr).Once()
+			}
+			if tc.wantDelete {
+				assetRepository.EXPECT().Transaction(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, fn func(tx shared.DB) error) error { return fn(nil) })
+				installationRepository.On("Delete", mock.Anything, mock.Anything, 222).Return(nil).Once()
+				assetRepository.On("RemoveRepositoryConnectionByPrefix", mock.Anything, mock.Anything, "github:222:").Return(nil).Once()
+			}
+			githubIntegration := GithubIntegration{
+				githubAppInstallationRepository: installationRepository,
+				assetRepository:                 assetRepository,
+				installationExists: func(_ context.Context, id int) (bool, error) {
+					assert.Equal(t, 222, id)
+					return tc.exists, tc.existsErr
+				},
+			}
+
+			ctx := echo.New().NewContext(httptest.NewRequest("DELETE", "/", nil), httptest.NewRecorder())
+			ctx.SetParamNames("github_installation_id")
+			ctx.SetParamValues(tc.param)
+			shared.SetOrg(ctx, models.Org{Model: models.Model{ID: orgID}})
+
+			err := githubIntegration.DeleteInstallation(ctx)
+
+			if tc.wantCode == 0 {
+				assert.NoError(t, err)
+				return
+			}
+			var httpErr *echo.HTTPError
+			require.ErrorAs(t, err, &httpErr)
+			assert.Equal(t, tc.wantCode, httpErr.Code)
+		})
+	}
 }
