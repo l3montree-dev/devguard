@@ -218,9 +218,11 @@ func MerkleTreeFromNodesAndEdges(nodes []MerkleNode, edges []MerkleEdge, root uu
 //
 // Insert them with ON CONFLICT DO NOTHING: rows for subtrees the instance has
 // already stored are no-ops, which is where the storage saving comes from.
+//
+// The rows are sorted, see sortedNodes.
 func (t *MerkleTree) Edges() []MerkleEdge {
 	edges := make([]MerkleEdge, 0, len(t.nodes))
-	for _, node := range t.nodes {
+	for _, node := range t.sortedNodes() {
 		for _, child := range node.Children {
 			edges = append(edges, MerkleEdge{
 				SubtreeHash:                 node.SubtreeHash,
@@ -235,10 +237,18 @@ func (t *MerkleTree) Edges() []MerkleEdge {
 // distinct subtree. Insert these before Edges: an edge references two of them.
 func (t *MerkleTree) Nodes() []MerkleNode {
 	nodes := make([]MerkleNode, 0, len(t.nodes))
-	for _, node := range t.nodes {
+	for _, node := range t.sortedNodes() {
 		nodes = append(nodes, MerkleNode{SubtreeHash: node.SubtreeHash, ComponentID: node.ComponentID})
 	}
 	return nodes
+}
+
+// sortedNodes returns the nodes in the order of their subtree hash. Transactions which insert the
+// same rows in a different order wait for each other: postgres aborts one of them as a deadlock.
+func (t *MerkleTree) sortedNodes() []*MerkleNode {
+	return slices.SortedFunc(maps.Values(t.nodes), func(a, b *MerkleNode) int {
+		return bytes.Compare(a.SubtreeHash[:], b.SubtreeHash[:])
+	})
 }
 
 // Node returns the node for a subtree hash, or nil.

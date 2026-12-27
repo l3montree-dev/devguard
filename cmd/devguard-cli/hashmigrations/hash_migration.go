@@ -894,7 +894,7 @@ func runCVEHashMigration(pool *pgxpool.Pool, daemonRunner shared.DaemonRunner) e
 					continue
 				}
 
-				vulnsInPackage, err := pc.GetVulns(context.Background(), []packageurl.PackageURL{parsedPurl})
+				vulnsInPackage, err := pc.GetVulns(context.Background(), nil, []packageurl.PackageURL{parsedPurl})
 
 				cacheMu.Lock()
 				purlCache[purl] = cacheEntry{vulns: vulnsInPackage, err: err}

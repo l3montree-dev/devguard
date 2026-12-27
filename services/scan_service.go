@@ -30,6 +30,7 @@ import (
 	"github.com/CycloneDX/cyclonedx-go"
 	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/database/repositories"
 	databasetypes "github.com/l3montree-dev/devguard/database/types"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/dtos/sarif"
@@ -40,6 +41,7 @@ import (
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/l3montree-dev/devguard/vulndb/scan"
+	"github.com/lib/pq"
 	"github.com/pkg/errors"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -123,7 +125,7 @@ func (s *scanService) ScanNormalizedSBOM(ctx context.Context, tx shared.DB, org 
 	}
 
 	scanCtx, scanSpan := servicesTracer.Start(ctx, "SBOMScanner.Scan")
-	vulns, err := s.sbomScanner.Scan(scanCtx, forest)
+	vulns, err := s.sbomScanner.Scan(scanCtx, tx, forest)
 	scanSpan.SetAttributes(attribute.Int("vulns.found", len(vulns)))
 	scanSpan.End()
 
@@ -564,6 +566,17 @@ func (s *scanService) attachEventsTo(ctx context.Context, tx shared.DB, vulns []
 
 func (s *scanService) HandleScanResultForVulns(ctx context.Context, tx shared.DB, userID string, userAgent *string, artifact models.Artifact, assetVersion *models.AssetVersion, forest normalize.MerkleForest, dependencyVulns []models.DependencyVuln, asset models.Asset) ([]models.DependencyVuln, []models.DependencyVuln, []models.DependencyVuln, error) {
 	artifactName := artifact.ArtifactName
+
+	// everything this scan is going to update: the vulns it found and the ones the artifact had before
+	scannedIDs := utils.Map(dependencyVulns, func(v models.DependencyVuln) string { return v.CalculateHash().String() })
+	vulnIDs := tx.Raw(
+		"SELECT unnest(?::uuid[]) UNION SELECT dependency_vuln_id FROM artifact_dependency_vulns WHERE artifact_id = ?",
+		pq.Array(scannedIDs), artifact.ID,
+	)
+	if err := repositories.LockDependencyVulns(ctx, tx, vulnIDs); err != nil {
+		return []models.DependencyVuln{}, []models.DependencyVuln{}, []models.DependencyVuln{}, err
+	}
+
 	existingDependencyVulns, err := s.dependencyVulnRepository.ListByAssetAndAssetVersionWithoutEvents(ctx, tx, assetVersion.ID)
 	if err != nil {
 		slog.Error("could not get existing dependencyVulns", "err", err)
@@ -988,7 +1001,7 @@ func (s *scanService) ScanSBOMWithoutSaving(ctx context.Context, bom *cyclonedx.
 	// nothing is persisted here, so this is a forest of exactly one SBOM
 	normalized := normalize.MerkleForest{parsed.Tree}
 
-	vulns, err := s.sbomScanner.Scan(ctx, normalized)
+	vulns, err := s.sbomScanner.Scan(ctx, nil, normalized)
 	if err != nil {
 		return dtos.ScanResponse{}, err
 	}
