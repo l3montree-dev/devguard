@@ -1260,7 +1260,7 @@ func (g *GitlabIntegration) TestAndSave(ctx shared.Context) error {
 		data.URL = "https://" + data.URL
 	}
 
-	git, err := gitlab.NewClient(data.Token, gitlab.WithBaseURL(data.URL))
+	git, err := gitlab.NewClient(data.Token, gitlab.WithBaseURL(data.URL), gitlab.WithHTTPClient(&utils.EgressClient))
 	if err != nil {
 		return err
 	}
