@@ -682,6 +682,38 @@ func (repository *dependencyVulnRepository) GetOpenVulns(ctx context.Context, tx
 	}
 }
 
+// The open vulns which were opened or linked to another artifact. Linking does not touch the vuln, only its event tells.
+func (repository *dependencyVulnRepository) GetOpenVulnsChangedSince(ctx context.Context, tx *gorm.DB, since time.Time, batchSize int) iter.Seq2[[]models.DependencyVuln, error] {
+	return func(yield func([]models.DependencyVuln, error) bool) {
+		db := repository.GetDB(ctx, tx)
+		var ids []uuid.UUID
+		if err := db.Raw(`SELECT id FROM dependency_vulns
+			WHERE state = @open AND (last_state_change >= @since OR id IN (
+				SELECT dependency_vuln_id FROM vuln_events
+				WHERE type = @linked AND artifact_id IS NOT NULL AND created_at >= @since
+			))`,
+			sql.Named("open", dtos.VulnStateOpen),
+			sql.Named("linked", dtos.EventTypeDetectedInArtifact),
+			sql.Named("since", since),
+		).Scan(&ids).Error; err != nil {
+			yield(nil, err)
+			return
+		}
+		for chunk := range slices.Chunk(ids, batchSize) {
+			var vulns []models.DependencyVuln
+			if err := db.Preload("CVE", func(db *gorm.DB) *gorm.DB {
+				return db.Omit("Description", "References")
+			}).Where("id = ANY (?) AND state = ?", pq.Array(chunk), dtos.VulnStateOpen).Find(&vulns).Error; err != nil {
+				yield(nil, err)
+				return
+			}
+			if !yield(vulns, nil) {
+				return
+			}
+		}
+	}
+}
+
 // Returns false once the caller stopped or an error was yielded.
 func (repository *dependencyVulnRepository) pageOpenVulns(ctx context.Context, tx *gorm.DB, cveIDs []string, batchSize int, yield func([]models.DependencyVuln, error) bool) bool {
 	db := repository.GetDB(ctx, tx)

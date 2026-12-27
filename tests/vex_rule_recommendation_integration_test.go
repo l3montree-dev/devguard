@@ -77,6 +77,19 @@ func createDatasetRule(t *testing.T, f *TestFixture, dataset, cveID string, conf
 	return rules[0]
 }
 
+func createAffectedDatasetRule(t *testing.T, f *TestFixture, dataset, cveID string) {
+	t.Helper()
+	rules, skipped, err := transformer.DatasetStatementsToRules(dataset, []schemas.VEXStatement{{
+		Vulnerability:   new(cveID),
+		PathPattern:     schemas.PathPattern{"*", recommendationTestPurl},
+		Status:          schemas.StatusAffected,
+		ActionStatement: new("upgrade"),
+	}})
+	require.NoError(t, err)
+	require.Zero(t, skipped)
+	require.NoError(t, f.DB.Create(&rules[0]).Error)
+}
+
 func assetRulesByKind(t *testing.T, f *TestFixture, assetID uuid.UUID) ([]models.VEXRule, []models.VEXRule) {
 	t.Helper()
 	rules, err := f.App.VexRuleRepository.FindByAssetID(context.Background(), nil, assetID)
@@ -98,18 +111,11 @@ func TestVEXRuleRecommendationDaemon_RecommendsAndAppliesDatasetRules(t *testing
 		_, _, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
 		authoritative := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-2001", dtos.VulnStateOpen)
 		uncertain := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-2002", dtos.VulnStateOpen)
-		celCovered := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-2003", dtos.VulnStateOpen)
+		affected := createRecommendationTestVuln(t, f, asset, assetVersion, "CVE-2026-2003", dtos.VulnStateOpen)
 		rancherRule := createDatasetRule(t, f, "rancher", "CVE-2026-2001", nil)
 		createDatasetRule(t, f, artifact.GlobalCrowdsourcedVexingDataset, "CVE-2026-2002", new(0.5))
 		createDatasetRule(t, f, "rancher", "CVE-2026-2999", nil)
-		datasetCELRules, skipped, err := transformer.DatasetStatementsToRules("rancher", []schemas.VEXStatement{{
-			CELExpression:   new(fmt.Sprintf(`vuln.cveId == "CVE-2026-2003" && vuln.componentPurl == %q`, recommendationTestPurl)),
-			Status:          schemas.StatusAffected,
-			ActionStatement: new("upgrade"),
-		}})
-		require.NoError(t, err)
-		require.Zero(t, skipped)
-		require.NoError(t, f.DB.Create(&datasetCELRules[0]).Error)
+		createAffectedDatasetRule(t, f, "suse", "CVE-2026-2003")
 
 		runner := f.CreateDaemonRunner()
 		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
@@ -133,14 +139,15 @@ func TestVEXRuleRecommendationDaemon_RecommendsAndAppliesDatasetRules(t *testing
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 
-		pathPatternRules, celRules := assetRulesByKind(t, f, asset.ID)
+		var suseRules []models.VEXRule
+		require.NoError(t, f.DB.Where("asset_id = ? AND vex_source = 'suse'", asset.ID).Find(&suseRules).Error)
+		require.Len(t, suseRules, 1)
+		var pathPatternRules []models.VEXRule
+		require.NoError(t, f.DB.Where("asset_id = ? AND vex_source <> 'suse'", asset.ID).Find(&pathPatternRules).Error)
 		require.Len(t, pathPatternRules, 1, "only the recommendation reaching the threshold is copied, once")
 		assert.Equal(t, "rancher", pathPatternRules[0].VexSource)
 		assert.Equal(t, "CVE-2026-2001", *pathPatternRules[0].Vulnerability)
 		assert.True(t, pathPatternRules[0].WasRecommended)
-		require.Len(t, celRules, 1, "a CEL recommendation becomes a CEL rule")
-		assert.Equal(t, "rancher", celRules[0].VexSource)
-		assert.True(t, celRules[0].WasRecommended)
 
 		vuln, err := f.App.DependencyVulnRepository.Read(ctx, nil, authoritative.ID)
 		require.NoError(t, err)
@@ -148,17 +155,17 @@ func TestVEXRuleRecommendationDaemon_RecommendsAndAppliesDatasetRules(t *testing
 		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, uncertain.ID)
 		require.NoError(t, err)
 		assert.Equal(t, dtos.VulnStateOpen, vuln.State, "a recommendation below the threshold is only suggested")
-		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, celCovered.ID)
+		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, affected.ID)
 		require.NoError(t, err)
 		assert.Equal(t, dtos.VulnStateOpen, vuln.State, "an affected statement does not accept the risk")
 		var comments int64
-		require.NoError(t, f.DB.Model(&models.VulnEvent{}).Where("vex_rule_id = ? AND type = ?", celRules[0].ID, dtos.EventTypeComment).Count(&comments).Error)
+		require.NoError(t, f.DB.Model(&models.VulnEvent{}).Where("vex_rule_id = ? AND type = ?", suseRules[0].ID, dtos.EventTypeComment).Count(&comments).Error)
 		assert.Equal(t, int64(1), comments, "it comments the vuln")
 
 		require.NoError(t, f.DB.Delete(&rancherRule).Error)
 		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
-		pathPatternRules, _ = assetRulesByKind(t, f, asset.ID)
+		require.NoError(t, f.DB.Where("asset_id = ? AND vex_source <> 'suse'", asset.ID).Find(&pathPatternRules).Error)
 		assert.Empty(t, pathPatternRules, "a copied rule is deleted once its dataset withdraws the statement")
 		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, authoritative.ID)
 		require.NoError(t, err)
@@ -345,6 +352,16 @@ func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *tes
 			rule = transformer.ToPathPatternRule(rule)
 			require.True(t, rule.IsPathPattern())
 			require.NoError(t, f.DB.Create(&rule).Error)
+
+			for _, celExpression := range []string{`vuln.cveId == "CVE-2026-3001"`, `vuln.cveId == "CVE-2026-3001" && vuln.componentPurl != ""`} {
+				rule.CELExpression = new(celExpression)
+				rule.PathPattern = nil
+				rule.SetPurlIndex(nil)
+				rule.SetVulnerabilityFromCELExpression()
+				rule.EnsureID()
+				withoutPurl := transformer.ToPathPatternRule(rule)
+				require.NoError(t, f.DB.Create(&withoutPurl).Error)
+			}
 		}
 
 		runner := f.CreateDaemonRunner()
@@ -353,7 +370,7 @@ func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *tes
 
 		var internalRules []models.DatasetVEXRule
 		require.NoError(t, f.DB.Where("dataset = ?", models.CrowdsourcedVexingDataset).Find(&internalRules).Error)
-		require.Len(t, internalRules, 1)
+		require.Len(t, internalRules, 1, "a CEL rule and a path pattern without purl do not vote")
 		assert.True(t, internalRules[0].IsPathPattern(), "a path pattern rule votes as path pattern")
 		assert.Equal(t, "CVE-2026-3001", *internalRules[0].Vulnerability)
 		require.NotNil(t, internalRules[0].Confidence)
@@ -362,5 +379,92 @@ func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *tes
 		require.NoError(t, err)
 		require.NotNil(t, recommendation.DatasetVEXRule)
 		assert.Equal(t, models.CrowdsourcedVexingDataset, recommendation.DatasetVEXRule.Dataset)
+	})
+}
+
+func recommendedVulnerabilities(t *testing.T, f *TestFixture) []string {
+	t.Helper()
+	var cveIDs []string
+	require.NoError(t, f.DB.Raw(`SELECT v.cve_id FROM vex_rule_recommendations r JOIN dependency_vulns v ON v.id = r.dependency_vuln_id ORDER BY 1`).Scan(&cveIDs).Error)
+	return cveIDs
+}
+
+func TestVEXRuleRecommendationDaemon_OnlyEvaluatesChangesAgain(t *testing.T) {
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		ctx := context.Background()
+		_, _, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+		runner := f.CreateDaemonRunner()
+		longAgo := time.Now().Add(-10 * time.Hour)
+
+		vulns := make(map[string]models.DependencyVuln)
+		for _, cveID := range []string{"CVE-2026-6001", "CVE-2026-6002", "CVE-2026-6003", "CVE-2026-6004", "CVE-2026-6005"} {
+			vulns[cveID] = createRecommendationTestVuln(t, f, asset, assetVersion, cveID, dtos.VulnStateOpen)
+		}
+		require.NoError(t, f.DB.Exec("UPDATE dependency_vulns SET last_state_change = ?", longAgo).Error)
+		createDatasetRule(t, f, "rancher", "CVE-2026-6001", new(0.5))
+		require.NoError(t, f.DB.Exec("UPDATE dataset_vex_rules SET updated_at = ?", longAgo).Error)
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+		require.Equal(t, []string{"CVE-2026-6001"}, recommendedVulnerabilities(t, f), "the first run evaluates the vulns of all rules")
+
+		// the daemon must not notice these rules, so a recommendation proves that the vuln was evaluated again
+		for _, cveID := range []string{"CVE-2026-6002", "CVE-2026-6003", "CVE-2026-6005"} {
+			createDatasetRule(t, f, "rancher", cveID, new(0.5))
+		}
+		createAffectedDatasetRule(t, f, "suse", "CVE-2026-6004")
+		require.NoError(t, f.DB.Exec("UPDATE dataset_vex_rules SET updated_at = ?", longAgo).Error)
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+		require.Equal(t, []string{"CVE-2026-6001"}, recommendedVulnerabilities(t, f), "nothing changed")
+
+		require.NoError(t, f.DB.Exec("UPDATE dependency_vulns SET last_state_change = now() WHERE cve_id = 'CVE-2026-6002'").Error)
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+		require.Equal(t, []string{"CVE-2026-6001", "CVE-2026-6002"}, recommendedVulnerabilities(t, f), "the vuln was opened")
+
+		linked := vulns["CVE-2026-6003"]
+		event := models.NewDetectedInArtifactEvent(linked.ID, dtos.VulnTypeDependencyVuln, "system", linked.Artifacts[0].ID, nil)
+		require.NoError(t, f.DB.Create(&event).Error)
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+		require.Equal(t, []string{"CVE-2026-6001", "CVE-2026-6002", "CVE-2026-6003"}, recommendedVulnerabilities(t, f), "the vuln was linked to an artifact")
+
+		require.NoError(t, f.DB.Exec("UPDATE dataset_vex_rules SET updated_at = now() WHERE vulnerability = 'CVE-2026-6004'").Error)
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+		require.Equal(t, []string{"CVE-2026-6001", "CVE-2026-6002", "CVE-2026-6003", "CVE-2026-6004"}, recommendedVulnerabilities(t, f), "the rule changed")
+		require.NoError(t, f.DB.Exec("UPDATE dataset_vex_rules SET updated_at = ?", longAgo).Error)
+
+		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
+		require.Equal(t, []string{"CVE-2026-6001", "CVE-2026-6002", "CVE-2026-6003"}, recommendedVulnerabilities(t, f), "the copy replaces the recommendation")
+		var copied models.VEXRule
+		require.NoError(t, f.DB.Where("asset_id = ? AND vex_source = 'suse'", asset.ID).First(&copied).Error)
+		deleteCtx := echo.New().NewContext(httptest.NewRequest("DELETE", "/", nil), httptest.NewRecorder())
+		deleteCtx.SetParamNames("ruleId")
+		deleteCtx.SetParamValues(copied.ID)
+		shared.SetAsset(deleteCtx, asset)
+		require.NoError(t, f.App.VEXRuleController.Delete(deleteCtx))
+		require.Equal(t, []string{"CVE-2026-6001", "CVE-2026-6002", "CVE-2026-6003", "CVE-2026-6004", "CVE-2026-6005"}, recommendedVulnerabilities(t, f), "deleting a copy evaluates the vulns of the asset")
+
+		require.NoError(t, f.DB.Exec("UPDATE dependency_vulns SET state = 'fixed' WHERE cve_id = 'CVE-2026-6001'").Error)
+		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
+		require.Equal(t, []string{"CVE-2026-6002", "CVE-2026-6003", "CVE-2026-6004", "CVE-2026-6005"}, recommendedVulnerabilities(t, f), "a closed vuln has no recommendation")
+
+		// a sync has to keep the timestamp of an unchanged rule, otherwise every run evaluates the vulns of all rules
+		require.NoError(t, f.DB.Exec("DELETE FROM dataset_vex_rules").Error)
+		createDatasetRule(t, f, "rancher", "CVE-2026-7001", new(0.3))
+		createDatasetRule(t, f, "rancher", "CVE-2026-7002", new(0.3))
+		var rules []models.DatasetVEXRule
+		require.NoError(t, f.DB.Order("vulnerability").Find(&rules).Error)
+		require.Len(t, rules, 2)
+		require.NoError(t, f.DB.Exec("UPDATE dataset_vex_rules SET updated_at = ?", longAgo).Error)
+
+		for i := range rules {
+			rules[i].UpdatedAt = time.Time{}
+		}
+		rules[1].Confidence = new(0.7)
+		require.NoError(t, f.DB.Clauses(models.UpsertChangedDatasetVEXRules).Create(&rules).Error)
+
+		var stored []models.DatasetVEXRule
+		require.NoError(t, f.DB.Order("vulnerability").Find(&stored).Error)
+		require.Len(t, stored, 2)
+		assert.WithinDuration(t, longAgo, stored[0].UpdatedAt, time.Second, "an unchanged rule keeps its timestamp")
+		assert.WithinDuration(t, time.Now(), stored[1].UpdatedAt, time.Minute)
+		assert.InDelta(t, 0.7, *stored[1].Confidence, 1e-6)
 	})
 }

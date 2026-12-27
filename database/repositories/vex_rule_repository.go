@@ -20,6 +20,7 @@ import (
 	"database/sql"
 
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -190,16 +191,22 @@ func (r *vexRuleRecommendationRepository) ReplaceByAssetID(ctx context.Context, 
 	})
 }
 
-func (r *vexRuleRecommendationRepository) ReplaceAll(ctx context.Context, tx *gorm.DB, recommendations []models.VEXRuleRecommendation) error {
+func (r *vexRuleRecommendationRepository) ReplaceByDependencyVulnIDs(ctx context.Context, tx *gorm.DB, dependencyVulnIDs []uuid.UUID, recommendations []models.VEXRuleRecommendation) error {
 	return r.GetDB(ctx, tx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&models.VEXRuleRecommendation{}).Error; err != nil {
+		if err := tx.Where("dependency_vuln_id = ANY (?)", pq.Array(dependencyVulnIDs)).Delete(&models.VEXRuleRecommendation{}).Error; err != nil {
 			return err
 		}
 		if len(recommendations) == 0 {
 			return nil
 		}
-		return tx.CreateInBatches(recommendations, 1000).Error
+		// a scan may have stored the same recommendation in the meantime
+		return tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(recommendations, 1000).Error
 	})
+}
+
+func (r *vexRuleRecommendationRepository) DeleteByClosedDependencyVulns(ctx context.Context, tx *gorm.DB) error {
+	return r.GetDB(ctx, tx).Exec(`DELETE FROM vex_rule_recommendations r USING dependency_vulns v
+		WHERE v.id = r.dependency_vuln_id AND v.state != ?`, dtos.VulnStateOpen).Error
 }
 
 func (r *vexRuleRecommendationRepository) DeleteByAssetIDAndDatasetVEXRuleIDs(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasetVEXRuleIDs []string) error {
@@ -299,6 +306,14 @@ func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *g
 	return rules, err
 }
 
+func (r *vexRuleRepository) FindVulnerabilitiesOfChangedDatasetRules(ctx context.Context, tx *gorm.DB, changedSince time.Time) ([]string, error) {
+	var vulnerabilities []string
+	err := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).
+		Where("updated_at >= ? AND vulnerability IS NOT NULL", changedSince).
+		Distinct().Pluck("vulnerability", &vulnerabilities).Error
+	return vulnerabilities, err
+}
+
 // the dataset rules a copy in the asset rules may come from
 func (r *vexRuleRepository) FindDatasetRulesOfAssets(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error) {
 	if len(datasets) == 0 {
@@ -327,7 +342,7 @@ func (r *vexRuleRepository) ReplaceDocumentDatasets(ctx context.Context, tx *gor
 	if len(rules) == 0 {
 		return nil
 	}
-	return db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, UpdateAll: true}).CreateInBatches(rules, 1000).Error
+	return db.Clauses(models.UpsertChangedDatasetVEXRules).CreateInBatches(rules, 1000).Error
 }
 
 // An upstream URL is deleted with its external reference and an instance dataset is not the asset's, like the kind in

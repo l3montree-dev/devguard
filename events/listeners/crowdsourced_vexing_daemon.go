@@ -75,19 +75,22 @@ func (runner *DaemonRunner) computeCrowdsourcedVexingDataset(ctx context.Context
 	})
 }
 
-// A rule without vulnerability, e.g. vuln.risk < 4, does not vote: it is the risk policy of a single asset and would have
-// to be matched against the open vulns of all assets. A copy of an instance dataset does not vote, it would echo its
-// dataset.
+// Only path pattern rules stating a package vote: a CEL rule, e.g. vuln.risk < 4, is the policy of a single asset and the
+// datasets only store path patterns with a purl. A copy of an instance dataset does not vote, it would echo its dataset.
 func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]crowdsourcedVexingWinner, error) {
 	winners := make(map[string]crowdsourcedVexingWinner)
 	var rules []models.VEXRule
-	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ? AND vulnerability IS NOT NULL", dtos.EventTypeReopened).Where(models.AssetOwnVEXRuleCondition).Find(&rules).Error; err != nil {
+	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ? AND path_pattern IS NOT NULL AND vulnerability IS NOT NULL", dtos.EventTypeReopened).Where(models.AssetOwnVEXRuleCondition).Find(&rules).Error; err != nil {
 		return nil, errors.Wrap(err, "failed to fetch the asset rules")
 	}
 	rules, err := runner.expandRootRules(ctx, rules)
 	if err != nil {
 		return nil, err
 	}
+	rules = slices.DeleteFunc(rules, func(rule models.VEXRule) bool {
+		_, hasPurl := schemas.NewPurlIndex(*rule.PathPattern)
+		return !hasPurl
+	})
 	if len(rules) == 0 {
 		return winners, nil
 	}

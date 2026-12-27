@@ -59,11 +59,9 @@ func (s *scanService) copyAutoApplicableRecommendationsOf(ctx context.Context, t
 	return err
 }
 
-// Recommends the dataset rules to the open vulns of the asset, deletes the copies their dataset no longer lists and
-// copies the recommendations reaching the threshold of the asset.
-func SyncRecommendedVEXRules(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository, dependencyVulnRepository shared.DependencyVulnRepository, asset models.Asset) error {
+func RecommendDatasetRulesToAsset(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository, dependencyVulnRepository shared.DependencyVulnRepository, assetID uuid.UUID) error {
 	var vulns []models.DependencyVuln
-	for batch, err := range dependencyVulnRepository.GetAllOpenVulnsByAssetID(ctx, tx, asset.ID, 1000) {
+	for batch, err := range dependencyVulnRepository.GetAllOpenVulnsByAssetID(ctx, tx, assetID, 1000) {
 		if err != nil {
 			return fmt.Errorf("failed to fetch the open vulns of the asset: %w", err)
 		}
@@ -73,8 +71,17 @@ func SyncRecommendedVEXRules(ctx context.Context, tx shared.DB, vexRuleRepositor
 	if err != nil {
 		return err
 	}
-	if err := vexRuleRecommendationRepository.ReplaceByAssetID(ctx, tx, asset.ID, recommendations); err != nil {
+	if err := vexRuleRecommendationRepository.ReplaceByAssetID(ctx, tx, assetID, recommendations); err != nil {
 		return fmt.Errorf("failed to store the recommendations: %w", err)
+	}
+	return nil
+}
+
+// Recommends the dataset rules to the open vulns of the asset, deletes the copies their dataset no longer lists and
+// copies the recommendations reaching the threshold of the asset.
+func SyncRecommendedVEXRules(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository, dependencyVulnRepository shared.DependencyVulnRepository, asset models.Asset) error {
+	if err := RecommendDatasetRulesToAsset(ctx, tx, vexRuleRepository, vexRuleRecommendationRepository, dependencyVulnRepository, asset.ID); err != nil {
+		return err
 	}
 	if err := DeleteUnlistedRecommendedVEXRules(ctx, tx, vexRuleRepository, dependencyVulnRepository, []uuid.UUID{asset.ID}); err != nil {
 		return err

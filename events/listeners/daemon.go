@@ -208,6 +208,8 @@ func (runner *DaemonRunner) RegisterJobs(schedule bool) error {
 		{events.TopicAssetTicketSettingsChanged, runner.enqueueStep(events.TopicPipelineSyncTickets)},
 		// components are not part of an import, the sync derives them from the imported sboms
 		{events.TopicAssetImported, runner.enqueueDaemon(events.TopicSyncComponents)},
+		// the imported vulns keep their timestamps, so the recommendation daemon does not notice them
+		{events.TopicAssetImported, job("could not recommend the dataset rules to the imported asset", runner.recommendDatasetRulesToImportedAsset)},
 		{events.TopicArtifactDeleted, runner.enqueueCleanup()},
 		{events.TopicAssetVersionDeleted, runner.enqueueCleanup()},
 		{events.TopicArtifactDeleted, runner.enqueueStep(events.TopicPipelineApplyArtifactLabelRules)},

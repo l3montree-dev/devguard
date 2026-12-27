@@ -476,6 +476,69 @@ func (_c *VEXRuleRecommendationRepository_Delete_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
+// DeleteBatch provides a mock function for the type VEXRuleRecommendationRepository
+func (_mock *VEXRuleRecommendationRepository) DeleteBatch(ctx context.Context, tx shared.DB, ids []models.VEXRuleRecommendation) error {
+	ret := _mock.Called(ctx, tx, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteBatch")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.VEXRuleRecommendation) error); ok {
+		r0 = returnFunc(ctx, tx, ids)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// VEXRuleRecommendationRepository_DeleteBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteBatch'
+type VEXRuleRecommendationRepository_DeleteBatch_Call struct {
+	*mock.Call
+}
+
+// DeleteBatch is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - ids []models.VEXRuleRecommendation
+func (_e *VEXRuleRecommendationRepository_Expecter) DeleteBatch(ctx any, tx any, ids any) *VEXRuleRecommendationRepository_DeleteBatch_Call {
+	return &VEXRuleRecommendationRepository_DeleteBatch_Call{Call: _e.mock.On("DeleteBatch", ctx, tx, ids)}
+}
+
+func (_c *VEXRuleRecommendationRepository_DeleteBatch_Call) Run(run func(ctx context.Context, tx shared.DB, ids []models.VEXRuleRecommendation)) *VEXRuleRecommendationRepository_DeleteBatch_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []models.VEXRuleRecommendation
+		if args[2] != nil {
+			arg2 = args[2].([]models.VEXRuleRecommendation)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_DeleteBatch_Call) Return(err error) *VEXRuleRecommendationRepository_DeleteBatch_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_DeleteBatch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, ids []models.VEXRuleRecommendation) error) *VEXRuleRecommendationRepository_DeleteBatch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteByAssetIDAndDatasetVEXRuleIDs provides a mock function for the type VEXRuleRecommendationRepository
 func (_mock *VEXRuleRecommendationRepository) DeleteByAssetIDAndDatasetVEXRuleIDs(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasetVEXRuleIDs []string) error {
 	ret := _mock.Called(ctx, tx, assetID, datasetVEXRuleIDs)
@@ -545,37 +608,36 @@ func (_c *VEXRuleRecommendationRepository_DeleteByAssetIDAndDatasetVEXRuleIDs_Ca
 	return _c
 }
 
-// DeleteBatch provides a mock function for the type VEXRuleRecommendationRepository
-func (_mock *VEXRuleRecommendationRepository) DeleteBatch(ctx context.Context, tx shared.DB, ids []models.VEXRuleRecommendation) error {
-	ret := _mock.Called(ctx, tx, ids)
+// DeleteByClosedDependencyVulns provides a mock function for the type VEXRuleRecommendationRepository
+func (_mock *VEXRuleRecommendationRepository) DeleteByClosedDependencyVulns(ctx context.Context, tx shared.DB) error {
+	ret := _mock.Called(ctx, tx)
 
 	if len(ret) == 0 {
-		panic("no return value specified for DeleteBatch")
+		panic("no return value specified for DeleteByClosedDependencyVulns")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.VEXRuleRecommendation) error); ok {
-		r0 = returnFunc(ctx, tx, ids)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB) error); ok {
+		r0 = returnFunc(ctx, tx)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// VEXRuleRecommendationRepository_DeleteBatch_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteBatch'
-type VEXRuleRecommendationRepository_DeleteBatch_Call struct {
+// VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteByClosedDependencyVulns'
+type VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call struct {
 	*mock.Call
 }
 
-// DeleteBatch is a helper method to define mock.On call
+// DeleteByClosedDependencyVulns is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - ids []models.VEXRuleRecommendation
-func (_e *VEXRuleRecommendationRepository_Expecter) DeleteBatch(ctx any, tx any, ids any) *VEXRuleRecommendationRepository_DeleteBatch_Call {
-	return &VEXRuleRecommendationRepository_DeleteBatch_Call{Call: _e.mock.On("DeleteBatch", ctx, tx, ids)}
+func (_e *VEXRuleRecommendationRepository_Expecter) DeleteByClosedDependencyVulns(ctx any, tx any) *VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call {
+	return &VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call{Call: _e.mock.On("DeleteByClosedDependencyVulns", ctx, tx)}
 }
 
-func (_c *VEXRuleRecommendationRepository_DeleteBatch_Call) Run(run func(ctx context.Context, tx shared.DB, ids []models.VEXRuleRecommendation)) *VEXRuleRecommendationRepository_DeleteBatch_Call {
+func (_c *VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call) Run(run func(ctx context.Context, tx shared.DB)) *VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -585,25 +647,20 @@ func (_c *VEXRuleRecommendationRepository_DeleteBatch_Call) Run(run func(ctx con
 		if args[1] != nil {
 			arg1 = args[1].(shared.DB)
 		}
-		var arg2 []models.VEXRuleRecommendation
-		if args[2] != nil {
-			arg2 = args[2].([]models.VEXRuleRecommendation)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *VEXRuleRecommendationRepository_DeleteBatch_Call) Return(err error) *VEXRuleRecommendationRepository_DeleteBatch_Call {
+func (_c *VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call) Return(err error) *VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *VEXRuleRecommendationRepository_DeleteBatch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, ids []models.VEXRuleRecommendation) error) *VEXRuleRecommendationRepository_DeleteBatch_Call {
+func (_c *VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB) error) *VEXRuleRecommendationRepository_DeleteByClosedDependencyVulns_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1518,69 +1575,6 @@ func (_c *VEXRuleRecommendationRepository_Read_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
-// ReplaceAll provides a mock function for the type VEXRuleRecommendationRepository
-func (_mock *VEXRuleRecommendationRepository) ReplaceAll(ctx context.Context, tx shared.DB, recommendations []models.VEXRuleRecommendation) error {
-	ret := _mock.Called(ctx, tx, recommendations)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ReplaceAll")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []models.VEXRuleRecommendation) error); ok {
-		r0 = returnFunc(ctx, tx, recommendations)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// VEXRuleRecommendationRepository_ReplaceAll_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceAll'
-type VEXRuleRecommendationRepository_ReplaceAll_Call struct {
-	*mock.Call
-}
-
-// ReplaceAll is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - recommendations []models.VEXRuleRecommendation
-func (_e *VEXRuleRecommendationRepository_Expecter) ReplaceAll(ctx any, tx any, recommendations any) *VEXRuleRecommendationRepository_ReplaceAll_Call {
-	return &VEXRuleRecommendationRepository_ReplaceAll_Call{Call: _e.mock.On("ReplaceAll", ctx, tx, recommendations)}
-}
-
-func (_c *VEXRuleRecommendationRepository_ReplaceAll_Call) Run(run func(ctx context.Context, tx shared.DB, recommendations []models.VEXRuleRecommendation)) *VEXRuleRecommendationRepository_ReplaceAll_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 []models.VEXRuleRecommendation
-		if args[2] != nil {
-			arg2 = args[2].([]models.VEXRuleRecommendation)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *VEXRuleRecommendationRepository_ReplaceAll_Call) Return(err error) *VEXRuleRecommendationRepository_ReplaceAll_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *VEXRuleRecommendationRepository_ReplaceAll_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, recommendations []models.VEXRuleRecommendation) error) *VEXRuleRecommendationRepository_ReplaceAll_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // ReplaceByAssetID provides a mock function for the type VEXRuleRecommendationRepository
 func (_mock *VEXRuleRecommendationRepository) ReplaceByAssetID(ctx context.Context, tx shared.DB, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation) error {
 	ret := _mock.Called(ctx, tx, assetID, recommendations)
@@ -1646,6 +1640,75 @@ func (_c *VEXRuleRecommendationRepository_ReplaceByAssetID_Call) Return(err erro
 }
 
 func (_c *VEXRuleRecommendationRepository_ReplaceByAssetID_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, recommendations []models.VEXRuleRecommendation) error) *VEXRuleRecommendationRepository_ReplaceByAssetID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReplaceByDependencyVulnIDs provides a mock function for the type VEXRuleRecommendationRepository
+func (_mock *VEXRuleRecommendationRepository) ReplaceByDependencyVulnIDs(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, recommendations []models.VEXRuleRecommendation) error {
+	ret := _mock.Called(ctx, tx, dependencyVulnIDs, recommendations)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReplaceByDependencyVulnIDs")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []models.VEXRuleRecommendation) error); ok {
+		r0 = returnFunc(ctx, tx, dependencyVulnIDs, recommendations)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceByDependencyVulnIDs'
+type VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call struct {
+	*mock.Call
+}
+
+// ReplaceByDependencyVulnIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - dependencyVulnIDs []uuid.UUID
+//   - recommendations []models.VEXRuleRecommendation
+func (_e *VEXRuleRecommendationRepository_Expecter) ReplaceByDependencyVulnIDs(ctx any, tx any, dependencyVulnIDs any, recommendations any) *VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call {
+	return &VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call{Call: _e.mock.On("ReplaceByDependencyVulnIDs", ctx, tx, dependencyVulnIDs, recommendations)}
+}
+
+func (_c *VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call) Run(run func(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, recommendations []models.VEXRuleRecommendation)) *VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 []models.VEXRuleRecommendation
+		if args[3] != nil {
+			arg3 = args[3].([]models.VEXRuleRecommendation)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call) Return(err error) *VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, dependencyVulnIDs []uuid.UUID, recommendations []models.VEXRuleRecommendation) error) *VEXRuleRecommendationRepository_ReplaceByDependencyVulnIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }

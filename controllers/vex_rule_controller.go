@@ -461,6 +461,12 @@ func (c *VEXRuleController) Delete(ctx shared.Context) error {
 	if err := c.vexRuleRepository.Delete(reqCtx, tx, rule); err != nil {
 		return echo.NewHTTPError(500, "failed to delete VEX rule").WithInternal(err)
 	}
+	// deleting a copy which only commented a vuln does not change the vuln, the recommendation daemon would not notice it
+	if rule.WasRecommended {
+		if err := services.RecommendDatasetRulesToAsset(reqCtx, tx, c.vexRuleRepository, c.vexRuleRecommendationRepository, c.dependencyVulnRepository, asset.ID); err != nil {
+			return echo.NewHTTPError(500, "failed to recommend the dataset rules again").WithInternal(err)
+		}
+	}
 
 	if err := tx.Commit().Error; err != nil {
 		return echo.NewHTTPError(500, "failed to commit VEX rule deletion").WithInternal(err)

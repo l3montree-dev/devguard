@@ -22,6 +22,7 @@ import (
 	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/utils"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -63,7 +64,17 @@ type DatasetVEXRule struct {
 	Timestamp       *time.Time             `json:"timestamp"`
 	Confidence      *float64               `json:"confidence" gorm:"type:real"`
 
+	// the recommendation daemon only evaluates changed rules again, write rules with UpsertChangedDatasetVEXRules
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// Every sync writes all rules of a dataset again, an unchanged one has to keep its updated_at.
+var UpsertChangedDatasetVEXRules = clause.OnConflict{
+	Columns:   []clause.Column{{Name: "id"}},
+	UpdateAll: true,
+	Where: clause.Where{Exprs: []clause.Expression{
+		clause.Expr{SQL: "to_jsonb(dataset_vex_rules) - 'updated_at' IS DISTINCT FROM to_jsonb(excluded) - 'updated_at'"},
+	}},
 }
 
 func (DatasetVEXRule) TableName() string {
