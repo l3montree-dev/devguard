@@ -43,6 +43,7 @@ func NewDependencyVulnRepository(db *gorm.DB) *dependencyVulnRepository {
 // ids is a subquery returning the ids of the vulns.
 func LockDependencyVulns(ctx context.Context, tx *gorm.DB, ids *gorm.DB) error {
 	var locked []uuid.UUID
+	// nosemgrep: sql-use-of-where-in -- ids is a subquery, not a slice
 	err := tx.WithContext(ctx).Model(&models.DependencyVuln{}).
 		Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).
 		Where("id IN (?)", ids).
