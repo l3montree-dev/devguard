@@ -103,6 +103,9 @@ func (githubOrgClient *githubBatchClient) ListRepositories(
 
 			result, err := fetchAllRepos(ctx, client)
 			if err != nil {
+				// one broken installation, e.g. one which was uninstalled on github without the
+				// webhook reaching us, must not hide the repositories of the healthy ones
+				slog.Warn("could not list the repositories of a github app installation, skipping it", "installationId", client.githubAppInstallationID, "err", err)
 				return nil, nil
 			}
 
@@ -174,6 +177,30 @@ func NewGithubClient(installationID int) (githubClient, error) {
 		Client:                  client,
 		githubAppInstallationID: installationID,
 	}, nil
+}
+
+// installationExists asks github, authenticated as the app itself, whether the installation
+// still exists. An uninstalled one answers 404.
+func installationExists(ctx context.Context, installationID int) (bool, error) {
+	appID, err := strconv.Atoi(os.Getenv("GITHUB_APP_ID"))
+	if err != nil {
+		return false, fmt.Errorf("invalid GITHUB_APP_ID: %w", err)
+	}
+
+	itr, err := ghinstallation.NewAppsTransportKeyFromFile(http.DefaultTransport, int64(appID), os.Getenv("GITHUB_PRIVATE_KEY"))
+	if err != nil {
+		return false, err
+	}
+	client := github.NewClient(&http.Client{Transport: otelhttp.NewTransport(utils.EgressRoundTripper{R: itr})})
+
+	_, resp, err := client.Apps.GetInstallation(ctx, int64(installationID))
+	if resp != nil && resp.StatusCode == http.StatusNotFound {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // listUserInstallations exchanges the oauth code of the GitHub App for a user token and returns

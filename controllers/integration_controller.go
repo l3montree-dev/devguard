@@ -112,6 +112,25 @@ func (c *IntegrationController) FinishInstallation(ctx shared.Context) error {
 	return ctx.JSON(200, "Installation finished")
 }
 
+// @Summary Delete a GitHub app installation
+// @Tags Integrations
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param github_installation_id path int true "GitHub app installation ID"
+// @Success 200
+// @Router /organizations/{organization}/integrations/github/{github_installation_id}/ [delete]
+func (c *IntegrationController) DeleteGithubInstallation(ctx shared.Context) error {
+	thirdPartyIntegration := shared.GetThirdPartyIntegration(ctx)
+	gh := thirdPartyIntegration.GetIntegration(shared.GitHubIntegrationID)
+	if gh == nil {
+		return ctx.JSON(404, "GitHub integration not enabled")
+	}
+
+	return gh.(*githubint.GithubIntegration).DeleteInstallation(ctx)
+}
+
 // @Summary Handle incoming third-party integration webhook
 // @Tags Integrations
 // @Success 200 {string} string
