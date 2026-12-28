@@ -313,6 +313,7 @@ func GetAndWriteConfigFile(ctx context.Context, configFileName string, assetName
 
 var unsecureCheckovConfigProperties = []string{
 	"external-checks-git",
+	"external-checks-dir",
 }
 
 var unsecureTrivyConfigProperties = []string{
