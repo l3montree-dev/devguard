@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.21.1] - 2026-12-28
+
+Thanks to external contributor [@dakshhhhh16](https://github.com/dakshhhhh16) for fixing deadlocks and hangs of parallel scans, and making dead GitHub App installations removable! 🎉
+
+### Added
+
+- **MCP server (preview)** — AI assistants can connect to DevGuard via the Model Context Protocol at `/api/v1/mcp/` (streamable HTTP) with a bearer token. The tools list organizations, projects, assets, asset versions and vulnerabilities, create projects and assets, and accept, comment or mark vulnerabilities as false positive. They run with the permissions and scopes of the token. The endpoint is enabled by default, set `MCP_ENABLED=false` to disable it
+- **Remove dead GitHub App installations** — `DELETE /organizations/{org}/integrations/github/{installationID}/` removes an installation, including its repository connections, which was uninstalled on GitHub without DevGuard receiving the webhook. Installations which still exist on GitHub are rejected with `409`. Requires the admin role
+- **`EGRESS_ALLOW_LOOPBACK`** — set to `true` if DevGuard has to reach a service on the same server, e.g. a self-hosted GitLab. Organization admins can then reach every HTTP service listening on localhost, including the admin API of Kratos, so loopback addresses stay blocked by default
+
+### Changed
+
+- **Faster VEX recommendations** — the recommendation daemon only evaluates vulnerabilities again if they, their artifacts or a matching dataset rule changed, instead of all open vulnerabilities on every run. The first run after the upgrade still evaluates the vulnerabilities of all dataset rules
+- **VEX datasets only contain path pattern rules** — CEL rules no longer vote in crowdsourced vexing, and CEL statements in datasets of the exploitability exchange are ignored. CEL rules of an asset still work as before
+- `POST /organizations/{org}/projects/` returns the same project format as the other project endpoints, so internal fields such as `organizationId` and `state` are no longer part of the response
+- The openCode container images moved to `registry.opencode.de/open-code/devguard/devguard-api-server`, `devguard-cli verify-digests` checks the new location
+
+### Fixed
+
+- **Deadlocks between parallel scans** — parallel scans and the asset pipeline locked the same rows in a different order, so PostgreSQL aborted one of them with a deadlock error (`40P01`)
+- **Parallel scans hanging forever** — every scan needed a second database connection while holding one for its transaction, so enough parallel scans could exhaust the connection pool and wait for each other
+- **Justification missing in the VEX export** — the CycloneDX VEX export did not contain the mechanical justification of false positives, so it was lost on import. `vulnerable_code_cannot_be_controlled_by_adversary` is still not exported, since CycloneDX has no matching justification
+
+---
+
 ## [v1.21.0] - 2026-12-22
 
 Thanks to external contributors [@dakshhhhh16](https://github.com/dakshhhhh16) for syncing the archived state of GitLab projects and groups and for making organizations with webhooks or invitations deletable, [@jay23606](https://github.com/jay23606) for fixing the asset sync of re-synced external projects and the outdated OpenSSF Scorecard scores, and [@nn3s](https://github.com/nn3s) for fixing the PostgreSQL port in `docker-compose.yaml`! 🎉
