@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.21.2] - 2026-12-28
+
+Replaces v1.21.1, for which no release binaries were published. It contains all changes of v1.21.1.
+
+### Fixed
+
+- **Scanner image not reproducible** — since v1.21.0, the scanner images on `ghcr.io` and `registry.opencode.de` had different digests, because git was compiled separately for each of them. The binaries only differed in their build ID. Both images now ship the same prebuilt git, so their digests match again and can be checked with `devguard-cli verify-digests --tag v1.21.2`
+
+---
+
 ## [v1.21.1] - 2026-12-28
 
 Thanks to external contributor [@dakshhhhh16](https://github.com/dakshhhhh16) for fixing deadlocks and hangs of parallel scans, and making dead GitHub App installations removable! 🎉
