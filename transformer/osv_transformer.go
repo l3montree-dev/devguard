@@ -377,6 +377,9 @@ func MaliciousAffectedComponentFromOSV(osv *dtos.OSV, maliciousPackageID string)
 	affectedComponents := make([]models.MaliciousAffectedComponent, 0)
 	for _, affected := range osv.Affected {
 		for _, c := range affectedComponentsFromAffected(affected) {
+			if name, ok := strings.CutPrefix(c.PurlWithoutVersion, "pkg:pypi/"); ok {
+				c.PurlWithoutVersion = "pkg:pypi/" + normalize.PyPIName(name)
+			}
 			m := models.MaliciousAffectedComponent{
 				MaliciousPackageID: maliciousPackageID,
 				PurlWithoutVersion: c.PurlWithoutVersion,

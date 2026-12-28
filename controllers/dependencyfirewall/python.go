@@ -29,6 +29,7 @@ import (
 
 	pep440 "github.com/aquasecurity/go-pep440-version"
 	"github.com/l3montree-dev/devguard/database/models"
+	"github.com/l3montree-dev/devguard/normalize"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
@@ -45,7 +46,6 @@ const (
 var (
 	pypiProxyPrefixRe   = regexp.MustCompile(`^/api/v1/dependency-proxy/[^/]+/pypi(?:/|$)`)
 	pypiFilenameRe      = regexp.MustCompile(`^(.+?)-(\d[^-]*?)(?:-.+\.whl|\.zip|\.tar(?:\.gz|\.bz2|\.xz|\.lz|\.lzma)?|\.t[bgx]z|\.tlz)$`)
-	pypiNameSeparatorRe = regexp.MustCompile(`[-_.]+`)
 	// matches only the scheme and authority of an absolute (or scheme-relative) URL,
 	// so the upstream path is preserved when the URL is rewritten onto the proxy.
 	pypiAbsoluteURLRe = regexp.MustCompile(`(?:https?:)?//[^/"'\s#]+`)
@@ -117,20 +117,16 @@ func (pypiEcosystem) MatchesVersion(comp models.MaliciousAffectedComponent, vers
 func (pypiEcosystem) parsePackage(path string) (string, string) {
 	path = strings.TrimPrefix(path, "/")
 	if after, ok := strings.CutPrefix(path, "simple/"); ok {
-		return normalizePyPIName(strings.TrimSuffix(after, "/")), ""
+		return normalize.PyPIName(strings.TrimSuffix(after, "/")), ""
 	} else if strings.HasPrefix(path, "packages/") {
 
 		filename := strings.TrimSuffix(filepath.Base(path), ".metadata")
 		matches := pypiFilenameRe.FindStringSubmatch(filename)
 		if len(matches) > 2 {
-			return normalizePyPIName(matches[1]), matches[2]
+			return normalize.PyPIName(matches[1]), matches[2]
 		}
 	}
 	return "", ""
-}
-
-func normalizePyPIName(name string) string {
-	return strings.ToLower(pypiNameSeparatorRe.ReplaceAllString(name, "-"))
 }
 
 func (pypiEcosystem) packageIdentifier(packageName, version string) string {
@@ -322,7 +318,7 @@ func (d *PythonDependencyProxyController) ProxyPyPISimple(c shared.Context) erro
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to load dependency proxy configuration")
 	}
 
-	pkgName := normalizePyPIName(c.Param("package"))
+	pkgName := normalize.PyPIName(c.Param("package"))
 	requestPath := pypi.trimPrefix(c.Request().URL.Path)
 
 	ctx, span := depProxyTracer.Start(c.Request().Context(), "dependency-proxy.pypi",

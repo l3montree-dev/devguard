@@ -4,10 +4,17 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/package-url/packageurl-go"
 )
+
+var pypiNameSeparatorRe = regexp.MustCompile(`[-_.]+`)
+
+func PyPIName(name string) string {
+	return strings.ToLower(pypiNameSeparatorRe.ReplaceAllString(name, "-"))
+}
 
 type VersionInterpretationType string
 
