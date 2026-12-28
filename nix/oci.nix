@@ -34,13 +34,23 @@ rec {
   # venv's python313 (~140 MB) - plus perl and docs.
   # contrib/libgit-{rs,sys} is never built, but its Cargo.lock files make
   # trivy report the crates in them (libgit, libz-sys, ...) as image contents.
-  # doInstallCheck: same source upstream already tested; only files are removed.
-  gitForImage = pkgs.gitMinimal.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
-      rm -rf $out/share/git/contrib/libgit-rs $out/share/git/contrib/libgit-sys
-    '';
-    doInstallCheck = false;
-  });
+  # Copied rather than overrideAttrs: an override is not in cache.nixos.org, so
+  # GitHub and GitLab would each compile git, with differing build IDs, and
+  # verify-digests would fail.
+  # git embeds its own store path, so the copy must be repointed at itself or
+  # the original ends up in the image too. Keeping the derivation name keeps the
+  # path length identical, which makes patching the binaries safe.
+  gitForImage =
+    pkgs.runCommand pkgs.gitMinimal.name { disallowedReferences = [ pkgs.gitMinimal ]; }
+      ''
+        cp -a ${pkgs.gitMinimal} $out
+        chmod -R u+w $out
+        rm -rf $out/share/git/contrib/libgit-rs $out/share/git/contrib/libgit-sys
+        find $out -type f -exec sed -i "s|${pkgs.gitMinimal}|$out|g" {} +
+        find $out -type l -lname "${pkgs.gitMinimal}*" | while read -r link; do
+          ln -sfn "$(readlink "$link" | sed "s|${pkgs.gitMinimal}|$out|")" "$link"
+        done
+      '';
 
   trivyFromSource = import ./trivy.nix { inherit pkgs buildGo127Module; };
   craneFromSource = import ./crane.nix { inherit pkgs buildGo127Module; };
