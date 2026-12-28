@@ -552,14 +552,22 @@ func (g *projectRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, extern
 	}
 
 	existingMap := make(map[string]uuid.UUID)
+	existingOrgs := make(map[string]uuid.UUID)
 	for _, p := range existingProjects {
 		existingMap[*p.ExternalEntityID] = p.ID
+		existingOrgs[*p.ExternalEntityID] = p.OrganizationID
+	}
+
+	for _, p := range projects {
+		if orgID, ok := existingOrgs[*p.ExternalEntityID]; ok && orgID != p.OrganizationID {
+			return nil, nil, fmt.Errorf("project %s of provider %s belongs to another organization", *p.ExternalEntityID, externalProviderID)
+		}
 	}
 
 	err = g.Upsert(ctx, tx, &projects, []clause.Column{
 		{Name: "external_entity_provider_id"},
 		{Name: "external_entity_id"},
-	}, []string{"name", "description", "organization_id", "external_entity_parent_id", "avatar", "state"})
+	}, []string{"name", "description", "external_entity_parent_id", "avatar", "state"})
 	if err != nil {
 		return nil, nil, err
 	}

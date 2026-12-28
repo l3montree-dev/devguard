@@ -325,14 +325,31 @@ func (repository *assetRepository) GetAssetsWithVulnSharingEnabled(ctx context.C
 
 func (repository *assetRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, externalProviderID string, assets []*models.Asset) ([]*models.Asset, []*models.Asset, error) {
 	var existingAssets []models.Asset
-	err := repository.GetDB(ctx, tx).Where("external_entity_id = ANY (?) AND external_entity_provider_id = ?", pq.Array(utils.Map(assets, func(a *models.Asset) *string { return a.ExternalEntityID })), externalProviderID).Find(&existingAssets).Error
+	err := repository.GetDB(ctx, tx).Joins("Project").Where("assets.external_entity_id = ANY (?) AND assets.external_entity_provider_id = ?", pq.Array(utils.Map(assets, func(a *models.Asset) *string { return a.ExternalEntityID })), externalProviderID).Find(&existingAssets).Error
 	if err != nil {
 		return nil, nil, err
 	}
 
-	existingMap := make(map[string]bool)
+	var targetProjects []models.Project
+	err = repository.GetDB(ctx, tx).Where("id = ANY (?)", pq.Array(utils.Map(assets, func(a *models.Asset) uuid.UUID { return a.ProjectID }))).Find(&targetProjects).Error
+	if err != nil {
+		return nil, nil, err
+	}
+
+	targetOrgs := make(map[uuid.UUID]uuid.UUID)
+	for _, p := range targetProjects {
+		targetOrgs[p.ID] = p.OrganizationID
+	}
+
+	existingOrgs := make(map[string]uuid.UUID)
 	for _, a := range existingAssets {
-		existingMap[*a.ExternalEntityID] = true
+		existingOrgs[*a.ExternalEntityID] = a.Project.OrganizationID
+	}
+
+	for _, a := range assets {
+		if orgID, ok := existingOrgs[*a.ExternalEntityID]; ok && orgID != targetOrgs[a.ProjectID] {
+			return nil, nil, fmt.Errorf("asset %s of provider %s belongs to another organization", *a.ExternalEntityID, externalProviderID)
+		}
 	}
 
 	err = repository.Upsert(ctx, tx, &assets, []clause.Column{
@@ -346,7 +363,7 @@ func (repository *assetRepository) UpsertSplit(ctx context.Context, tx *gorm.DB,
 	newAssets := make([]*models.Asset, 0)
 	updatedAssets := make([]*models.Asset, 0)
 	for _, a := range assets {
-		if !existingMap[*a.ExternalEntityID] {
+		if _, exists := existingOrgs[*a.ExternalEntityID]; !exists {
 			newAssets = append(newAssets, a)
 		} else {
 			updatedAssets = append(updatedAssets, a)
