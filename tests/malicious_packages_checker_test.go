@@ -149,3 +149,32 @@ func TestMaliciousPackageChecker(t *testing.T) {
 		})
 	}
 }
+
+func TestMaliciousPackageCheckerDottedPyPIName(t *testing.T) {
+	t.Parallel()
+	db, _, terminate := InitDatabaseContainer("../initdb.sql")
+	defer terminate()
+
+	entry := dtos.OSV{
+		ID: "MAL-TEST-DOT-001",
+		Affected: []dtos.Affected{
+			{Package: dtos.Package{Ecosystem: "PyPI", Name: "evil.package"}},
+		},
+		Published: time.Now(),
+		Modified:  time.Now(),
+	}
+	assert.Nil(t, db.Create(&models.MaliciousPackage{ID: entry.ID, Published: entry.Published, Modified: entry.Modified}).Error)
+	components := transformer.MaliciousAffectedComponentFromOSV(&entry, entry.ID)
+	assert.Nil(t, db.Create(&components).Error)
+
+	checker, err := vulndb.NewMaliciousPackageChecker(repositories.NewMaliciousPackageRepository(db))
+	assert.Nil(t, err)
+
+	for _, name := range []string{"evil.package", "evil-package", "Evil_Package"} {
+		t.Run(name, func(t *testing.T) {
+			found, err := checker.GetMaliciousComponents(context.Background(), "pypi", name)
+			assert.Nil(t, err)
+			assert.NotEmpty(t, found)
+		})
+	}
+}
