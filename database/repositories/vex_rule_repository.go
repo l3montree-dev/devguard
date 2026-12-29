@@ -549,8 +549,10 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, asset
 			COALESCE(e.products, d.products) AS products
 		FROM (
 			SELECT dataset AS name, COUNT(*) AS rule_count, MAX(updated_at) AS updated_at, BOOL_OR(asset_id IS NOT NULL) AS asset_scoped,
-				jsonb_agg(DISTINCT stated_package ORDER BY stated_package) FILTER (WHERE asset_id IS NOT NULL AND stated_package <> '') AS products
-			FROM dataset_vex_rules
+				-- aggregated separately, a DISTINCT here would read all instance rules in the order of an index
+				(SELECT jsonb_agg(DISTINCT p.stated_package ORDER BY p.stated_package) FROM dataset_vex_rules p
+				WHERE p.asset_id = @asset AND p.dataset = r.dataset AND p.stated_package <> '') AS products
+			FROM dataset_vex_rules r
 			WHERE asset_id IS NULL OR asset_id = @asset
 			GROUP BY dataset
 		) d

@@ -289,6 +289,56 @@ func TestVEXRuleController_DeleteUploadedDataset(t *testing.T) {
 	})
 }
 
+func TestVEXRuleRepository_ListDatasets(t *testing.T) {
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		_, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
+		otherAsset := f.CreateAsset(project.ID, "other-asset")
+
+		createDatasetRule(t, f, "rancher", "CVE-2026-6001", nil)
+		createDatasetRule(t, f, "rancher", "CVE-2026-6002", nil)
+		createAssetDatasetRule(t, f, asset, "upload.json", "CVE-2026-6003")
+		createAssetDatasetRule(t, f, asset, "upload.json", "CVE-2026-6004")
+		otherPackage := createAssetDatasetRule(t, f, asset, "upload.json", "CVE-2026-6005")
+		require.NoError(t, f.DB.Model(&otherPackage).UpdateColumn("stated_package", "pkg:npm/a@1.0.0").Error)
+		withoutPackage := createAssetDatasetRule(t, f, asset, "upload.json", "CVE-2026-6006")
+		require.NoError(t, f.DB.Model(&withoutPackage).UpdateColumn("stated_package", "").Error)
+		othersUpload := createAssetDatasetRule(t, f, otherAsset, "upload.json", "CVE-2026-6007")
+		require.NoError(t, f.DB.Model(&othersUpload).UpdateColumn("stated_package", "pkg:npm/other@1.0.0").Error)
+		createAssetDatasetRule(t, f, otherAsset, "other.json", "CVE-2026-6008")
+		upstream := createAssetDatasetRule(t, f, asset, "https://example.com/vex.json", "CVE-2026-6009")
+		require.NoError(t, f.DB.Create(&models.ExternalReference{AssetID: asset.ID, URL: upstream.Dataset, Type: dtos.ExternalReferenceTypeOpenVEX, Products: []string{"product"}}).Error)
+		require.NoError(t, f.DB.Create(&models.ExternalReference{AssetID: asset.ID, URL: "https://example.com/broken.json", Type: dtos.ExternalReferenceTypeOpenVEX, Error: new("not found")}).Error)
+
+		datasets, err := f.App.VexRuleRepository.ListDatasets(context.Background(), nil, asset.ID)
+		require.NoError(t, err)
+
+		byName := map[string]dtos.VEXDataset{}
+		for _, dataset := range datasets {
+			byName[dataset.Name] = dataset
+		}
+		require.Len(t, byName, 4, "the documents of another asset are not listed")
+
+		assert.Equal(t, dtos.VEXDatasetKindInstance, byName["rancher"].Kind)
+		assert.Equal(t, int64(2), byName["rancher"].RuleCount)
+		assert.NotNil(t, byName["rancher"].UpdatedAt)
+		assert.Empty(t, byName["rancher"].Products)
+
+		assert.Equal(t, dtos.VEXDatasetKindUpload, byName["upload.json"].Kind)
+		assert.Equal(t, int64(4), byName["upload.json"].RuleCount)
+		assert.Equal(t, []string{"pkg:npm/a@1.0.0", recommendationTestPurl}, byName["upload.json"].Products)
+
+		assert.Equal(t, dtos.VEXDatasetKindURL, byName[upstream.Dataset].Kind)
+		assert.Equal(t, int64(1), byName[upstream.Dataset].RuleCount)
+		assert.Equal(t, []string{"product"}, byName[upstream.Dataset].Products)
+
+		broken := byName["https://example.com/broken.json"]
+		assert.Equal(t, dtos.VEXDatasetKindURL, broken.Kind)
+		assert.Zero(t, broken.RuleCount)
+		assert.Nil(t, broken.UpdatedAt)
+		assert.Equal(t, new("not found"), broken.Error)
+	})
+}
+
 func TestVexRuleRecommendationController_AcceptRecommendations(t *testing.T) {
 	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
 		org, _, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
