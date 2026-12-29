@@ -274,6 +274,10 @@ func TestGitlabWebhookHandleWebhook(t *testing.T) {
 
 			detected := models.NewDetectedEvent(vuln.ID, dtos.VulnTypeDependencyVuln, "system", false, nil)
 			assert.Nil(t, f.DB.Create(&detected).Error)
+			artifact := models.Artifact{ArtifactName: "test-artifact", AssetVersionID: assetVersion.ID, AssetID: asset.ID}
+			require.NoError(t, f.DB.Create(&artifact).Error)
+			detectedInArtifact := models.NewDetectedInArtifactEvent(vuln.ID, dtos.VulnTypeDependencyVuln, "system", artifact.ID, nil)
+			require.NoError(t, f.DB.Create(&detectedInArtifact).Error)
 			assert.Nil(t, f.App.StatisticsService.RecalculateRiskHistory(context.Background(), nil, asset.ID))
 
 			today := time.Now().UTC()
