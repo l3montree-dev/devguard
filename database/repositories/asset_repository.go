@@ -325,45 +325,40 @@ func (repository *assetRepository) GetAssetsWithVulnSharingEnabled(ctx context.C
 
 func (repository *assetRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, externalProviderID string, assets []*models.Asset) ([]*models.Asset, []*models.Asset, error) {
 	var existingAssets []models.Asset
-	err := repository.GetDB(ctx, tx).Joins("Project").Where("assets.external_entity_id = ANY (?) AND assets.external_entity_provider_id = ?", pq.Array(utils.Map(assets, func(a *models.Asset) *string { return a.ExternalEntityID })), externalProviderID).Find(&existingAssets).Error
+	err := repository.GetDB(ctx, tx).Where("external_entity_id = ANY (?) AND external_entity_provider_id = ?", pq.Array(utils.Map(assets, func(a *models.Asset) *string { return a.ExternalEntityID })), externalProviderID).Find(&existingAssets).Error
 	if err != nil {
 		return nil, nil, err
 	}
 
-	var targetProjects []models.Project
-	err = repository.GetDB(ctx, tx).Where("id = ANY (?)", pq.Array(utils.Map(assets, func(a *models.Asset) uuid.UUID { return a.ProjectID }))).Find(&targetProjects).Error
-	if err != nil {
-		return nil, nil, err
-	}
-
-	targetOrgs := make(map[uuid.UUID]uuid.UUID)
-	for _, p := range targetProjects {
-		targetOrgs[p.ID] = p.OrganizationID
-	}
-
-	existingOrgs := make(map[string]uuid.UUID)
+	existingMap := make(map[string]bool)
 	for _, a := range existingAssets {
-		existingOrgs[*a.ExternalEntityID] = a.Project.OrganizationID
+		existingMap[*a.ExternalEntityID] = true
 	}
 
-	for _, a := range assets {
-		if orgID, ok := existingOrgs[*a.ExternalEntityID]; ok && orgID != targetOrgs[a.ProjectID] {
-			return nil, nil, fmt.Errorf("asset %s of provider %s belongs to another organization", *a.ExternalEntityID, externalProviderID)
-		}
+	if len(assets) == 0 {
+		return nil, nil, nil
 	}
 
-	err = repository.Upsert(ctx, tx, &assets, []clause.Column{
-		{Name: "external_entity_provider_id"},
-		{Name: "external_entity_id"},
-	}, []string{"name", "description", "project_id", "avatar", "state"})
-	if err != nil {
-		return nil, nil, err
+	if err := repository.prepareUniqueSlugs(ctx, tx, assets[0].ProjectID, assets); err != nil {
+		return nil, nil, fmt.Errorf("failed to prepare unique slugs: %w", err)
+	}
+
+	res := repository.GetDB(ctx, tx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "external_entity_provider_id"}, {Name: "external_entity_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"name", "description", "project_id", "avatar", "state"}),
+		Where:     clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "(SELECT organization_id FROM projects WHERE id = assets.project_id) = (SELECT organization_id FROM projects WHERE id = EXCLUDED.project_id)"}}},
+	}).Create(&assets)
+	if res.Error != nil {
+		return nil, nil, res.Error
+	}
+	if res.RowsAffected != int64(len(assets)) {
+		return nil, nil, fmt.Errorf("some assets of provider %s belong to another organization", externalProviderID)
 	}
 
 	newAssets := make([]*models.Asset, 0)
 	updatedAssets := make([]*models.Asset, 0)
 	for _, a := range assets {
-		if _, exists := existingOrgs[*a.ExternalEntityID]; !exists {
+		if !existingMap[*a.ExternalEntityID] {
 			newAssets = append(newAssets, a)
 		} else {
 			updatedAssets = append(updatedAssets, a)
