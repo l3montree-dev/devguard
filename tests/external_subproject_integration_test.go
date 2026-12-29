@@ -151,6 +151,66 @@ func TestHandleExternalSubprojectRequestUpdate(t *testing.T) {
 	})
 }
 
+func TestHandleExternalSubprojectRequestCrossTenantTakeover(t *testing.T) {
+	t.Parallel()
+	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
+		victimOrg := f.CreateOrg("victim-org")
+		victimParent := f.CreateProject(victimOrg.ID, "victim-parent")
+		attackerOrg := f.CreateOrg("attacker-org")
+		attackerParent := f.CreateProject(attackerOrg.ID, "attacker-parent")
+
+		sbomBytes, err := os.ReadFile("testdata/empty-sbom.json")
+		assert.NoError(t, err)
+
+		app := echo.New()
+
+		send := func(org models.Org, parent models.Project, projectExtID, assetName string) error {
+			body := dtos.ExternalSubprojectRequest{
+				Verb:                    "update",
+				ProjectExternalEntityID: projectExtID,
+				ProjectName:             projectExtID,
+				AssetExternalEntityID:   "takeover-repo",
+				AssetName:               assetName,
+				AssetVersionName:        "main",
+				Artifact:                "takeover:latest",
+				Sbom:                    json.RawMessage(sbomBytes),
+			}
+			b, _ := json.Marshal(body)
+			req := httptest.NewRequest("POST", "/external/"+testProviderID, bytes.NewBuffer(b))
+			req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+			ctx := app.NewContext(req, httptest.NewRecorder())
+			setupExternalSubprojectContext(t, f, ctx, org, parent)
+			return f.App.ProjectController.HandleExternalSubprojectRequest(ctx)
+		}
+
+		assert.NoError(t, send(victimOrg, victimParent, "takeover-group", "takeover-repo"))
+
+		var victimProject models.Project
+		assert.NoError(t, f.DB.Where("external_entity_id = ? AND organization_id = ?", "takeover-group", victimOrg.ID).First(&victimProject).Error)
+		var victimAsset models.Asset
+		assert.NoError(t, f.DB.Where("external_entity_id = ? AND project_id = ?", "takeover-repo", victimProject.ID).First(&victimAsset).Error)
+
+		t.Run("should not move the victim project into the attacker organization", func(t *testing.T) {
+			assert.Error(t, send(attackerOrg, attackerParent, "takeover-group", "takeover-repo"))
+
+			var project models.Project
+			assert.NoError(t, f.DB.First(&project, "id = ?", victimProject.ID).Error)
+			assert.Equal(t, victimOrg.ID, project.OrganizationID)
+			assert.Equal(t, victimParent.ID, *project.ParentID)
+		})
+
+		t.Run("should not move or modify the victim asset from an attacker project", func(t *testing.T) {
+			assert.Error(t, send(attackerOrg, attackerParent, "attacker-group", "hijacked"))
+
+			var asset models.Asset
+			assert.NoError(t, f.DB.First(&asset, "id = ?", victimAsset.ID).Error)
+			assert.Equal(t, victimProject.ID, asset.ProjectID)
+			assert.Equal(t, "takeover-repo", asset.Name)
+			assert.Zero(t, countRows(t, f, &models.AssetVersion{}, "asset_id = ?", victimAsset.ID)-1)
+		})
+	})
+}
+
 func TestHandleExternalSubprojectRequestDelete(t *testing.T) {
 	t.Parallel()
 	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {

@@ -556,12 +556,24 @@ func (g *projectRepository) UpsertSplit(ctx context.Context, tx *gorm.DB, extern
 		existingMap[*p.ExternalEntityID] = p.ID
 	}
 
-	err = g.Upsert(ctx, tx, &projects, []clause.Column{
-		{Name: "external_entity_provider_id"},
-		{Name: "external_entity_id"},
-	}, []string{"name", "description", "organization_id", "external_entity_parent_id", "avatar", "state"})
-	if err != nil {
-		return nil, nil, err
+	if len(projects) == 0 {
+		return nil, nil, nil
+	}
+
+	if err := g.prepareUniqueSlugs(ctx, tx, projects[0].OrganizationID, projects); err != nil {
+		return nil, nil, fmt.Errorf("failed to prepare unique slugs: %w", err)
+	}
+
+	res := g.GetDB(ctx, tx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "external_entity_provider_id"}, {Name: "external_entity_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"name", "description", "external_entity_parent_id", "avatar", "state"}),
+		Where:     clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "projects.organization_id = EXCLUDED.organization_id"}}},
+	}).Create(&projects)
+	if res.Error != nil {
+		return nil, nil, res.Error
+	}
+	if res.RowsAffected != int64(len(projects)) {
+		return nil, nil, fmt.Errorf("some projects of provider %s belong to another organization", externalProviderID)
 	}
 	// return the splitted results
 	newProjects, updatedProjects := splitProjectsByExistence(projects, existingMap)

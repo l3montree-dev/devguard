@@ -335,12 +335,24 @@ func (repository *assetRepository) UpsertSplit(ctx context.Context, tx *gorm.DB,
 		existingMap[*a.ExternalEntityID] = true
 	}
 
-	err = repository.Upsert(ctx, tx, &assets, []clause.Column{
-		{Name: "external_entity_provider_id"},
-		{Name: "external_entity_id"},
-	}, []string{"name", "description", "project_id", "avatar", "state"})
-	if err != nil {
-		return nil, nil, err
+	if len(assets) == 0 {
+		return nil, nil, nil
+	}
+
+	if err := repository.prepareUniqueSlugs(ctx, tx, assets[0].ProjectID, assets); err != nil {
+		return nil, nil, fmt.Errorf("failed to prepare unique slugs: %w", err)
+	}
+
+	res := repository.GetDB(ctx, tx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "external_entity_provider_id"}, {Name: "external_entity_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"name", "description", "project_id", "avatar", "state"}),
+		Where:     clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "(SELECT organization_id FROM projects WHERE id = assets.project_id) = (SELECT organization_id FROM projects WHERE id = EXCLUDED.project_id)"}}},
+	}).Create(&assets)
+	if res.Error != nil {
+		return nil, nil, res.Error
+	}
+	if res.RowsAffected != int64(len(assets)) {
+		return nil, nil, fmt.Errorf("some assets of provider %s belong to another organization", externalProviderID)
 	}
 
 	newAssets := make([]*models.Asset, 0)
