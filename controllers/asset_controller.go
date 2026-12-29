@@ -513,18 +513,14 @@ func (a *AssetController) Update(ctx shared.Context) error {
 }
 
 func (a *AssetController) repositoryIDBelongsToOrg(ctx context.Context, repositoryID string, orgID uuid.UUID) bool {
-	prefix, rest, found := strings.Cut(repositoryID, ":")
-	if !found {
+	if repositoryID == "" {
 		return true
 	}
 
+	prefix, rest, _ := strings.Cut(repositoryID, ":")
 	if prefix == "github" {
 		installation, err := a.githubAppInstallationRepository.Read(ctx, nil, githubint.InstallationIDFromRepositoryID(repositoryID))
 		return err == nil && installation.OrgID != nil && *installation.OrgID == orgID
-	}
-
-	if prefix != "gitlab" && prefix != "jira" && prefix != "redmine" {
-		return true
 	}
 
 	integrationID, err := uuid.Parse(strings.Split(rest, ":")[0])
@@ -539,9 +535,11 @@ func (a *AssetController) repositoryIDBelongsToOrg(ctx context.Context, reposito
 	case "jira":
 		integration, err := a.jiraIntegrationRepository.Read(ctx, nil, integrationID)
 		return err == nil && integration.OrgID == orgID
-	default:
+	case "redmine":
 		integration, err := a.redmineIntegrationRepository.Read(ctx, nil, integrationID)
 		return err == nil && integration.OrgID == orgID
+	default:
+		return false
 	}
 }
 
