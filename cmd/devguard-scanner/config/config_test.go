@@ -253,6 +253,20 @@ external-checks-git:
 		assert.NotContains(t, got, "external-checks-git")
 	})
 
+	t.Run("removes external-checks-dir from a checkov config", func(t *testing.T) {
+		input := `
+skip-check:
+  - CKV_AWS_20
+external-checks-dir:
+  - .
+`
+		got, err := sanitizeConfig(".checkov.yml", input)
+		assert.NoError(t, err)
+
+		assert.NotContains(t, got, "external-checks-dir")
+		assert.Contains(t, got, "CKV_AWS_20")
+	})
+
 	t.Run("removes a nested external-checks-git property", func(t *testing.T) {
 		input := `
 compact: true

@@ -211,6 +211,9 @@ func (c *MaliciousPackageChecker) GetMaliciousComponents(ctx context.Context, ec
 		if ecosystem != "maven" && ecosystem != "go" {
 			packageName = strings.ToLower(packageName)
 		}
+		if ecosystem == "pypi" {
+			packageName = normalize.PyPIName(packageName)
+		}
 
 		purl := fmt.Sprintf("pkg:%s/%s", purlTypeForProxyEcosystem(ecosystem), packageName)
 
