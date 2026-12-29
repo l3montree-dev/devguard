@@ -200,7 +200,7 @@ func (c *StatisticsController) getLabelStatistics(ctx shared.Context, projectID,
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
-// @Param search query string false "Artifact, asset version or repository name"
+// @Param search query string false "Artifact name"
 // @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
 // @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
 // @Success 200 {object} shared.Paged[dtos.ArtifactTreeNode]
@@ -219,7 +219,7 @@ func (c *StatisticsController) GetOrgLabelArtifactTree(ctx shared.Context) error
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
-// @Param search query string false "Artifact, asset version or repository name"
+// @Param search query string false "Artifact name"
 // @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
 // @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
 // @Success 200 {object} shared.Paged[dtos.ArtifactTreeNode]
@@ -240,7 +240,7 @@ func (c *StatisticsController) GetProjectLabelArtifactTree(ctx shared.Context) e
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
-// @Param search query string false "Artifact, asset version or repository name"
+// @Param search query string false "Artifact name"
 // @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
 // @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
 // @Success 200 {object} shared.Paged[dtos.ArtifactTreeNode]
@@ -284,7 +284,7 @@ func (c *StatisticsController) listArtifactTreeLevel(ctx shared.Context, project
 // @Param asset query string true "Asset path, projectSlug/assetSlug"
 // @Param page query int false "Page number of the asset versions"
 // @Param pageSize query int false "Asset versions per page"
-// @Param search query string false "Artifact, asset version or repository name"
+// @Param search query string false "Artifact name"
 // @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]]
 // @Router /organizations/{organization}/stats/label-statistics/asset-versions/ [get]
@@ -303,7 +303,7 @@ func (c *StatisticsController) GetOrgLabelAssetVersions(ctx shared.Context) erro
 // @Param asset query string true "Asset path, projectSlug/assetSlug"
 // @Param page query int false "Page number of the asset versions"
 // @Param pageSize query int false "Asset versions per page"
-// @Param search query string false "Artifact, asset version or repository name"
+// @Param search query string false "Artifact name"
 // @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]]
 // @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/asset-versions/ [get]
@@ -324,7 +324,7 @@ func (c *StatisticsController) GetProjectLabelAssetVersions(ctx shared.Context) 
 // @Param asset query string true "Asset path, projectSlug/assetSlug"
 // @Param page query int false "Page number of the asset versions"
 // @Param pageSize query int false "Asset versions per page"
-// @Param search query string false "Artifact, asset version or repository name"
+// @Param search query string false "Artifact name"
 // @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]]
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/asset-versions/ [get]

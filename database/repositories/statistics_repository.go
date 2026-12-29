@@ -419,7 +419,7 @@ func (r *statisticsRepository) artifactStatisticsQuery(ctx context.Context, tx *
 	LEFT JOIN vulns v ON v.artifact_id = art.id
 	WHERE art.id = ANY (@artifactIDs)`, map[string]any{"artifactIDs": pq.Array(artifactIDs)})
 
-	return searchSubquery(r.GetDB(ctx, tx), query, search, "artifact_name", "asset_name", "asset_version_name")
+	return searchSubquery(r.GetDB(ctx, tx), query, search, "artifact_name")
 }
 
 // One row per artifact, CVE and component: a dependency vuln exists once per
@@ -559,9 +559,10 @@ func (r *statisticsRepository) GetOutdatedArtifacts(ctx context.Context, tx *gor
 }
 
 func (r *statisticsRepository) GetDependencyInsightsForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID) (dtos.DependencyAverages, []dtos.EcosystemUsage, error) {
-	averages := dtos.DependencyAverages{}
-	ecosystems := []dtos.EcosystemUsage{}
-
+	var rows []struct {
+		Averages  dtos.DependencyAverages `gorm:"embedded"`
+		Ecosystem dtos.EcosystemUsage     `gorm:"embedded"`
+	}
 	if err := r.GetDB(ctx, tx).Raw(`
 	WITH RECURSIVE scoped_sboms AS (
 		SELECT artifact_id, root_subtree_hash FROM sboms WHERE artifact_id = ANY (@artifactIDs)
@@ -577,45 +578,39 @@ func (r *statisticsRepository) GetDependencyInsightsForArtifacts(ctx context.Con
 		SELECT DISTINCT n.component_id
 		FROM dependencies d
 		JOIN sbom_merkle_nodes n ON n.node_hash = d.node_hash
+	), averages AS (
+		SELECT
+			COALESCE(EXTRACT(EPOCH FROM AVG(NOW() - c.published)), 0) AS average_age_seconds,
+			COALESCE(AVG(cp.score_card_score), 0) AS average_scorecard_score,
+			COUNT(*) AS num_dependencies,
+			COUNT(c.published) AS num_dependencies_with_age,
+			COUNT(cp.score_card_score) AS num_dependencies_with_scorecard
+		FROM purls
+		LEFT JOIN components c ON c.id = purls.component_id
+		LEFT JOIN component_projects cp ON cp.project_key = c.project_key
+	), ecosystems AS (
+		SELECT ecosystem, COUNT(*) AS absolute, COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS percentage
+		FROM (
+			SELECT split_part(split_part(component_id, ':', 2), '/', 1) AS ecosystem
+			FROM purls
+			WHERE component_id LIKE 'pkg:%'
+		) purl_ecosystems
+		WHERE ecosystem ~ '^[a-z][a-z0-9+-\.]+$'
+		GROUP BY ecosystem
 	)
-	SELECT
-		COALESCE(EXTRACT(EPOCH FROM AVG(NOW() - c.published)), 0) AS average_age_seconds,
-		COALESCE(AVG(cp.score_card_score), 0) AS average_scorecard_score,
-		COUNT(*) AS num_dependencies,
-		COUNT(c.published) AS num_dependencies_with_age,
-		COUNT(cp.score_card_score) AS num_dependencies_with_scorecard
-	FROM purls
-	LEFT JOIN components c ON c.id = purls.component_id
-	LEFT JOIN component_projects cp ON cp.project_key = c.project_key`, map[string]any{"artifactIDs": pq.Array(artifactIDs)}).Scan(&averages).Error; err != nil {
-		return averages, ecosystems, err
+	SELECT * FROM averages LEFT JOIN ecosystems ON TRUE
+	ORDER BY absolute DESC`, map[string]any{"artifactIDs": pq.Array(artifactIDs)}).Find(&rows).Error; err != nil {
+		return dtos.DependencyAverages{}, nil, err
 	}
 
-	err := r.GetDB(ctx, tx).Raw(`
-	WITH RECURSIVE scoped_sboms AS (
-		SELECT artifact_id, root_subtree_hash FROM sboms WHERE artifact_id = ANY (@artifactIDs)
-	), dependencies AS (
-		SELECT e.direct_dependency_subtree_hash AS node_hash
-		FROM sbom_merkle_edges e
-		WHERE e.subtree_hash IN (SELECT root_subtree_hash FROM scoped_sboms)
-		UNION
-		SELECT e.direct_dependency_subtree_hash
-		FROM dependencies d
-		JOIN sbom_merkle_edges e ON e.subtree_hash = d.node_hash
-	), purls AS (
-		SELECT DISTINCT n.component_id
-		FROM dependencies d
-		JOIN sbom_merkle_nodes n ON n.node_hash = d.node_hash
-	)
-	SELECT ecosystem, COUNT(*) AS absolute, COUNT(*) * 100.0 / SUM(COUNT(*)) OVER () AS percentage
-	FROM (
-		SELECT split_part(split_part(component_id, ':', 2), '/', 1) AS ecosystem
-		FROM purls
-		WHERE component_id LIKE 'pkg:%'
-	) purl_ecosystems
-	WHERE ecosystem ~ '^[a-z][a-z0-9+-\.]+$'
-	GROUP BY ecosystem
-	ORDER BY COUNT(*) DESC`, map[string]any{"artifactIDs": pq.Array(artifactIDs)}).Find(&ecosystems).Error
-	return averages, ecosystems, err
+	ecosystems := make([]dtos.EcosystemUsage, 0, len(rows))
+	for _, row := range rows {
+		// without any ecosystem, the left join still returns one row for the averages
+		if row.Ecosystem.Ecosystem != "" {
+			ecosystems = append(ecosystems, row.Ecosystem)
+		}
+	}
+	return rows[0].Averages, ecosystems, nil
 }
 
 func (r *statisticsRepository) GetInstanceUsageStatistics(ctx context.Context, tx *gorm.DB) (dtos.InstanceUsageStatistics, error) {

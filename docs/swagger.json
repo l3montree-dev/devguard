@@ -32270,7 +32270,7 @@
                         }
                     },
                     {
-                        "description": "Artifact, asset version or repository name",
+                        "description": "Artifact name",
                         "in": "query",
                         "name": "search",
                         "schema": {
@@ -33148,7 +33148,7 @@
                         }
                     },
                     {
-                        "description": "Artifact, asset version or repository name",
+                        "description": "Artifact name",
                         "in": "query",
                         "name": "search",
                         "schema": {
@@ -38008,7 +38008,7 @@
                         }
                     },
                     {
-                        "description": "Artifact, asset version or repository name",
+                        "description": "Artifact name",
                         "in": "query",
                         "name": "search",
                         "schema": {
@@ -38814,7 +38814,7 @@
                         }
                     },
                     {
-                        "description": "Artifact, asset version or repository name",
+                        "description": "Artifact name",
                         "in": "query",
                         "name": "search",
                         "schema": {
@@ -39258,7 +39258,7 @@
                         }
                     },
                     {
-                        "description": "Artifact, asset version or repository name",
+                        "description": "Artifact name",
                         "in": "query",
                         "name": "search",
                         "schema": {
@@ -39992,7 +39992,7 @@
                         }
                     },
                     {
-                        "description": "Artifact, asset version or repository name",
+                        "description": "Artifact name",
                         "in": "query",
                         "name": "search",
                         "schema": {

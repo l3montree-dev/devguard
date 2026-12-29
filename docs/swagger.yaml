@@ -21547,7 +21547,7 @@ paths:
         name: pageSize
         schema:
           type: integer
-      - description: Artifact, asset version or repository name
+      - description: Artifact name
         in: query
         name: search
         schema:
@@ -22096,7 +22096,7 @@ paths:
         name: pageSize
         schema:
           type: integer
-      - description: Artifact, asset version or repository name
+      - description: Artifact name
         in: query
         name: search
         schema:
@@ -25014,7 +25014,7 @@ paths:
         name: pageSize
         schema:
           type: integer
-      - description: Artifact, asset version or repository name
+      - description: Artifact name
         in: query
         name: search
         schema:
@@ -25515,7 +25515,7 @@ paths:
         name: pageSize
         schema:
           type: integer
-      - description: Artifact, asset version or repository name
+      - description: Artifact name
         in: query
         name: search
         schema:
@@ -25818,7 +25818,7 @@ paths:
         name: pageSize
         schema:
           type: integer
-      - description: Artifact, asset version or repository name
+      - description: Artifact name
         in: query
         name: search
         schema:
@@ -26271,7 +26271,7 @@ paths:
         name: pageSize
         schema:
           type: integer
-      - description: Artifact, asset version or repository name
+      - description: Artifact name
         in: query
         name: search
         schema:

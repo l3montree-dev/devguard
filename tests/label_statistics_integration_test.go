@@ -533,6 +533,26 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Empty(t, page.Data, "a project without any of the artifacts has no children")
 	})
 
+	t.Run("the artifact tree search only matches artifact names", func(t *testing.T) {
+		page, err := statsRepo.GetArtifactTreeLevel(ctx, nil, allArtifacts, nil, firstPage, "IMAG", nil)
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, group.ID, page.Data[0].ID)
+		assert.Equal(t, 2, page.Data[0].OpenVulns, "only the matching artifact counts")
+
+		refs, err := statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, group.Slug+"/"+assetA.Slug, firstPage, "IMAG", nil)
+		require.NoError(t, err)
+		require.Len(t, refs.Data, 1)
+		require.Len(t, refs.Data[0].Items, 1)
+		assert.Equal(t, "image", refs.Data[0].Items[0].ArtifactName)
+
+		for _, name := range []string{group.Name, assetA.Name, versionA.Name} {
+			page, err = statsRepo.GetArtifactTreeLevel(ctx, nil, allArtifacts, nil, firstPage, name, nil)
+			require.NoError(t, err)
+			assert.Empty(t, page.Data, name)
+		}
+	})
+
 	t.Run("the artifact tree is sortable by every count", func(t *testing.T) {
 		for _, field := range []string{"critical", "criticalCvss", "knownExploitedVulns", "fixable", "quickFixable"} {
 			page, err := statsRepo.GetArtifactTreeLevel(ctx, nil, allArtifacts, nil, firstPage, "", []shared.SortQuery{{Field: field, Operator: "asc"}})
