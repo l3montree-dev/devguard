@@ -815,5 +815,9 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		d4 := at(4)
 		assert.Equal(t, 0, d4.High, "the high vuln was fixed on day 4")
 		assert.Equal(t, 2, d4.Critical)
+
+		later, err := riskHistoryRepo.GetRiskHistoryForArtifacts(ctx, nil, []uuid.UUID{image.ID, binary.ID}, day(6), today)
+		require.NoError(t, err)
+		assert.Equal(t, history[8:], later, "the time range does not change the days it contains")
 	})
 }

@@ -46,6 +46,10 @@ scoped AS MATERIALIZED (
 	WHERE i.state = 'open'
 )`
 
+const severityBucketsSQL = `
+	CASE WHEN risk < 0 THEN NULL WHEN risk < 4 THEN 0 WHEN risk < 7 THEN 1 WHEN risk < 9 THEN 2 ELSE 3 END AS risk_bucket,
+	CASE WHEN cvss < 0 THEN NULL WHEN cvss < 4 THEN 0 WHEN cvss < 7 THEN 1 WHEN cvss < 9 THEN 2 ELSE 3 END AS cvss_bucket,`
+
 // changesSQL continues after the CTE scoped and returns the changes per series, day, kind and severity bucket.
 // The kinds: vuln = open vulns, firstSeen = the first day a vuln exists in the series (existing - open = fixed),
 // cvePurl / cvePurlFixable = unique cve + purl pairs over all / only fixable vulns.
@@ -81,9 +85,7 @@ cve_purl_periods AS (
 	SELECT series_id, greatest((valid_to AT TIME ZONE 'UTC')::date, CAST(@start AS date)), kind, -1, risk, cvss, false FROM cve_purl_islands WHERE valid_to <> 'infinity'
 )
 SELECT series_id, day, kind, fixable,
-	CASE WHEN risk < 0 THEN NULL WHEN risk < 4 THEN 0 WHEN risk < 7 THEN 1 WHEN risk < 9 THEN 2 ELSE 3 END AS risk_bucket,
-	CASE WHEN cvss < 0 THEN NULL WHEN cvss < 4 THEN 0 WHEN cvss < 7 THEN 1 WHEN cvss < 9 THEN 2 ELSE 3 END AS cvss_bucket,
-	sum(delta) AS delta, sum(delta * risk) AS risk_delta
+` + severityBucketsSQL + `	sum(delta) AS delta, sum(delta * risk) AS risk_delta
 FROM changes
 WHERE day <= CAST(@end AS date)
 GROUP BY series_id, day, kind, fixable, risk_bucket, cvss_bucket
@@ -346,10 +348,34 @@ const artifactsSingleSeriesScopedSQL = `WITH link_artifacts AS MATERIALIZED (
 	SELECT CAST(@seriesID AS uuid) AS series_id, id AS artifact_id FROM public.artifacts WHERE id = ANY(@artifactIDs)
 ),` + linkedScopedSQL
 
+// The changes of all given artifacts as a single series, with the kinds and buckets of changesSQL except firstSeen.
+// Reducing the periods to whole days makes most of them equal, grouping them first keeps the range_agg below cheap.
+const artifactsSingleSeriesChangesSQL = `WITH periods AS MATERIALIZED (
+	SELECT cve_purl_hash, risk, cvss, fixable, daterange(greatest(from_day, CAST(@start AS date)), to_day) AS days, count(*) AS vulns
+	FROM public.vuln_state_intervals,
+		LATERAL (SELECT (valid_from AT TIME ZONE 'UTC')::date AS from_day, (valid_to AT TIME ZONE 'UTC')::date AS to_day) utc
+	WHERE artifact_id = ANY(@artifactIDs) AND state = 'open'
+	AND (to_day IS NULL OR to_day > greatest(from_day, CAST(@start AS date)))
+	GROUP BY cve_purl_hash, risk, cvss, fixable, days
+), counted AS (
+	SELECT 'vuln' AS kind, days, vulns, risk, cvss, fixable FROM periods
+	UNION ALL
+	-- range_agg merges overlapping periods, so a cve + purl pair counts once
+	SELECT 'cvePurl', unnest(range_agg(days)), 1, max(risk), max(cvss), false FROM periods GROUP BY cve_purl_hash
+	UNION ALL
+	SELECT 'cvePurlFixable', unnest(range_agg(days)), 1, max(risk), max(cvss), false FROM periods WHERE fixable GROUP BY cve_purl_hash
+)
+SELECT day, kind, fixable,` + severityBucketsSQL + `
+	sum(delta) AS delta
+FROM counted, LATERAL (VALUES (lower(days), vulns), (upper(days), -vulns)) change(day, delta)
+WHERE day <= CAST(@end AS date)
+GROUP BY day, kind, fixable, risk_bucket, cvss_bucket
+ORDER BY day`
+
 func (r *artifactRiskHistoryRepository) GetRiskHistoryForArtifacts(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, start, end time.Time) ([]dtos.OrgRiskHistory, error) {
 	start, end = utcDay(start), utcDay(end)
 
-	changes, err := r.loadChanges(ctx, tx, artifactsSingleSeriesScopedSQL+changesSQL, map[string]any{"seriesID": uuid.Nil, "artifactIDs": pq.Array(artifactIDs)}, start, end)
+	changes, err := r.loadChanges(ctx, tx, artifactsSingleSeriesChangesSQL, map[string]any{"artifactIDs": pq.Array(artifactIDs)}, start, end)
 	if err != nil {
 		return nil, err
 	}
