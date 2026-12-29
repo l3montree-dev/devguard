@@ -33,21 +33,10 @@ func (g grouping) selectSQL() string {
 // are sorted in a subquery around the GROUP BY.
 func findGroupsPaged(rows *gorm.DB, by grouping, pageInfo shared.PageInfo, order string) (shared.Paged[dtos.Group], error) {
 	db := rows.Session(&gorm.Session{NewDB: true})
-	groups := func() *gorm.DB {
-		return db.Table("(?) AS paged_groups", db.Table("(?) AS grouped_rows", rows).
-			Select(by.selectSQL()).
-			Group(by.key))
-	}
-
-	var total int64
-	if err := groups().Count(&total).Error; err != nil {
-		return shared.Paged[dtos.Group]{}, err
-	}
-	data := []dtos.Group{}
-	if err := pageInfo.ApplyOnDB(groups().Order(order)).Scan(&data).Error; err != nil {
-		return shared.Paged[dtos.Group]{}, err
-	}
-	return shared.NewPaged(pageInfo, total, data), nil
+	groups := db.Table("(?) AS paged_groups", db.Table("(?) AS grouped_rows", rows).
+		Select(by.selectSQL()).
+		Group(by.key))
+	return findPaged[dtos.Group](groups, pageInfo, order)
 }
 
 // Paged by group rather than by item, so a group is never split across pages.

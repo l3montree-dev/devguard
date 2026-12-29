@@ -39,13 +39,26 @@ func searchSubquery(db *gorm.DB, query *gorm.DB, search string, columns ...strin
 }
 
 func findPaged[T any](query *gorm.DB, pageInfo shared.PageInfo, order string) (shared.Paged[T], error) {
-	var total int64
-	if err := query.Count(&total).Error; err != nil {
+	query = query.Session(&gorm.Session{})
+	var rows []struct {
+		Item       T `gorm:"embedded"`
+		PagedTotal int64
+	}
+	if err := pageInfo.ApplyOnDB(query).Select("*, COUNT(*) OVER () AS paged_total").Order(order).Find(&rows).Error; err != nil {
 		return shared.Paged[T]{}, err
 	}
-	items := []T{}
-	if err := pageInfo.ApplyOnDB(query).Order(order).Find(&items).Error; err != nil {
-		return shared.Paged[T]{}, err
+	items := make([]T, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, row.Item)
+	}
+	var total int64
+	if len(rows) > 0 {
+		total = rows[0].PagedTotal
+	} else if pageInfo.Page > 1 {
+		// a page past the end has no row carrying the total
+		if err := query.Count(&total).Error; err != nil {
+			return shared.Paged[T]{}, err
+		}
 	}
 	return shared.NewPaged(pageInfo, total, items), nil
 }
