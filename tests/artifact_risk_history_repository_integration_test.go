@@ -41,6 +41,8 @@ func TestArtifactRiskHistoryFromVulnStateIntervals(t *testing.T) {
 		AssetID:        asset.ID,
 	}
 	require.NoError(t, db.Create(&artifact).Error)
+	otherArtifact := models.Artifact{ArtifactName: "other-artifact", AssetVersionID: assetVersion.ID, AssetID: asset.ID}
+	require.NoError(t, db.Create(&otherArtifact).Error)
 
 	for _, cve := range []models.CVE{
 		{CVE: "CVE-2026-70001", CVSS: 8.0, DatePublished: time.Now(), DateLastModified: time.Now()},
@@ -89,8 +91,9 @@ func TestArtifactRiskHistoryFromVulnStateIntervals(t *testing.T) {
 	event(c, dtos.EventTypeDetectedInArtifact, 0, &artifact.ID)
 	event(b, dtos.EventTypeDetected, 1, nil)
 	event(b, dtos.EventTypeDetectedInArtifact, 1, &artifact.ID)
+	event(b, dtos.EventTypeDetectedInArtifact, 2, &otherArtifact.ID)
 	event(a, dtos.EventTypeFixed, 2, nil)
-	// b stays open in the asset version but is no longer part of the artifact
+	// b is no longer part of the artifact but stays open in the asset version through the other one
 	event(b, dtos.EventTypeFixedInArtifact, 3, &artifact.ID)
 	// a scan does not reopen an accepted vuln, so this detected event must not count
 	event(b, dtos.EventTypeAccepted, 4, nil)

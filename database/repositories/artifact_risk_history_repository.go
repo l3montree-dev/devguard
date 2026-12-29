@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// The risk history is computed on read from the open rows of public.vuln_state_intervals (one row per period a dependency vuln stayed in one state).
+// The risk history is computed on read from the open rows of public.vuln_state_intervals (one row per period a dependency vuln stayed in one state in an artifact).
 // The queries below only return the changes per day: a period adds +1 on the day it starts and -1 on the day it ends.
 // sumUpChanges adds them up day by day, so every history row is the state at the end of its UTC day.
 type artifactRiskHistoryRepository struct {
@@ -37,27 +38,12 @@ func (r *artifactRiskHistoryRepository) getDB(ctx context.Context, tx *gorm.DB) 
 
 // Every change query starts with a CTE scoped: the open periods counted for a series (column series_id) -
 // the asset version, or the organization for the org history.
-// In the artifact scopes a period only counts while the vuln was found in the artifact. The scan writes
-// a link event only when the link actually changed, so detectedInArtifact and fixedInArtifact alternate.
 const linkedScopedSQL = `
-links AS MATERIALIZED (
-	SELECT series_id, dependency_vuln_id, valid_from, valid_to
-	FROM (
-		SELECT la.series_id, e.dependency_vuln_id, e.type, e.created_at AS valid_from,
-			coalesce(lead(e.created_at) OVER (PARTITION BY e.artifact_id, e.dependency_vuln_id ORDER BY e.created_at, e.id), 'infinity') AS valid_to
-		FROM link_artifacts la
-		JOIN public.vuln_events e ON e.artifact_id = la.artifact_id
-		WHERE e.type IN ('detectedInArtifact', 'fixedInArtifact')
-	) link_events
-	WHERE type = 'detectedInArtifact'
-), scoped AS MATERIALIZED (
-	SELECT l.series_id, i.dependency_vuln_id,
-		greatest(i.valid_from, l.valid_from) AS valid_from,
-		nullif(least(coalesce(i.valid_to, 'infinity'), l.valid_to), 'infinity') AS valid_to,
-		i.cve_purl_hash, i.risk, i.cvss, i.fixable
-	FROM links l
-	JOIN public.vuln_state_intervals i ON i.dependency_vuln_id = l.dependency_vuln_id
-	WHERE i.state = 'open' AND i.valid_from < l.valid_to AND coalesce(i.valid_to, 'infinity') > l.valid_from
+scoped AS MATERIALIZED (
+	SELECT la.series_id, i.dependency_vuln_id, i.valid_from, i.valid_to, i.cve_purl_hash, i.risk, i.cvss, i.fixable
+	FROM link_artifacts la
+	JOIN public.vuln_state_intervals i ON i.artifact_id = la.artifact_id
+	WHERE i.state = 'open'
 )`
 
 // changesSQL continues after the CTE scoped and returns the changes per series, day, kind and severity bucket.
@@ -108,19 +94,23 @@ const artifactsChangesSQL = `WITH link_artifacts AS MATERIALIZED (
 	SELECT asset_version_id AS series_id, id AS artifact_id FROM public.artifacts WHERE id = ANY(@artifactIDs)
 ),` + linkedScopedSQL + changesSQL
 
+// a vuln has its own periods per artifact, they are merged so it counts once per asset version
+const mergedScopedSQL = `WITH scoped AS MATERIALIZED (
+	SELECT series_id, dependency_vuln_id, lower(period) AS valid_from, upper(period) AS valid_to, cve_purl_hash, risk, cvss, fixable
+	FROM (
+		SELECT i.asset_version_id AS series_id, i.dependency_vuln_id, i.cve_purl_hash, i.risk, i.cvss, i.fixable,
+			unnest(range_agg(tstzrange(i.valid_from, i.valid_to))) AS period
+		FROM public.vuln_state_intervals i
+		WHERE i.state = 'open' AND i.asset_version_id IN (SELECT id FROM public.asset_versions WHERE %s)
+		GROUP BY i.asset_version_id, i.dependency_vuln_id, i.cve_purl_hash, i.risk, i.cvss, i.fixable
+	) merged
+)`
+
 // every vuln of an asset version
-const assetVersionChangesSQL = `WITH scoped AS MATERIALIZED (
-	SELECT i.asset_version_id AS series_id, i.dependency_vuln_id, i.valid_from, i.valid_to, i.cve_purl_hash, i.risk, i.cvss, i.fixable
-	FROM public.vuln_state_intervals i
-	WHERE i.asset_version_id = @assetVersionID AND i.state = 'open'
-)` + changesSQL
+var assetVersionChangesSQL = fmt.Sprintf(mergedScopedSQL, "id = @assetVersionID") + changesSQL
 
 // every vuln of every asset version of an asset, one series per asset version
-const assetChangesSQL = `WITH scoped AS MATERIALIZED (
-	SELECT i.asset_version_id AS series_id, i.dependency_vuln_id, i.valid_from, i.valid_to, i.cve_purl_hash, i.risk, i.cvss, i.fixable
-	FROM public.vuln_state_intervals i
-	WHERE i.asset_version_id IN (SELECT id FROM public.asset_versions WHERE asset_id = @assetID) AND i.state = 'open'
-)` + changesSQL
+var assetChangesSQL = fmt.Sprintf(mergedScopedSQL, "asset_id = @assetID") + changesSQL
 
 // riskHistoryChange is a row of the change queries
 type riskHistoryChange struct {
@@ -424,10 +414,10 @@ GROUP BY kind`, map[string]any{
 	return opened, closed, averages, nil
 }
 
-// derives the state periods of the dependency vulns of an asset from their state events, fixed periods are not stored.
+// derives the state periods of the dependency vulns of an asset per artifact from their state events, fixed periods are not stored.
 // reopened opens, detected opens unless the vuln was accepted or marked as false positive before, every other state event sets its own state.
 const vulnStateIntervalsSQL = `
-INSERT INTO public.vuln_state_intervals (dependency_vuln_id, asset_version_id, state, valid_from, valid_to, cve_purl_hash, risk, cvss, fixable)
+INSERT INTO public.vuln_state_intervals (artifact_id, dependency_vuln_id, asset_version_id, state, valid_from, valid_to, cve_purl_hash, risk, cvss, fixable)
 WITH vulns AS MATERIALIZED (
 	SELECT dv.id, dv.asset_signature, dv.asset_version_id, dv.cve_id, dv.component_purl, dv.risk_assessment, dv.direct_dependency_fixed_version
 	FROM public.dependency_vulns dv
@@ -473,12 +463,25 @@ WITH vulns AS MATERIALIZED (
 		lead(created_at) OVER (PARTITION BY dependency_vuln_id ORDER BY created_at) AS next_change
 	FROM changes
 	WHERE prev_state IS NULL OR state <> prev_state
+), links AS (
+	-- link events are only written when the link actually changed, so detectedInArtifact and fixedInArtifact alternate
+	SELECT artifact_id, dependency_vuln_id, valid_from, valid_to
+	FROM (
+		SELECT e.artifact_id, e.dependency_vuln_id, e.type, e.created_at AS valid_from,
+			coalesce(lead(e.created_at) OVER (PARTITION BY e.artifact_id, e.dependency_vuln_id ORDER BY e.created_at, e.id), 'infinity') AS valid_to
+		FROM public.artifacts a
+		JOIN public.vuln_events e ON e.artifact_id = a.id
+		WHERE a.asset_id = @assetID AND e.type IN ('detectedInArtifact', 'fixedInArtifact')
+	) link_events
+	WHERE type = 'detectedInArtifact' AND valid_from < valid_to
 )
-SELECT b.dependency_vuln_id, v.asset_version_id, b.state, b.created_at, b.next_change,
+SELECT l.artifact_id, b.dependency_vuln_id, v.asset_version_id, b.state,
+	greatest(b.created_at, l.valid_from), nullif(least(coalesce(b.next_change, 'infinity'), l.valid_to), 'infinity'),
 	hashtextextended(v.cve_id || '|' || v.component_purl, 0),
 	coalesce(v.risk_assessment, 0), coalesce(c.cvss, 0),
 	coalesce(v.direct_dependency_fixed_version, '') <> ''
 FROM boundaries b
+JOIN links l ON l.dependency_vuln_id = b.dependency_vuln_id AND b.created_at < l.valid_to AND coalesce(b.next_change, 'infinity') > l.valid_from
 JOIN vulns v ON v.id = b.dependency_vuln_id
 LEFT JOIN public.cves c ON c.cve = v.cve_id
 WHERE b.state <> 'fixed'`
