@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -32,13 +33,19 @@ type AssetController struct {
 	daemonRunner                    shared.DaemonRunner
 	broker                          events.Broker
 	githubAppInstallationRepository shared.GithubAppInstallationRepository
+	gitlabIntegrationRepository     shared.GitlabIntegrationRepository
+	jiraIntegrationRepository       shared.JiraIntegrationRepository
+	redmineIntegrationRepository    shared.RedmineIntegrationRepository
 	dataTransferService             shared.DataTransferService
 	webhookRepository               shared.WebhookIntegrationRepository
 }
 
-func NewAssetController(repository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository, assetService shared.AssetService, dependencyVulnService shared.DependencyVulnService, statisticsService shared.StatisticsService, thirdPartyIntegration shared.IntegrationAggregate, broker events.Broker, daemonRunner shared.DaemonRunner, githubAppInstallationRepository shared.GithubAppInstallationRepository, webhookRepository shared.WebhookIntegrationRepository, dataTransferService shared.DataTransferService) *AssetController {
+func NewAssetController(repository shared.AssetRepository, assetVersionRepository shared.AssetVersionRepository, artifactRiskHistoryRepository shared.ArtifactRiskHistoryRepository, assetService shared.AssetService, dependencyVulnService shared.DependencyVulnService, statisticsService shared.StatisticsService, thirdPartyIntegration shared.IntegrationAggregate, broker events.Broker, daemonRunner shared.DaemonRunner, githubAppInstallationRepository shared.GithubAppInstallationRepository, gitlabIntegrationRepository shared.GitlabIntegrationRepository, jiraIntegrationRepository shared.JiraIntegrationRepository, redmineIntegrationRepository shared.RedmineIntegrationRepository, webhookRepository shared.WebhookIntegrationRepository, dataTransferService shared.DataTransferService) *AssetController {
 	return &AssetController{
 		githubAppInstallationRepository: githubAppInstallationRepository,
+		gitlabIntegrationRepository:     gitlabIntegrationRepository,
+		jiraIntegrationRepository:       jiraIntegrationRepository,
+		redmineIntegrationRepository:    redmineIntegrationRepository,
 		webhookRepository:               webhookRepository,
 		assetRepository:                 repository,
 		assetVersionRepository:          assetVersionRepository,
@@ -403,11 +410,8 @@ func (a *AssetController) Update(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "recommendationConfidenceThreshold has to be between 0 and 1")
 	}
 
-	if patchRequest.RepositoryID != nil && strings.HasPrefix(*patchRequest.RepositoryID, "github:") {
-		installation, err := a.githubAppInstallationRepository.Read(reqCtx, nil, githubint.InstallationIDFromRepositoryID(*patchRequest.RepositoryID))
-		if err != nil || installation.OrgID == nil || *installation.OrgID != shared.GetOrg(ctx).GetID() {
-			return echo.NewHTTPError(403, "github app installation does not belong to this organization")
-		}
+	if patchRequest.RepositoryID != nil && !a.repositoryIDBelongsToOrg(reqCtx, *patchRequest.RepositoryID, shared.GetOrg(ctx).GetID()) {
+		return echo.NewHTTPError(403, "the referenced integration does not belong to this organization")
 	}
 
 	if patchRequest.AssetVersionRetentionPolicy != nil && *patchRequest.AssetVersionRetentionPolicy != "" {
@@ -506,6 +510,37 @@ func (a *AssetController) Update(ctx shared.Context) error {
 	}
 
 	return ctx.JSON(200, transformer.AssetModelToDetailsWithSecretsDTO(asset, members))
+}
+
+func (a *AssetController) repositoryIDBelongsToOrg(ctx context.Context, repositoryID string, orgID uuid.UUID) bool {
+	if repositoryID == "" {
+		return true
+	}
+
+	prefix, rest, _ := strings.Cut(repositoryID, ":")
+	if prefix == "github" {
+		installation, err := a.githubAppInstallationRepository.Read(ctx, nil, githubint.InstallationIDFromRepositoryID(repositoryID))
+		return err == nil && installation.OrgID != nil && *installation.OrgID == orgID
+	}
+
+	integrationID, err := uuid.Parse(strings.Split(rest, ":")[0])
+	if err != nil {
+		return false
+	}
+
+	switch prefix {
+	case "gitlab":
+		integration, err := a.gitlabIntegrationRepository.Read(ctx, nil, integrationID)
+		return err == nil && integration.OrgID == orgID
+	case "jira":
+		integration, err := a.jiraIntegrationRepository.Read(ctx, nil, integrationID)
+		return err == nil && integration.OrgID == orgID
+	case "redmine":
+		integration, err := a.redmineIntegrationRepository.Read(ctx, nil, integrationID)
+		return err == nil && integration.OrgID == orgID
+	default:
+		return false
+	}
 }
 
 // @Summary Get asset config file

@@ -7,12 +7,14 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/mocks"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/labstack/echo/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/fx"
 )
 
@@ -120,6 +122,77 @@ func TestAssetUpdate(t *testing.T) {
 			assert.Nil(t, err)
 
 			assert.Equal(t, `vuln.cve != null && vuln.cve.cvss >= 7`, *updatedAsset.TicketRangeCelExpression)
+		})
+	})
+}
+
+func TestAssetUpdateRejectsForeignIntegrationRepositoryID(t *testing.T) {
+	t.Parallel()
+	thirdPartyIntegration := mocks.NewIntegrationAggregate(t)
+	thirdPartyIntegration.On("CreateLabels", mock.Anything, mock.Anything).Return(nil).Maybe()
+
+	WithTestAppOptions(t, "../initdb.sql", TestAppOptions{
+		SuppressLogs: true,
+		ExtraOptions: []fx.Option{fx.Decorate(func() shared.IntegrationAggregate {
+			return thirdPartyIntegration
+		})},
+	}, func(f *TestFixture) {
+		org, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
+		victimOrg := f.CreateOrg("victim-org")
+
+		victimGitlab := models.GitLabIntegration{Name: "victim gitlab", AccessToken: "glpat-victim", GitLabURL: "https://gitlab.example.com", OrgID: victimOrg.ID}
+		assert.NoError(t, f.DB.Create(&victimGitlab).Error)
+		victimJira := models.JiraIntegration{Name: "victim jira", AccessToken: "jira-victim", URL: "https://jira.example.com", OrgID: victimOrg.ID}
+		assert.NoError(t, f.DB.Create(&victimJira).Error)
+		victimRedmine := models.RedmineIntegration{Name: "victim redmine", AccessToken: "redmine-victim", URL: "https://redmine.example.com", OrgID: victimOrg.ID}
+		assert.NoError(t, f.DB.Create(&victimRedmine).Error)
+		ownGitlab := models.GitLabIntegration{Name: "own gitlab", AccessToken: "glpat-own", GitLabURL: "https://gitlab.example.com", OrgID: org.ID}
+		assert.NoError(t, f.DB.Create(&ownGitlab).Error)
+
+		patch := func(repositoryID string) error {
+			body, err := json.Marshal(dtos.AssetPatchRequest{RepositoryID: &repositoryID})
+			assert.NoError(t, err)
+
+			req := httptest.NewRequest("PATCH", "/api/v1/organizations/"+org.Slug+"/projects/"+project.Slug+"/assets/"+asset.Slug, bytes.NewBuffer(body))
+			ctx := echo.New().NewContext(req, httptest.NewRecorder())
+
+			rbac := mocks.NewAccessControl(t)
+			rbac.On("GetAllMembersOfAsset", asset.ID.String()).Return(nil, nil).Maybe()
+			rbac.On("GetInvitationsOfAsset", asset.ID.String()).Return(map[string]shared.Role{}, nil).Maybe()
+
+			shared.SetOrg(ctx, org)
+			shared.SetProject(ctx, project)
+			shared.SetAsset(ctx, asset)
+			shared.SetRBAC(ctx, rbac)
+
+			return f.App.AssetController.Update(ctx)
+		}
+
+		for _, repositoryID := range []string{
+			"gitlab:" + victimGitlab.ID.String() + ":4242",
+			"jira:" + victimJira.ID.String() + ":4242",
+			"redmine:" + victimRedmine.ID.String() + ":4242",
+		} {
+			t.Run("should reject "+repositoryID, func(t *testing.T) {
+				patchErr := patch(repositoryID)
+
+				updated, err := f.App.AssetRepository.Read(context.Background(), nil, asset.ID)
+				assert.NoError(t, err)
+				assert.NotEqual(t, &repositoryID, updated.RepositoryID)
+
+				var httpErr *echo.HTTPError
+				require.ErrorAs(t, patchErr, &httpErr)
+				assert.Equal(t, 403, httpErr.Code)
+			})
+		}
+
+		t.Run("should accept an integration of the own organization", func(t *testing.T) {
+			repositoryID := "gitlab:" + ownGitlab.ID.String() + ":4242"
+			assert.NoError(t, patch(repositoryID))
+
+			updated, err := f.App.AssetRepository.Read(context.Background(), nil, asset.ID)
+			assert.NoError(t, err)
+			assert.Equal(t, repositoryID, *updated.RepositoryID)
 		})
 	})
 }
