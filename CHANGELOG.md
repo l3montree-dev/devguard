@@ -2,9 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [v1.21.3] - 2026-12-29
+## [v1.22.0] - 2026-12-29
 
-We recommend upgrading soon.
+We recommend upgrading soon. Upgrade the API and DevGuard Web together: the label dashboard and impact search of DevGuard Web v1.21 do not work with this release.
 
 ### Added
 
