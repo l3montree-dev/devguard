@@ -85,7 +85,7 @@ func (r *artifactRepository) GetArtifactIDsByLabels(ctx context.Context, tx *gor
 	}
 
 	for _, contact := range contacts {
-		query = query.Where("EXISTS (SELECT 1 FROM ("+assetContactSQL("a", "p")+") ct WHERE ct.label = ?)", contact)
+		query = query.Where("EXISTS (SELECT 1 FROM (?) contact WHERE contact.label = ?)", gorm.Expr(assetContactSQL), contact)
 	}
 
 	if err := query.Pluck("artifacts.id", &artifactIDs).Error; err != nil {

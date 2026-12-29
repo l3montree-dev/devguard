@@ -25,6 +25,7 @@ import (
 	"github.com/l3montree-dev/devguard/database/repositories"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
+	"github.com/l3montree-dev/devguard/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
@@ -280,7 +281,7 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.InDelta(t, 9.5, *paged.Data[0].MaxCVSS, 0.001)
 	})
 
-	t.Run("SearchImpact and ListImpactOccurrences without artifacts return empty pages", func(t *testing.T) {
+	t.Run("SearchImpact and GetImpactTreeLevel without artifacts return empty pages", func(t *testing.T) {
 		componentRepo := repositories.NewComponentRepository(db)
 		groups, err := componentRepo.SearchImpact(ctx, nil, nil, shared.PageInfo{Page: 1, PageSize: 10}, "", nil)
 		require.NoError(t, err)
@@ -288,38 +289,60 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Empty(t, groups.Data)
 
 		for _, key := range []string{"CVE-2026-80001", "pkg:npm/direct@1.0.0"} {
-			artifacts, err := componentRepo.ListImpactOccurrences(ctx, nil, nil, key, shared.PageInfo{Page: 1, PageSize: 10})
+			artifacts, err := componentRepo.GetImpactTreeLevel(ctx, nil, nil, key, nil, shared.PageInfo{Page: 1, PageSize: 10}, nil)
 			require.NoError(t, err)
 			assert.Equal(t, int64(0), artifacts.Total)
 			assert.Empty(t, artifacts.Data)
 		}
 	})
 
-	t.Run("ListImpactOccurrences groups the occurrences of a CVE or package by artifact", func(t *testing.T) {
+	t.Run("GetImpactTreeLevel lists only the projects and assets a CVE or package occurs in", func(t *testing.T) {
 		componentRepo := repositories.NewComponentRepository(db)
-		cveArtifacts, err := componentRepo.ListImpactOccurrences(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80001", shared.PageInfo{Page: 1, PageSize: 10})
+		artifactIDs := []uuid.UUID{image.ID, binary.ID, service.ID, worker.ID}
+		page := shared.PageInfo{Page: 1, PageSize: 10}
+		for _, key := range []string{"CVE-2026-80001", "pkg:npm/direct@1.0.0"} {
+			roots, err := componentRepo.GetImpactTreeLevel(ctx, nil, artifactIDs, key, nil, page, nil)
+			require.NoError(t, err)
+			require.Len(t, roots.Data, 1)
+			assert.Equal(t, group.ID, roots.Data[0].ID)
+			assert.Equal(t, "contact=ops@example.com", *roots.Data[0].Contact)
+
+			children, err := componentRepo.GetImpactTreeLevel(ctx, nil, artifactIDs, key, &group.ID, page, nil)
+			require.NoError(t, err)
+			require.Len(t, children.Data, 1)
+			assert.Equal(t, assetA.ID, children.Data[0].ID)
+			assert.Equal(t, dtos.ProjectTreeNodeTypeAsset, children.Data[0].Type)
+			assert.Equal(t, "contact=ops@example.com", *children.Data[0].Contact)
+		}
+	})
+
+	t.Run("GetImpactAssetVersions groups the occurrences of a CVE or package by asset version", func(t *testing.T) {
+		componentRepo := repositories.NewComponentRepository(db)
+		assetPath := group.Slug + "/" + assetA.Slug
+		page := shared.PageInfo{Page: 1, PageSize: 10}
+		refs, err := componentRepo.GetImpactAssetVersions(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80001", assetPath, page, nil)
 		require.NoError(t, err)
-		assert.Equal(t, int64(2), cveArtifacts.Total)
-		require.Len(t, cveArtifacts.Data, 2)
-		assert.Equal(t, binary.ID.String(), cveArtifacts.Data[0].Key)
-		assert.Equal(t, image.ID.String(), cveArtifacts.Data[1].Key)
-		for _, artifact := range cveArtifacts.Data {
-			require.Len(t, artifact.Items, 1)
-			assert.Equal(t, critical, *artifact.Items[0].DependencyVulnID)
-			assert.Equal(t, dtos.VulnStateOpen, *artifact.Items[0].State)
-			assert.Equal(t, "contact=ops@example.com", *artifact.Items[0].Contact)
+		require.Len(t, refs.Data, 1)
+		assert.Equal(t, versionA.Slug, refs.Data[0].Key)
+		assert.Equal(t, 2, refs.Data[0].Total, "counts the artifacts")
+		require.Len(t, refs.Data[0].Items, 2)
+		assert.Equal(t, "binary", refs.Data[0].Items[0].ArtifactName)
+		for _, occurrence := range refs.Data[0].Items {
+			assert.Equal(t, critical, *occurrence.DependencyVulnID)
+			assert.Equal(t, dtos.VulnStateOpen, *occurrence.State)
+			assert.Equal(t, "contact=ops@example.com", *occurrence.Contact)
+			assert.Equal(t, string(versionA.Type), occurrence.AssetVersionType)
 		}
 
-		packageArtifacts, err := componentRepo.ListImpactOccurrences(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "pkg:npm/direct@1.0.0", shared.PageInfo{Page: 1, PageSize: 10})
+		refs, err = componentRepo.GetImpactAssetVersions(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "pkg:npm/direct@1.0.0", assetPath, page, nil)
 		require.NoError(t, err)
-		require.Len(t, packageArtifacts.Data, 1)
-		require.Len(t, packageArtifacts.Data[0].Items, 1)
-		occurrence := packageArtifacts.Data[0].Items[0]
+		require.Len(t, refs.Data, 1)
+		require.Len(t, refs.Data[0].Items, 1)
+		occurrence := refs.Data[0].Items[0]
 		assert.Equal(t, "image", occurrence.ArtifactName)
 		assert.Equal(t, "pkg:npm/direct@1.0.0", occurrence.ComponentPurl)
 		assert.Nil(t, occurrence.DependencyVulnID)
 		assert.Nil(t, occurrence.State)
-		assert.Equal(t, "contact=ops@example.com", *occurrence.Contact)
 	})
 
 	t.Run("GetPackagesByAssetVersionPaged groups the vulns of an asset version by package", func(t *testing.T) {
@@ -461,22 +484,71 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Equal(t, 2, summary.QuickFixable)
 	})
 
-	t.Run("GetArtifactStatistics groups the artifacts by asset", func(t *testing.T) {
-		page, err := statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, firstPage, "")
+	t.Run("GetArtifactTreeLevel lists the root projects with the counts of everything nested", func(t *testing.T) {
+		page, err := statsRepo.GetArtifactTreeLevel(ctx, nil, allArtifacts, nil, firstPage, "", nil)
 		require.NoError(t, err)
-		require.Len(t, page.Data, 3)
-		assert.Equal(t, int64(3), page.Total)
-		assert.Equal(t, group.Slug+"/"+assetA.Slug, page.Data[0].Key, "the asset with the most open vulns comes first")
-		assert.Equal(t, 1, page.Data[0].Total, "the asset versions are counted")
+		require.Len(t, page.Data, 2, "the sub group is only listed below its parent")
+		assert.Equal(t, int64(2), page.Total)
 
-		page, err = statsRepo.GetArtifactStatistics(ctx, nil, allArtifacts, shared.PageInfo{Page: 2, PageSize: 2}, "")
+		root := page.Data[0]
+		assert.Equal(t, group.ID, root.ID, "the project with the most open vulns comes first")
+		assert.Equal(t, dtos.ProjectTreeNodeTypeProject, root.Type)
+		assert.Equal(t, 2, root.NumAssets, "the asset of the sub group counts")
+		assert.Equal(t, 2, root.NumAssetVersions, "refs with the same slug in different assets are counted separately")
+		assert.Equal(t, 3, root.OpenVulns, "the shared vuln is counted in every artifact")
+		assert.Equal(t, 2, root.OpenVulnDistribution.Critical)
+		assert.Equal(t, 1, root.OpenVulnDistribution.Medium)
+		assert.Equal(t, 2, root.OpenVulnDistribution.CriticalCVSS)
+		assert.Equal(t, 2, root.KnownExploitedVulns)
+		assert.Equal(t, 3, root.Fixable)
+		assert.Equal(t, 2, root.QuickFixable)
+		assert.Equal(t, otherGroup.ID, page.Data[1].ID)
+		assert.Equal(t, 0, page.Data[1].OpenVulns)
+
+		page, err = statsRepo.GetArtifactTreeLevel(ctx, nil, allArtifacts, nil, shared.PageInfo{Page: 2, PageSize: 1}, "", nil)
 		require.NoError(t, err)
-		assert.Equal(t, int64(3), page.Total)
-		assert.Len(t, page.Data, 1)
+		assert.Equal(t, int64(2), page.Total)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, otherGroup.ID, page.Data[0].ID)
+	})
+
+	t.Run("GetArtifactTreeLevel lists the sub projects and assets directly below a project", func(t *testing.T) {
+		page, err := statsRepo.GetArtifactTreeLevel(ctx, nil, allArtifacts, &group.ID, firstPage, "", nil)
+		require.NoError(t, err)
+		require.Len(t, page.Data, 2)
+		assert.Equal(t, assetA.ID, page.Data[0].ID)
+		assert.Equal(t, dtos.ProjectTreeNodeTypeAsset, page.Data[0].Type)
+		assert.Equal(t, group.Slug, page.Data[0].ProjectSlug)
+		assert.Equal(t, 3, page.Data[0].OpenVulns)
+		assert.Equal(t, subGroup.ID, page.Data[1].ID)
+		assert.Equal(t, dtos.ProjectTreeNodeTypeProject, page.Data[1].Type)
+
+		page, err = statsRepo.GetArtifactTreeLevel(ctx, nil, allArtifacts, &subGroup.ID, firstPage, "", nil)
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, assetB.ID, page.Data[0].ID)
+
+		page, err = statsRepo.GetArtifactTreeLevel(ctx, nil, []uuid.UUID{worker.ID}, &group.ID, firstPage, "", nil)
+		require.NoError(t, err)
+		assert.Empty(t, page.Data, "a project without any of the artifacts has no children")
+	})
+
+	t.Run("the artifact tree is sortable by every count", func(t *testing.T) {
+		for _, field := range []string{"critical", "criticalCvss", "knownExploitedVulns", "fixable", "quickFixable"} {
+			page, err := statsRepo.GetArtifactTreeLevel(ctx, nil, allArtifacts, nil, firstPage, "", []shared.SortQuery{{Field: field, Operator: "asc"}})
+			require.NoError(t, err)
+			require.Len(t, page.Data, 2)
+			assert.Equal(t, otherGroup.ID, page.Data[0].ID)
+
+			refs, err := statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, group.Slug+"/"+assetA.Slug, firstPage, "", []shared.SortQuery{{Field: field, Operator: "asc"}})
+			require.NoError(t, err)
+			require.Len(t, refs.Data, 1)
+			assert.Len(t, refs.Data[0].Items, 2)
+		}
 	})
 
 	t.Run("GetAssetVersionsForAsset counts the open vulns per artifact, grouped by asset version", func(t *testing.T) {
-		page, err := statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, group.Slug+"/"+assetA.Slug, firstPage, "")
+		page, err := statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, group.Slug+"/"+assetA.Slug, firstPage, "", []shared.SortQuery{{Field: "critical", Operator: "desc"}})
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1)
 		assert.Equal(t, versionA.Slug, page.Data[0].Key)
@@ -488,6 +560,7 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		}
 
 		imageRow := byName["image"]
+		assert.Equal(t, string(versionA.Type), imageRow.AssetVersionType)
 		assert.Equal(t, 2, imageRow.OpenVulns, "the fixed vuln does not count")
 		assert.Equal(t, 1, imageRow.KnownExploitedVulns)
 		assert.Equal(t, 2, imageRow.Fixable)
@@ -501,7 +574,7 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Equal(t, 1, binaryRow.OpenVulns, "the shared vuln is counted in every artifact")
 		assert.Equal(t, 1, binaryRow.KnownExploitedVulns)
 
-		page, err = statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, otherGroup.Slug+"/"+assetC.Slug, firstPage, "")
+		page, err = statsRepo.GetAssetVersionsForAsset(ctx, nil, allArtifacts, otherGroup.Slug+"/"+assetC.Slug, firstPage, "", nil)
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1)
 		assert.Equal(t, 0, page.Data[0].Items[0].OpenVulns, "an artifact without vulns is listed")
@@ -526,31 +599,93 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		require.Len(t, page.Data, 1)
 	})
 
-	t.Run("GetArtifactsForKnownExploitedCVE groups the vulns of a CVE by artifact", func(t *testing.T) {
-		page, err := statsRepo.GetArtifactsForKnownExploitedCVE(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80001", firstPage, "")
+	t.Run("GetKnownExploitedCVETreeLevel lists only the projects and assets affected by the CVE", func(t *testing.T) {
+		page, err := statsRepo.GetKnownExploitedCVETreeLevel(ctx, nil, allArtifacts, "CVE-2026-80001", nil, firstPage, "", nil)
 		require.NoError(t, err)
-		assert.Equal(t, int64(2), page.Total, "paged by artifact")
-		require.Len(t, page.Data, 2)
-		assert.Equal(t, []string{binary.ID.String(), image.ID.String()}, []string{page.Data[0].Key, page.Data[1].Key}, "ordered by artifact name")
-		for _, group := range page.Data {
-			require.Len(t, group.Items, 1)
-			vuln := group.Items[0]
-			assert.Equal(t, critical, vuln.ID)
-			assert.Equal(t, group.Key, vuln.ArtifactID.String())
-			assert.Equal(t, "pkg:npm/kev@1.0.0", vuln.ComponentPurl)
-			assert.Equal(t, assetA.Slug, vuln.AssetSlug)
-			assert.Equal(t, versionA.Slug, vuln.AssetVersionSlug)
-			assert.Equal(t, versionA.Name, vuln.AssetVersionName)
-		}
+		require.Len(t, page.Data, 1, "the other group is not affected")
+		assert.Equal(t, group.ID, page.Data[0].ID)
+		assert.Equal(t, dtos.ProjectTreeNodeTypeProject, page.Data[0].Type)
+		assert.Equal(t, 1, page.Data[0].NumAssets, "the asset of the sub group is not affected")
+		assert.Equal(t, 9., page.Data[0].MaxRisk)
+		assert.Equal(t, 9.5, page.Data[0].MaxCVSS)
 
-		page, err = statsRepo.GetArtifactsForKnownExploitedCVE(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80001", firstPage, "bin")
+		page, err = statsRepo.GetKnownExploitedCVETreeLevel(ctx, nil, allArtifacts, "CVE-2026-80001", &group.ID, firstPage, "", nil)
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1)
-		assert.Equal(t, "binary", page.Data[0].Items[0].ArtifactName)
+		assert.Equal(t, assetA.ID, page.Data[0].ID)
+		assert.Equal(t, dtos.ProjectTreeNodeTypeAsset, page.Data[0].Type)
+		assert.Equal(t, group.Slug, page.Data[0].ProjectSlug)
 
-		page, err = statsRepo.GetArtifactsForKnownExploitedCVE(ctx, nil, []uuid.UUID{image.ID, binary.ID}, "CVE-2026-80002", firstPage, "")
+		page, err = statsRepo.GetKnownExploitedCVETreeLevel(ctx, nil, allArtifacts, "CVE-2026-80002", nil, firstPage, "", nil)
 		require.NoError(t, err)
 		assert.Empty(t, page.Data, "the medium vuln is not known to be exploited")
+	})
+
+	t.Run("GetAssetVersionsForKnownExploitedCVE groups the vulns of a CVE by asset version", func(t *testing.T) {
+		assetPath := group.Slug + "/" + assetA.Slug
+		page, err := statsRepo.GetAssetVersionsForKnownExploitedCVE(ctx, nil, allArtifacts, "CVE-2026-80001", assetPath, firstPage, "", nil)
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, versionA.Slug, page.Data[0].Key)
+		assert.Equal(t, 2, page.Data[0].Total, "counts the artifacts")
+		require.Len(t, page.Data[0].Items, 2)
+		assert.Equal(t, "binary", page.Data[0].Items[0].ArtifactName, "ordered by artifact name")
+		for _, vuln := range page.Data[0].Items {
+			assert.Equal(t, critical, vuln.ID)
+			assert.Equal(t, "pkg:npm/kev@1.0.0", vuln.ComponentPurl)
+			assert.Equal(t, assetA.Slug, vuln.AssetSlug)
+			assert.Equal(t, versionA.Name, vuln.AssetVersionName)
+			assert.Equal(t, string(versionA.Type), vuln.AssetVersionType)
+		}
+
+		page, err = statsRepo.GetAssetVersionsForKnownExploitedCVE(ctx, nil, allArtifacts, "CVE-2026-80001", assetPath, firstPage, "bin", nil)
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Len(t, page.Data[0].Items, 1)
+
+		page, err = statsRepo.GetAssetVersionsForKnownExploitedCVE(ctx, nil, allArtifacts, "CVE-2026-80001", otherGroup.Slug+"/"+assetC.Slug, firstPage, "", nil)
+		require.NoError(t, err)
+		assert.Empty(t, page.Data)
+	})
+
+	t.Run("the trees of a CVE sort every level by the highest risk", func(t *testing.T) {
+		componentRepo := repositories.NewComponentRepository(db)
+		archive := createArtifact("archive", assetA, versionA)
+		minor := createVuln("CVE-2026-80001", "pkg:npm/minor@1.0.0", dtos.VulnStateOpen, 2, nil, nil)
+		link(minor, archive, image, worker)
+		defer func() {
+			require.NoError(t, db.Exec("DELETE FROM artifact_dependency_vulns WHERE dependency_vuln_id = ?", minor).Error)
+			require.NoError(t, db.Exec("DELETE FROM dependency_vulns WHERE id = ?", minor).Error)
+			require.NoError(t, db.Delete(&archive).Error)
+		}()
+		artifactIDs := append([]uuid.UUID{archive.ID}, allArtifacts...)
+		assetPath := group.Slug + "/" + assetA.Slug
+
+		for operator, expected := range map[string]struct {
+			roots     []uuid.UUID
+			artifacts []string
+		}{
+			"asc":  {[]uuid.UUID{otherGroup.ID, group.ID}, []string{"archive", "binary", "image"}},
+			"desc": {[]uuid.UUID{group.ID, otherGroup.ID}, []string{"binary", "image", "archive"}},
+		} {
+			sort := []shared.SortQuery{{Field: "maxRisk", Operator: operator}}
+
+			exploited, err := statsRepo.GetKnownExploitedCVETreeLevel(ctx, nil, artifactIDs, "CVE-2026-80001", nil, firstPage, "", sort)
+			require.NoError(t, err)
+			assert.Equal(t, expected.roots, utils.Map(exploited.Data, func(n dtos.KnownExploitedTreeNode) uuid.UUID { return n.ID }), operator)
+			impact, err := componentRepo.GetImpactTreeLevel(ctx, nil, artifactIDs, "CVE-2026-80001", nil, firstPage, sort)
+			require.NoError(t, err)
+			assert.Equal(t, expected.roots, utils.Map(impact.Data, func(n dtos.ImpactTreeNode) uuid.UUID { return n.ID }), operator)
+
+			vulns, err := statsRepo.GetAssetVersionsForKnownExploitedCVE(ctx, nil, artifactIDs, "CVE-2026-80001", assetPath, firstPage, "", sort)
+			require.NoError(t, err)
+			require.Len(t, vulns.Data, 1)
+			assert.Equal(t, expected.artifacts, utils.UniqBy(utils.Map(vulns.Data[0].Items, func(v dtos.KnownExploitedVuln) string { return v.ArtifactName }), func(name string) string { return name }), operator)
+			occurrences, err := componentRepo.GetImpactAssetVersions(ctx, nil, artifactIDs, "CVE-2026-80001", assetPath, firstPage, sort)
+			require.NoError(t, err)
+			require.Len(t, occurrences.Data, 1)
+			assert.Equal(t, expected.artifacts, utils.UniqBy(utils.Map(occurrences.Data[0].Items, func(o dtos.ImpactOccurrence) string { return o.ArtifactName }), func(name string) string { return name }), operator)
+		}
 	})
 
 	t.Run("GetMaliciousPackagesForArtifacts groups the malicious components by malicious package", func(t *testing.T) {
@@ -564,22 +699,37 @@ func TestLabelStatisticsQueries(t *testing.T) {
 		assert.Empty(t, page.Data, "only the image has the malicious package")
 	})
 
-	t.Run("GetArtifactsForMaliciousPackage groups the malicious components by artifact", func(t *testing.T) {
-		page, err := statsRepo.GetArtifactsForMaliciousPackage(ctx, nil, allArtifacts, "MAL-0002", firstPage, "")
+	t.Run("GetMaliciousPackageTreeLevel lists only the projects and assets containing the malicious package", func(t *testing.T) {
+		page, err := statsRepo.GetMaliciousPackageTreeLevel(ctx, nil, allArtifacts, "MAL-0002", nil, firstPage, "")
 		require.NoError(t, err)
 		require.Len(t, page.Data, 1)
-		assert.Equal(t, image.ID.String(), page.Data[0].Key)
+		assert.Equal(t, group.ID, page.Data[0].ID)
+		assert.Equal(t, 1, page.Data[0].NumAssets)
+
+		page, err = statsRepo.GetMaliciousPackageTreeLevel(ctx, nil, allArtifacts, "MAL-0002", &group.ID, firstPage, "")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, assetA.ID, page.Data[0].ID)
+		assert.Equal(t, dtos.ProjectTreeNodeTypeAsset, page.Data[0].Type)
+
+		page, err = statsRepo.GetMaliciousPackageTreeLevel(ctx, nil, allArtifacts, "MAL-9999", nil, firstPage, "")
+		require.NoError(t, err)
+		assert.Empty(t, page.Data)
+	})
+
+	t.Run("GetAssetVersionsForMaliciousPackage groups the malicious components by asset version", func(t *testing.T) {
+		page, err := statsRepo.GetAssetVersionsForMaliciousPackage(ctx, nil, allArtifacts, "MAL-0002", group.Slug+"/"+assetA.Slug, firstPage, "")
+		require.NoError(t, err)
+		require.Len(t, page.Data, 1)
+		assert.Equal(t, versionA.Slug, page.Data[0].Key)
+		assert.Equal(t, 1, page.Data[0].Total)
 		require.Len(t, page.Data[0].Items, 1)
 		component := page.Data[0].Items[0]
 		assert.Equal(t, "pkg:golang/deep@1.0.0", component.Component)
 		assert.Equal(t, "image", component.ArtifactName)
 		assert.Equal(t, assetA.Name, component.AssetName)
-		assert.Equal(t, versionA.Slug, component.AssetVersionSlug)
 		assert.Equal(t, versionA.Name, component.AssetVersionName)
-
-		page, err = statsRepo.GetArtifactsForMaliciousPackage(ctx, nil, allArtifacts, "MAL-9999", firstPage, "")
-		require.NoError(t, err)
-		assert.Empty(t, page.Data)
+		assert.Equal(t, string(versionA.Type), component.AssetVersionType)
 	})
 
 	t.Run("GetOutdatedArtifacts lists the artifacts without a recent sbom", func(t *testing.T) {

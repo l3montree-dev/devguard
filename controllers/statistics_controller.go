@@ -191,7 +191,7 @@ func (c *StatisticsController) getLabelStatistics(ctx shared.Context, projectID,
 	return ctx.JSON(200, statistics)
 }
 
-// @Summary List the assets of the artifacts with the given labels in an organization
+// @Summary List one level of the project tree containing the artifacts with the given labels in an organization
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -201,13 +201,15 @@ func (c *StatisticsController) getLabelStatistics(ctx shared.Context, projectID,
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "Artifact, asset version or repository name"
-// @Success 200 {object} shared.Paged[dtos.Group]
-// @Router /organizations/{organization}/stats/label-statistics/artifacts/ [get]
-func (c *StatisticsController) GetOrgLabelArtifacts(ctx shared.Context) error {
-	return listForLabels(c, ctx, nil, nil, c.statisticsRepository.GetArtifactStatistics)
+// @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
+// @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
+// @Success 200 {object} shared.Paged[dtos.ArtifactTreeNode]
+// @Router /organizations/{organization}/stats/label-statistics/tree/ [get]
+func (c *StatisticsController) GetOrgLabelArtifactTree(ctx shared.Context) error {
+	return c.listArtifactTreeLevel(ctx, nil, nil)
 }
 
-// @Summary List the assets of the artifacts with the given labels in a project
+// @Summary List one level of the project tree containing the artifacts with the given labels in a project
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -218,14 +220,16 @@ func (c *StatisticsController) GetOrgLabelArtifacts(ctx shared.Context) error {
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "Artifact, asset version or repository name"
-// @Success 200 {object} shared.Paged[dtos.Group]
-// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/artifacts/ [get]
-func (c *StatisticsController) GetProjectLabelArtifacts(ctx shared.Context) error {
+// @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
+// @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
+// @Success 200 {object} shared.Paged[dtos.ArtifactTreeNode]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/tree/ [get]
+func (c *StatisticsController) GetProjectLabelArtifactTree(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-	return listForLabels(c, ctx, &project.ID, nil, c.statisticsRepository.GetArtifactStatistics)
+	return c.listArtifactTreeLevel(ctx, &project.ID, nil)
 }
 
-// @Summary List the assets of the artifacts with the given labels in an asset
+// @Summary List one level of the project tree containing the artifacts with the given labels in an asset
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -237,12 +241,37 @@ func (c *StatisticsController) GetProjectLabelArtifacts(ctx shared.Context) erro
 // @Param page query int false "Page number"
 // @Param pageSize query int false "Page size"
 // @Param search query string false "Artifact, asset version or repository name"
-// @Success 200 {object} shared.Paged[dtos.Group]
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/artifacts/ [get]
-func (c *StatisticsController) GetAssetLabelArtifacts(ctx shared.Context) error {
+// @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
+// @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
+// @Success 200 {object} shared.Paged[dtos.ArtifactTreeNode]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/tree/ [get]
+func (c *StatisticsController) GetAssetLabelArtifactTree(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
 	asset := shared.GetAsset(ctx)
-	return listForLabels(c, ctx, &project.ID, &asset.ID, c.statisticsRepository.GetArtifactStatistics)
+	return c.listArtifactTreeLevel(ctx, &project.ID, &asset.ID)
+}
+
+func treeParentID(ctx shared.Context, projectID *uuid.UUID) (*uuid.UUID, error) {
+	param := ctx.QueryParam("parentId")
+	if param == "" {
+		return projectID, nil
+	}
+	id, err := uuid.Parse(param)
+	if err != nil {
+		return nil, echo.NewHTTPError(400, "invalid parent id").WithInternal(err)
+	}
+	return &id, nil
+}
+
+func (c *StatisticsController) listArtifactTreeLevel(ctx shared.Context, projectID, assetID *uuid.UUID) error {
+	parentID, err := treeParentID(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	sort := shared.GetSortQuery(ctx)
+	return listForLabels(c, ctx, projectID, assetID, func(reqCtx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.ArtifactTreeNode], error) {
+		return c.statisticsRepository.GetArtifactTreeLevel(reqCtx, tx, artifactIDs, parentID, pageInfo, search, sort)
+	})
 }
 
 // @Summary List the artifacts with the given labels of an asset in an organization and their open vulnerabilities, grouped by asset version
@@ -256,8 +285,9 @@ func (c *StatisticsController) GetAssetLabelArtifacts(ctx shared.Context) error 
 // @Param page query int false "Page number of the asset versions"
 // @Param pageSize query int false "Asset versions per page"
 // @Param search query string false "Artifact, asset version or repository name"
+// @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]]
-// @Router /organizations/{organization}/stats/label-statistics/artifacts/asset-versions/ [get]
+// @Router /organizations/{organization}/stats/label-statistics/asset-versions/ [get]
 func (c *StatisticsController) GetOrgLabelAssetVersions(ctx shared.Context) error {
 	return listForLabels(c, ctx, nil, nil, c.assetVersionsForAsset(ctx))
 }
@@ -274,8 +304,9 @@ func (c *StatisticsController) GetOrgLabelAssetVersions(ctx shared.Context) erro
 // @Param page query int false "Page number of the asset versions"
 // @Param pageSize query int false "Asset versions per page"
 // @Param search query string false "Artifact, asset version or repository name"
+// @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]]
-// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/artifacts/asset-versions/ [get]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/asset-versions/ [get]
 func (c *StatisticsController) GetProjectLabelAssetVersions(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
 	return listForLabels(c, ctx, &project.ID, nil, c.assetVersionsForAsset(ctx))
@@ -294,8 +325,9 @@ func (c *StatisticsController) GetProjectLabelAssetVersions(ctx shared.Context) 
 // @Param page query int false "Page number of the asset versions"
 // @Param pageSize query int false "Asset versions per page"
 // @Param search query string false "Artifact, asset version or repository name"
+// @Param sort query string false "Sort query, e.g. sort[critical]=desc, sortable: critical, criticalCvss, knownExploitedVulns, fixable, quickFixable"
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]]
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/artifacts/asset-versions/ [get]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/asset-versions/ [get]
 func (c *StatisticsController) GetAssetLabelAssetVersions(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
 	asset := shared.GetAsset(ctx)
@@ -304,8 +336,9 @@ func (c *StatisticsController) GetAssetLabelAssetVersions(ctx shared.Context) er
 
 func (c *StatisticsController) assetVersionsForAsset(ctx shared.Context) labelList[dtos.GroupWithItems[dtos.ArtifactStatistics]] {
 	assetPath := ctx.QueryParam("asset")
+	sort := shared.GetSortQuery(ctx)
 	return func(reqCtx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], error) {
-		return c.statisticsRepository.GetAssetVersionsForAsset(reqCtx, tx, artifactIDs, assetPath, pageInfo, search)
+		return c.statisticsRepository.GetAssetVersionsForAsset(reqCtx, tx, artifactIDs, assetPath, pageInfo, search, sort)
 	}
 }
 
@@ -373,7 +406,7 @@ func (c *StatisticsController) knownExploitedCVEs(ctx shared.Context) labelList[
 	}
 }
 
-// @Summary List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in an organization, grouped by artifact
+// @Summary List one level of the project tree containing the artifacts with the given labels in an organization which are affected by a known exploited CVE
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -381,16 +414,18 @@ func (c *StatisticsController) knownExploitedCVEs(ctx shared.Context) labelList[
 // @Param organization path string true "Organization slug"
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param cve query string true "CVE id"
-// @Param page query int false "Page number of the artifacts"
-// @Param pageSize query int false "Artifacts per page"
+// @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
 // @Param search query string false "CVE id, package or artifact name"
-// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]
-// @Router /organizations/{organization}/stats/label-statistics/known-exploited-vulns/cves/artifacts/ [get]
-func (c *StatisticsController) GetOrgLabelKnownExploitedCVEArtifacts(ctx shared.Context) error {
-	return listForLabels(c, ctx, nil, nil, c.artifactsForKnownExploitedCVE(ctx))
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk"
+// @Success 200 {object} shared.Paged[dtos.KnownExploitedTreeNode]
+// @Router /organizations/{organization}/stats/label-statistics/known-exploited-vulns/cves/tree/ [get]
+func (c *StatisticsController) GetOrgLabelKnownExploitedCVETree(ctx shared.Context) error {
+	return c.listKnownExploitedCVETreeLevel(ctx, nil, nil)
 }
 
-// @Summary List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in a project, grouped by artifact
+// @Summary List one level of the project tree containing the artifacts with the given labels in a project which are affected by a known exploited CVE
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -399,17 +434,19 @@ func (c *StatisticsController) GetOrgLabelKnownExploitedCVEArtifacts(ctx shared.
 // @Param projectSlug path string true "Project slug"
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param cve query string true "CVE id"
-// @Param page query int false "Page number of the artifacts"
-// @Param pageSize query int false "Artifacts per page"
+// @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
 // @Param search query string false "CVE id, package or artifact name"
-// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]
-// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/cves/artifacts/ [get]
-func (c *StatisticsController) GetProjectLabelKnownExploitedCVEArtifacts(ctx shared.Context) error {
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk"
+// @Success 200 {object} shared.Paged[dtos.KnownExploitedTreeNode]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/cves/tree/ [get]
+func (c *StatisticsController) GetProjectLabelKnownExploitedCVETree(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-	return listForLabels(c, ctx, &project.ID, nil, c.artifactsForKnownExploitedCVE(ctx))
+	return c.listKnownExploitedCVETreeLevel(ctx, &project.ID, nil)
 }
 
-// @Summary List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in an asset, grouped by artifact
+// @Summary List one level of the project tree containing the artifacts with the given labels in an asset which are affected by a known exploited CVE
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -419,21 +456,100 @@ func (c *StatisticsController) GetProjectLabelKnownExploitedCVEArtifacts(ctx sha
 // @Param assetSlug path string true "Asset slug"
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param cve query string true "CVE id"
-// @Param page query int false "Page number of the artifacts"
-// @Param pageSize query int false "Artifacts per page"
+// @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
 // @Param search query string false "CVE id, package or artifact name"
-// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/known-exploited-vulns/cves/artifacts/ [get]
-func (c *StatisticsController) GetAssetLabelKnownExploitedCVEArtifacts(ctx shared.Context) error {
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk"
+// @Success 200 {object} shared.Paged[dtos.KnownExploitedTreeNode]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/known-exploited-vulns/cves/tree/ [get]
+func (c *StatisticsController) GetAssetLabelKnownExploitedCVETree(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
 	asset := shared.GetAsset(ctx)
-	return listForLabels(c, ctx, &project.ID, &asset.ID, c.artifactsForKnownExploitedCVE(ctx))
+	return c.listKnownExploitedCVETreeLevel(ctx, &project.ID, &asset.ID)
 }
 
-func (c *StatisticsController) artifactsForKnownExploitedCVE(ctx shared.Context) labelList[dtos.GroupWithItems[dtos.KnownExploitedVuln]] {
+func (c *StatisticsController) listKnownExploitedCVETreeLevel(ctx shared.Context, projectID, assetID *uuid.UUID) error {
+	parentID, err := treeParentID(ctx, projectID)
+	if err != nil {
+		return err
+	}
 	cveID := ctx.QueryParam("cve")
+	sort := shared.GetSortQuery(ctx)
+	return listForLabels(c, ctx, projectID, assetID, func(reqCtx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.KnownExploitedTreeNode], error) {
+		return c.statisticsRepository.GetKnownExploitedCVETreeLevel(reqCtx, tx, artifactIDs, cveID, parentID, pageInfo, search, sort)
+	})
+}
+
+// @Summary List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in an organization, grouped by asset version
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param cve query string true "CVE id"
+// @Param asset query string true "Asset path, projectSlug/assetSlug"
+// @Param page query int false "Page number of the asset versions"
+// @Param pageSize query int false "Asset versions per page"
+// @Param search query string false "CVE id, package or artifact name"
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk"
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]
+// @Router /organizations/{organization}/stats/label-statistics/known-exploited-vulns/cves/asset-versions/ [get]
+func (c *StatisticsController) GetOrgLabelKnownExploitedCVEAssetVersions(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, nil, c.assetVersionsForKnownExploitedCVE(ctx))
+}
+
+// @Summary List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in a project, grouped by asset version
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param cve query string true "CVE id"
+// @Param asset query string true "Asset path, projectSlug/assetSlug"
+// @Param page query int false "Page number of the asset versions"
+// @Param pageSize query int false "Asset versions per page"
+// @Param search query string false "CVE id, package or artifact name"
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk"
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/known-exploited-vulns/cves/asset-versions/ [get]
+func (c *StatisticsController) GetProjectLabelKnownExploitedCVEAssetVersions(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, nil, c.assetVersionsForKnownExploitedCVE(ctx))
+}
+
+// @Summary List the open vulnerabilities of a known exploited CVE in the artifacts with the given labels in an asset, grouped by asset version
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param cve query string true "CVE id"
+// @Param asset query string true "Asset path, projectSlug/assetSlug"
+// @Param page query int false "Page number of the asset versions"
+// @Param pageSize query int false "Asset versions per page"
+// @Param search query string false "CVE id, package or artifact name"
+// @Param sort query string false "Sort query, e.g. sort[maxRisk]=desc, sortable: maxRisk"
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/known-exploited-vulns/cves/asset-versions/ [get]
+func (c *StatisticsController) GetAssetLabelKnownExploitedCVEAssetVersions(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
+	return listForLabels(c, ctx, &project.ID, &asset.ID, c.assetVersionsForKnownExploitedCVE(ctx))
+}
+
+func (c *StatisticsController) assetVersionsForKnownExploitedCVE(ctx shared.Context) labelList[dtos.GroupWithItems[dtos.KnownExploitedVuln]] {
+	cveID := ctx.QueryParam("cve")
+	sort := shared.GetSortQuery(ctx)
+	assetPath := ctx.QueryParam("asset")
 	return func(reqCtx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error) {
-		return c.statisticsRepository.GetArtifactsForKnownExploitedCVE(reqCtx, tx, artifactIDs, cveID, pageInfo, search)
+		return c.statisticsRepository.GetAssetVersionsForKnownExploitedCVE(reqCtx, tx, artifactIDs, cveID, assetPath, pageInfo, search, sort)
 	}
 }
 
@@ -491,7 +607,7 @@ func (c *StatisticsController) GetAssetLabelMaliciousPackages(ctx shared.Context
 	return listForLabels(c, ctx, &project.ID, &asset.ID, c.statisticsRepository.GetMaliciousPackagesForArtifacts)
 }
 
-// @Summary List the components matching a malicious package in the artifacts with the given labels in an organization, grouped by artifact
+// @Summary List one level of the project tree containing the artifacts with the given labels in an organization which contain a malicious package
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -499,16 +615,17 @@ func (c *StatisticsController) GetAssetLabelMaliciousPackages(ctx shared.Context
 // @Param organization path string true "Organization slug"
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param maliciousPackage query string true "Malicious package id"
-// @Param page query int false "Page number of the artifacts"
-// @Param pageSize query int false "Artifacts per page"
+// @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
 // @Param search query string false "Package, malicious package id, artifact or repository name"
-// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]]
-// @Router /organizations/{organization}/stats/label-statistics/malicious-packages/artifacts/ [get]
-func (c *StatisticsController) GetOrgLabelMaliciousPackageArtifacts(ctx shared.Context) error {
-	return listForLabels(c, ctx, nil, nil, c.artifactsForMaliciousPackage(ctx))
+// @Success 200 {object} shared.Paged[dtos.ProjectTreeNode]
+// @Router /organizations/{organization}/stats/label-statistics/malicious-packages/tree/ [get]
+func (c *StatisticsController) GetOrgLabelMaliciousPackageTree(ctx shared.Context) error {
+	return c.listMaliciousPackageTreeLevel(ctx, nil, nil)
 }
 
-// @Summary List the components matching a malicious package in the artifacts with the given labels in a project, grouped by artifact
+// @Summary List one level of the project tree containing the artifacts with the given labels in a project which contain a malicious package
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -517,17 +634,18 @@ func (c *StatisticsController) GetOrgLabelMaliciousPackageArtifacts(ctx shared.C
 // @Param projectSlug path string true "Project slug"
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param maliciousPackage query string true "Malicious package id"
-// @Param page query int false "Page number of the artifacts"
-// @Param pageSize query int false "Artifacts per page"
+// @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
 // @Param search query string false "Package, malicious package id, artifact or repository name"
-// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]]
-// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/malicious-packages/artifacts/ [get]
-func (c *StatisticsController) GetProjectLabelMaliciousPackageArtifacts(ctx shared.Context) error {
+// @Success 200 {object} shared.Paged[dtos.ProjectTreeNode]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/malicious-packages/tree/ [get]
+func (c *StatisticsController) GetProjectLabelMaliciousPackageTree(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
-	return listForLabels(c, ctx, &project.ID, nil, c.artifactsForMaliciousPackage(ctx))
+	return c.listMaliciousPackageTreeLevel(ctx, &project.ID, nil)
 }
 
-// @Summary List the components matching a malicious package in the artifacts with the given labels in an asset, grouped by artifact
+// @Summary List one level of the project tree containing the artifacts with the given labels in an asset which contain a malicious package
 // @Tags Statistics
 // @Security CookieAuth
 // @Security PATAuth
@@ -537,21 +655,94 @@ func (c *StatisticsController) GetProjectLabelMaliciousPackageArtifacts(ctx shar
 // @Param assetSlug path string true "Asset slug"
 // @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
 // @Param maliciousPackage query string true "Malicious package id"
-// @Param page query int false "Page number of the artifacts"
-// @Param pageSize query int false "Artifacts per page"
+// @Param parentId query string false "Project whose direct sub projects and assets are listed, defaults to the requested scope"
+// @Param page query int false "Page number"
+// @Param pageSize query int false "Page size"
 // @Param search query string false "Package, malicious package id, artifact or repository name"
-// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]]
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/malicious-packages/artifacts/ [get]
-func (c *StatisticsController) GetAssetLabelMaliciousPackageArtifacts(ctx shared.Context) error {
+// @Success 200 {object} shared.Paged[dtos.ProjectTreeNode]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/malicious-packages/tree/ [get]
+func (c *StatisticsController) GetAssetLabelMaliciousPackageTree(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
 	asset := shared.GetAsset(ctx)
-	return listForLabels(c, ctx, &project.ID, &asset.ID, c.artifactsForMaliciousPackage(ctx))
+	return c.listMaliciousPackageTreeLevel(ctx, &project.ID, &asset.ID)
 }
 
-func (c *StatisticsController) artifactsForMaliciousPackage(ctx shared.Context) labelList[dtos.GroupWithItems[dtos.MaliciousComponent]] {
+func (c *StatisticsController) listMaliciousPackageTreeLevel(ctx shared.Context, projectID, assetID *uuid.UUID) error {
+	parentID, err := treeParentID(ctx, projectID)
+	if err != nil {
+		return err
+	}
 	maliciousPackageID := ctx.QueryParam("maliciousPackage")
+	return listForLabels(c, ctx, projectID, assetID, func(reqCtx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.ProjectTreeNode], error) {
+		return c.statisticsRepository.GetMaliciousPackageTreeLevel(reqCtx, tx, artifactIDs, maliciousPackageID, parentID, pageInfo, search)
+	})
+}
+
+// @Summary List the components matching a malicious package in the artifacts with the given labels in an organization, grouped by asset version
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param maliciousPackage query string true "Malicious package id"
+// @Param asset query string true "Asset path, projectSlug/assetSlug"
+// @Param page query int false "Page number of the asset versions"
+// @Param pageSize query int false "Asset versions per page"
+// @Param search query string false "Package, malicious package id, artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]]
+// @Router /organizations/{organization}/stats/label-statistics/malicious-packages/asset-versions/ [get]
+func (c *StatisticsController) GetOrgLabelMaliciousPackageAssetVersions(ctx shared.Context) error {
+	return listForLabels(c, ctx, nil, nil, c.assetVersionsForMaliciousPackage(ctx))
+}
+
+// @Summary List the components matching a malicious package in the artifacts with the given labels in a project, grouped by asset version
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param maliciousPackage query string true "Malicious package id"
+// @Param asset query string true "Asset path, projectSlug/assetSlug"
+// @Param page query int false "Page number of the asset versions"
+// @Param pageSize query int false "Asset versions per page"
+// @Param search query string false "Package, malicious package id, artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]]
+// @Router /organizations/{organization}/projects/{projectSlug}/stats/label-statistics/malicious-packages/asset-versions/ [get]
+func (c *StatisticsController) GetProjectLabelMaliciousPackageAssetVersions(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	return listForLabels(c, ctx, &project.ID, nil, c.assetVersionsForMaliciousPackage(ctx))
+}
+
+// @Summary List the components matching a malicious package in the artifacts with the given labels in an asset, grouped by asset version
+// @Tags Statistics
+// @Security CookieAuth
+// @Security PATAuth
+// @Security BearerAuth
+// @Param organization path string true "Organization slug"
+// @Param projectSlug path string true "Project slug"
+// @Param assetSlug path string true "Asset slug"
+// @Param labels query []string true "Label texts, an artifact has to have all of them" collectionFormat(multi)
+// @Param maliciousPackage query string true "Malicious package id"
+// @Param asset query string true "Asset path, projectSlug/assetSlug"
+// @Param page query int false "Page number of the asset versions"
+// @Param pageSize query int false "Asset versions per page"
+// @Param search query string false "Package, malicious package id, artifact or repository name"
+// @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/stats/label-statistics/malicious-packages/asset-versions/ [get]
+func (c *StatisticsController) GetAssetLabelMaliciousPackageAssetVersions(ctx shared.Context) error {
+	project := shared.GetProject(ctx)
+	asset := shared.GetAsset(ctx)
+	return listForLabels(c, ctx, &project.ID, &asset.ID, c.assetVersionsForMaliciousPackage(ctx))
+}
+
+func (c *StatisticsController) assetVersionsForMaliciousPackage(ctx shared.Context) labelList[dtos.GroupWithItems[dtos.MaliciousComponent]] {
+	maliciousPackageID := ctx.QueryParam("maliciousPackage")
+	assetPath := ctx.QueryParam("asset")
 	return func(reqCtx context.Context, tx shared.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[dtos.MaliciousComponent]], error) {
-		return c.statisticsRepository.GetArtifactsForMaliciousPackage(reqCtx, tx, artifactIDs, maliciousPackageID, pageInfo, search)
+		return c.statisticsRepository.GetAssetVersionsForMaliciousPackage(reqCtx, tx, artifactIDs, maliciousPackageID, assetPath, pageInfo, search)
 	}
 }
 

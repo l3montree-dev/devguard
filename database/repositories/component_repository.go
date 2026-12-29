@@ -197,45 +197,36 @@ func (c *componentRepository) FindByIDs(ctx context.Context, tx *gorm.DB, ids []
 	return components, err
 }
 
-const sbomWalkSQL = `
+func (c *componentRepository) SearchImpact(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.Group], error) {
+	rows := c.GetDB(ctx, tx).Raw(`
 	WITH RECURSIVE scoped_sboms AS (
 		SELECT DISTINCT artifact_id, root_subtree_hash FROM sboms WHERE artifact_id = ANY (@artifactIDs)
 	), walk AS (
+		-- every node together with the root of the sboms containing it
 		SELECT roots.root_subtree_hash AS root_hash, e.direct_dependency_subtree_hash AS node_hash
 		FROM (SELECT DISTINCT root_subtree_hash FROM scoped_sboms) roots
 		JOIN sbom_merkle_edges e ON e.subtree_hash = roots.root_subtree_hash
-	UNION
+		UNION
 		SELECT w.root_hash, e.direct_dependency_subtree_hash
 		FROM walk w
 		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
-	)`
-
-func vulnMatchesSQL(condition string) string {
-	return `
-		SELECT DISTINCT ON (adv.artifact_id, dependency_vulns.cve_id, dependency_vulns.component_purl)
-			dependency_vulns.cve_id AS key, adv.artifact_id, dependency_vulns.component_purl,
-			dependency_vulns.id AS dependency_vuln_id, dependency_vulns.state, COALESCE(dependency_vulns.risk_assessment, 0) AS risk
+	), aliases AS (
+		SELECT target_cve AS cve FROM cve_relationships WHERE relationship_type = 'alias' AND source_cve ILIKE @search
+		UNION
+		SELECT source_cve FROM cve_relationships WHERE relationship_type = 'alias' AND target_cve ILIKE @search
+	), matches AS (
+		SELECT dv.cve_id AS key, adv.artifact_id, COALESCE(dv.risk_assessment, 0) AS risk
 		FROM artifact_dependency_vulns adv
-		JOIN dependency_vulns ON dependency_vulns.id = adv.dependency_vuln_id
-		WHERE adv.artifact_id = ANY (@artifactIDs) AND (` + condition + `)
-		ORDER BY adv.artifact_id, dependency_vulns.cve_id, dependency_vulns.component_purl, dependency_vulns.risk_assessment DESC NULLS LAST`
-}
-
-func componentMatchesSQL(condition string) string {
-	return `
-		SELECT DISTINCT n.component_id AS key, s.artifact_id, n.component_id AS component_purl,
-			NULL::uuid AS dependency_vuln_id, NULL::text AS state, NULL::float8 AS risk
+		JOIN dependency_vulns dv ON dv.id = adv.dependency_vuln_id
+		WHERE adv.artifact_id = ANY (@artifactIDs)
+		AND (dv.cve_id ILIKE @search OR dv.cve_id IN (SELECT cve FROM aliases))
+		UNION ALL
+		SELECT n.component_id AS key, s.artifact_id, NULL AS risk
 		FROM walk w
 		JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
 		JOIN scoped_sboms s ON s.root_subtree_hash = w.root_hash
-		WHERE n.component_id LIKE 'pkg:%' AND (` + condition + `)`
-}
-
-func (c *componentRepository) SearchImpact(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, pageInfo shared.PageInfo, search string, sort []shared.SortQuery) (shared.Paged[dtos.Group], error) {
-	rows := c.GetDB(ctx, tx).Raw(sbomWalkSQL+`, matches AS (
-		(`+vulnMatchesSQL(cveAliasSearchSQL)+`)
-		UNION ALL
-		(`+componentMatchesSQL("n.component_id ILIKE @search")+`)
+		WHERE n.component_id LIKE 'pkg:%'
+		AND n.component_id ILIKE @search
 	)
 	SELECT m.key, m.artifact_id, m.risk, cves.cvss
 	FROM matches m
@@ -246,7 +237,7 @@ func (c *componentRepository) SearchImpact(ctx context.Context, tx *gorm.DB, art
 	return findGroupsPaged(rows, grouping{
 		key:   "key",
 		total: "COUNT(DISTINCT artifact_id)",
-		extra: "MAX(risk) AS max_risk, MAX(cvss) AS max_cvss",
+		extra: maxRiskAggregates,
 	}, pageInfo, searchOrder(sort, map[string]string{
 		"key":     "group_key",
 		"maxRisk": "max_risk",
@@ -254,33 +245,108 @@ func (c *componentRepository) SearchImpact(ctx context.Context, tx *gorm.DB, art
 	}, "max_risk DESC NULLS LAST, group_key ASC"))
 }
 
-func (c *componentRepository) ListImpactOccurrences(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, key string, pageInfo shared.PageInfo) (shared.Paged[dtos.GroupWithItems[dtos.ImpactOccurrence]], error) {
-	matchesSQL := `WITH matches AS (` + vulnMatchesSQL("dependency_vulns.cve_id = @key") + `)`
-	if strings.HasPrefix(key, "pkg:") {
-		matchesSQL = sbomWalkSQL + `, matches AS (` + componentMatchesSQL("n.component_id = @key") + `)`
-	}
-	args := func(artifactIDs []uuid.UUID) map[string]any {
-		return map[string]any{"artifactIDs": pq.Array(artifactIDs), "key": key}
-	}
+// One row per artifact and component: a dependency vuln exists once per path,
+// the highest risk path represents them.
+const cveMatchesSQL = `
+	SELECT DISTINCT ON (adv.artifact_id, dv.component_purl)
+		adv.artifact_id,
+		dv.component_purl,
+		dv.id AS dependency_vuln_id,
+		dv.state,
+		COALESCE(dv.risk_assessment, 0) AS risk
+	FROM artifact_dependency_vulns adv
+	JOIN dependency_vulns dv ON dv.id = adv.dependency_vuln_id
+	WHERE adv.artifact_id = ANY (@artifactIDs)
+	AND dv.cve_id = @key
+	ORDER BY adv.artifact_id, dv.component_purl, dv.risk_assessment DESC NULLS LAST`
+
+const packageMatchesSQL = `
+	WITH RECURSIVE scoped_sboms AS (
+		SELECT DISTINCT artifact_id, root_subtree_hash FROM sboms WHERE artifact_id = ANY (@artifactIDs)
+	), walk AS (
+		-- every node together with the root of the sboms containing it
+		SELECT roots.root_subtree_hash AS root_hash, e.direct_dependency_subtree_hash AS node_hash
+		FROM (SELECT DISTINCT root_subtree_hash FROM scoped_sboms) roots
+		JOIN sbom_merkle_edges e ON e.subtree_hash = roots.root_subtree_hash
+		UNION
+		SELECT w.root_hash, e.direct_dependency_subtree_hash
+		FROM walk w
+		JOIN sbom_merkle_edges e ON e.subtree_hash = w.node_hash
+	)
+	SELECT DISTINCT
+		s.artifact_id,
+		n.component_id AS component_purl,
+		CAST(NULL AS uuid) AS dependency_vuln_id,
+		CAST(NULL AS text) AS state,
+		CAST(NULL AS float8) AS risk
+	FROM walk w
+	JOIN sbom_merkle_nodes n ON n.node_hash = w.node_hash
+	JOIN scoped_sboms s ON s.root_subtree_hash = w.root_hash
+	WHERE n.component_id = @key`
+
+func (c *componentRepository) impactOccurrencesQuery(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, key string) *gorm.DB {
 	db := c.GetDB(ctx, tx)
-	rows := db.Raw(matchesSQL+`
-	SELECT m.artifact_id, m.risk, art.artifact_name
-	FROM matches m
-	JOIN artifacts art ON art.id = m.artifact_id`, args(artifactIDs))
-	return findGroupItemsPaged(rows, artifactGrouping(", MAX(risk) AS max_risk"), pageInfo, "max_risk DESC NULLS LAST, artifact_name ASC, group_key ASC", func(ids []string) ([]dtos.ImpactOccurrence, error) {
-		var items []dtos.ImpactOccurrence
-		err := db.Raw(matchesSQL+`, contacts AS (`+assetContactsSQL("SELECT asset_id FROM artifacts WHERE id IN (SELECT artifact_id FROM matches)")+`)
-		SELECT m.artifact_id, m.component_purl, m.dependency_vuln_id, m.state,
-			art.artifact_name, a.name AS asset_name, p.slug AS project_slug, a.slug AS asset_slug,
-			av.name AS asset_version_name, av.slug AS asset_version_slug,
-			ct.contact, ct.contact_description
-		FROM matches m
-		JOIN artifacts art ON art.id = m.artifact_id
-		JOIN asset_versions av ON av.id = art.asset_version_id
-		JOIN assets a ON a.id = art.asset_id
+
+	matchesSQL := cveMatchesSQL
+	if strings.HasPrefix(key, "pkg:") {
+		matchesSQL = packageMatchesSQL
+	}
+	matches := db.Raw(matchesSQL, map[string]any{"artifactIDs": pq.Array(artifactIDs), "key": key})
+
+	occurrences := db.Raw(`
+	WITH matches AS (
+		@matches
+	), contacts AS (
+		SELECT a.id AS asset_id, contact.label, contact.description
+		FROM assets a
 		JOIN projects p ON p.id = a.project_id
-		LEFT JOIN contacts ct ON ct.asset_id = a.id
-		ORDER BY m.risk DESC NULLS LAST, m.component_purl ASC`, args(utils.Map(ids, uuid.MustParse))).Scan(&items).Error
-		return items, err
-	}, func(occurrence dtos.ImpactOccurrence) string { return occurrence.ArtifactID.String() })
+		LEFT JOIN LATERAL (@contactOfAsset) contact ON true
+		WHERE a.id IN (SELECT asset_id FROM artifacts WHERE id IN (SELECT artifact_id FROM matches))
+	)
+	SELECT
+		art.id AS artifact_id,
+		art.artifact_name,
+		av.name AS asset_version_name,
+		av.slug AS asset_version_slug,
+		av.type AS asset_version_type,
+		a.id AS asset_id,
+		a.name AS asset_name,
+		a.slug AS asset_slug,
+		p.id AS project_id,
+		p.slug AS project_slug,
+		m.component_purl,
+		m.dependency_vuln_id,
+		m.state,
+		m.risk,
+		contacts.label AS contact,
+		contacts.description AS contact_description
+	FROM matches m
+	JOIN artifacts art ON art.id = m.artifact_id
+	JOIN asset_versions av ON av.id = art.asset_version_id
+	JOIN assets a ON a.id = art.asset_id
+	JOIN projects p ON p.id = a.project_id
+	LEFT JOIN contacts ON contacts.asset_id = a.id`, map[string]any{
+		"matches":        matches,
+		"contactOfAsset": gorm.Expr(assetContactSQL),
+	})
+	return db.Table("(?) AS occurrences", occurrences)
+}
+
+func (c *componentRepository) GetImpactTreeLevel(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, key string, parentID *uuid.UUID, pageInfo shared.PageInfo, sort []shared.SortQuery) (shared.Paged[dtos.ImpactTreeNode], error) {
+	return findProjectTreeLevel[dtos.ImpactTreeNode](c.GetDB(ctx, tx), artifactIDs, parentID, func(artifactIDs []uuid.UUID) *gorm.DB {
+		return c.impactOccurrencesQuery(ctx, tx, artifactIDs, key)
+	}, `
+		MAX(risk) AS max_risk,
+		CASE WHEN COUNT(DISTINCT contact) = 1 AND COUNT(contact) = COUNT(*) THEN MIN(contact) END AS contact,
+		CASE WHEN COUNT(DISTINCT contact) = 1 AND COUNT(contact) = COUNT(*) THEN MIN(contact_description) END AS contact_description`,
+		pageInfo, searchOrder(sort, riskTreeSortColumns, "max_risk DESC NULLS LAST, name ASC, id ASC"))
+}
+
+func (c *componentRepository) GetImpactAssetVersions(ctx context.Context, tx *gorm.DB, artifactIDs []uuid.UUID, key string, assetPath string, pageInfo shared.PageInfo, sort []shared.SortQuery) (shared.Paged[dtos.GroupWithItems[dtos.ImpactOccurrence]], error) {
+	return findAssetVersionsPaged(c.GetDB(ctx, tx), artifactIDs, assetPath, func(artifactIDs []uuid.UUID) *gorm.DB {
+		return c.impactOccurrencesQuery(ctx, tx, artifactIDs, key)
+	}, "MAX(risk) AS max_risk", pageInfo,
+		searchOrder(sort, riskTreeSortColumns, "max_risk DESC NULLS LAST, group_key ASC"),
+		searchOrder(sort, riskTreeItemSortColumns, "risk DESC NULLS LAST, artifact_name ASC, component_purl ASC"),
+		func(occurrence dtos.ImpactOccurrence) string { return occurrence.AssetVersionSlug })
 }

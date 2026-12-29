@@ -165,6 +165,7 @@ type MaliciousComponent struct {
 	AssetName          string    `json:"assetName" gorm:"column:asset_name"`
 	AssetVersionSlug   string    `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
 	AssetVersionName   string    `json:"assetVersionName" gorm:"column:asset_version_name"`
+	AssetVersionType   string    `json:"assetVersionType" gorm:"column:asset_version_type"`
 	Component          string    `json:"component" gorm:"column:component"`
 	MaliciousPackageID string    `json:"maliciousPackageID" gorm:"column:malicious_package_id"`
 }
@@ -230,18 +231,58 @@ type OutdatedArtifact struct {
 	LastSbomAt       *time.Time `json:"lastSbomAt" gorm:"column:last_sbom_at"`
 }
 
-type ArtifactStatistics struct {
-	ArtifactName         string                   `json:"artifactName" gorm:"column:artifact_name"`
-	AssetVersionName     string                   `json:"assetVersionName" gorm:"column:asset_version_name"`
-	AssetVersionSlug     string                   `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
-	AssetName            string                   `json:"assetName" gorm:"column:asset_name"`
-	AssetSlug            string                   `json:"assetSlug" gorm:"column:asset_slug"`
-	ProjectSlug          string                   `json:"projectSlug" gorm:"column:project_slug"`
+type OpenVulnCounts struct {
 	OpenVulns            int                      `json:"openVulns" gorm:"column:open_vulns"`
 	OpenVulnDistribution VulnSeverityDistribution `json:"openVulnDistribution" gorm:"embedded"`
 	KnownExploitedVulns  int                      `json:"knownExploitedVulns" gorm:"column:known_exploited_vulns"`
 	Fixable              int                      `json:"fixable" gorm:"column:fixable"`
 	QuickFixable         int                      `json:"quickFixable" gorm:"column:quick_fixable"`
+}
+
+type ArtifactStatistics struct {
+	ArtifactName     string `json:"artifactName" gorm:"column:artifact_name"`
+	AssetVersionName string `json:"assetVersionName" gorm:"column:asset_version_name"`
+	AssetVersionSlug string `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
+	AssetVersionType string `json:"assetVersionType" gorm:"column:asset_version_type"`
+	AssetName        string `json:"assetName" gorm:"column:asset_name"`
+	AssetSlug        string `json:"assetSlug" gorm:"column:asset_slug"`
+	ProjectSlug      string `json:"projectSlug" gorm:"column:project_slug"`
+	OpenVulnCounts
+}
+
+type ProjectTreeNodeType string
+
+const (
+	ProjectTreeNodeTypeProject ProjectTreeNodeType = "project"
+	ProjectTreeNodeTypeAsset   ProjectTreeNodeType = "asset"
+)
+
+type ProjectTreeNode struct {
+	Type             ProjectTreeNodeType `json:"type" gorm:"column:type"`
+	ID               uuid.UUID           `json:"id" gorm:"column:id"`
+	Name             string              `json:"name" gorm:"column:name"`
+	Slug             string              `json:"slug" gorm:"column:slug"`
+	ProjectSlug      string              `json:"projectSlug" gorm:"column:project_slug"`
+	NumAssets        int                 `json:"numAssets" gorm:"column:num_assets"`
+	NumAssetVersions int                 `json:"numAssetVersions" gorm:"column:num_asset_versions"`
+}
+
+type ArtifactTreeNode struct {
+	ProjectTreeNode
+	OpenVulnCounts
+}
+
+type KnownExploitedTreeNode struct {
+	ProjectTreeNode
+	MaxRisk float64 `json:"maxRisk" gorm:"column:max_risk"`
+	MaxCVSS float64 `json:"maxCvss" gorm:"column:max_cvss"`
+}
+
+type ImpactTreeNode struct {
+	ProjectTreeNode
+	// only set if all affected assets below the node share it
+	Contact            *string `json:"contact" gorm:"column:contact"`
+	ContactDescription *string `json:"contactDescription" gorm:"column:contact_description"`
 }
 
 type ImpactOccurrence struct {
@@ -255,6 +296,7 @@ type ImpactOccurrence struct {
 	AssetSlug          string     `json:"assetSlug" gorm:"column:asset_slug"`
 	AssetVersionName   string     `json:"assetVersionName" gorm:"column:asset_version_name"`
 	AssetVersionSlug   string     `json:"assetVersionSlug" gorm:"column:asset_version_slug"`
+	AssetVersionType   string     `json:"assetVersionType" gorm:"column:asset_version_type"`
 	Contact            *string    `json:"contact" gorm:"column:contact"`
 	ContactDescription *string    `json:"contactDescription" gorm:"column:contact_description"`
 }
@@ -272,6 +314,7 @@ type KnownExploitedVuln struct {
 	ArtifactName     string    `json:"artifactName" gorm:"column:artifact_name"`
 	AssetName        string    `json:"assetName" gorm:"column:asset_name"`
 	AssetVersionName string    `json:"assetVersionName" gorm:"column:asset_version_name"`
+	AssetVersionType string    `json:"assetVersionType" gorm:"column:asset_version_type"`
 }
 
 type InstanceOverview struct {

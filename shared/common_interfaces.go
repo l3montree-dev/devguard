@@ -279,7 +279,8 @@ type ComponentRepository interface {
 	utils.Repository[string, models.Component, DB]
 	LoadComponentsWithProject(ctx context.Context, tx DB, overwrittenLicenses []models.LicenseRisk, assetVersion models.AssetVersion, pageInfo PageInfo, search string, filter []FilterQuery, sort []SortQuery) (Paged[models.ComponentDependency], error)
 	SearchImpact(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.Group], error)
-	ListImpactOccurrences(ctx context.Context, tx DB, artifactIDs []uuid.UUID, key string, pageInfo PageInfo) (Paged[dtos.GroupWithItems[dtos.ImpactOccurrence]], error)
+	GetImpactTreeLevel(ctx context.Context, tx DB, artifactIDs []uuid.UUID, key string, parentID *uuid.UUID, pageInfo PageInfo, sort []SortQuery) (Paged[dtos.ImpactTreeNode], error)
+	GetImpactAssetVersions(ctx context.Context, tx DB, artifactIDs []uuid.UUID, key string, assetPath string, pageInfo PageInfo, sort []SortQuery) (Paged[dtos.GroupWithItems[dtos.ImpactOccurrence]], error)
 	FindByIDs(ctx context.Context, tx DB, ids []string) ([]models.Component, error)
 	FindDueForEnrichment(ctx context.Context, tx DB, afterID string, limit int) ([]models.Component, error)
 	SyncWithSBOMs(ctx context.Context, tx DB) (inserted int64, deleted int64, err error)
@@ -739,12 +740,14 @@ type StatisticsRepository interface {
 	CVESWithKnownExploitsInAssetVersion(ctx context.Context, tx DB, assetVersion models.AssetVersion) ([]models.CVE, error)
 
 	GetArtifactSummary(ctx context.Context, tx DB, artifactIDs []uuid.UUID, scannedSince time.Time) (dtos.ArtifactSummary, error)
-	GetArtifactStatistics(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
-	GetAssetVersionsForAsset(ctx context.Context, tx DB, artifactIDs []uuid.UUID, assetPath string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], error)
+	GetArtifactTreeLevel(ctx context.Context, tx DB, artifactIDs []uuid.UUID, parentID *uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.ArtifactTreeNode], error)
+	GetAssetVersionsForAsset(ctx context.Context, tx DB, artifactIDs []uuid.UUID, assetPath string, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.GroupWithItems[dtos.ArtifactStatistics]], error)
 	GetKnownExploitedCVEsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.Group], error)
-	GetArtifactsForKnownExploitedCVE(ctx context.Context, tx DB, artifactIDs []uuid.UUID, cveID string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error)
+	GetKnownExploitedCVETreeLevel(ctx context.Context, tx DB, artifactIDs []uuid.UUID, cveID string, parentID *uuid.UUID, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.KnownExploitedTreeNode], error)
+	GetAssetVersionsForKnownExploitedCVE(ctx context.Context, tx DB, artifactIDs []uuid.UUID, cveID string, assetPath string, pageInfo PageInfo, search string, sort []SortQuery) (Paged[dtos.GroupWithItems[dtos.KnownExploitedVuln]], error)
 	GetMaliciousPackagesForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
-	GetArtifactsForMaliciousPackage(ctx context.Context, tx DB, artifactIDs []uuid.UUID, maliciousPackageID string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[dtos.MaliciousComponent]], error)
+	GetMaliciousPackageTreeLevel(ctx context.Context, tx DB, artifactIDs []uuid.UUID, maliciousPackageID string, parentID *uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.ProjectTreeNode], error)
+	GetAssetVersionsForMaliciousPackage(ctx context.Context, tx DB, artifactIDs []uuid.UUID, maliciousPackageID string, assetPath string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[dtos.MaliciousComponent]], error)
 	GetOutdatedArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.OutdatedArtifact], error)
 	GetDependencyInsightsForArtifacts(ctx context.Context, tx DB, artifactIDs []uuid.UUID) (averages dtos.DependencyAverages, ecosystems []dtos.EcosystemUsage, err error)
 

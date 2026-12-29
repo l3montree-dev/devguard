@@ -41,23 +41,29 @@ const descendantProjectIDsSQL = `WITH RECURSIVE descendants AS (
 		SELECT p.id FROM projects p JOIN descendants d ON p.parent_id = d.id
 	) SELECT id FROM descendants`
 
-func assetContactSQL(asset, project string) string {
-	return `SELECT l.label, l.description FROM labels l
-	LEFT JOIN (` + ancestorProjectsSQL(asset+".project_id") + `) pc ON pc.id = l.project_id AND l.asset_id IS NULL
-	WHERE l.organization_id = ` + project + `.organization_id
-	AND l.label LIKE '` + contactPrefix + `%'
-	AND (l.asset_id = ` + asset + `.id OR pc.id IS NOT NULL OR (l.asset_id IS NULL AND l.project_id IS NULL))
-	ORDER BY (l.asset_id IS NOT NULL) DESC, pc.depth ASC NULLS LAST, l.created_at DESC
+// Selects the contact label which applies to the asset "a" of the project "p", both have
+// to be aliases of the surrounding query. The label of the asset wins over the one of the
+// closest group, which wins over the one of the organization.
+const assetContactSQL = `
+	WITH RECURSIVE groups_of_asset AS (
+		SELECT id, parent_id, 0 AS distance FROM projects WHERE id = a.project_id
+		UNION ALL
+		SELECT parent.id, parent.parent_id, child.distance + 1
+		FROM groups_of_asset child
+		JOIN projects parent ON parent.id = child.parent_id
+	)
+	SELECT l.label, l.description
+	FROM labels l
+	LEFT JOIN groups_of_asset g ON g.id = l.project_id AND l.asset_id IS NULL
+	WHERE l.organization_id = p.organization_id
+	AND l.label LIKE 'contact=%'
+	AND (
+		l.asset_id = a.id
+		OR g.id IS NOT NULL
+		OR (l.asset_id IS NULL AND l.project_id IS NULL)
+	)
+	ORDER BY (l.asset_id IS NOT NULL) DESC, g.distance ASC NULLS LAST, l.created_at DESC
 	LIMIT 1`
-}
-
-func assetContactsSQL(assetIDs string) string {
-	return `SELECT a.id AS asset_id, ct.label AS contact, ct.description AS contact_description
-	FROM assets a
-	JOIN projects p ON p.id = a.project_id
-	LEFT JOIN LATERAL (` + assetContactSQL("a", "p") + `) ct ON true
-	WHERE a.id IN (` + assetIDs + `)`
-}
 
 func (l *LabelRepository) FindLabelByIDThroughHierarchy(ctx context.Context, tx *gorm.DB, labelID, orgID, projectID, assetID *uuid.UUID) (models.Label, error) {
 	var label models.Label

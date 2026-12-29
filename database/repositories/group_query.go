@@ -4,9 +4,11 @@
 package repositories
 
 import (
+	"github.com/google/uuid"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 )
 
@@ -77,4 +79,107 @@ func findGroupItemsPaged[T any](rows *gorm.DB, by grouping, pageInfo shared.Page
 		data = append(data, dtos.GroupWithItems[T]{Group: group, Items: items})
 	}
 	return shared.NewPaged(pageInfo, groups.Total, data), nil
+}
+
+// Builds the query of the rows a tree is made of, for the given artifacts only. A row has
+// to select the ids, names and slugs of its artifact, asset version, asset and project.
+type artifactRows func(artifactIDs []uuid.UUID) *gorm.DB
+
+func filterArtifactsBelowProject(db *gorm.DB, artifactIDs []uuid.UUID, projectID uuid.UUID) ([]uuid.UUID, error) {
+	filtered := []uuid.UUID{}
+	err := db.Raw(`
+	WITH RECURSIVE descendants AS (
+		SELECT id FROM projects WHERE id = @projectID
+		UNION ALL
+		SELECT child.id FROM descendants parent JOIN projects child ON child.parent_id = parent.id
+	)
+	SELECT art.id
+	FROM artifacts art
+	JOIN assets a ON a.id = art.asset_id
+	WHERE art.id = ANY (@artifactIDs)
+	AND a.project_id IN (SELECT id FROM descendants)`,
+		map[string]any{"projectID": projectID, "artifactIDs": pq.Array(artifactIDs)}).Scan(&filtered).Error
+	return filtered, err
+}
+
+// The asset is given by its path, as slugs are only unique per project.
+func filterArtifactsOfAsset(db *gorm.DB, artifactIDs []uuid.UUID, assetPath string) ([]uuid.UUID, error) {
+	filtered := []uuid.UUID{}
+	err := db.Raw(`
+	SELECT art.id
+	FROM artifacts art
+	JOIN assets a ON a.id = art.asset_id
+	JOIN projects p ON p.id = a.project_id
+	WHERE art.id = ANY (@artifactIDs)
+	AND p.slug || '/' || a.slug = @assetPath`,
+		map[string]any{"assetPath": assetPath, "artifactIDs": pq.Array(artifactIDs)}).Scan(&filtered).Error
+	return filtered, err
+}
+
+func findProjectTreeLevel[T any](db *gorm.DB, artifactIDs []uuid.UUID, parentID *uuid.UUID, rows artifactRows, aggregates string, pageInfo shared.PageInfo, order string) (shared.Paged[T], error) {
+	// the rows are expensive to query, so the artifacts are filtered before instead of the rows afterwards
+	if parentID != nil {
+		var err error
+		artifactIDs, err = filterArtifactsBelowProject(db, artifactIDs, *parentID)
+		if err != nil {
+			return shared.Paged[T]{}, err
+		}
+	}
+	nodes := db.Raw(`
+	WITH RECURSIVE tree_rows AS (
+		@rows
+	), project_chain AS (
+		-- every project with rows together with all of its ancestors
+		SELECT DISTINCT project_id AS leaf_id, project_id AS id FROM tree_rows
+		UNION ALL
+		SELECT child.leaf_id, p.parent_id
+		FROM project_chain child
+		JOIN projects p ON p.id = child.id
+		WHERE p.parent_id IS NOT NULL
+	), node_rows AS (
+		-- a sub project of the parent gets the rows of everything nested in it
+		SELECT 'project' AS node_type, p.id AS node_id, p.name AS node_name, p.slug AS node_slug, p.slug AS node_project_slug, tr.*
+		FROM tree_rows tr
+		JOIN project_chain pc ON pc.leaf_id = tr.project_id
+		JOIN projects p ON p.id = pc.id
+		WHERE p.parent_id IS NOT DISTINCT FROM CAST(@parentID AS uuid)
+		UNION ALL
+		-- an asset of the parent gets its own rows
+		SELECT 'asset', tr.asset_id, tr.asset_name, tr.asset_slug, tr.project_slug, tr.*
+		FROM tree_rows tr
+		WHERE tr.project_id = CAST(@parentID AS uuid)
+	)
+	SELECT
+		node_type AS type,
+		node_id AS id,
+		node_name AS name,
+		node_slug AS slug,
+		node_project_slug AS project_slug,
+		COUNT(DISTINCT asset_id) AS num_assets,
+		COUNT(DISTINCT (asset_id, asset_version_slug)) AS num_asset_versions,
+		@aggregates
+	FROM node_rows
+	GROUP BY node_type, node_id, node_name, node_slug, node_project_slug`, map[string]any{
+		"rows":       rows(artifactIDs),
+		"parentID":   parentID,
+		"aggregates": gorm.Expr(aggregates),
+	})
+
+	return findPaged[T](db.Table("(?) AS nodes", nodes), pageInfo, order)
+}
+
+func findAssetVersionsPaged[T any](db *gorm.DB, artifactIDs []uuid.UUID, assetPath string, rows artifactRows, extra string, pageInfo shared.PageInfo, order, itemOrder string, slugOf func(T) string) (shared.Paged[dtos.GroupWithItems[T]], error) {
+	artifactIDs, err := filterArtifactsOfAsset(db, artifactIDs, assetPath)
+	if err != nil {
+		return shared.Paged[dtos.GroupWithItems[T]]{}, err
+	}
+	return findGroupItemsPaged(rows(artifactIDs), grouping{
+		key:   "asset_version_slug",
+		total: "COUNT(DISTINCT artifact_id)",
+		extra: extra,
+	}, pageInfo, order, func(slugs []string) ([]T, error) {
+		var items []T
+		err := rows(artifactIDs).Where("asset_version_slug = ANY (?)", pq.Array(slugs)).Order(itemOrder).Find(&items).Error
+		return items, err
+	}, slugOf)
 }
