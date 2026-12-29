@@ -22,7 +22,9 @@ import (
 
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/database/repositories"
+	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
+	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -122,6 +124,44 @@ func TestStatisticsQueriesAgainstMerkleSBOMs(t *testing.T) {
 		assert.Positive(t, found.relative)
 	})
 
+}
+
+func TestMaliciousPyPIPackagesMatchUnnormalizedSBOMNames(t *testing.T) {
+	db, _, terminate := InitDatabaseContainer("../initdb.sql")
+	defer terminate()
+
+	_, _, _, assetVersion := CreateOrgProjectAndAssetAssetVersion(db)
+	ctx := context.Background()
+
+	exact := "pkg:pypi/Evil.package@1.0.0"
+	inRange := "pkg:pypi/evil.range_pkg@1.5.0"
+	require.NoError(t, repositories.NewSBOMRepository(db).SaveTree(ctx, nil, sbomFor(t, db, assetVersion, "artifact", "sbom:lock.json"), tree(map[string][]string{
+		"root-ref": {exact, inRange, "pkg:pypi/evil.package@2.0.0", "pkg:pypi/evil.range_pkg@2.0.0", "pkg:npm/evil.package@1.0.0"},
+	})))
+
+	for _, entry := range []dtos.OSV{
+		{ID: "MAL-EXACT", Affected: []dtos.Affected{{
+			Package:  dtos.Package{Ecosystem: "PyPI", Name: "evil.package"},
+			Versions: []string{"1.0.0"},
+		}}},
+		{ID: "MAL-RANGE", Affected: []dtos.Affected{{
+			Package: dtos.Package{Ecosystem: "PyPI", Name: "evil.range-pkg"},
+			Ranges:  []dtos.Range{{Type: "ECOSYSTEM", Events: []dtos.SemverEvent{{Introduced: "1.0.0"}, {Fixed: "2.0.0"}}}},
+		}}},
+	} {
+		require.NoError(t, db.Create(&models.MaliciousPackage{ID: entry.ID, Published: time.Now(), Modified: time.Now()}).Error)
+		components := transformer.MaliciousAffectedComponentFromOSV(&entry, entry.ID)
+		require.NoError(t, db.Create(&components).Error)
+	}
+
+	paged, err := repositories.NewStatisticsRepository(db).FindMaliciousPackagesAcrossInstance(ctx, nil, shared.PageInfo{Page: 1, PageSize: 10})
+	require.NoError(t, err)
+
+	found := map[string]string{}
+	for _, pkg := range paged.Data {
+		found[pkg.Component] = pkg.MaliciousPackageID
+	}
+	assert.Equal(t, map[string]string{exact: "MAL-EXACT", inRange: "MAL-RANGE"}, found)
 }
 
 type dtoComponentOccurrence struct {

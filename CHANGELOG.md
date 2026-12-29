@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.21.3] - 2026-12-29
+
+We recommend upgrading soon.
+
+### Added
+
+- **Project tree in the label dashboard and impact search** — artifacts, known exploited CVEs, malicious packages and the impact search can be browsed along the project hierarchy. The new `tree/` endpoints return the direct sub projects and assets of a project (`parentId`, by default the requested scope) with the totals of everything below. The impact tree shows the contact of a node if all affected assets below share it
+- **Sorting** — the artifact tree can be sorted by `critical`, `criticalCvss`, `knownExploitedVulns`, `fixable` and `quickFixable`, the trees of known exploited CVEs and the impact search by `maxRisk`. The same applies to their asset version lists
+- Artifacts, known exploited vulnerabilities, malicious packages and impact occurrences contain the `assetVersionType` (branch or tag)
+
+### Changed
+
+- **Breaking: label dashboard and impact endpoints** — the following endpoints on organizations, projects and assets are replaced. The `asset-versions/` endpoints list the artifacts of one asset, grouped by asset version, and require the `asset` query parameter (`projectSlug/assetSlug`)
+
+  | Removed | Replaced by |
+  |---|---|
+  | `.../stats/label-statistics/artifacts/` | `.../stats/label-statistics/tree/` |
+  | `.../stats/label-statistics/artifacts/asset-versions/` | `.../stats/label-statistics/asset-versions/` |
+  | `.../stats/label-statistics/known-exploited-vulns/cves/artifacts/` | `.../known-exploited-vulns/cves/tree/` and `.../cves/asset-versions/` |
+  | `.../stats/label-statistics/malicious-packages/artifacts/` | `.../malicious-packages/tree/` and `.../malicious-packages/asset-versions/` |
+  | `.../impact/occurrences/` | `.../impact/tree/` and `.../impact/asset-versions/` |
+
+- The search in the artifact list of the label dashboard only matches the artifact name, no longer the asset and asset version name
+- **Faster label dashboard** — the periods in which a vulnerability was open are stored per artifact, so the risk history no longer has to read the vulnerability events. A migration rebuilds the table from the existing events, which can take a while on large instances. Dependency averages and ecosystems are loaded with a single query
+- **Faster lists** — the VEX dataset list and several paged lists need less database time, and vulnerabilities are looked up by their ticket id with an index
+
+### Fixed
+
+- **Malicious Python packages with dots in their name** — PyPI treats `evil.package`, `evil_package` and `evil-package` as the same package, but malicious packages with a dot in their name were not reliably found by the dependency proxy and the malicious package check. Names are now normalized the same way on import and lookup (there is not a single malicious package with a "." in their name in the malicious package database currently)
+- Stricter validation of external projects and assets, the `repositoryId` of assets and Checkov configs
+
+---
+
 ## [v1.21.2] - 2026-12-28
 
 Replaces v1.21.1, for which no release binaries were published. It contains all changes of v1.21.1.

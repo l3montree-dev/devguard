@@ -144,6 +144,14 @@ func sbomsOfInstance() clause.Expr {
 // The regexes of the malicious package queries spell "?" as \x3F and {0,1}: gorm binds every
 // literal "?" in the SQL text as a positional placeholder, string literals included.
 
+// The purl without its version, qualifiers and subpath. Malicious PyPI packages are stored
+// with the name normalized by normalize.PyPIName, the components of an sbom are not.
+const maliciousLookupPurlSQL = `CASE
+			WHEN n.component_id LIKE 'pkg:pypi/%'
+			THEN regexp_replace(lower(regexp_replace(n.component_id, '@[^@/\x3F#]*([\x3F#].*){0,1}$', '')), '[-_.]+', '-', 'g')
+			ELSE regexp_replace(n.component_id, '@[^@/\x3F#]*([\x3F#].*){0,1}$', '')
+		END`
+
 const maliciousSemverRangeCandidatesSQL = `
 	WITH RECURSIVE scoped_sboms AS (
 		@sboms
@@ -163,8 +171,7 @@ const maliciousSemverRangeCandidatesSQL = `
 	SELECT n.component_id, m.malicious_package_id, m.semver_introduced, m.semver_fixed
 	FROM purls n
 	JOIN malicious_affected_components m
-		-- the purl without its version, qualifiers and subpath
-		ON m.purl = regexp_replace(n.component_id, '@[^@/\x3F#]*([\x3F#].*){0,1}$', '')
+		ON m.purl = ` + maliciousLookupPurlSQL + `
 	WHERE m.version IS NULL
 	AND (m.semver_introduced IS NOT NULL OR m.semver_fixed IS NOT NULL)`
 
@@ -192,8 +199,7 @@ const maliciousPackagesSQL = `
 		SELECT n.component_id, m.malicious_package_id
 		FROM purls n
 		JOIN malicious_affected_components m
-			-- the purl without its version, qualifiers and subpath
-			ON m.purl = regexp_replace(n.component_id, '@[^@/\x3F#]*([\x3F#].*){0,1}$', '')
+			ON m.purl = ` + maliciousLookupPurlSQL + `
 			AND (
 				-- exactly the version of the purl is affected
 				m.version = substring(n.component_id FROM '@([^@/\x3F#]*)([\x3F#].*){0,1}$')
