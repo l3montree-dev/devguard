@@ -261,8 +261,6 @@ func TestIngestVexFromExternalReferences(t *testing.T) {
 		vexRuleRepositoryMock.EXPECT().ReplaceDatasetRules(mock.Anything, mock.Anything, datasetID, mock.MatchedBy(func(rules []models.DatasetVEXRule) bool {
 			return len(rules) == 1 && rules[0].DatasetID == datasetID
 		})).Return(nil)
-		vexRuleRepositoryMock.EXPECT().MarkAsRecommended(mock.Anything, mock.Anything, asset.ID, []string{vexURL}).Return(nil)
-		vexRuleRepositoryMock.EXPECT().FindRecommendedByAssetIDs(mock.Anything, mock.Anything, []uuid.UUID{asset.ID}).Return(nil, nil)
 		vexRuleRecommendationRepositoryMock.EXPECT().ReplaceByAssetID(mock.Anything, mock.Anything, asset.ID, mock.Anything).Return(nil)
 		dependencyVulnRepositoryMock.EXPECT().GetAllOpenVulnsByAssetID(mock.Anything, mock.Anything, asset.ID, mock.Anything).Return(func(yield func([]models.DependencyVuln, error) bool) {})
 

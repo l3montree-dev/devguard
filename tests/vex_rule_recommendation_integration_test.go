@@ -172,10 +172,10 @@ func TestVEXRuleRecommendationDaemon_RecommendsAndAppliesDatasetRules(t *testing
 		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 		require.NoError(t, f.DB.Where("asset_id = ? AND vex_source <> 'suse'", asset.ID).Find(&pathPatternRules).Error)
-		assert.Empty(t, pathPatternRules, "a copied rule is deleted once its dataset withdraws the statement")
+		assert.Len(t, pathPatternRules, 1, "a copied rule stays if its dataset withdraws the statement")
 		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, authoritative.ID)
 		require.NoError(t, err)
-		assert.Equal(t, dtos.VulnStateOpen, vuln.State, "deleting the copy reverts the vuln")
+		assert.Equal(t, dtos.VulnStateFalsePositive, vuln.State, "the copy still applies")
 	})
 }
 

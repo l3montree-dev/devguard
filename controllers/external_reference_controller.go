@@ -22,7 +22,6 @@ import (
 	neturl "net/url"
 
 	"github.com/google/uuid"
-	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
@@ -278,23 +277,12 @@ func (c *ExternalReferenceController) Delete(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "invalid url path parameter").WithInternal(err)
 	}
 
-	reqCtx := ctx.Request().Context()
-	tx := c.artifactRepository.Begin(reqCtx)
-	defer tx.Rollback()
-
-	// the reference no longer lists any statement
-	if _, err := c.IngestVEXDocuments(reqCtx, tx, shared.GetOrg(ctx).ID, asset, map[string][]schemas.VEXStatement{url: nil}); err != nil {
-		return echo.NewHTTPError(500, "failed to delete the VEX rules of the external reference").WithInternal(err)
-	}
-	if err := c.externalReferenceRepository.DeleteByURL(reqCtx, tx, asset.ID, url); err != nil {
+	if err := c.externalReferenceRepository.DeleteByURL(ctx.Request().Context(), nil, asset.ID, url); err != nil {
 		if shared.IsNotFound(err) {
 			return echo.NewHTTPError(404, "external reference not found")
 		}
 		slog.Error("failed to delete external reference", "error", err)
 		return echo.NewHTTPError(500, "failed to delete external reference").WithInternal(err)
-	}
-	if err := tx.Commit().Error; err != nil {
-		return echo.NewHTTPError(500, "failed to commit the deletion of the external reference").WithInternal(err)
 	}
 
 	return ctx.NoContent(204)

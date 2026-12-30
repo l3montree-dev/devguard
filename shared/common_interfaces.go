@@ -406,10 +406,7 @@ type VEXRuleRepository interface {
 	FindByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	CreateIfNotExists(ctx context.Context, tx DB, rules []models.VEXRule) error
-	FindRecommendedByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
-	MarkAsRecommended(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string) error
 	FindDatasetRuleOwners(ctx context.Context, tx DB, assetIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error)
-	FindDatasetRulesOfOwners(ctx context.Context, tx DB, ownerIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)
 	UpsertDataset(ctx context.Context, tx DB, dataset *models.VEXDataset) error
 	ReplaceDatasetRules(ctx context.Context, tx DB, datasetID uuid.UUID, rules []models.DatasetVEXRule) error
 	DeleteUploadedDataset(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID) error

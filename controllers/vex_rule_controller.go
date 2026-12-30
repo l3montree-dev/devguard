@@ -500,7 +500,7 @@ func (c *VEXRuleController) ListDatasets(ctx shared.Context) error {
 }
 
 // @Summary Delete an uploaded VEX document
-// @Description Deletes the rules of a VEX document uploaded to the organization, project or asset. A document of an upstream URL is deleted with its external reference.
+// @Description Deletes a VEX document uploaded to the organization, project or asset. The rules already applied to an asset stay. A document of an upstream URL is deleted with its external reference.
 // @Tags VEXRules
 // @Security CookieAuth
 // @Security PATAuth
@@ -522,28 +522,11 @@ func (c *VEXRuleController) DeleteUploadedDataset(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "invalid dataset id").WithInternal(err)
 	}
 
-	reqCtx := ctx.Request().Context()
-
-	tx := c.vexRuleRepository.Begin(reqCtx)
-	defer tx.Rollback()
-
-	if err := c.vexRuleRepository.DeleteUploadedDataset(reqCtx, tx, organizationID, projectID, assetID, datasetID); err != nil {
+	if err := c.vexRuleRepository.DeleteUploadedDataset(ctx.Request().Context(), nil, organizationID, projectID, assetID, datasetID); err != nil {
 		if shared.IsNotFound(err) {
 			return echo.NewHTTPError(404, "uploaded VEX document not found")
 		}
 		return echo.NewHTTPError(500, "failed to delete the VEX rules of the uploaded document").WithInternal(err)
-	}
-	if assetID != nil {
-		if err := services.SyncRecommendedVEXRules(reqCtx, tx, c.vexRuleRepository, c.vexRuleRecommendationRepository, c.dependencyVulnRepository, shared.GetAsset(ctx)); err != nil {
-			return echo.NewHTTPError(500, "failed to sync the recommended VEX rules").WithInternal(err)
-		}
-	}
-
-	if err := tx.Commit().Error; err != nil {
-		return echo.NewHTTPError(500, "failed to commit the deletion of the uploaded document").WithInternal(err)
-	}
-	if assetID == nil {
-		events.NotifyInheritedVEXDatasetChanged(reqCtx, c.broker)
 	}
 
 	return ctx.NoContent(204)

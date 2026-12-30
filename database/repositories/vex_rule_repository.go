@@ -344,20 +344,6 @@ func (r *vexRuleRepository) FindVulnerabilitiesOfChangedDatasetRules(ctx context
 	return vulnerabilities, err
 }
 
-// the dataset rules a copy in the asset rules may come from
-func (r *vexRuleRepository) FindDatasetRulesOfOwners(ctx context.Context, tx *gorm.DB, ownerIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error) {
-	if len(datasets) == 0 {
-		return nil, nil
-	}
-	var rules []models.DatasetVEXRule
-	err := r.GetDB(ctx, tx).Preload("Dataset").
-		Where(`dataset_id IN (SELECT id FROM vex_datasets
-			WHERE name = ANY (?) AND (organization_id IS NULL OR COALESCE(asset_id, project_id, organization_id) = ANY (?)))`, pq.Array(datasets), pq.Array(ownerIDs)).
-		Where("vulnerability IS NULL OR vulnerability = ANY (?)", pq.Array(vulnerabilities)).
-		Find(&rules).Error
-	return rules, err
-}
-
 // exactly the datasets of the level, not the ones above or below it
 const datasetLevelSQL = `(organization_id = @organization AND project_id IS NOT DISTINCT FROM @project AND asset_id IS NOT DISTINCT FROM @asset)`
 
@@ -407,26 +393,6 @@ func (r *vexRuleRepository) DeleteUploadedDataset(ctx context.Context, tx *gorm.
 		return gorm.ErrRecordNotFound
 	}
 	return nil
-}
-
-// The rules of a VEX document were stored as plain rules of the asset before the documents became datasets. Once the
-// document is stored as a dataset they are its copies, so the rules it no longer lists are deleted.
-func (r *vexRuleRepository) MarkAsRecommended(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasets []string) error {
-	if len(datasets) == 0 {
-		return nil
-	}
-	return r.GetDB(ctx, tx).Model(&models.VEXRule{}).
-		Where("asset_id = ? AND vex_source = ANY (?) AND vex_source <> ? AND was_recommended = false", assetID, pq.Array(datasets), models.AssetVEXRuleSourceManual).
-		Update("was_recommended", true).Error
-}
-
-func (r *vexRuleRepository) FindRecommendedByAssetIDs(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID) ([]models.VEXRule, error) {
-	if len(assetIDs) == 0 {
-		return nil, nil
-	}
-	var rules []models.VEXRule
-	err := r.GetDB(ctx, tx).Where("asset_id = ANY (?) AND was_recommended = true", pq.Array(assetIDs)).Find(&rules).Error
-	return rules, err
 }
 
 func (r *vexRuleRepository) CreateIfNotExists(ctx context.Context, tx *gorm.DB, rules []models.VEXRule) error {
@@ -616,10 +582,10 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, organ
 		) d
 		LEFT JOIN external_references e ON e.dataset_id = d.id
 		LEFT JOIN (
-			SELECT vex_source, COUNT(*) AS rule_count FROM asset_vex_rules
-			WHERE asset_id = @asset AND was_recommended = true
-			GROUP BY vex_source
-		) a ON a.vex_source = d.name
+			SELECT dataset_id, COUNT(*) AS rule_count FROM asset_vex_rules
+			WHERE asset_id = @asset
+			GROUP BY dataset_id
+		) a ON a.dataset_id = d.id
 		ORDER BY name, d.organization_id NULLS FIRST, d.project_id NULLS FIRST, d.asset_id NULLS FIRST`,
 		args).Scan(&datasets).Error
 	return datasets, err

@@ -46,6 +46,21 @@ func datasetRuleLookupKeys(vulns []models.DependencyVuln) (vulnerabilities []str
 	return vulnerabilities, firstElements
 }
 
+type copiedStatement struct {
+	assetID   uuid.UUID
+	datasetID uuid.UUID
+	vexSource string
+	matcher   string
+}
+
+func copiedStatementOf(rule models.VEXRule) copiedStatement {
+	statement := copiedStatement{assetID: rule.AssetID, vexSource: rule.VexSource, matcher: rule.Matcher()}
+	if rule.DatasetID != nil {
+		statement.datasetID = *rule.DatasetID
+	}
+	return statement
+}
+
 func datasetRuleOwners(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, assetIDs []uuid.UUID) (ownersByAsset map[uuid.UUID][]uuid.UUID, ownerIDs []uuid.UUID, err error) {
 	ownersByAsset, err = vexRuleRepository.FindDatasetRuleOwners(ctx, tx, assetIDs)
 	if err != nil {
@@ -55,8 +70,8 @@ func datasetRuleOwners(ctx context.Context, tx shared.DB, vexRuleRepository shar
 	return ownersByAsset, ownerIDs, nil
 }
 
-// A dataset rule already copied into the asset rules is no candidate of that asset, otherwise a copy whose vuln stays
-// open (an affected statement only comments) would be recommended again on every run.
+// The first copy of a statement wins, a dataset changing its status later does not affect the asset. A copy whose vuln
+// stays open (an affected statement only comments) would be recommended again on every run as well.
 func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VEXRuleRepository, tx shared.DB, vulns []models.DependencyVuln, loadArtifacts ArtifactLoader) ([]models.VEXRuleRecommendation, error) {
 	if len(vulns) == 0 {
 		return nil, nil
@@ -90,13 +105,15 @@ func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VE
 	if len(datasetRules) == 0 {
 		return nil, nil
 	}
-	copies, err := vexRuleRepository.FindRecommendedByAssetIDs(ctx, tx, assetIDs)
+	assetRules, err := vexRuleRepository.FindByAssetIDs(ctx, tx, assetIDs)
 	if err != nil {
-		return nil, fmt.Errorf("could not load the recommended rules: %w", err)
+		return nil, fmt.Errorf("could not load the rules of the assets: %w", err)
 	}
-	copyIDs := make(map[string]struct{}, len(copies))
-	for _, copy := range copies {
-		copyIDs[copy.ID] = struct{}{}
+	assetRuleIDs := make(map[string]struct{}, len(assetRules))
+	copiedStatements := make(map[copiedStatement]struct{}, len(assetRules))
+	for _, rule := range assetRules {
+		assetRuleIDs[rule.ID] = struct{}{}
+		copiedStatements[copiedStatementOf(rule)] = struct{}{}
 	}
 
 	rules := make([]models.VEXRule, 0, len(datasetRules))
@@ -120,7 +137,16 @@ func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VE
 				continue
 			}
 			copy, _ := transformer.RecommendationToVEXRule(models.VEXRuleRecommendation{AssetID: vuln.AssetID, DatasetVEXRule: &datasetRule}, "")
-			if _, copied := copyIDs[copy.ID]; copied {
+			if _, copied := assetRuleIDs[copy.ID]; copied {
+				continue
+			}
+			statement := copiedStatementOf(copy)
+			if _, copied := copiedStatements[statement]; copied {
+				continue
+			}
+			// a dataset which was deleted and uploaded again has a new id, its copies have none
+			statement.datasetID = uuid.Nil
+			if _, copied := copiedStatements[statement]; copied {
 				continue
 			}
 			recommendations = append(recommendations, models.VEXRuleRecommendation{

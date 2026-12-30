@@ -60,7 +60,7 @@ func TestDatasetRuleRecommendationsLoadsArtifactsOncePerBatch(t *testing.T) {
 	repository := mocks.NewVEXRuleRepository(t)
 	repository.EXPECT().FindDatasetRuleOwners(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 	repository.EXPECT().FindDatasetRuleCandidates(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(rules, nil)
-	repository.EXPECT().FindRecommendedByAssetIDs(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+	repository.EXPECT().FindByAssetIDs(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 
 	loads := 0
 	loader := func(_ context.Context, vulnIDs []uuid.UUID) (map[uuid.UUID][]models.Artifact, error) {
@@ -110,7 +110,7 @@ func TestDatasetRuleRecommendationsDoesNotRepeatTheRulesPerAsset(t *testing.T) {
 	repository := mocks.NewVEXRuleRepository(t)
 	repository.EXPECT().FindDatasetRuleOwners(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 	repository.EXPECT().FindDatasetRuleCandidates(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(rules, nil)
-	repository.EXPECT().FindRecommendedByAssetIDs(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
+	repository.EXPECT().FindByAssetIDs(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 
 	allocations := func(assetCount int) float64 {
 		assetIDs := make([]uuid.UUID, assetCount)

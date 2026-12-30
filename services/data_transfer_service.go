@@ -65,11 +65,12 @@ type scopeFilter struct {
 }
 
 type tableProperties struct {
-	filters          []scopeFilter
-	importOrder      int                           // tables only reference tables on lower import order values
-	conflictsAllowed bool                          // true = on conflict do nothing, else fail on conflict
-	clearedColumns   []string                      // instance specific columns which are not exported, they are imported as NULL
-	allowedInScopes  []dtos.DataTransferEntityType // each archive type this table is exported in and allowed to be imported from
+	filters            []scopeFilter
+	importOrder        int                           // tables only reference tables on lower import order values
+	conflictsAllowed   bool                          // true = on conflict do nothing, else fail on conflict
+	clearedColumns     []string                      // instance specific columns which are not exported, they are imported as NULL
+	optionalReferences []scopeFilter                 // imported as NULL if the referenced row is not part of the archive
+	allowedInScopes    []dtos.DataTransferEntityType // each archive type this table is exported in and allowed to be imported from
 }
 
 // shortcut for the archive types, entities above the archived one are never part of the archive
@@ -100,8 +101,9 @@ var TablesToSync = map[string]tableProperties{
 	"external_references": {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
 	"vex_datasets":        {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "id", ids: "vexDatasetIDs", arrayType: "uuid[]"}}},
 	"dataset_vex_rules":   {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "dataset_id", ids: "vexDatasetIDs", arrayType: "uuid[]"}}},
-	"asset_vex_rules":     {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
-	"asset_versions":      {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
+	// the dataset may be one of the instance or above the archived entity
+	"asset_vex_rules": {importOrder: 4, optionalReferences: []scopeFilter{{column: "dataset_id", ids: "vexDatasetIDs", arrayType: "uuid[]"}}, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
+	"asset_versions":  {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
 
 	// labels
 	"labels":                           {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "id", ids: "labelIDs", arrayType: "uuid[]"}}},
@@ -440,6 +442,14 @@ func sqlFromTableProperties(tableID string, properties tableProperties, scope ex
 	if len(properties.clearedColumns) > 0 {
 		args = append(args, properties.clearedColumns)
 		selection = fmt.Sprintf("to_jsonb(t) - $%d::text[]", len(args))
+	}
+	for _, reference := range properties.optionalReferences {
+		ids, ok := scope[reference.ids]
+		if !ok {
+			return "", nil, fmt.Errorf("id set %s of table %s was not resolved", reference.ids, tableID)
+		}
+		args = append(args, ids)
+		selection = fmt.Sprintf("(%s)::jsonb || jsonb_build_object('%s', CASE WHEN t.%[2]s = ANY($%[3]d::%[4]s) THEN t.%[2]s END)", selection, reference.column, len(args), reference.arrayType)
 	}
 	return fmt.Sprintf("SELECT %s FROM %s t WHERE %s", selection, pgx.Identifier{tableID}.Sanitize(), strings.Join(conditions, " OR ")), args, nil
 }
