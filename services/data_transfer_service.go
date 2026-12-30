@@ -98,7 +98,7 @@ var TablesToSync = map[string]tableProperties{
 	"assets": {importOrder: 2, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, clearedColumns: []string{"external_entity_provider_id", "external_entity_id"}, filters: []scopeFilter{{column: "id", ids: "assetIDs", arrayType: "uuid[]"}}},
 
 	// asset level
-	"external_references": {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
+	"external_references": {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "dataset_id", ids: "vexDatasetIDs", arrayType: "uuid[]"}}},
 	"vex_datasets":        {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "id", ids: "vexDatasetIDs", arrayType: "uuid[]"}}},
 	"dataset_vex_rules":   {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "dataset_id", ids: "vexDatasetIDs", arrayType: "uuid[]"}}},
 	// the dataset may be one of the instance or above the archived entity

@@ -146,8 +146,8 @@ func (_c *ScanService_FetchSbomsFromUpstream_Call) RunAndReturn(run func(ctx con
 }
 
 // FetchVexFromUpstream provides a mock function for the type ScanService
-func (_mock *ScanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference) {
-	ret := _mock.Called(ctx, assetID, upstreamURLs)
+func (_mock *ScanService) FetchVexFromUpstream(ctx context.Context, upstreamURLs []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference) {
+	ret := _mock.Called(ctx, upstreamURLs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FetchVexFromUpstream")
@@ -156,25 +156,25 @@ func (_mock *ScanService) FetchVexFromUpstream(ctx context.Context, assetID uuid
 	var r0 map[string][]schemas.VEXStatement
 	var r1 []models.ExternalReference
 	var r2 []models.ExternalReference
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference)); ok {
-		return returnFunc(ctx, assetID, upstreamURLs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference)); ok {
+		return returnFunc(ctx, upstreamURLs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []string) map[string][]schemas.VEXStatement); ok {
-		r0 = returnFunc(ctx, assetID, upstreamURLs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string][]schemas.VEXStatement); ok {
+		r0 = returnFunc(ctx, upstreamURLs)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(map[string][]schemas.VEXStatement)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []string) []models.ExternalReference); ok {
-		r1 = returnFunc(ctx, assetID, upstreamURLs)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) []models.ExternalReference); ok {
+		r1 = returnFunc(ctx, upstreamURLs)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).([]models.ExternalReference)
 		}
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID, []string) []models.ExternalReference); ok {
-		r2 = returnFunc(ctx, assetID, upstreamURLs)
+	if returnFunc, ok := ret.Get(2).(func(context.Context, []string) []models.ExternalReference); ok {
+		r2 = returnFunc(ctx, upstreamURLs)
 	} else {
 		if ret.Get(2) != nil {
 			r2 = ret.Get(2).([]models.ExternalReference)
@@ -190,30 +190,24 @@ type ScanService_FetchVexFromUpstream_Call struct {
 
 // FetchVexFromUpstream is a helper method to define mock.On call
 //   - ctx context.Context
-//   - assetID uuid.UUID
 //   - upstreamURLs []string
-func (_e *ScanService_Expecter) FetchVexFromUpstream(ctx interface{}, assetID interface{}, upstreamURLs interface{}) *ScanService_FetchVexFromUpstream_Call {
-	return &ScanService_FetchVexFromUpstream_Call{Call: _e.mock.On("FetchVexFromUpstream", ctx, assetID, upstreamURLs)}
+func (_e *ScanService_Expecter) FetchVexFromUpstream(ctx interface{}, upstreamURLs interface{}) *ScanService_FetchVexFromUpstream_Call {
+	return &ScanService_FetchVexFromUpstream_Call{Call: _e.mock.On("FetchVexFromUpstream", ctx, upstreamURLs)}
 }
 
-func (_c *ScanService_FetchVexFromUpstream_Call) Run(run func(ctx context.Context, assetID uuid.UUID, upstreamURLs []string)) *ScanService_FetchVexFromUpstream_Call {
+func (_c *ScanService_FetchVexFromUpstream_Call) Run(run func(ctx context.Context, upstreamURLs []string)) *ScanService_FetchVexFromUpstream_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 []string
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 []string
-		if args[2] != nil {
-			arg2 = args[2].([]string)
+			arg1 = args[1].([]string)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -224,7 +218,7 @@ func (_c *ScanService_FetchVexFromUpstream_Call) Return(stringToVEXStatements ma
 	return _c
 }
 
-func (_c *ScanService_FetchVexFromUpstream_Call) RunAndReturn(run func(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference)) *ScanService_FetchVexFromUpstream_Call {
+func (_c *ScanService_FetchVexFromUpstream_Call) RunAndReturn(run func(ctx context.Context, upstreamURLs []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference)) *ScanService_FetchVexFromUpstream_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -620,8 +614,8 @@ func (_c *ScanService_HandleScanResultForVulns_Call) RunAndReturn(run func(ctx c
 }
 
 // IngestVEXDocuments provides a mock function for the type ScanService
-func (_mock *ScanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, documents map[string][]schemas.VEXStatement) (int, error) {
-	ret := _mock.Called(ctx, tx, organizationID, asset, documents)
+func (_mock *ScanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, documents map[string][]schemas.VEXStatement) (int, error) {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, asset, documents)
 
 	if len(ret) == 0 {
 		panic("no return value specified for IngestVEXDocuments")
@@ -629,16 +623,16 @@ func (_mock *ScanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, 
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, models.Asset, map[string][]schemas.VEXStatement) (int, error)); ok {
-		return returnFunc(ctx, tx, organizationID, asset, documents)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *models.Asset, map[string][]schemas.VEXStatement) (int, error)); ok {
+		return returnFunc(ctx, tx, organizationID, projectID, asset, documents)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, models.Asset, map[string][]schemas.VEXStatement) int); ok {
-		r0 = returnFunc(ctx, tx, organizationID, asset, documents)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *models.Asset, map[string][]schemas.VEXStatement) int); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, asset, documents)
 	} else {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, models.Asset, map[string][]schemas.VEXStatement) error); ok {
-		r1 = returnFunc(ctx, tx, organizationID, asset, documents)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *models.Asset, map[string][]schemas.VEXStatement) error); ok {
+		r1 = returnFunc(ctx, tx, organizationID, projectID, asset, documents)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -654,13 +648,14 @@ type ScanService_IngestVEXDocuments_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - organizationID uuid.UUID
-//   - asset models.Asset
+//   - projectID *uuid.UUID
+//   - asset *models.Asset
 //   - documents map[string][]schemas.VEXStatement
-func (_e *ScanService_Expecter) IngestVEXDocuments(ctx interface{}, tx interface{}, organizationID interface{}, asset interface{}, documents interface{}) *ScanService_IngestVEXDocuments_Call {
-	return &ScanService_IngestVEXDocuments_Call{Call: _e.mock.On("IngestVEXDocuments", ctx, tx, organizationID, asset, documents)}
+func (_e *ScanService_Expecter) IngestVEXDocuments(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, asset interface{}, documents interface{}) *ScanService_IngestVEXDocuments_Call {
+	return &ScanService_IngestVEXDocuments_Call{Call: _e.mock.On("IngestVEXDocuments", ctx, tx, organizationID, projectID, asset, documents)}
 }
 
-func (_c *ScanService_IngestVEXDocuments_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, documents map[string][]schemas.VEXStatement)) *ScanService_IngestVEXDocuments_Call {
+func (_c *ScanService_IngestVEXDocuments_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, documents map[string][]schemas.VEXStatement)) *ScanService_IngestVEXDocuments_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -674,13 +669,17 @@ func (_c *ScanService_IngestVEXDocuments_Call) Run(run func(ctx context.Context,
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 models.Asset
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(models.Asset)
+			arg3 = args[3].(*uuid.UUID)
 		}
-		var arg4 map[string][]schemas.VEXStatement
+		var arg4 *models.Asset
 		if args[4] != nil {
-			arg4 = args[4].(map[string][]schemas.VEXStatement)
+			arg4 = args[4].(*models.Asset)
+		}
+		var arg5 map[string][]schemas.VEXStatement
+		if args[5] != nil {
+			arg5 = args[5].(map[string][]schemas.VEXStatement)
 		}
 		run(
 			arg0,
@@ -688,6 +687,7 @@ func (_c *ScanService_IngestVEXDocuments_Call) Run(run func(ctx context.Context,
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -698,22 +698,22 @@ func (_c *ScanService_IngestVEXDocuments_Call) Return(n int, err error) *ScanSer
 	return _c
 }
 
-func (_c *ScanService_IngestVEXDocuments_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, documents map[string][]schemas.VEXStatement) (int, error)) *ScanService_IngestVEXDocuments_Call {
+func (_c *ScanService_IngestVEXDocuments_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, documents map[string][]schemas.VEXStatement) (int, error)) *ScanService_IngestVEXDocuments_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // IngestVexFromExternalReferences provides a mock function for the type ScanService
-func (_mock *ScanService) IngestVexFromExternalReferences(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, asset models.Asset) error {
-	ret := _mock.Called(ctx, tx, bom, organizationID, asset)
+func (_mock *ScanService) IngestVexFromExternalReferences(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset) error {
+	ret := _mock.Called(ctx, tx, bom, organizationID, projectID, asset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for IngestVexFromExternalReferences")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *cyclonedx.BOM, uuid.UUID, models.Asset) error); ok {
-		r0 = returnFunc(ctx, tx, bom, organizationID, asset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *cyclonedx.BOM, uuid.UUID, *uuid.UUID, *models.Asset) error); ok {
+		r0 = returnFunc(ctx, tx, bom, organizationID, projectID, asset)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -730,12 +730,13 @@ type ScanService_IngestVexFromExternalReferences_Call struct {
 //   - tx shared.DB
 //   - bom *cyclonedx.BOM
 //   - organizationID uuid.UUID
-//   - asset models.Asset
-func (_e *ScanService_Expecter) IngestVexFromExternalReferences(ctx interface{}, tx interface{}, bom interface{}, organizationID interface{}, asset interface{}) *ScanService_IngestVexFromExternalReferences_Call {
-	return &ScanService_IngestVexFromExternalReferences_Call{Call: _e.mock.On("IngestVexFromExternalReferences", ctx, tx, bom, organizationID, asset)}
+//   - projectID *uuid.UUID
+//   - asset *models.Asset
+func (_e *ScanService_Expecter) IngestVexFromExternalReferences(ctx interface{}, tx interface{}, bom interface{}, organizationID interface{}, projectID interface{}, asset interface{}) *ScanService_IngestVexFromExternalReferences_Call {
+	return &ScanService_IngestVexFromExternalReferences_Call{Call: _e.mock.On("IngestVexFromExternalReferences", ctx, tx, bom, organizationID, projectID, asset)}
 }
 
-func (_c *ScanService_IngestVexFromExternalReferences_Call) Run(run func(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, asset models.Asset)) *ScanService_IngestVexFromExternalReferences_Call {
+func (_c *ScanService_IngestVexFromExternalReferences_Call) Run(run func(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset)) *ScanService_IngestVexFromExternalReferences_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -753,9 +754,13 @@ func (_c *ScanService_IngestVexFromExternalReferences_Call) Run(run func(ctx con
 		if args[3] != nil {
 			arg3 = args[3].(uuid.UUID)
 		}
-		var arg4 models.Asset
+		var arg4 *uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].(models.Asset)
+			arg4 = args[4].(*uuid.UUID)
+		}
+		var arg5 *models.Asset
+		if args[5] != nil {
+			arg5 = args[5].(*models.Asset)
 		}
 		run(
 			arg0,
@@ -763,6 +768,7 @@ func (_c *ScanService_IngestVexFromExternalReferences_Call) Run(run func(ctx con
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -773,7 +779,88 @@ func (_c *ScanService_IngestVexFromExternalReferences_Call) Return(err error) *S
 	return _c
 }
 
-func (_c *ScanService_IngestVexFromExternalReferences_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, asset models.Asset) error) *ScanService_IngestVexFromExternalReferences_Call {
+func (_c *ScanService_IngestVexFromExternalReferences_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset) error) *ScanService_IngestVexFromExternalReferences_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// IngestVexFromUpstream provides a mock function for the type ScanService
+func (_mock *ScanService) IngestVexFromUpstream(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, upstreamURLs []string) error {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, asset, upstreamURLs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IngestVexFromUpstream")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *models.Asset, []string) error); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, asset, upstreamURLs)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// ScanService_IngestVexFromUpstream_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IngestVexFromUpstream'
+type ScanService_IngestVexFromUpstream_Call struct {
+	*mock.Call
+}
+
+// IngestVexFromUpstream is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - organizationID uuid.UUID
+//   - projectID *uuid.UUID
+//   - asset *models.Asset
+//   - upstreamURLs []string
+func (_e *ScanService_Expecter) IngestVexFromUpstream(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, asset interface{}, upstreamURLs interface{}) *ScanService_IngestVexFromUpstream_Call {
+	return &ScanService_IngestVexFromUpstream_Call{Call: _e.mock.On("IngestVexFromUpstream", ctx, tx, organizationID, projectID, asset, upstreamURLs)}
+}
+
+func (_c *ScanService_IngestVexFromUpstream_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, upstreamURLs []string)) *ScanService_IngestVexFromUpstream_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		var arg4 *models.Asset
+		if args[4] != nil {
+			arg4 = args[4].(*models.Asset)
+		}
+		var arg5 []string
+		if args[5] != nil {
+			arg5 = args[5].([]string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *ScanService_IngestVexFromUpstream_Call) Return(err error) *ScanService_IngestVexFromUpstream_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *ScanService_IngestVexFromUpstream_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, upstreamURLs []string) error) *ScanService_IngestVexFromUpstream_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1044,96 +1131,6 @@ func (_c *ScanService_ScanSarifWithoutSaving_Call) Return(firstPartyScanResponse
 }
 
 func (_c *ScanService_ScanSarifWithoutSaving_Call) RunAndReturn(run func(ctx context.Context, sarifScan sarif.SarifSchema210Json, scannerID string) (dtos.FirstPartyScanResponse, error)) *ScanService_ScanSarifWithoutSaving_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// StoreVEXDocuments provides a mock function for the type ScanService
-func (_mock *ScanService) StoreVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, documents map[string][]schemas.VEXStatement) (int, error) {
-	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID, documents)
-
-	if len(ret) == 0 {
-		panic("no return value specified for StoreVEXDocuments")
-	}
-
-	var r0 int
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, map[string][]schemas.VEXStatement) (int, error)); ok {
-		return returnFunc(ctx, tx, organizationID, projectID, assetID, documents)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, map[string][]schemas.VEXStatement) int); ok {
-		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID, documents)
-	} else {
-		r0 = ret.Get(0).(int)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, map[string][]schemas.VEXStatement) error); ok {
-		r1 = returnFunc(ctx, tx, organizationID, projectID, assetID, documents)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// ScanService_StoreVEXDocuments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StoreVEXDocuments'
-type ScanService_StoreVEXDocuments_Call struct {
-	*mock.Call
-}
-
-// StoreVEXDocuments is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - organizationID uuid.UUID
-//   - projectID *uuid.UUID
-//   - assetID *uuid.UUID
-//   - documents map[string][]schemas.VEXStatement
-func (_e *ScanService_Expecter) StoreVEXDocuments(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}, documents interface{}) *ScanService_StoreVEXDocuments_Call {
-	return &ScanService_StoreVEXDocuments_Call{Call: _e.mock.On("StoreVEXDocuments", ctx, tx, organizationID, projectID, assetID, documents)}
-}
-
-func (_c *ScanService_StoreVEXDocuments_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, documents map[string][]schemas.VEXStatement)) *ScanService_StoreVEXDocuments_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 *uuid.UUID
-		if args[3] != nil {
-			arg3 = args[3].(*uuid.UUID)
-		}
-		var arg4 *uuid.UUID
-		if args[4] != nil {
-			arg4 = args[4].(*uuid.UUID)
-		}
-		var arg5 map[string][]schemas.VEXStatement
-		if args[5] != nil {
-			arg5 = args[5].(map[string][]schemas.VEXStatement)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-			arg4,
-			arg5,
-		)
-	})
-	return _c
-}
-
-func (_c *ScanService_StoreVEXDocuments_Call) Return(n int, err error) *ScanService_StoreVEXDocuments_Call {
-	_c.Call.Return(n, err)
-	return _c
-}
-
-func (_c *ScanService_StoreVEXDocuments_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, documents map[string][]schemas.VEXStatement) (int, error)) *ScanService_StoreVEXDocuments_Call {
 	_c.Call.Return(run)
 	return _c
 }

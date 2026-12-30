@@ -110,20 +110,15 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 	defer tx.Rollback()
 
 	documents := map[string][]schemas.VEXStatement{origin: statements}
-	if assetID == nil {
-		_, err = s.StoreVEXDocuments(reqCtx, tx, organizationID, projectID, nil, documents)
-	} else {
-		_, err = s.IngestVEXDocuments(reqCtx, tx, organizationID, shared.GetAsset(ctx), documents)
-	}
-	if err != nil {
+	asset := maybeAsset(ctx)
+	if _, err := s.IngestVEXDocuments(reqCtx, tx, organizationID, projectID, asset, documents); err != nil {
 		slog.Error("could not ingest uploaded vex", "err", err, "format", format)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
 
-	// external references belong to an asset
-	if assetID != nil && format == dtos.ExternalReferenceTypeCycloneDX {
+	if format == dtos.ExternalReferenceTypeCycloneDX {
 		var bom cdx.BOM
 		if err := cdx.NewBOMDecoder(bytes.NewReader(body), cdx.BOMFileFormatJSON).Decode(&bom); err != nil {
 			slog.Error("could not decode cyclonedx vex bom", "err", err)
@@ -131,7 +126,7 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 			span.SetStatus(codes.Error, err.Error())
 			return echo.NewHTTPError(400, "could not decode vex file as CycloneDX BOM").WithInternal(err)
 		}
-		if err := s.IngestVexFromExternalReferences(reqCtx, tx, &bom, organizationID, shared.GetAsset(ctx)); err != nil {
+		if err := s.IngestVexFromExternalReferences(reqCtx, tx, &bom, organizationID, projectID, asset); err != nil {
 			// swallow the error and log it, since the user has already uploaded a valid VEX document and we don't want to fail the request just because an external reference couldn't be fetched
 			slog.Error("could not ingest vex from external references", "err", err)
 		}
@@ -261,7 +256,7 @@ func (s *ScanController) DependencyVulnScan(c shared.Context, bom *cdx.BOM) (ope
 	}
 
 	if !noWrite {
-		if err := s.IngestVexFromExternalReferences(scanCtx, tx, bom, org.ID, asset); err != nil {
+		if err := s.IngestVexFromExternalReferences(scanCtx, tx, bom, org.ID, &asset.ProjectID, &asset); err != nil {
 			slog.Error("could not ingest vex from external references", "err", err)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())

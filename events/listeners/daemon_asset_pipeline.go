@@ -409,20 +409,16 @@ func (runner *DaemonRunner) deleteOldAssetVersions(ctx context.Context, a *asset
 
 func (runner *DaemonRunner) syncAssetDatasets(ctx context.Context, a *assetWithProjectAndOrg) error {
 	asset := a.asset
-	vexRefs, err := runner.externalReferenceRepository.FindByAssetID(ctx, runner.db, asset.ID)
+	vexRefs, err := runner.externalReferenceRepository.FindByLevel(ctx, runner.db, a.org.ID, &asset.ProjectID, &asset.ID)
 	if err != nil {
 		return fmt.Errorf("could not fetch vex references: %w", err)
 	}
 
 	tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
-	documents, valid, invalid := runner.scanService.FetchVexFromUpstream(ctx, asset.ID, utils.Map(vexRefs, func(el models.ExternalReference) string {
+	if err := runner.scanService.IngestVexFromUpstream(ctx, tx, a.org.ID, &asset.ProjectID, &asset, utils.Map(vexRefs, func(el models.ExternalReference) string {
 		return el.URL
-	}))
-	if err := runner.externalReferenceRepository.SaveFetched(ctx, tx, a.org.ID, asset.ProjectID, valid, invalid); err != nil {
-		slog.Error("could not store vex external reference", "err", err)
-	}
-	if _, err := runner.scanService.IngestVEXDocuments(ctx, tx, a.org.ID, asset, documents); err != nil {
-		slog.Error("could not ingest vex documents", "err", err)
+	})); err != nil {
+		slog.Error("could not sync vex external references", "err", err)
 		tx.Rollback()
 	} else {
 		runner.finishTx(tx)

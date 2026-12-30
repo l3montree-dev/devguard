@@ -228,7 +228,7 @@ func TestSyncExternalReferenceProducts(t *testing.T) {
 		}
 		storedReference := func(t *testing.T) models.ExternalReference {
 			var ref models.ExternalReference
-			require.NoError(t, f.DB.First(&ref, "asset_id = ? AND url = ?", asset.ID, vexServer.URL).Error)
+			require.NoError(t, f.DB.First(&ref, "url = ?", vexServer.URL).Error)
 			return ref
 		}
 

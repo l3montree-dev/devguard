@@ -42,16 +42,16 @@ func (_m *ExternalReferenceRepository) EXPECT() *ExternalReferenceRepository_Exp
 }
 
 // Create provides a mock function for the type ExternalReferenceRepository
-func (_mock *ExternalReferenceRepository) Create(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID uuid.UUID, t *models.ExternalReference) error {
-	ret := _mock.Called(ctx, tx, organizationID, projectID, t)
+func (_mock *ExternalReferenceRepository) Create(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, t *models.ExternalReference) error {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID, t)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Create")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, uuid.UUID, *models.ExternalReference) error); ok {
-		r0 = returnFunc(ctx, tx, organizationID, projectID, t)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, *models.ExternalReference) error); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID, t)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -67,13 +67,14 @@ type ExternalReferenceRepository_Create_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - organizationID uuid.UUID
-//   - projectID uuid.UUID
+//   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
 //   - t *models.ExternalReference
-func (_e *ExternalReferenceRepository_Expecter) Create(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, t interface{}) *ExternalReferenceRepository_Create_Call {
-	return &ExternalReferenceRepository_Create_Call{Call: _e.mock.On("Create", ctx, tx, organizationID, projectID, t)}
+func (_e *ExternalReferenceRepository_Expecter) Create(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}, t interface{}) *ExternalReferenceRepository_Create_Call {
+	return &ExternalReferenceRepository_Create_Call{Call: _e.mock.On("Create", ctx, tx, organizationID, projectID, assetID, t)}
 }
 
-func (_c *ExternalReferenceRepository_Create_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID uuid.UUID, t *models.ExternalReference)) *ExternalReferenceRepository_Create_Call {
+func (_c *ExternalReferenceRepository_Create_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, t *models.ExternalReference)) *ExternalReferenceRepository_Create_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -87,13 +88,17 @@ func (_c *ExternalReferenceRepository_Create_Call) Run(run func(ctx context.Cont
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 uuid.UUID
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(uuid.UUID)
+			arg3 = args[3].(*uuid.UUID)
 		}
-		var arg4 *models.ExternalReference
+		var arg4 *uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].(*models.ExternalReference)
+			arg4 = args[4].(*uuid.UUID)
+		}
+		var arg5 *models.ExternalReference
+		if args[5] != nil {
+			arg5 = args[5].(*models.ExternalReference)
 		}
 		run(
 			arg0,
@@ -101,6 +106,7 @@ func (_c *ExternalReferenceRepository_Create_Call) Run(run func(ctx context.Cont
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -111,22 +117,22 @@ func (_c *ExternalReferenceRepository_Create_Call) Return(err error) *ExternalRe
 	return _c
 }
 
-func (_c *ExternalReferenceRepository_Create_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID uuid.UUID, t *models.ExternalReference) error) *ExternalReferenceRepository_Create_Call {
+func (_c *ExternalReferenceRepository_Create_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, t *models.ExternalReference) error) *ExternalReferenceRepository_Create_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // DeleteByURL provides a mock function for the type ExternalReferenceRepository
-func (_mock *ExternalReferenceRepository) DeleteByURL(ctx context.Context, tx shared.DB, assetID uuid.UUID, url string) error {
-	ret := _mock.Called(ctx, tx, assetID, url)
+func (_mock *ExternalReferenceRepository) DeleteByURL(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, url string) error {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID, url)
 
 	if len(ret) == 0 {
 		panic("no return value specified for DeleteByURL")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string) error); ok {
-		r0 = returnFunc(ctx, tx, assetID, url)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, string) error); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID, url)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -141,13 +147,15 @@ type ExternalReferenceRepository_DeleteByURL_Call struct {
 // DeleteByURL is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - assetID uuid.UUID
+//   - organizationID uuid.UUID
+//   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
 //   - url string
-func (_e *ExternalReferenceRepository_Expecter) DeleteByURL(ctx interface{}, tx interface{}, assetID interface{}, url interface{}) *ExternalReferenceRepository_DeleteByURL_Call {
-	return &ExternalReferenceRepository_DeleteByURL_Call{Call: _e.mock.On("DeleteByURL", ctx, tx, assetID, url)}
+func (_e *ExternalReferenceRepository_Expecter) DeleteByURL(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}, url interface{}) *ExternalReferenceRepository_DeleteByURL_Call {
+	return &ExternalReferenceRepository_DeleteByURL_Call{Call: _e.mock.On("DeleteByURL", ctx, tx, organizationID, projectID, assetID, url)}
 }
 
-func (_c *ExternalReferenceRepository_DeleteByURL_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, url string)) *ExternalReferenceRepository_DeleteByURL_Call {
+func (_c *ExternalReferenceRepository_DeleteByURL_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, url string)) *ExternalReferenceRepository_DeleteByURL_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -161,15 +169,25 @@ func (_c *ExternalReferenceRepository_DeleteByURL_Call) Run(run func(ctx context
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 string
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg3 = args[3].(*uuid.UUID)
+		}
+		var arg4 *uuid.UUID
+		if args[4] != nil {
+			arg4 = args[4].(*uuid.UUID)
+		}
+		var arg5 string
+		if args[5] != nil {
+			arg5 = args[5].(string)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -180,53 +198,55 @@ func (_c *ExternalReferenceRepository_DeleteByURL_Call) Return(err error) *Exter
 	return _c
 }
 
-func (_c *ExternalReferenceRepository_DeleteByURL_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, url string) error) *ExternalReferenceRepository_DeleteByURL_Call {
+func (_c *ExternalReferenceRepository_DeleteByURL_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, url string) error) *ExternalReferenceRepository_DeleteByURL_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// FindByAssetID provides a mock function for the type ExternalReferenceRepository
-func (_mock *ExternalReferenceRepository) FindByAssetID(ctx context.Context, tx shared.DB, assetID uuid.UUID) ([]models.ExternalReference, error) {
-	ret := _mock.Called(ctx, tx, assetID)
+// FindByLevel provides a mock function for the type ExternalReferenceRepository
+func (_mock *ExternalReferenceRepository) FindByLevel(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.ExternalReference, error) {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID)
 
 	if len(ret) == 0 {
-		panic("no return value specified for FindByAssetID")
+		panic("no return value specified for FindByLevel")
 	}
 
 	var r0 []models.ExternalReference
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) ([]models.ExternalReference, error)); ok {
-		return returnFunc(ctx, tx, assetID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) ([]models.ExternalReference, error)); ok {
+		return returnFunc(ctx, tx, organizationID, projectID, assetID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) []models.ExternalReference); ok {
-		r0 = returnFunc(ctx, tx, assetID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) []models.ExternalReference); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]models.ExternalReference)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, tx, assetID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, organizationID, projectID, assetID)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// ExternalReferenceRepository_FindByAssetID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindByAssetID'
-type ExternalReferenceRepository_FindByAssetID_Call struct {
+// ExternalReferenceRepository_FindByLevel_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindByLevel'
+type ExternalReferenceRepository_FindByLevel_Call struct {
 	*mock.Call
 }
 
-// FindByAssetID is a helper method to define mock.On call
+// FindByLevel is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - assetID uuid.UUID
-func (_e *ExternalReferenceRepository_Expecter) FindByAssetID(ctx interface{}, tx interface{}, assetID interface{}) *ExternalReferenceRepository_FindByAssetID_Call {
-	return &ExternalReferenceRepository_FindByAssetID_Call{Call: _e.mock.On("FindByAssetID", ctx, tx, assetID)}
+//   - organizationID uuid.UUID
+//   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
+func (_e *ExternalReferenceRepository_Expecter) FindByLevel(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}) *ExternalReferenceRepository_FindByLevel_Call {
+	return &ExternalReferenceRepository_FindByLevel_Call{Call: _e.mock.On("FindByLevel", ctx, tx, organizationID, projectID, assetID)}
 }
 
-func (_c *ExternalReferenceRepository_FindByAssetID_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID)) *ExternalReferenceRepository_FindByAssetID_Call {
+func (_c *ExternalReferenceRepository_FindByLevel_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID)) *ExternalReferenceRepository_FindByLevel_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -239,70 +259,82 @@ func (_c *ExternalReferenceRepository_FindByAssetID_Call) Run(run func(ctx conte
 		var arg2 uuid.UUID
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		var arg4 *uuid.UUID
+		if args[4] != nil {
+			arg4 = args[4].(*uuid.UUID)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
+			arg4,
 		)
 	})
 	return _c
 }
 
-func (_c *ExternalReferenceRepository_FindByAssetID_Call) Return(externalReferences []models.ExternalReference, err error) *ExternalReferenceRepository_FindByAssetID_Call {
+func (_c *ExternalReferenceRepository_FindByLevel_Call) Return(externalReferences []models.ExternalReference, err error) *ExternalReferenceRepository_FindByLevel_Call {
 	_c.Call.Return(externalReferences, err)
 	return _c
 }
 
-func (_c *ExternalReferenceRepository_FindByAssetID_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID) ([]models.ExternalReference, error)) *ExternalReferenceRepository_FindByAssetID_Call {
+func (_c *ExternalReferenceRepository_FindByLevel_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]models.ExternalReference, error)) *ExternalReferenceRepository_FindByLevel_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// FindByAssetIDWithVexRuleCountPaged provides a mock function for the type ExternalReferenceRepository
-func (_mock *ExternalReferenceRepository) FindByAssetIDWithVexRuleCountPaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery, sortQuery []shared.SortQuery) (shared.Paged[dtos.ExternalReference], error) {
-	ret := _mock.Called(ctx, tx, assetID, pageInfo, search, filterQuery, sortQuery)
+// FindByLevelWithVexRuleCountPaged provides a mock function for the type ExternalReferenceRepository
+func (_mock *ExternalReferenceRepository) FindByLevelWithVexRuleCountPaged(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery, sortQuery []shared.SortQuery) (shared.Paged[dtos.ExternalReference], error) {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID, pageInfo, search, filterQuery, sortQuery)
 
 	if len(ret) == 0 {
-		panic("no return value specified for FindByAssetIDWithVexRuleCountPaged")
+		panic("no return value specified for FindByLevelWithVexRuleCountPaged")
 	}
 
 	var r0 shared.Paged[dtos.ExternalReference]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) (shared.Paged[dtos.ExternalReference], error)); ok {
-		return returnFunc(ctx, tx, assetID, pageInfo, search, filterQuery, sortQuery)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) (shared.Paged[dtos.ExternalReference], error)); ok {
+		return returnFunc(ctx, tx, organizationID, projectID, assetID, pageInfo, search, filterQuery, sortQuery)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) shared.Paged[dtos.ExternalReference]); ok {
-		r0 = returnFunc(ctx, tx, assetID, pageInfo, search, filterQuery, sortQuery)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) shared.Paged[dtos.ExternalReference]); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID, pageInfo, search, filterQuery, sortQuery)
 	} else {
 		r0 = ret.Get(0).(shared.Paged[dtos.ExternalReference])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) error); ok {
-		r1 = returnFunc(ctx, tx, assetID, pageInfo, search, filterQuery, sortQuery)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, shared.PageInfo, string, []shared.FilterQuery, []shared.SortQuery) error); ok {
+		r1 = returnFunc(ctx, tx, organizationID, projectID, assetID, pageInfo, search, filterQuery, sortQuery)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindByAssetIDWithVexRuleCountPaged'
-type ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call struct {
+// ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindByLevelWithVexRuleCountPaged'
+type ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call struct {
 	*mock.Call
 }
 
-// FindByAssetIDWithVexRuleCountPaged is a helper method to define mock.On call
+// FindByLevelWithVexRuleCountPaged is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - assetID uuid.UUID
+//   - organizationID uuid.UUID
+//   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
 //   - pageInfo shared.PageInfo
 //   - search string
 //   - filterQuery []shared.FilterQuery
 //   - sortQuery []shared.SortQuery
-func (_e *ExternalReferenceRepository_Expecter) FindByAssetIDWithVexRuleCountPaged(ctx interface{}, tx interface{}, assetID interface{}, pageInfo interface{}, search interface{}, filterQuery interface{}, sortQuery interface{}) *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call {
-	return &ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call{Call: _e.mock.On("FindByAssetIDWithVexRuleCountPaged", ctx, tx, assetID, pageInfo, search, filterQuery, sortQuery)}
+func (_e *ExternalReferenceRepository_Expecter) FindByLevelWithVexRuleCountPaged(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}, pageInfo interface{}, search interface{}, filterQuery interface{}, sortQuery interface{}) *ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call {
+	return &ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call{Call: _e.mock.On("FindByLevelWithVexRuleCountPaged", ctx, tx, organizationID, projectID, assetID, pageInfo, search, filterQuery, sortQuery)}
 }
 
-func (_c *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery, sortQuery []shared.SortQuery)) *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call {
+func (_c *ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery, sortQuery []shared.SortQuery)) *ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -316,21 +348,29 @@ func (_c *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call) R
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 shared.PageInfo
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(shared.PageInfo)
+			arg3 = args[3].(*uuid.UUID)
 		}
-		var arg4 string
+		var arg4 *uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].(string)
+			arg4 = args[4].(*uuid.UUID)
 		}
-		var arg5 []shared.FilterQuery
+		var arg5 shared.PageInfo
 		if args[5] != nil {
-			arg5 = args[5].([]shared.FilterQuery)
+			arg5 = args[5].(shared.PageInfo)
 		}
-		var arg6 []shared.SortQuery
+		var arg6 string
 		if args[6] != nil {
-			arg6 = args[6].([]shared.SortQuery)
+			arg6 = args[6].(string)
+		}
+		var arg7 []shared.FilterQuery
+		if args[7] != nil {
+			arg7 = args[7].([]shared.FilterQuery)
+		}
+		var arg8 []shared.SortQuery
+		if args[8] != nil {
+			arg8 = args[8].([]shared.SortQuery)
 		}
 		run(
 			arg0,
@@ -340,32 +380,34 @@ func (_c *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call) R
 			arg4,
 			arg5,
 			arg6,
+			arg7,
+			arg8,
 		)
 	})
 	return _c
 }
 
-func (_c *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call) Return(paged shared.Paged[dtos.ExternalReference], err error) *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call {
+func (_c *ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call) Return(paged shared.Paged[dtos.ExternalReference], err error) *ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call {
 	_c.Call.Return(paged, err)
 	return _c
 }
 
-func (_c *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery, sortQuery []shared.SortQuery) (shared.Paged[dtos.ExternalReference], error)) *ExternalReferenceRepository_FindByAssetIDWithVexRuleCountPaged_Call {
+func (_c *ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, pageInfo shared.PageInfo, search string, filterQuery []shared.FilterQuery, sortQuery []shared.SortQuery) (shared.Paged[dtos.ExternalReference], error)) *ExternalReferenceRepository_FindByLevelWithVexRuleCountPaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // SaveFetched provides a mock function for the type ExternalReferenceRepository
-func (_mock *ExternalReferenceRepository) SaveFetched(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID uuid.UUID, fetched []models.ExternalReference, failed []models.ExternalReference) error {
-	ret := _mock.Called(ctx, tx, organizationID, projectID, fetched, failed)
+func (_mock *ExternalReferenceRepository) SaveFetched(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, fetched []models.ExternalReference, failed []models.ExternalReference) error {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID, fetched, failed)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SaveFetched")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, uuid.UUID, []models.ExternalReference, []models.ExternalReference) error); ok {
-		r0 = returnFunc(ctx, tx, organizationID, projectID, fetched, failed)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, []models.ExternalReference, []models.ExternalReference) error); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID, fetched, failed)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -381,14 +423,15 @@ type ExternalReferenceRepository_SaveFetched_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - organizationID uuid.UUID
-//   - projectID uuid.UUID
+//   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
 //   - fetched []models.ExternalReference
 //   - failed []models.ExternalReference
-func (_e *ExternalReferenceRepository_Expecter) SaveFetched(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, fetched interface{}, failed interface{}) *ExternalReferenceRepository_SaveFetched_Call {
-	return &ExternalReferenceRepository_SaveFetched_Call{Call: _e.mock.On("SaveFetched", ctx, tx, organizationID, projectID, fetched, failed)}
+func (_e *ExternalReferenceRepository_Expecter) SaveFetched(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}, fetched interface{}, failed interface{}) *ExternalReferenceRepository_SaveFetched_Call {
+	return &ExternalReferenceRepository_SaveFetched_Call{Call: _e.mock.On("SaveFetched", ctx, tx, organizationID, projectID, assetID, fetched, failed)}
 }
 
-func (_c *ExternalReferenceRepository_SaveFetched_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID uuid.UUID, fetched []models.ExternalReference, failed []models.ExternalReference)) *ExternalReferenceRepository_SaveFetched_Call {
+func (_c *ExternalReferenceRepository_SaveFetched_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, fetched []models.ExternalReference, failed []models.ExternalReference)) *ExternalReferenceRepository_SaveFetched_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -402,17 +445,21 @@ func (_c *ExternalReferenceRepository_SaveFetched_Call) Run(run func(ctx context
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 uuid.UUID
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(uuid.UUID)
+			arg3 = args[3].(*uuid.UUID)
 		}
-		var arg4 []models.ExternalReference
+		var arg4 *uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].([]models.ExternalReference)
+			arg4 = args[4].(*uuid.UUID)
 		}
 		var arg5 []models.ExternalReference
 		if args[5] != nil {
 			arg5 = args[5].([]models.ExternalReference)
+		}
+		var arg6 []models.ExternalReference
+		if args[6] != nil {
+			arg6 = args[6].([]models.ExternalReference)
 		}
 		run(
 			arg0,
@@ -421,6 +468,7 @@ func (_c *ExternalReferenceRepository_SaveFetched_Call) Run(run func(ctx context
 			arg3,
 			arg4,
 			arg5,
+			arg6,
 		)
 	})
 	return _c
@@ -431,7 +479,7 @@ func (_c *ExternalReferenceRepository_SaveFetched_Call) Return(err error) *Exter
 	return _c
 }
 
-func (_c *ExternalReferenceRepository_SaveFetched_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID uuid.UUID, fetched []models.ExternalReference, failed []models.ExternalReference) error) *ExternalReferenceRepository_SaveFetched_Call {
+func (_c *ExternalReferenceRepository_SaveFetched_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, fetched []models.ExternalReference, failed []models.ExternalReference) error) *ExternalReferenceRepository_SaveFetched_Call {
 	_c.Call.Return(run)
 	return _c
 }

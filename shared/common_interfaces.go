@@ -470,11 +470,11 @@ type InvitationRepository interface {
 }
 
 type ExternalReferenceRepository interface {
-	Create(ctx context.Context, tx DB, organizationID, projectID uuid.UUID, t *models.ExternalReference) error
-	SaveFetched(ctx context.Context, tx DB, organizationID, projectID uuid.UUID, fetched, failed []models.ExternalReference) error
-	FindByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.ExternalReference, error)
-	DeleteByURL(ctx context.Context, tx DB, assetID uuid.UUID, url string) error
-	FindByAssetIDWithVexRuleCountPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[dtos.ExternalReference], error)
+	Create(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, t *models.ExternalReference) error
+	SaveFetched(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, fetched, failed []models.ExternalReference) error
+	FindByLevel(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID) ([]models.ExternalReference, error)
+	DeleteByURL(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, url string) error
+	FindByLevelWithVexRuleCountPaged(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[dtos.ExternalReference], error)
 }
 
 type ExternalEntityProviderService interface {
@@ -597,12 +597,13 @@ type ScanService interface {
 	SyncArtifactUpstreamSBOMSourcesIfChanged(ctx context.Context, tx DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact, userID string, userAgent *string) (rescanned bool, opened []models.DependencyVuln, err error)
 	VEXStatementsFromDocument(body []byte) ([]schemas.VEXStatement, []string, dtos.ExternalReferenceType, error)
 	FetchSbomsFromUpstream(ctx context.Context, tx DB, organizationID uuid.UUID, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)
-	FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference)
+	FetchVexFromUpstream(ctx context.Context, upstreamURLs []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference)
 	ScanSBOMWithoutSaving(ctx context.Context, bom *cyclonedx.BOM) (dtos.ScanResponse, error)
 	ScanSarifWithoutSaving(ctx context.Context, sarifScan sarif.SarifSchema210Json, scannerID string) (dtos.FirstPartyScanResponse, error)
-	IngestVexFromExternalReferences(ctx context.Context, tx DB, bom *cyclonedx.BOM, organizationID uuid.UUID, asset models.Asset) error
-	StoreVEXDocuments(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, documents map[string][]schemas.VEXStatement) (int, error)
-	IngestVEXDocuments(ctx context.Context, tx DB, organizationID uuid.UUID, asset models.Asset, documents map[string][]schemas.VEXStatement) (int, error)
+	// without an asset the documents belong to the project, without a project to the organization
+	IngestVexFromExternalReferences(ctx context.Context, tx DB, bom *cyclonedx.BOM, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset) error
+	IngestVexFromUpstream(ctx context.Context, tx DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, upstreamURLs []string) error
+	IngestVEXDocuments(ctx context.Context, tx DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, documents map[string][]schemas.VEXStatement) (int, error)
 }
 
 type ConfigRepository interface {

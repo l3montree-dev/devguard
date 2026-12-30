@@ -24,7 +24,6 @@ const (
 )
 
 type ExternalReference struct {
-	AssetID      string                `json:"assetId"`
 	URL          string                `json:"url"`
 	VexRuleCount int                   `json:"vexRuleCount"`
 	Type         ExternalReferenceType `json:"type"`

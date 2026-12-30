@@ -31,7 +31,7 @@ import (
 // The statements by the name of their dataset. Every dataset is replaced completely, including one without statements:
 // a document no longer listing a statement deletes its dataset rule. Only the documents that were read successfully may be
 // passed, a failed fetch would delete the rules. Returns the number of stored rules.
-func (s *scanService) StoreVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, documents map[string][]schemas.VEXStatement) (int, error) {
+func (s *scanService) storeVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, documents map[string][]schemas.VEXStatement) (int, error) {
 	stored := 0
 	for name, statements := range documents {
 		dataset := models.VEXDataset{Name: name, OrganizationID: &organizationID, ProjectID: projectID, AssetID: assetID}
@@ -47,15 +47,22 @@ func (s *scanService) StoreVEXDocuments(ctx context.Context, tx shared.DB, organ
 	return stored, nil
 }
 
-func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, documents map[string][]schemas.VEXStatement) (int, error) {
+func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, documents map[string][]schemas.VEXStatement) (int, error) {
 	if len(documents) == 0 {
 		return 0, nil
 	}
-	stored, err := s.StoreVEXDocuments(ctx, tx, organizationID, &asset.ProjectID, &asset.ID, documents)
-	if err != nil {
-		return 0, err
+	stored, err := s.storeVEXDocuments(ctx, tx, organizationID, projectID, assetIDOf(asset), documents)
+	if err != nil || asset == nil {
+		return stored, err
 	}
-	return stored, SyncRecommendedVEXRules(ctx, tx, s.vexRuleRepository, s.vexRuleRecommendationRepository, s.dependencyVulnRepository, asset)
+	return stored, SyncRecommendedVEXRules(ctx, tx, s.vexRuleRepository, s.vexRuleRecommendationRepository, s.dependencyVulnRepository, *asset)
+}
+
+func assetIDOf(asset *models.Asset) *uuid.UUID {
+	if asset == nil {
+		return nil
+	}
+	return &asset.ID
 }
 
 // The recommendation daemons only run periodically, without this a vuln covered by an already uploaded VEX document

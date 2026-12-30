@@ -135,8 +135,8 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 		return org, err
 	}
 
-	externalReference := models.ExternalReference{AssetID: asset.ID, URL: "https://example.com/vex.json", Type: dtos.ExternalReferenceTypeOpenVEX}
-	if err := f.App.ExternalReferenceRepository.Create(context.Background(), nil, org.ID, project.ID, &externalReference); err != nil {
+	externalReference := models.ExternalReference{URL: "https://example.com/vex.json", Type: dtos.ExternalReferenceTypeOpenVEX}
+	if err := f.App.ExternalReferenceRepository.Create(context.Background(), nil, org.ID, &project.ID, &asset.ID, &externalReference); err != nil {
 		return org, err
 	}
 

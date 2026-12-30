@@ -54,7 +54,7 @@ func NewExternalReferenceController(
 	}
 }
 
-// @Summary List external references for an asset
+// @Summary List the external references of an organization, project or asset
 // @Tags ExternalReferences
 // @Security CookieAuth
 // @Security PATAuth
@@ -64,15 +64,17 @@ func NewExternalReferenceController(
 // @Param assetSlug path string true "Asset slug"
 // @Success 200 {array} dtos.ExternalReference
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/external-references [get]
+// @Router /organizations/{organization}/projects/{projectSlug}/external-references [get]
+// @Router /organizations/{organization}/external-references [get]
 func (c *ExternalReferenceController) List(ctx shared.Context) error {
-	asset := shared.GetAsset(ctx)
+	organizationID, projectID, assetID := scopeIDs(ctx)
 
 	pageInfo := shared.GetPageInfo(ctx)
 	search := ctx.QueryParam("search")
 	filterQuery := shared.GetFilterQuery(ctx)
 	sortQuery := shared.GetSortQuery(ctx)
 
-	pagedRefs, err := c.externalReferenceRepository.FindByAssetIDWithVexRuleCountPaged(ctx.Request().Context(), nil, asset.ID, pageInfo, search, filterQuery, sortQuery)
+	pagedRefs, err := c.externalReferenceRepository.FindByLevelWithVexRuleCountPaged(ctx.Request().Context(), nil, organizationID, projectID, assetID, pageInfo, search, filterQuery, sortQuery)
 	if err != nil {
 		slog.Error("failed to list external references", "error", err)
 		return echo.NewHTTPError(500, "failed to list external references").WithInternal(err)
@@ -91,8 +93,10 @@ func (c *ExternalReferenceController) List(ctx shared.Context) error {
 // @Param request body dtos.CreateExternalReferenceRequest true "Create request"
 // @Success 201 {object} dtos.ExternalReference
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/external-references [post]
+// @Router /organizations/{organization}/projects/{projectSlug}/external-references [post]
+// @Router /organizations/{organization}/external-references [post]
 func (c *ExternalReferenceController) Create(ctx shared.Context) error {
-	asset := shared.GetAsset(ctx)
+	organizationID, projectID, assetID := scopeIDs(ctx)
 
 	var req dtos.CreateExternalReferenceRequest
 	if err := ctx.Bind(&req); err != nil {
@@ -105,7 +109,7 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 	}
 
 	reqCtx := ctx.Request().Context()
-	documents, valid, invalid := c.FetchVexFromUpstream(reqCtx, asset.ID, []string{req.URL})
+	documents, valid, invalid := c.FetchVexFromUpstream(reqCtx, []string{req.URL})
 	if len(valid) == 0 {
 		reason := "could not detect the VEX format of the url"
 		if len(invalid) > 0 && invalid[0].Error != nil {
@@ -119,24 +123,27 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 	tx := c.artifactRepository.Begin(reqCtx)
 	defer tx.Rollback()
 
-	if err := c.externalReferenceRepository.Create(reqCtx, tx, shared.GetOrg(ctx).ID, asset.ProjectID, &ref); err != nil {
+	if err := c.externalReferenceRepository.Create(reqCtx, tx, organizationID, projectID, assetID, &ref); err != nil {
 		slog.Error("failed to create external reference", "error", err)
 		return echo.NewHTTPError(500, "failed to create external reference").WithInternal(err)
 	}
 
-	ruleCount, err := c.IngestVEXDocuments(reqCtx, tx, shared.GetOrg(ctx).ID, asset, documents)
+	ruleCount, err := c.IngestVEXDocuments(reqCtx, tx, organizationID, projectID, maybeAsset(ctx), documents)
 	if err != nil {
-		slog.Error("could not ingest the rules of the external reference", "err", err, "assetID", asset.ID, "url", ref.URL)
+		slog.Error("could not ingest the rules of the external reference", "err", err, "url", ref.URL)
 		return echo.NewHTTPError(500, "could not ingest the rules of the external reference").WithInternal(err)
 	}
 
 	if commitResult := tx.Commit(); commitResult.Error != nil {
-		slog.Error("could not commit the external reference", "err", commitResult.Error, "assetID", asset.ID)
+		slog.Error("could not commit the external reference", "err", commitResult.Error, "url", ref.URL)
 		return echo.NewHTTPError(500, "could not persist the external reference").WithInternal(commitResult.Error)
 	}
 
+	if assetID == nil {
+		events.NotifyInheritedVEXDatasetChanged(reqCtx, c.broker)
+	}
+
 	return ctx.JSON(201, dtos.ExternalReference{
-		AssetID:      ref.AssetID.String(),
 		URL:          ref.URL,
 		Type:         ref.Type,
 		VexRuleCount: ruleCount,
@@ -164,44 +171,39 @@ func (c *ExternalReferenceController) syncArtifact(reqCtx context.Context, org m
 	return nil
 }
 
-// syncVEXSources fetches all VEX external references of the asset and ingests the resulting rules
+// syncVEXSources fetches all VEX external references of the level and ingests the resulting rules
 // in its own transaction.
-func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, organizationID uuid.UUID, asset models.Asset) error {
-	refs, err := c.externalReferenceRepository.FindByAssetID(reqCtx, nil, asset.ID)
+func (c *ExternalReferenceController) syncVEXSources(ctx shared.Context) error {
+	reqCtx := ctx.Request().Context()
+	organizationID, projectID, assetID := scopeIDs(ctx)
+	refs, err := c.externalReferenceRepository.FindByLevel(reqCtx, nil, organizationID, projectID, assetID)
 	if err != nil {
-		slog.Error("could not fetch external references for asset", "err", err, "assetID", asset.ID)
-		return echo.NewHTTPError(500, "could not fetch external references for asset").WithInternal(err)
+		return echo.NewHTTPError(500, "could not fetch external references").WithInternal(err)
 	}
 	if len(refs) == 0 {
 		return nil
 	}
 
-	documents, valid, invalid := c.FetchVexFromUpstream(reqCtx, asset.ID, utils.Map(refs, func(el models.ExternalReference) string {
-		return el.URL
-	}))
-
 	tx := c.artifactRepository.Begin(reqCtx)
 	defer tx.Rollback()
 
-	if err := c.externalReferenceRepository.SaveFetched(reqCtx, tx, organizationID, asset.ProjectID, valid, invalid); err != nil {
-		slog.Error("could not store vex external reference", "err", err, "assetID", asset.ID)
-	}
-
-	if _, err := c.IngestVEXDocuments(reqCtx, tx, organizationID, asset, documents); err != nil {
-		tx.Rollback()
-		slog.Error("could not sync vex external references", "err", err, "assetID", asset.ID)
+	if err := c.IngestVexFromUpstream(reqCtx, tx, organizationID, projectID, maybeAsset(ctx), utils.Map(refs, func(el models.ExternalReference) string {
+		return el.URL
+	})); err != nil {
+		slog.Error("could not sync vex external references", "err", err)
 		return echo.NewHTTPError(500, "could not sync vex external references").WithInternal(err)
 	}
 
-	if commitResult := tx.Commit(); commitResult.Error != nil {
-		slog.Error("could not commit transaction after syncing vex external references", "err", commitResult.Error, "assetID", asset.ID)
-		return echo.NewHTTPError(500, "could not persist vex external reference sync").WithInternal(commitResult.Error)
+	if err := tx.Commit().Error; err != nil {
+		return echo.NewHTTPError(500, "could not persist vex external reference sync").WithInternal(err)
 	}
-
+	if assetID == nil {
+		events.NotifyInheritedVEXDatasetChanged(reqCtx, c.broker)
+	}
 	return nil
 }
 
-// @Summary Sync external sources for all artifacts of an asset version
+// @Summary Sync the external sources of an organization, project or asset, for an asset also the ones of all artifacts
 // @Tags ExternalReferences
 // @Security CookieAuth
 // @Security PATAuth
@@ -211,15 +213,21 @@ func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, org
 // @Param assetSlug path string true "Asset slug"
 // @Success 200
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/external-references/sync [post]
+// @Router /organizations/{organization}/projects/{projectSlug}/external-references/sync [post]
+// @Router /organizations/{organization}/external-references/sync [post]
 func (c *ExternalReferenceController) Sync(ctx shared.Context) error {
-	asset := shared.GetAsset(ctx)
+	if err := c.syncVEXSources(ctx); err != nil {
+		return err
+	}
+	// only an asset has artifacts
+	asset, err := shared.MaybeGetAsset(ctx)
+	if err != nil {
+		return ctx.NoContent(200)
+	}
 	org := shared.GetOrg(ctx)
 	project := shared.GetProject(ctx)
 	ownerID := shared.GetSession(ctx).GetActorName()
 	userAgent := ctx.Request().UserAgent()
-	if err := c.syncVEXSources(ctx.Request().Context(), org.ID, asset); err != nil {
-		return err
-	}
 
 	assetVersions, err := c.assetVersionRepository.GetAssetVersionsByAssetIDWithArtifacts(ctx.Request().Context(), nil, asset.ID)
 	if err != nil {
@@ -268,8 +276,10 @@ func (c *ExternalReferenceController) SyncArtifact(ctx shared.Context) error {
 // @Success 204
 // @Failure 404 "External reference not found"
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/external-references/{url} [delete]
+// @Router /organizations/{organization}/projects/{projectSlug}/external-references/{url} [delete]
+// @Router /organizations/{organization}/external-references/{url} [delete]
 func (c *ExternalReferenceController) Delete(ctx shared.Context) error {
-	asset := shared.GetAsset(ctx)
+	organizationID, projectID, assetID := scopeIDs(ctx)
 
 	encodedURL := ctx.Param("url")
 	url, err := neturl.QueryUnescape(encodedURL)
@@ -277,7 +287,7 @@ func (c *ExternalReferenceController) Delete(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "invalid url path parameter").WithInternal(err)
 	}
 
-	if err := c.externalReferenceRepository.DeleteByURL(ctx.Request().Context(), nil, asset.ID, url); err != nil {
+	if err := c.externalReferenceRepository.DeleteByURL(ctx.Request().Context(), nil, organizationID, projectID, assetID, url); err != nil {
 		if shared.IsNotFound(err) {
 			return echo.NewHTTPError(404, "external reference not found")
 		}
