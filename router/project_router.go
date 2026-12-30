@@ -46,6 +46,7 @@ func NewProjectRouter(
 	labelController *controllers.LabelController,
 	teamController *controllers.TeamController,
 	scanController *controllers.ScanController,
+	vexRuleController *controllers.VEXRuleController,
 ) ProjectRouter {
 	/**
 	Project scoped router
@@ -114,6 +115,10 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.POST("/pats/", patController.CreateForProject)
 	projectUpdateAccessControlRequired.POST("/labels/", labelController.Create)
 	projectUpdateAccessControlRequired.POST("/vex/", scanController.UploadVEX)
+	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/", vexRuleController.ListDatasets)
+	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/:dataset/packages/", vexRuleController.ListDatasetPackages)
+	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/:dataset/packages/vulns/", vexRuleController.ListDatasetRulesByPackage)
+	projectUpdateAccessControlRequired.DELETE("/vex-rules/datasets/:dataset/", vexRuleController.DeleteUploadedDataset)
 	projectUpdateAccessControlRequired.GET("/pats/", patController.ListByProject)
 
 	projectUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.ProjectDelete)

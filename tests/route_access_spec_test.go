@@ -322,6 +322,11 @@ var routeAccess = []routeSpec{
 	route("DELETE", orgPath+"/teams/:teamID/members/:userID/", Admin, ManageScope),
 	route("DELETE", orgPath+"/teams/:teamID/members/invitations/:invitationID/", Admin, ManageScope),
 	route("GET", orgPath+"/trigger-sync/", Read, NoScope),
+	route("POST", orgPath+"/vex/", Admin, ManageScope),
+	route("GET", orgPath+"/vex-rules/datasets/", Admin, ManageScope),
+	route("GET", orgPath+"/vex-rules/datasets/:dataset/packages/", Admin, ManageScope),
+	route("GET", orgPath+"/vex-rules/datasets/:dataset/packages/vulns/", Admin, ManageScope),
+	route("DELETE", orgPath+"/vex-rules/datasets/:dataset/", Admin, ManageScope),
 
 	route("DELETE", projectPath+"/", Admin, ManageScope),
 	route("GET", projectPath+"/", Read, NoScope),
@@ -389,6 +394,11 @@ var routeAccess = []routeSpec{
 	route("GET", projectPath+"/teams/", Read, NoScope),
 	route("DELETE", projectPath+"/teams/:teamID/", Admin, ManageScope),
 	route("PUT", projectPath+"/teams/:teamID/", Admin, ManageScope),
+	route("POST", projectPath+"/vex/", Admin, ManageScope),
+	route("GET", projectPath+"/vex-rules/datasets/", Admin, ManageScope),
+	route("GET", projectPath+"/vex-rules/datasets/:dataset/packages/", Admin, ManageScope),
+	route("GET", projectPath+"/vex-rules/datasets/:dataset/packages/vulns/", Admin, ManageScope),
+	route("DELETE", projectPath+"/vex-rules/datasets/:dataset/", Admin, ManageScope),
 
 	route("DELETE", assetPath+"/", Admin, ManageScope).onlyTokens(OrgToken, ProjectToken),
 	route("GET", assetPath+"/", Read, NoScope),

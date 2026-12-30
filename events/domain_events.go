@@ -152,6 +152,11 @@ func NotifyVEXRuleDeleted(ctx context.Context, broker Broker, assetID uuid.UUID)
 	notify(ctx, broker, TopicVEXRuleDeleted, AssetPayload{AssetID: assetID})
 }
 
+// NotifyInheritedVEXDatasetChanged - a vex dataset of an organization or project changed. The daemon also runs every hour.
+func NotifyInheritedVEXDatasetChanged(ctx context.Context, broker Broker) {
+	notify(ctx, broker, TopicVEXRuleRecommendations, nil)
+}
+
 // NotifyAssetTicketSettingsChanged - the ticket thresholds or the ticket range of the asset changed
 func NotifyAssetTicketSettingsChanged(ctx context.Context, broker Broker, assetID uuid.UUID) {
 	notify(ctx, broker, TopicAssetTicketSettingsChanged, AssetPayload{AssetID: assetID})

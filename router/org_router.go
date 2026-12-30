@@ -53,6 +53,7 @@ func NewOrgRouter(
 	labelController *controllers.LabelController,
 	teamController *controllers.TeamController,
 	scanController *controllers.ScanController,
+	vexRuleController *controllers.VEXRuleController,
 ) OrgRouter {
 	/**
 	Organization router
@@ -154,6 +155,10 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.POST("/pats/", patController.CreateForOrg)
 	organizationUpdateAccessControlRequired.POST("/labels/", labelController.Create)
 	organizationUpdateAccessControlRequired.POST("/vex/", scanController.UploadVEX)
+	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/", vexRuleController.ListDatasets)
+	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/:dataset/packages/", vexRuleController.ListDatasetPackages)
+	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/:dataset/packages/vulns/", vexRuleController.ListDatasetRulesByPackage)
+	organizationUpdateAccessControlRequired.DELETE("/vex-rules/datasets/:dataset/", vexRuleController.DeleteUploadedDataset)
 	organizationUpdateAccessControlRequired.POST("/teams/", teamController.Create)
 	organizationUpdateAccessControlRequired.POST("/teams/:teamID/members/", teamController.AddMembers)
 

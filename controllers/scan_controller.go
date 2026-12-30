@@ -146,10 +146,7 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 	}
 
 	if assetID == nil {
-		// the daemon also runs every hour, so the upload does not fail without it
-		if err := s.broker.Notify(reqCtx, nil, events.TopicVEXRuleRecommendations, nil, nil); err != nil {
-			slog.Error("could not enqueue the vex rule recommendations", "err", err)
-		}
+		events.NotifyInheritedVEXDatasetChanged(reqCtx, s.broker)
 	}
 
 	return ctx.JSON(200, nil)

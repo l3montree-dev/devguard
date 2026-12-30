@@ -234,6 +234,10 @@ func deleteUploadedDataset(t *testing.T, f *TestFixture, asset models.Asset, dat
 	ctx := echo.New().NewContext(httptest.NewRequest("DELETE", "/", nil), recorder)
 	ctx.SetParamNames("dataset")
 	ctx.SetParamValues(url.QueryEscape(dataset))
+	var project models.Project
+	require.NoError(t, f.DB.Preload("Organization").First(&project, "id = ?", asset.ProjectID).Error)
+	shared.SetOrg(ctx, project.Organization)
+	shared.SetProject(ctx, project)
 	shared.SetAsset(ctx, asset)
 	return recorder, f.App.VEXRuleController.DeleteUploadedDataset(ctx)
 }
@@ -293,7 +297,7 @@ func TestVEXRuleController_DeleteUploadedDataset(t *testing.T) {
 
 func TestVEXRuleRepository_ListDatasets(t *testing.T) {
 	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
-		_, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
+		org, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
 		otherAsset := f.CreateAsset(project.ID, "other-asset")
 
 		createDatasetRule(t, f, "rancher", "CVE-2026-6001", nil)
@@ -311,7 +315,7 @@ func TestVEXRuleRepository_ListDatasets(t *testing.T) {
 		require.NoError(t, f.DB.Create(&models.ExternalReference{AssetID: asset.ID, URL: upstream.Dataset, Type: dtos.ExternalReferenceTypeOpenVEX, Products: []string{"product"}}).Error)
 		require.NoError(t, f.DB.Create(&models.ExternalReference{AssetID: asset.ID, URL: "https://example.com/broken.json", Type: dtos.ExternalReferenceTypeOpenVEX, Error: new("not found")}).Error)
 
-		datasets, err := f.App.VexRuleRepository.ListDatasets(context.Background(), nil, asset.ID)
+		datasets, err := f.App.VexRuleRepository.ListDatasets(context.Background(), nil, org.ID, &project.ID, &asset.ID)
 		require.NoError(t, err)
 
 		byName := map[string]dtos.VEXDataset{}
