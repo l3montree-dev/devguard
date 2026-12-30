@@ -43,11 +43,33 @@ func (r *externalReferenceRepository) GetDB(ctx context.Context, tx *gorm.DB) *g
 	return r.db.Session(&gorm.Session{Context: ctx, CreateBatchSize: r.createBatchSize})
 }
 
-func (r *externalReferenceRepository) Create(ctx context.Context, tx *gorm.DB, t *models.ExternalReference) error {
+func (r *externalReferenceRepository) Create(ctx context.Context, tx *gorm.DB, organizationID, projectID uuid.UUID, t *models.ExternalReference) error {
+	refs := []models.ExternalReference{*t}
+	if err := r.upsertDatasets(ctx, tx, organizationID, projectID, refs); err != nil {
+		return err
+	}
+	*t = refs[0]
 	return r.GetDB(ctx, tx).Create(t).Error
 }
 
-func (r *externalReferenceRepository) SaveFetched(ctx context.Context, tx *gorm.DB, fetched, failed []models.ExternalReference) error {
+func (r *externalReferenceRepository) upsertDatasets(ctx context.Context, tx *gorm.DB, organizationID, projectID uuid.UUID, refs []models.ExternalReference) error {
+	for i := range refs {
+		dataset := models.VEXDataset{Name: refs[i].URL, OrganizationID: &organizationID, ProjectID: &projectID, AssetID: &refs[i].AssetID}
+		if err := r.GetDB(ctx, tx).Clauses(models.UpsertVEXDataset).Create(&dataset).Error; err != nil {
+			return err
+		}
+		refs[i].DatasetID = dataset.ID
+	}
+	return nil
+}
+
+func (r *externalReferenceRepository) SaveFetched(ctx context.Context, tx *gorm.DB, organizationID, projectID uuid.UUID, fetched, failed []models.ExternalReference) error {
+	if err := r.upsertDatasets(ctx, tx, organizationID, projectID, fetched); err != nil {
+		return err
+	}
+	if err := r.upsertDatasets(ctx, tx, organizationID, projectID, failed); err != nil {
+		return err
+	}
 	db := r.GetDB(ctx, tx)
 	if len(fetched) > 0 {
 		if err := db.Save(fetched).Error; err != nil {
@@ -74,8 +96,7 @@ func (r *externalReferenceRepository) FindByAssetIDWithVexRuleCountPaged(ctx con
 	var total int64
 
 	query := r.GetDB(ctx, tx).Table("external_references").
-		Joins("LEFT JOIN vex_datasets ON vex_datasets.name = external_references.url AND vex_datasets.asset_id = external_references.asset_id").
-		Joins("LEFT JOIN dataset_vex_rules ON dataset_vex_rules.dataset_id = vex_datasets.id").
+		Joins("LEFT JOIN dataset_vex_rules ON dataset_vex_rules.dataset_id = external_references.dataset_id").
 		Where("external_references.asset_id = ?", assetID).
 		Where("external_references.type != ?", dtos.ExternalReferenceTypeUnknown)
 
@@ -118,6 +139,16 @@ func (r *externalReferenceRepository) FindByAssetIDWithVexRuleCountPaged(ctx con
 	return shared.NewPaged(pageInfo, total, refs), nil
 }
 
+// Deleting the dataset also deletes the reference and the rules.
 func (r *externalReferenceRepository) DeleteByURL(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, url string) error {
-	return r.GetDB(ctx, tx).Where("asset_id = ? AND url = ?", assetID, url).Delete(&models.ExternalReference{}).Error
+	result := r.GetDB(ctx, tx).
+		Where("id IN (SELECT dataset_id FROM external_references WHERE asset_id = ? AND url = ?)", assetID, url).
+		Delete(&models.VEXDataset{})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

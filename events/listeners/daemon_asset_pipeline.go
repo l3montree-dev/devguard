@@ -418,7 +418,7 @@ func (runner *DaemonRunner) syncAssetDatasets(ctx context.Context, a *assetWithP
 	documents, valid, invalid := runner.scanService.FetchVexFromUpstream(ctx, asset.ID, utils.Map(vexRefs, func(el models.ExternalReference) string {
 		return el.URL
 	}))
-	if err := runner.externalReferenceRepository.SaveFetched(ctx, tx, valid, invalid); err != nil {
+	if err := runner.externalReferenceRepository.SaveFetched(ctx, tx, a.org.ID, asset.ProjectID, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err)
 	}
 	if _, err := runner.scanService.IngestVEXDocuments(ctx, tx, a.org.ID, asset, documents); err != nil {

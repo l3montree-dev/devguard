@@ -120,7 +120,7 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 	tx := c.artifactRepository.Begin(reqCtx)
 	defer tx.Rollback()
 
-	if err := c.externalReferenceRepository.Create(reqCtx, tx, &ref); err != nil {
+	if err := c.externalReferenceRepository.Create(reqCtx, tx, shared.GetOrg(ctx).ID, asset.ProjectID, &ref); err != nil {
 		slog.Error("failed to create external reference", "error", err)
 		return echo.NewHTTPError(500, "failed to create external reference").WithInternal(err)
 	}
@@ -184,7 +184,7 @@ func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, org
 	tx := c.artifactRepository.Begin(reqCtx)
 	defer tx.Rollback()
 
-	if err := c.externalReferenceRepository.SaveFetched(reqCtx, tx, valid, invalid); err != nil {
+	if err := c.externalReferenceRepository.SaveFetched(reqCtx, tx, organizationID, asset.ProjectID, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err, "assetID", asset.ID)
 	}
 
@@ -267,6 +267,7 @@ func (c *ExternalReferenceController) SyncArtifact(ctx shared.Context) error {
 // @Param assetSlug path string true "Asset slug"
 // @Param url path string true "URL-encoded external reference URL"
 // @Success 204
+// @Failure 404 "External reference not found"
 // @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/external-references/{url} [delete]
 func (c *ExternalReferenceController) Delete(ctx shared.Context) error {
 	asset := shared.GetAsset(ctx)
@@ -281,13 +282,16 @@ func (c *ExternalReferenceController) Delete(ctx shared.Context) error {
 	tx := c.artifactRepository.Begin(reqCtx)
 	defer tx.Rollback()
 
-	if err := c.externalReferenceRepository.DeleteByURL(reqCtx, tx, asset.ID, url); err != nil {
-		slog.Error("failed to delete external reference", "error", err)
-		return echo.NewHTTPError(500, "failed to delete external reference").WithInternal(err)
-	}
 	// the reference no longer lists any statement
 	if _, err := c.IngestVEXDocuments(reqCtx, tx, shared.GetOrg(ctx).ID, asset, map[string][]schemas.VEXStatement{url: nil}); err != nil {
 		return echo.NewHTTPError(500, "failed to delete the VEX rules of the external reference").WithInternal(err)
+	}
+	if err := c.externalReferenceRepository.DeleteByURL(reqCtx, tx, asset.ID, url); err != nil {
+		if shared.IsNotFound(err) {
+			return echo.NewHTTPError(404, "external reference not found")
+		}
+		slog.Error("failed to delete external reference", "error", err)
+		return echo.NewHTTPError(500, "failed to delete external reference").WithInternal(err)
 	}
 	if err := tx.Commit().Error; err != nil {
 		return echo.NewHTTPError(500, "failed to commit the deletion of the external reference").WithInternal(err)

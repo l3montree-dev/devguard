@@ -120,13 +120,15 @@ const (
 )
 
 type VEXDataset struct {
+	ID               uuid.UUID      `json:"id"`
 	Name             string         `json:"name"`
 	Kind             VEXDatasetKind `json:"kind" enums:"url,upload,instance"`
 	OrganizationID   *uuid.UUID     `json:"organizationId"`
 	ProjectID        *uuid.UUID     `json:"projectId"`
+	AssetID          *uuid.UUID     `json:"assetId"`
 	RuleCount        int64          `json:"ruleCount"`
 	AppliedRuleCount int64          `json:"appliedRuleCount"`
-	// nil for an upstream URL that never yielded a rule
+	// nil without rules
 	UpdatedAt *time.Time `json:"updatedAt"`
 	// only set for kind url
 	Type     *ExternalReferenceType `json:"type,omitempty"`

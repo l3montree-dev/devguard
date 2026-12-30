@@ -156,9 +156,9 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.POST("/labels/", labelController.Create)
 	organizationUpdateAccessControlRequired.POST("/vex/", scanController.UploadVEX)
 	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/", vexRuleController.ListDatasets)
-	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/:dataset/packages/", vexRuleController.ListDatasetPackages)
-	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/:dataset/packages/vulns/", vexRuleController.ListDatasetRulesByPackage)
-	organizationUpdateAccessControlRequired.DELETE("/vex-rules/datasets/:dataset/", vexRuleController.DeleteUploadedDataset)
+	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/:datasetID/packages/", vexRuleController.ListDatasetPackages)
+	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/:datasetID/packages/vulns/", vexRuleController.ListDatasetRulesByPackage)
+	organizationUpdateAccessControlRequired.DELETE("/vex-rules/datasets/:datasetID/", vexRuleController.DeleteUploadedDataset)
 	organizationUpdateAccessControlRequired.POST("/teams/", teamController.Create)
 	organizationUpdateAccessControlRequired.POST("/teams/:teamID/members/", teamController.AddMembers)
 

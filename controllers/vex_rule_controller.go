@@ -478,7 +478,7 @@ func (c *VEXRuleController) Delete(ctx shared.Context) error {
 }
 
 // @Summary List VEX datasets
-// @Description Lists the datasets of the instance and the VEX documents of the organization, project or asset.
+// @Description Lists the datasets of the instance and the VEX documents of the organization, project or asset, including the ones inherited from the levels above.
 // @Tags VEXRules
 // @Security CookieAuth
 // @Security PATAuth
@@ -508,18 +508,18 @@ func (c *VEXRuleController) ListDatasets(ctx shared.Context) error {
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
 // @Param assetSlug path string true "Asset slug"
-// @Param dataset path string true "Dataset name"
+// @Param datasetID path string true "Dataset ID"
 // @Success 204
 // @Failure 404 "Uploaded VEX document not found"
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset} [delete]
-// @Router /organizations/{organization}/projects/{projectSlug}/vex-rules/datasets/{dataset} [delete]
-// @Router /organizations/{organization}/vex-rules/datasets/{dataset} [delete]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{datasetID} [delete]
+// @Router /organizations/{organization}/projects/{projectSlug}/vex-rules/datasets/{datasetID} [delete]
+// @Router /organizations/{organization}/vex-rules/datasets/{datasetID} [delete]
 func (c *VEXRuleController) DeleteUploadedDataset(ctx shared.Context) error {
 	organizationID, projectID, assetID := scopeIDs(ctx)
 
-	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
+	datasetID, err := uuid.Parse(ctx.Param("datasetID"))
 	if err != nil {
-		return echo.NewHTTPError(400, "invalid dataset").WithInternal(err)
+		return echo.NewHTTPError(400, "invalid dataset id").WithInternal(err)
 	}
 
 	reqCtx := ctx.Request().Context()
@@ -527,7 +527,7 @@ func (c *VEXRuleController) DeleteUploadedDataset(ctx shared.Context) error {
 	tx := c.vexRuleRepository.Begin(reqCtx)
 	defer tx.Rollback()
 
-	if err := c.vexRuleRepository.DeleteUploadedDataset(reqCtx, tx, organizationID, projectID, assetID, dataset); err != nil {
+	if err := c.vexRuleRepository.DeleteUploadedDataset(reqCtx, tx, organizationID, projectID, assetID, datasetID); err != nil {
 		if shared.IsNotFound(err) {
 			return echo.NewHTTPError(404, "uploaded VEX document not found")
 		}
@@ -557,21 +557,21 @@ func (c *VEXRuleController) DeleteUploadedDataset(ctx shared.Context) error {
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
 // @Param assetSlug path string true "Asset slug"
-// @Param dataset path string true "Dataset name"
+// @Param datasetID path string true "Dataset ID"
 // @Param page query int false "Page number of the packages (default: 1)"
 // @Param pageSize query int false "Packages per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability or purl"
 // @Success 200 {object} shared.Paged[dtos.Group]
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages [get]
-// @Router /organizations/{organization}/projects/{projectSlug}/vex-rules/datasets/{dataset}/packages [get]
-// @Router /organizations/{organization}/vex-rules/datasets/{dataset}/packages [get]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{datasetID}/packages [get]
+// @Router /organizations/{organization}/projects/{projectSlug}/vex-rules/datasets/{datasetID}/packages [get]
+// @Router /organizations/{organization}/vex-rules/datasets/{datasetID}/packages [get]
 func (c *VEXRuleController) ListDatasetPackages(ctx shared.Context) error {
-	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
+	datasetID, err := uuid.Parse(ctx.Param("datasetID"))
 	if err != nil {
-		return echo.NewHTTPError(400, "invalid dataset").WithInternal(err)
+		return echo.NewHTTPError(400, "invalid dataset id").WithInternal(err)
 	}
 	organizationID, projectID, assetID := scopeIDs(ctx)
-	packages, err := c.vexRuleRepository.FindDatasetPackagesPaged(ctx.Request().Context(), nil, organizationID, projectID, assetID, dataset, shared.GetPageInfo(ctx), ctx.QueryParam("search"))
+	packages, err := c.vexRuleRepository.FindDatasetPackagesPaged(ctx.Request().Context(), nil, organizationID, projectID, assetID, datasetID, shared.GetPageInfo(ctx), ctx.QueryParam("search"))
 	if err != nil {
 		return echo.NewHTTPError(500, "failed to list the packages of the VEX dataset").WithInternal(err)
 	}
@@ -586,22 +586,22 @@ func (c *VEXRuleController) ListDatasetPackages(ctx shared.Context) error {
 // @Param organization path string true "Organization slug"
 // @Param projectSlug path string true "Project slug"
 // @Param assetSlug path string true "Asset slug"
-// @Param dataset path string true "Dataset name"
+// @Param datasetID path string true "Dataset ID"
 // @Param package query string true "The package, empty for the rules without one"
 // @Param page query int false "Page number of the vulnerabilities (default: 1)"
 // @Param pageSize query int false "Vulnerabilities per page (default: 10, max: 100)"
 // @Param search query string false "Search term for the vulnerability or purl"
 // @Success 200 {object} shared.Paged[dtos.GroupWithItems[dtos.DatasetVEXRule]]
-// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{dataset}/packages/vulns [get]
-// @Router /organizations/{organization}/projects/{projectSlug}/vex-rules/datasets/{dataset}/packages/vulns [get]
-// @Router /organizations/{organization}/vex-rules/datasets/{dataset}/packages/vulns [get]
+// @Router /organizations/{organization}/projects/{projectSlug}/assets/{assetSlug}/vex-rules/datasets/{datasetID}/packages/vulns [get]
+// @Router /organizations/{organization}/projects/{projectSlug}/vex-rules/datasets/{datasetID}/packages/vulns [get]
+// @Router /organizations/{organization}/vex-rules/datasets/{datasetID}/packages/vulns [get]
 func (c *VEXRuleController) ListDatasetRulesByPackage(ctx shared.Context) error {
-	dataset, err := shared.GetURLDecodedParam(ctx, "dataset")
+	datasetID, err := uuid.Parse(ctx.Param("datasetID"))
 	if err != nil {
-		return echo.NewHTTPError(400, "invalid dataset").WithInternal(err)
+		return echo.NewHTTPError(400, "invalid dataset id").WithInternal(err)
 	}
 	organizationID, projectID, assetID := scopeIDs(ctx)
-	pagedRules, err := c.vexRuleRepository.FindDatasetRulesByPackagePaged(ctx.Request().Context(), nil, organizationID, projectID, assetID, dataset, ctx.QueryParam("package"), shared.GetPageInfo(ctx), ctx.QueryParam("search"))
+	pagedRules, err := c.vexRuleRepository.FindDatasetRulesByPackagePaged(ctx.Request().Context(), nil, organizationID, projectID, assetID, datasetID, ctx.QueryParam("package"), shared.GetPageInfo(ctx), ctx.QueryParam("search"))
 	if err != nil {
 		return echo.NewHTTPError(500, "failed to list the rules of the VEX dataset").WithInternal(err)
 	}

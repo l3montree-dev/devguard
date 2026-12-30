@@ -412,7 +412,7 @@ type VEXRuleRepository interface {
 	FindDatasetRulesOfOwners(ctx context.Context, tx DB, ownerIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)
 	UpsertDataset(ctx context.Context, tx DB, dataset *models.VEXDataset) error
 	ReplaceDatasetRules(ctx context.Context, tx DB, datasetID uuid.UUID, rules []models.DatasetVEXRule) error
-	DeleteUploadedDataset(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, dataset string) error
+	DeleteUploadedDataset(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID) error
 	FindOpenVexRulesByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRule], error)
 	FindPackagesByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.Group], error)
@@ -422,8 +422,8 @@ type VEXRuleRepository interface {
 	FindDatasetRuleCandidates(ctx context.Context, tx DB, ownerIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error)
 	FindVulnerabilitiesOfChangedDatasetRules(ctx context.Context, tx DB, changedSince time.Time) ([]string, error)
 	ListDatasets(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID) ([]dtos.VEXDataset, error)
-	FindDatasetPackagesPaged(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, dataset string, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
-	FindDatasetRulesByPackagePaged(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, dataset string, packageName string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)
+	FindDatasetPackagesPaged(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
+	FindDatasetRulesByPackagePaged(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID, packageName string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)
 	Create(ctx context.Context, tx DB, rule *models.VEXRule) error
 	Upsert(ctx context.Context, tx DB, rule *models.VEXRule) error
 	UpsertBatch(ctx context.Context, tx DB, rules []models.VEXRule) error
@@ -473,8 +473,8 @@ type InvitationRepository interface {
 }
 
 type ExternalReferenceRepository interface {
-	Create(ctx context.Context, tx DB, t *models.ExternalReference) error
-	SaveFetched(ctx context.Context, tx DB, fetched, failed []models.ExternalReference) error
+	Create(ctx context.Context, tx DB, organizationID, projectID uuid.UUID, t *models.ExternalReference) error
+	SaveFetched(ctx context.Context, tx DB, organizationID, projectID uuid.UUID, fetched, failed []models.ExternalReference) error
 	FindByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.ExternalReference, error)
 	DeleteByURL(ctx context.Context, tx DB, assetID uuid.UUID, url string) error
 	FindByAssetIDWithVexRuleCountPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[dtos.ExternalReference], error)

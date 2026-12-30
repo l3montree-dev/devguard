@@ -361,6 +361,20 @@ func (r *vexRuleRepository) FindDatasetRulesOfOwners(ctx context.Context, tx *go
 // exactly the datasets of the level, not the ones above or below it
 const datasetLevelSQL = `(organization_id = @organization AND project_id IS NOT DISTINCT FROM @project AND asset_id IS NOT DISTINCT FROM @asset)`
 
+// the datasets of the instance, of the level and of every level above it
+const visibleDatasetSQL = `(organization_id IS NULL OR (
+	organization_id = @organization
+	AND (asset_id IS NULL OR asset_id = @asset)
+	AND (project_id IS NULL OR project_id IN (
+		WITH RECURSIVE ancestors AS (
+			SELECT id, parent_id FROM projects WHERE id = @project
+			UNION ALL
+			SELECT parent.id, parent.parent_id FROM ancestors child JOIN projects parent ON parent.id = child.parent_id
+		)
+		SELECT id FROM ancestors
+	))
+))`
+
 func datasetLevelArgs(organizationID uuid.UUID, projectID, assetID *uuid.UUID) map[string]any {
 	return map[string]any{"organization": organizationID, "project": projectID, "asset": assetID}
 }
@@ -369,12 +383,8 @@ func (r *vexRuleRepository) UpsertDataset(ctx context.Context, tx *gorm.DB, data
 	return r.GetDB(ctx, tx).Clauses(models.UpsertVEXDataset).Create(dataset).Error
 }
 
-// A dataset without rules is deleted.
 func (r *vexRuleRepository) ReplaceDatasetRules(ctx context.Context, tx *gorm.DB, datasetID uuid.UUID, rules []models.DatasetVEXRule) error {
 	db := r.GetDB(ctx, tx)
-	if len(rules) == 0 {
-		return db.Where("id = ?", datasetID).Delete(&models.VEXDataset{}).Error
-	}
 	ids := utils.Map(rules, func(rule models.DatasetVEXRule) string { return rule.ID })
 	if err := db.Where("dataset_id = ? AND NOT (id = ANY (?))", datasetID, pq.Array(ids)).Delete(&models.DatasetVEXRule{}).Error; err != nil {
 		return err
@@ -384,11 +394,11 @@ func (r *vexRuleRepository) ReplaceDatasetRules(ctx context.Context, tx *gorm.DB
 
 // An upstream URL is deleted with its external reference and an instance dataset is not of the level, like the kind in
 // ListDatasets.
-func (r *vexRuleRepository) DeleteUploadedDataset(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, dataset string) error {
+func (r *vexRuleRepository) DeleteUploadedDataset(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID) error {
 	result := r.GetDB(ctx, tx).
 		Where(datasetLevelSQL, datasetLevelArgs(organizationID, projectID, assetID)).
-		Where("name = ?", dataset).
-		Where("NOT EXISTS (SELECT 1 FROM external_references WHERE asset_id = ? AND url = ?)", assetID, dataset).
+		Where("id = ?", datasetID).
+		Where("NOT EXISTS (SELECT 1 FROM external_references e WHERE e.dataset_id = vex_datasets.id)").
 		Delete(&models.VEXDataset{})
 	if result.Error != nil {
 		return result.Error
@@ -579,54 +589,55 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, organ
 	args["url"] = dtos.VEXDatasetKindURL
 	args["upload"] = dtos.VEXDatasetKindUpload
 	args["instance"] = dtos.VEXDatasetKindInstance
-	// The full join keeps upstream URLs without rules, e.g. one that failed to fetch, so its error is listed.
 	err := r.GetDB(ctx, tx).Raw(`
-		SELECT COALESCE(d.name, e.url) AS name,
-			COALESCE(d.rule_count, 0) AS rule_count,
+		SELECT d.id,
+			d.name,
+			d.rule_count,
 			COALESCE(a.rule_count, 0) AS applied_rule_count,
 			d.updated_at,
 			d.organization_id,
 			d.project_id,
-			CASE WHEN e.url IS NOT NULL THEN @url WHEN d.organization_id IS NOT NULL THEN @upload ELSE @instance END AS kind,
+			d.asset_id,
+			CASE WHEN e.dataset_id IS NOT NULL THEN @url WHEN d.organization_id IS NOT NULL THEN @upload ELSE @instance END AS kind,
 			e.type,
 			e.error,
 			COALESCE(e.products, d.products) AS products
 		FROM (
-			SELECT s.name, s.organization_id, s.project_id, COUNT(*) AS rule_count, MAX(r.updated_at) AS updated_at,
+			SELECT s.id, s.name, s.organization_id, s.project_id, s.asset_id, COUNT(r.id) AS rule_count, MAX(r.updated_at) AS updated_at,
 				-- aggregated separately, a DISTINCT here would read all instance rules in the order of an index
 				(SELECT jsonb_agg(DISTINCT p.stated_package ORDER BY p.stated_package) FROM dataset_vex_rules p
 				WHERE s.organization_id IS NOT NULL AND p.dataset_id = s.id AND p.stated_package <> '') AS products
 			FROM vex_datasets s
-			JOIN dataset_vex_rules r ON r.dataset_id = s.id
-			WHERE organization_id IS NULL OR `+datasetLevelSQL+`
+			LEFT JOIN dataset_vex_rules r ON r.dataset_id = s.id
+			WHERE `+visibleDatasetSQL+`
 			GROUP BY s.id
+			-- the computed instance datasets exist before they have a rule
+			HAVING s.organization_id IS NOT NULL OR COUNT(r.id) > 0
 		) d
-		FULL OUTER JOIN (
-			SELECT url, type, error, products FROM external_references WHERE asset_id = @asset
-		) e ON e.url = d.name
+		LEFT JOIN external_references e ON e.dataset_id = d.id
 		LEFT JOIN (
 			SELECT vex_source, COUNT(*) AS rule_count FROM asset_vex_rules
 			WHERE asset_id = @asset AND was_recommended = true
 			GROUP BY vex_source
-		) a ON a.vex_source = COALESCE(d.name, e.url)
-		ORDER BY name`,
+		) a ON a.vex_source = d.name
+		ORDER BY name, d.organization_id NULLS FIRST, d.project_id NULLS FIRST, d.asset_id NULLS FIRST`,
 		args).Scan(&datasets).Error
 	return datasets, err
 }
 
-func (r *vexRuleRepository) FindDatasetPackagesPaged(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
-	return findPackagesPaged(r.datasetRulesQuery(ctx, tx, organizationID, projectID, assetID, dataset, search), pageInfo)
+func (r *vexRuleRepository) FindDatasetPackagesPaged(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
+	return findPackagesPaged(r.datasetRulesQuery(ctx, tx, organizationID, projectID, assetID, datasetID, search), pageInfo)
 }
 
-func (r *vexRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error) {
-	return findPagedByVulnerability[models.DatasetVEXRule](r.datasetRulesQuery(ctx, tx, organizationID, projectID, assetID, dataset, search), packageName, pageInfo, "id")
+func (r *vexRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error) {
+	return findPagedByVulnerability[models.DatasetVEXRule](r.datasetRulesQuery(ctx, tx, organizationID, projectID, assetID, datasetID, search), packageName, pageInfo, "id")
 }
 
-func (r *vexRuleRepository) datasetRulesQuery(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, dataset string, search string) *gorm.DB {
+func (r *vexRuleRepository) datasetRulesQuery(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID, search string) *gorm.DB {
 	args := datasetLevelArgs(organizationID, projectID, assetID)
-	args["name"] = dataset
+	args["dataset"] = datasetID
 	query := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).Preload("Dataset").
-		Where("dataset_id IN (SELECT id FROM vex_datasets WHERE name = @name AND (organization_id IS NULL OR "+datasetLevelSQL+"))", args)
+		Where("dataset_id IN (SELECT id FROM vex_datasets WHERE id = @dataset AND "+visibleDatasetSQL+")", args)
 	if search != "" {
 		searchPattern := "%" + search + "%"
 		query = query.Where("vulnerability ILIKE ? OR path_pattern ILIKE ?", searchPattern, searchPattern)

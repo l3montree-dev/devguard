@@ -215,7 +215,7 @@ func TestIngestVexFromExternalReferences(t *testing.T) {
 		err := s.IngestVexFromExternalReferences(context.Background(), nil, bom, orgID, asset)
 
 		assert.NoError(t, err)
-		externalReferenceRepositoryMock.AssertNotCalled(t, "SaveFetched", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+		externalReferenceRepositoryMock.AssertNotCalled(t, "SaveFetched", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 		vexRuleRepositoryMock.AssertNotCalled(t, "UpsertBatch", mock.Anything, mock.Anything, mock.Anything)
 	})
 
@@ -248,7 +248,7 @@ func TestIngestVexFromExternalReferences(t *testing.T) {
 		vexRuleRepositoryMock := mocks.NewVEXRuleRepository(t)
 		dependencyVulnRepositoryMock := mocks.NewDependencyVulnRepository(t)
 
-		externalReferenceRepositoryMock.EXPECT().SaveFetched(mock.Anything, mock.Anything, mock.MatchedBy(func(refs []models.ExternalReference) bool {
+		externalReferenceRepositoryMock.EXPECT().SaveFetched(mock.Anything, mock.Anything, orgID, asset.ProjectID, mock.MatchedBy(func(refs []models.ExternalReference) bool {
 			ref := refs[0]
 			return ref.URL == vexURL && ref.AssetID == asset.ID
 		}), mock.Anything).Return(nil)

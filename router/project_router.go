@@ -116,9 +116,9 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.POST("/labels/", labelController.Create)
 	projectUpdateAccessControlRequired.POST("/vex/", scanController.UploadVEX)
 	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/", vexRuleController.ListDatasets)
-	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/:dataset/packages/", vexRuleController.ListDatasetPackages)
-	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/:dataset/packages/vulns/", vexRuleController.ListDatasetRulesByPackage)
-	projectUpdateAccessControlRequired.DELETE("/vex-rules/datasets/:dataset/", vexRuleController.DeleteUploadedDataset)
+	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/:datasetID/packages/", vexRuleController.ListDatasetPackages)
+	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/:datasetID/packages/vulns/", vexRuleController.ListDatasetRulesByPackage)
+	projectUpdateAccessControlRequired.DELETE("/vex-rules/datasets/:datasetID/", vexRuleController.DeleteUploadedDataset)
 	projectUpdateAccessControlRequired.GET("/pats/", patController.ListByProject)
 
 	projectUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.ProjectDelete)
