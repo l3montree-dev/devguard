@@ -569,16 +569,13 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, organ
 			e.error,
 			COALESCE(e.products, d.products) AS products
 		FROM (
-			SELECT s.id, s.name, s.organization_id, s.project_id, s.asset_id, COUNT(r.id) AS rule_count, MAX(r.updated_at) AS updated_at,
-				-- aggregated separately, a DISTINCT here would read all instance rules in the order of an index
+			-- subqueries, so an index answers them without reading the table of all rules
+			SELECT s.id, s.name, s.organization_id, s.project_id, s.asset_id, s.updated_at,
+				(SELECT COUNT(*) FROM dataset_vex_rules r WHERE r.dataset_id = s.id) AS rule_count,
 				(SELECT jsonb_agg(DISTINCT p.stated_package ORDER BY p.stated_package) FROM dataset_vex_rules p
 				WHERE s.organization_id IS NOT NULL AND p.dataset_id = s.id AND p.stated_package <> '') AS products
 			FROM vex_datasets s
-			LEFT JOIN dataset_vex_rules r ON r.dataset_id = s.id
 			WHERE `+visibleDatasetSQL+`
-			GROUP BY s.id
-			-- the computed instance datasets exist before they have a rule
-			HAVING s.organization_id IS NOT NULL OR COUNT(r.id) > 0
 		) d
 		LEFT JOIN external_references e ON e.dataset_id = d.id
 		LEFT JOIN (
@@ -586,6 +583,8 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, organ
 			WHERE asset_id = @asset
 			GROUP BY dataset_id
 		) a ON a.dataset_id = d.id
+		-- the computed instance datasets exist before they have a rule
+		WHERE d.organization_id IS NOT NULL OR EXISTS (SELECT 1 FROM dataset_vex_rules r WHERE r.dataset_id = d.id)
 		ORDER BY name, d.organization_id NULLS FIRST, d.project_id NULLS FIRST, d.asset_id NULLS FIRST`,
 		args).Scan(&datasets).Error
 	return datasets, err

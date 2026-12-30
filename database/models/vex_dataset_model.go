@@ -18,8 +18,10 @@ package models
 import (
 	"cmp"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -31,6 +33,8 @@ type VEXDataset struct {
 	OrganizationID *uuid.UUID `json:"organizationId" gorm:"type:uuid"`
 	ProjectID      *uuid.UUID `json:"projectId" gorm:"type:uuid"`
 	AssetID        *uuid.UUID `json:"assetId" gorm:"type:uuid"`
+	// nil for an external reference which was never fetched
+	UpdatedAt *time.Time `json:"updatedAt"`
 }
 
 func (VEXDataset) TableName() string {
@@ -39,8 +43,11 @@ func (VEXDataset) TableName() string {
 
 // Creating an existing dataset has to return its id, postgres returns nothing if the conflict does nothing.
 var UpsertVEXDataset = clause.OnConflict{
-	Columns:   []clause.Column{{Name: "name"}, {Name: "organization_id"}, {Name: "project_id"}, {Name: "asset_id"}},
-	DoUpdates: clause.AssignmentColumns([]string{"name"}),
+	Columns: []clause.Column{{Name: "name"}, {Name: "organization_id"}, {Name: "project_id"}, {Name: "asset_id"}},
+	DoUpdates: clause.Assignments(map[string]any{
+		"name":       gorm.Expr("excluded.name"),
+		"updated_at": gorm.Expr("COALESCE(excluded.updated_at, vex_datasets.updated_at)"),
+	}),
 }
 
 // ownerIDs are the ones of an asset, see FindDatasetRuleOwners.

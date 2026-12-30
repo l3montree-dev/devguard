@@ -55,7 +55,8 @@ func (r *externalReferenceRepository) Create(ctx context.Context, tx *gorm.DB, o
 func (r *externalReferenceRepository) upsertDatasets(ctx context.Context, tx *gorm.DB, organizationID, projectID uuid.UUID, refs []models.ExternalReference) error {
 	for i := range refs {
 		dataset := models.VEXDataset{Name: refs[i].URL, OrganizationID: &organizationID, ProjectID: &projectID, AssetID: &refs[i].AssetID}
-		if err := r.GetDB(ctx, tx).Clauses(models.UpsertVEXDataset).Create(&dataset).Error; err != nil {
+		// the fetch may have failed, only storing the rules updates the dataset
+		if err := r.GetDB(ctx, tx).Omit("UpdatedAt").Clauses(models.UpsertVEXDataset).Create(&dataset).Error; err != nil {
 			return err
 		}
 		refs[i].DatasetID = dataset.ID

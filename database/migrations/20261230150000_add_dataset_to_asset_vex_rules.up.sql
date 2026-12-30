@@ -26,4 +26,10 @@ SET dataset_id = (
     ORDER BY d.asset_id NULLS LAST
     LIMIT 1
 )
-WHERE r.was_recommended;
+WHERE r.vex_source <> 'manual';
+
+ALTER TABLE public.vex_datasets ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
+UPDATE public.vex_datasets d
+SET updated_at = r.updated_at
+FROM (SELECT dataset_id, MAX(updated_at) AS updated_at FROM public.dataset_vex_rules GROUP BY dataset_id) r
+WHERE r.dataset_id = d.id;

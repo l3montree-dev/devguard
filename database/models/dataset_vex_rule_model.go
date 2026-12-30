@@ -33,7 +33,7 @@ const (
 
 // A copy of an instance dataset only echoes the dataset, it neither votes in crowdsourced vexing nor is submitted to
 // the exchange. A copy of a VEX document of the asset, its projects or organization is a statement like a manual rule.
-const AssetOwnVEXRuleCondition = `(asset_vex_rules.was_recommended = false OR EXISTS (
+const AssetOwnVEXRuleCondition = `(asset_vex_rules.vex_source = ? OR EXISTS (
 	SELECT 1 FROM vex_datasets d WHERE d.id = asset_vex_rules.dataset_id AND d.organization_id IS NOT NULL))`
 
 // crowdsourced vexing of the instance, computed from the asset rules of all its assets. The exchange never lists it.

@@ -128,7 +128,7 @@ type VEXDataset struct {
 	AssetID          *uuid.UUID     `json:"assetId"`
 	RuleCount        int64          `json:"ruleCount"`
 	AppliedRuleCount int64          `json:"appliedRuleCount"`
-	// nil without rules
+	// nil for an upstream URL which was never fetched
 	UpdatedAt *time.Time `json:"updatedAt"`
 	// only set for kind url
 	Type     *ExternalReferenceType `json:"type,omitempty"`

@@ -76,7 +76,7 @@ func (runner *DaemonRunner) computeCrowdsourcedVexingDataset(ctx context.Context
 func (runner *DaemonRunner) voteOnAssetRules(ctx context.Context) (map[string]crowdsourcedVexingWinner, error) {
 	winners := make(map[string]crowdsourcedVexingWinner)
 	var rules []models.VEXRule
-	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ? AND path_pattern IS NOT NULL AND vulnerability IS NOT NULL", dtos.EventTypeReopened).Where(models.AssetOwnVEXRuleCondition).Find(&rules).Error; err != nil {
+	if err := runner.vexRuleRepository.GetDB(ctx, nil).Preload("Asset").Where("event_type != ? AND path_pattern IS NOT NULL AND vulnerability IS NOT NULL", dtos.EventTypeReopened).Where(models.AssetOwnVEXRuleCondition, models.AssetVEXRuleSourceManual).Find(&rules).Error; err != nil {
 		return nil, errors.Wrap(err, "failed to fetch the asset rules")
 	}
 	rules, err := runner.expandRootRules(ctx, rules)
