@@ -673,7 +673,7 @@ func (s *scanService) HandleScanResultForVulns(ctx context.Context, tx shared.DB
 	return append(utils.DereferenceSlice(branchDiff.NewToAllBranches), vulnsToReopen...), fixedVulns, v, nil
 }
 
-func (s *scanService) FetchSbomsFromUpstream(ctx context.Context, tx shared.DB, asset models.Asset, artifactName string, ref string, upstreamURLs []string) (boms []normalize.SBOMSource, invalidURLs []dtos.ExternalReferenceError) {
+func (s *scanService) FetchSbomsFromUpstream(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, artifactName string, ref string, upstreamURLs []string) (boms []normalize.SBOMSource, invalidURLs []dtos.ExternalReferenceError) {
 
 	//check if the upstream urls are valid urls
 	for _, url := range upstreamURLs {
@@ -713,7 +713,7 @@ func (s *scanService) FetchSbomsFromUpstream(ctx context.Context, tx shared.DB, 
 				continue
 			}
 
-			if err := s.IngestVexFromExternalReferences(ctx, tx, &bom, asset); err != nil {
+			if err := s.IngestVexFromExternalReferences(ctx, tx, &bom, organizationID, asset); err != nil {
 				slog.Error("could not ingest vex from external references", "err", err)
 			}
 
@@ -895,7 +895,7 @@ func (s *scanService) storeChangedUpstreamSBOMs(ctx context.Context, tx shared.D
 	}
 
 	// Fetch SBOMs and VEX reports from upstream
-	boms, _ := s.FetchSbomsFromUpstream(ctx, tx, asset, artifact.ArtifactName, assetVersion.Name, sbomUpstreamURLs)
+	boms, _ := s.FetchSbomsFromUpstream(ctx, tx, org.ID, asset, artifact.ArtifactName, assetVersion.Name, sbomUpstreamURLs)
 
 	// Each upstream document is stored as the separate SBOM it is. Merging them
 	// first would collapse the sources' differing accounts of shared components,
@@ -1027,7 +1027,7 @@ func (s *scanService) ScanSBOMWithoutSaving(ctx context.Context, bom *cyclonedx.
 	}, nil
 }
 
-func (s *scanService) IngestVexFromExternalReferences(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, asset models.Asset) error {
+func (s *scanService) IngestVexFromExternalReferences(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, asset models.Asset) error {
 	externalURLs := []string{}
 	if bom.ExternalReferences != nil {
 		for _, ref := range *bom.ExternalReferences {
@@ -1048,7 +1048,7 @@ func (s *scanService) IngestVexFromExternalReferences(ctx context.Context, tx sh
 		return err
 	}
 
-	return s.IngestVEXDocuments(ctx, tx, asset, ExternalReferenceURLs(valid), rules)
+	return s.IngestVEXDocuments(ctx, tx, organizationID, asset, ExternalReferenceURLs(valid), rules)
 }
 
 func ExternalReferenceURLs(refs []models.ExternalReference) []string {

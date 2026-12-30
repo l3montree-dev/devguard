@@ -44,16 +44,18 @@ type ScanController struct {
 	assetVersionService    shared.AssetVersionService
 	artifactService        shared.ArtifactService
 	shared.ScanService
-	broker events.Broker
+	broker            events.Broker
+	vexRuleRepository shared.VEXRuleRepository
 }
 
-func NewScanController(scanService shared.ScanService, assetVersionRepository shared.AssetVersionRepository, assetVersionService shared.AssetVersionService, artifactService shared.ArtifactService, broker events.Broker) *ScanController {
+func NewScanController(scanService shared.ScanService, assetVersionRepository shared.AssetVersionRepository, assetVersionService shared.AssetVersionService, artifactService shared.ArtifactService, broker events.Broker, vexRuleRepository shared.VEXRuleRepository) *ScanController {
 	return &ScanController{
 		assetVersionService:    assetVersionService,
 		assetVersionRepository: assetVersionRepository,
 		artifactService:        artifactService,
 		ScanService:            scanService,
 		broker:                 broker,
+		vexRuleRepository:      vexRuleRepository,
 	}
 }
 
@@ -69,6 +71,8 @@ func NewScanController(scanService shared.ScanService, assetVersionRepository sh
 // @Success 200
 // @Param X-Asset-Name header string true "Asset name as <organization>/<project>/<asset>"
 // @Router /vex [post]
+// @Router /organizations/{organization}/vex [post]
+// @Router /organizations/{organization}/projects/{projectSlug}/vex [post]
 // vexFormat identifies the serialization of an uploaded VEX document.
 func (s *ScanController) UploadVEX(ctx shared.Context) error {
 	reqCtx, span := controllersTracer.Start(ctx.Request().Context(), "ScanController.UploadVEX")
@@ -82,28 +86,46 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 		return echo.NewHTTPError(400, "could not read request body").WithInternal(err)
 	}
 
-	asset := shared.GetAsset(ctx)
-	org := shared.GetOrg(ctx)
-	project := shared.GetProject(ctx)
-
 	origin := ctx.Request().Header.Get("X-Origin")
 	if origin == "" {
 		origin = "vex-upload"
 	}
 
-	span.SetAttributes(
-		attribute.String("org.slug", org.Slug),
-		attribute.String("project.slug", project.Slug),
-		attribute.String("asset.slug", asset.Slug),
-	)
+	organizationID, projectID, assetID := scopeIDs(ctx)
+	span.SetAttributes(attribute.String("org.slug", shared.GetOrg(ctx).Slug))
+	if projectID != nil {
+		span.SetAttributes(attribute.String("project.slug", shared.GetProject(ctx).Slug))
+	}
+	if assetID != nil {
+		span.SetAttributes(attribute.String("asset.slug", shared.GetAsset(ctx).Slug))
+	}
+
+	// part of the rule ids, the same document may be uploaded on several levels
+	ownerID := utils.OrDefault(assetID, utils.OrDefault(projectID, organizationID))
+	rules, _, format, err := s.VexDatasetFromDocument(body, ownerID, origin)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		return echo.NewHTTPError(400, fmt.Sprintf("could not parse vex document: %v", err.Error())).WithInternal(err)
+	}
 
 	tx := s.assetVersionRepository.GetDB(reqCtx, nil).Begin()
 	defer tx.Rollback()
 
-	rules, _, format, err := s.VexDatasetFromDocument(body, asset.ID, origin)
+	if assetID == nil {
+		err = s.vexRuleRepository.ReplaceDocumentDatasets(reqCtx, tx, organizationID, projectID, nil, []string{origin}, rules)
+	} else {
+		err = s.IngestVEXDocuments(reqCtx, tx, organizationID, shared.GetAsset(ctx), []string{origin}, rules)
+	}
+	if err != nil {
+		slog.Error("could not ingest uploaded vex", "err", err, "format", format)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		return err
+	}
 
-	switch format {
-	case dtos.ExternalReferenceTypeCycloneDX:
+	// external references belong to an asset
+	if assetID != nil && format == dtos.ExternalReferenceTypeCycloneDX {
 		var bom cdx.BOM
 		if err := cdx.NewBOMDecoder(bytes.NewReader(body), cdx.BOMFileFormatJSON).Decode(&bom); err != nil {
 			slog.Error("could not decode cyclonedx vex bom", "err", err)
@@ -111,43 +133,17 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 			span.SetStatus(codes.Error, err.Error())
 			return echo.NewHTTPError(400, "could not decode vex file as CycloneDX BOM").WithInternal(err)
 		}
-
-		// a BOM only referencing VEX documents has no statements to convert, an unread document must not replace the
-		// stored one
-		if err == nil {
-			if err := s.IngestVEXDocuments(reqCtx, tx, asset, []string{origin}, rules); err != nil {
-				tx.Rollback()
-				slog.Error("could not ingest uploaded vex", "err", err)
-				span.RecordError(err)
-				span.SetStatus(codes.Error, err.Error())
-				return err
-			}
-		}
-
-		// also ingest any VEX documents referenced by the uploaded BOM
-
-		if err := s.IngestVexFromExternalReferences(reqCtx, tx, &bom, asset); err != nil {
+		if err := s.IngestVexFromExternalReferences(reqCtx, tx, &bom, organizationID, shared.GetAsset(ctx)); err != nil {
 			// swallow the error and log it, since the user has already uploaded a valid VEX document and we don't want to fail the request just because an external reference couldn't be fetched
 			slog.Error("could not ingest vex from external references", "err", err)
 		}
-	case dtos.ExternalReferenceTypeOpenVEX, dtos.ExternalReferenceTypeCSAF:
-		// CSAF and OpenVEX both ingest through the same rule pipeline; they only differ in
-		// how the document is decoded into VEX rules.
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
-			return echo.NewHTTPError(400, fmt.Sprintf("could not parse vex document: %v", err.Error())).WithInternal(err)
-		}
-		if err := s.IngestVEXDocuments(reqCtx, tx, asset, []string{origin}, rules); err != nil {
-			tx.Rollback()
-			slog.Error("could not ingest vex rules", "err", err, "format", format)
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
-			return err
-		}
 	}
 
-	tx.Commit()
+	if err := tx.Commit().Error; err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		return echo.NewHTTPError(500, "could not store vex document").WithInternal(err)
+	}
 
 	return ctx.JSON(200, nil)
 }
@@ -263,7 +259,7 @@ func (s *ScanController) DependencyVulnScan(c shared.Context, bom *cdx.BOM) (ope
 	}
 
 	if !noWrite {
-		if err := s.IngestVexFromExternalReferences(scanCtx, tx, bom, asset); err != nil {
+		if err := s.IngestVexFromExternalReferences(scanCtx, tx, bom, org.ID, asset); err != nil {
 			slog.Error("could not ingest vex from external references", "err", err)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())

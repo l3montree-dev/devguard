@@ -29,11 +29,11 @@ import (
 
 // Every dataset is replaced completely, including one without rules: a document no longer listing a statement deletes
 // its rule. Only the datasets that were read successfully may be passed, a failed fetch would delete the rules.
-func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error {
+func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error {
 	if len(datasets) == 0 {
 		return nil
 	}
-	if err := s.vexRuleRepository.ReplaceDocumentDatasets(ctx, tx, asset.ID, datasets, rules); err != nil {
+	if err := s.vexRuleRepository.ReplaceDocumentDatasets(ctx, tx, organizationID, &asset.ProjectID, &asset.ID, datasets, rules); err != nil {
 		return fmt.Errorf("failed to store the VEX documents: %w", err)
 	}
 	if err := s.vexRuleRepository.MarkAsRecommended(ctx, tx, asset.ID, datasets); err != nil {

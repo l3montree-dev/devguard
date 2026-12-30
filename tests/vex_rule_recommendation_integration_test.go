@@ -241,7 +241,9 @@ func deleteUploadedDataset(t *testing.T, f *TestFixture, asset models.Asset, dat
 func createAssetDatasetRule(t *testing.T, f *TestFixture, asset models.Asset, dataset, cveID string) models.DatasetVEXRule {
 	t.Helper()
 	rule := createDatasetRule(t, f, dataset, cveID, nil)
-	require.NoError(t, f.DB.Model(&rule).Update("asset_id", asset.ID).Error)
+	var project models.Project
+	require.NoError(t, f.DB.First(&project, "id = ?", asset.ProjectID).Error)
+	require.NoError(t, f.DB.Model(&rule).Updates(models.DatasetVEXRule{OrganizationID: &project.OrganizationID, ProjectID: &project.ID, AssetID: &asset.ID}).Error)
 	return rule
 }
 

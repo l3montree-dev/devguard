@@ -409,7 +409,7 @@ type VEXRuleRepository interface {
 	FindRecommendedByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	MarkAsRecommended(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string) error
 	FindDatasetRulesOfAssets(ctx context.Context, tx DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)
-	ReplaceDocumentDatasets(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error
+	ReplaceDocumentDatasets(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error
 	DeleteUploadedDataset(ctx context.Context, tx DB, assetID uuid.UUID, dataset string) error
 	FindOpenVexRulesByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRule], error)
@@ -597,12 +597,12 @@ type ScanService interface {
 	SyncArtifactUpstreamSBOMSources(ctx context.Context, tx DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact, userID string, userAgent *string) (normalize.MerkleForest, []models.DependencyVuln, error)
 	SyncArtifactUpstreamSBOMSourcesIfChanged(ctx context.Context, tx DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact, userID string, userAgent *string) (rescanned bool, opened []models.DependencyVuln, err error)
 	VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, []string, dtos.ExternalReferenceType, error)
-	FetchSbomsFromUpstream(ctx context.Context, tx DB, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)
+	FetchSbomsFromUpstream(ctx context.Context, tx DB, organizationID uuid.UUID, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)
 	FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.DatasetVEXRule, []models.ExternalReference, []models.ExternalReference)
 	ScanSBOMWithoutSaving(ctx context.Context, bom *cyclonedx.BOM) (dtos.ScanResponse, error)
 	ScanSarifWithoutSaving(ctx context.Context, sarifScan sarif.SarifSchema210Json, scannerID string) (dtos.FirstPartyScanResponse, error)
-	IngestVexFromExternalReferences(ctx context.Context, tx DB, bom *cyclonedx.BOM, asset models.Asset) error
-	IngestVEXDocuments(ctx context.Context, tx DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error
+	IngestVexFromExternalReferences(ctx context.Context, tx DB, bom *cyclonedx.BOM, organizationID uuid.UUID, asset models.Asset) error
+	IngestVEXDocuments(ctx context.Context, tx DB, organizationID uuid.UUID, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error
 }
 
 type ConfigRepository interface {

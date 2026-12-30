@@ -287,7 +287,7 @@ func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *g
 		WITH rules AS MATERIALIZED (
 			SELECT id, vulnerability, path_pattern, split_part(path_pattern, ' ', 1) AS first_element
 			FROM dataset_vex_rules
-			WHERE (asset_id IS NULL OR asset_id = ANY (@asset_ids))
+			WHERE (organization_id IS NULL OR asset_id = ANY (@asset_ids))
 				AND (vulnerability IS NULL OR vulnerability = ANY (ARRAY(SELECT DISTINCT unnest(CAST(@vulnerabilities AS text[])))))
 		)
 		SELECT * FROM dataset_vex_rules WHERE id IN (
@@ -321,7 +321,7 @@ func (r *vexRuleRepository) FindDatasetRulesOfAssets(ctx context.Context, tx *go
 	}
 	var rules []models.DatasetVEXRule
 	err := r.GetDB(ctx, tx).
-		Where("asset_id IS NULL OR asset_id = ANY (?)", pq.Array(assetIDs)).
+		Where("organization_id IS NULL OR asset_id = ANY (?)", pq.Array(assetIDs)).
 		Where("dataset = ANY (?)", pq.Array(datasets)).
 		Where("vulnerability IS NULL OR vulnerability = ANY (?)", pq.Array(vulnerabilities)).
 		Find(&rules).Error
@@ -329,26 +329,22 @@ func (r *vexRuleRepository) FindDatasetRulesOfAssets(ctx context.Context, tx *go
 }
 
 // Every dataset is replaced completely, a dataset without rules is deleted.
-func (r *vexRuleRepository) ReplaceDocumentDatasets(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error {
+func (r *vexRuleRepository) ReplaceDocumentDatasets(ctx context.Context, tx *gorm.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error {
 	if len(datasets) == 0 {
 		return nil
 	}
 	db := r.GetDB(ctx, tx)
 	ids := utils.Map(rules, func(rule models.DatasetVEXRule) string { return rule.ID })
-	if err := db.Where("asset_id = ? AND dataset = ANY (?) AND NOT (id = ANY (?))", assetID, pq.Array(datasets), pq.Array(ids)).
+	if err := db.Where("organization_id = ? AND project_id IS NOT DISTINCT FROM ? AND asset_id IS NOT DISTINCT FROM ?", organizationID, projectID, assetID).
+		Where("dataset = ANY (?) AND NOT (id = ANY (?))", pq.Array(datasets), pq.Array(ids)).
 		Delete(&models.DatasetVEXRule{}).Error; err != nil {
 		return err
 	}
 	if len(rules) == 0 {
 		return nil
 	}
-	var project models.Project
-	if err := db.Joins("JOIN assets ON assets.project_id = projects.id").Where("assets.id = ?", assetID).First(&project).Error; err != nil {
-		return err
-	}
 	for i := range rules {
-		rules[i].OrganizationID = &project.OrganizationID
-		rules[i].ProjectID = &project.ID
+		rules[i].OrganizationID, rules[i].ProjectID, rules[i].AssetID = &organizationID, projectID, assetID
 	}
 	return db.Clauses(models.UpsertChangedDatasetVEXRules).CreateInBatches(rules, 1000).Error
 }
@@ -561,7 +557,7 @@ func (r *vexRuleRepository) ListDatasets(ctx context.Context, tx *gorm.DB, asset
 				(SELECT jsonb_agg(DISTINCT p.stated_package ORDER BY p.stated_package) FROM dataset_vex_rules p
 				WHERE p.asset_id = @asset AND p.dataset = r.dataset AND p.stated_package <> '') AS products
 			FROM dataset_vex_rules r
-			WHERE asset_id IS NULL OR asset_id = @asset
+			WHERE organization_id IS NULL OR asset_id = @asset
 			GROUP BY dataset
 		) d
 		FULL OUTER JOIN (
@@ -591,7 +587,7 @@ func (r *vexRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Context, 
 }
 
 func (r *vexRuleRepository) datasetRulesQuery(ctx context.Context, tx *gorm.DB, assetID uuid.UUID, dataset string, search string) *gorm.DB {
-	query := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).Where("dataset = ? AND (asset_id IS NULL OR asset_id = ?)", dataset, assetID)
+	query := r.GetDB(ctx, tx).Model(&models.DatasetVEXRule{}).Where("dataset = ? AND (organization_id IS NULL OR asset_id = ?)", dataset, assetID)
 	if search != "" {
 		searchPattern := "%" + search + "%"
 		query = query.Where("vulnerability ILIKE ? OR path_pattern ILIKE ?", searchPattern, searchPattern)

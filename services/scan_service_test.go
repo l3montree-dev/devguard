@@ -197,6 +197,7 @@ func TestFirstPartyVulnHash(t *testing.T) {
 }
 
 func TestIngestVexFromExternalReferences(t *testing.T) {
+	orgID := uuid.New()
 	asset := models.Asset{}
 
 	t.Run("does nothing when the SBOM has no exploitability-statement references", func(t *testing.T) {
@@ -210,7 +211,7 @@ func TestIngestVexFromExternalReferences(t *testing.T) {
 
 		bom := &cyclonedx.BOM{}
 
-		err := s.IngestVexFromExternalReferences(context.Background(), nil, bom, asset)
+		err := s.IngestVexFromExternalReferences(context.Background(), nil, bom, orgID, asset)
 
 		assert.NoError(t, err)
 		externalReferenceRepositoryMock.AssertNotCalled(t, "SaveFetched", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
@@ -253,7 +254,7 @@ func TestIngestVexFromExternalReferences(t *testing.T) {
 
 		vexRuleRecommendationRepositoryMock := mocks.NewVEXRuleRecommendationRepository(t)
 
-		vexRuleRepositoryMock.EXPECT().ReplaceDocumentDatasets(mock.Anything, mock.Anything, asset.ID, []string{vexURL}, mock.MatchedBy(func(rules []models.DatasetVEXRule) bool {
+		vexRuleRepositoryMock.EXPECT().ReplaceDocumentDatasets(mock.Anything, mock.Anything, orgID, &asset.ProjectID, &asset.ID, []string{vexURL}, mock.MatchedBy(func(rules []models.DatasetVEXRule) bool {
 			return len(rules) == 1 && rules[0].Dataset == vexURL
 		})).Return(nil)
 		vexRuleRepositoryMock.EXPECT().MarkAsRecommended(mock.Anything, mock.Anything, asset.ID, []string{vexURL}).Return(nil)
@@ -274,7 +275,7 @@ func TestIngestVexFromExternalReferences(t *testing.T) {
 		}
 		bom := &cyclonedx.BOM{ExternalReferences: &refs}
 
-		err := s.IngestVexFromExternalReferences(context.Background(), nil, bom, asset)
+		err := s.IngestVexFromExternalReferences(context.Background(), nil, bom, orgID, asset)
 
 		assert.NoError(t, err)
 	})

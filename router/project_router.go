@@ -45,6 +45,7 @@ func NewProjectRouter(
 	logController *controllers.LogController,
 	labelController *controllers.LabelController,
 	teamController *controllers.TeamController,
+	scanController *controllers.ScanController,
 ) ProjectRouter {
 	/**
 	Project scoped router
@@ -112,6 +113,7 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.POST("/members/", projectController.InviteMembers)
 	projectUpdateAccessControlRequired.POST("/pats/", patController.CreateForProject)
 	projectUpdateAccessControlRequired.POST("/labels/", labelController.Create)
+	projectUpdateAccessControlRequired.POST("/vex/", scanController.UploadVEX)
 	projectUpdateAccessControlRequired.GET("/pats/", patController.ListByProject)
 
 	projectUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.ProjectDelete)

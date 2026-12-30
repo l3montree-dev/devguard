@@ -52,6 +52,7 @@ func NewOrgRouter(
 	assetRepository shared.AssetRepository,
 	labelController *controllers.LabelController,
 	teamController *controllers.TeamController,
+	scanController *controllers.ScanController,
 ) OrgRouter {
 	/**
 	Organization router
@@ -152,6 +153,7 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.POST("/integrations/gitlab/test-and-save/", integrationController.TestAndSaveGitlabIntegration)
 	organizationUpdateAccessControlRequired.POST("/pats/", patController.CreateForOrg)
 	organizationUpdateAccessControlRequired.POST("/labels/", labelController.Create)
+	organizationUpdateAccessControlRequired.POST("/vex/", scanController.UploadVEX)
 	organizationUpdateAccessControlRequired.POST("/teams/", teamController.Create)
 	organizationUpdateAccessControlRequired.POST("/teams/:teamID/members/", teamController.AddMembers)
 

@@ -145,7 +145,7 @@ func (c *ArtifactController) Create(ctx shared.Context) error {
 	}
 
 	//check if the upstream urls are valid urls
-	boms, invalid := c.FetchSbomsFromUpstream(ctx.Request().Context(), tx, asset, artifact.ArtifactName, assetVersion.Name, utils.Map(body.InformationSources, informationSourceToString))
+	boms, invalid := c.FetchSbomsFromUpstream(ctx.Request().Context(), tx, org.ID, asset, artifact.ArtifactName, assetVersion.Name, utils.Map(body.InformationSources, informationSourceToString))
 	if len(invalid) > 0 {
 		return ctx.JSON(400, invalid)
 	}
@@ -307,7 +307,7 @@ func (c *ArtifactController) UpdateArtifact(ctx shared.Context) error {
 	defer tx.Rollback()
 
 	//check if the upstream urls are valid urls
-	boms, invalidURLs := c.FetchSbomsFromUpstream(reqCtx, tx, asset, artifactName, assetVersion.Name, toAddUrls)
+	boms, invalidURLs := c.FetchSbomsFromUpstream(reqCtx, tx, org.ID, asset, artifactName, assetVersion.Name, toAddUrls)
 	// each newly configured source is stored as its own SBOM
 	for _, upstream := range boms {
 		if err := c.assetVersionService.StoreSBOM(reqCtx, tx, artifact, upstream.Source, upstream.SBOM); err != nil {

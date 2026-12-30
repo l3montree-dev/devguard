@@ -125,7 +125,7 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "failed to create external reference").WithInternal(err)
 	}
 
-	if err := c.IngestVEXDocuments(reqCtx, tx, asset, []string{ref.URL}, rules); err != nil {
+	if err := c.IngestVEXDocuments(reqCtx, tx, shared.GetOrg(ctx).ID, asset, []string{ref.URL}, rules); err != nil {
 		slog.Error("could not ingest the rules of the external reference", "err", err, "assetID", asset.ID, "url", ref.URL)
 		return echo.NewHTTPError(500, "could not ingest the rules of the external reference").WithInternal(err)
 	}
@@ -166,7 +166,7 @@ func (c *ExternalReferenceController) syncArtifact(reqCtx context.Context, org m
 
 // syncVEXSources fetches all VEX external references of the asset and ingests the resulting rules
 // in its own transaction.
-func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, asset models.Asset) error {
+func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, organizationID uuid.UUID, asset models.Asset) error {
 	refs, err := c.externalReferenceRepository.FindByAssetID(reqCtx, nil, asset.ID)
 	if err != nil {
 		slog.Error("could not fetch external references for asset", "err", err, "assetID", asset.ID)
@@ -187,7 +187,7 @@ func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, ass
 		slog.Error("could not store vex external reference", "err", err, "assetID", asset.ID)
 	}
 
-	if err := c.IngestVEXDocuments(reqCtx, tx, asset, services.ExternalReferenceURLs(valid), rules); err != nil {
+	if err := c.IngestVEXDocuments(reqCtx, tx, organizationID, asset, services.ExternalReferenceURLs(valid), rules); err != nil {
 		tx.Rollback()
 		slog.Error("could not sync vex external references", "err", err, "assetID", asset.ID)
 		return echo.NewHTTPError(500, "could not sync vex external references").WithInternal(err)
@@ -217,7 +217,7 @@ func (c *ExternalReferenceController) Sync(ctx shared.Context) error {
 	project := shared.GetProject(ctx)
 	ownerID := shared.GetSession(ctx).GetActorName()
 	userAgent := ctx.Request().UserAgent()
-	if err := c.syncVEXSources(ctx.Request().Context(), asset); err != nil {
+	if err := c.syncVEXSources(ctx.Request().Context(), org.ID, asset); err != nil {
 		return err
 	}
 
@@ -285,7 +285,7 @@ func (c *ExternalReferenceController) Delete(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "failed to delete external reference").WithInternal(err)
 	}
 	// the reference no longer lists any statement
-	if err := c.IngestVEXDocuments(reqCtx, tx, asset, []string{url}, nil); err != nil {
+	if err := c.IngestVEXDocuments(reqCtx, tx, shared.GetOrg(ctx).ID, asset, []string{url}, nil); err != nil {
 		return echo.NewHTTPError(500, "failed to delete the VEX rules of the external reference").WithInternal(err)
 	}
 	if err := tx.Commit().Error; err != nil {

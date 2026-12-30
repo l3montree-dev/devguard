@@ -23,19 +23,10 @@ func NewScanService(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *ScanService {
-	if helper, ok := t.(interface{ Helper() }); ok {
-		helper.Helper()
-	}
-
 	mock := &ScanService{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() {
-		if helper, ok := t.(interface{ Helper() }); ok {
-			helper.Helper()
-		}
-		mock.AssertExpectations(t)
-	})
+	t.Cleanup(func() { mock.AssertExpectations(t) })
 
 	return mock
 }
@@ -54,8 +45,8 @@ func (_m *ScanService) EXPECT() *ScanService_Expecter {
 }
 
 // FetchSbomsFromUpstream provides a mock function for the type ScanService
-func (_mock *ScanService) FetchSbomsFromUpstream(ctx context.Context, tx shared.DB, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError) {
-	ret := _mock.Called(ctx, tx, asset, artifactName, ref, upstreamURLs)
+func (_mock *ScanService) FetchSbomsFromUpstream(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError) {
+	ret := _mock.Called(ctx, tx, organizationID, asset, artifactName, ref, upstreamURLs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FetchSbomsFromUpstream")
@@ -63,18 +54,18 @@ func (_mock *ScanService) FetchSbomsFromUpstream(ctx context.Context, tx shared.
 
 	var r0 []normalize.SBOMSource
 	var r1 []dtos.ExternalReferenceError
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, models.Asset, string, string, []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)); ok {
-		return returnFunc(ctx, tx, asset, artifactName, ref, upstreamURLs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, models.Asset, string, string, []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)); ok {
+		return returnFunc(ctx, tx, organizationID, asset, artifactName, ref, upstreamURLs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, models.Asset, string, string, []string) []normalize.SBOMSource); ok {
-		r0 = returnFunc(ctx, tx, asset, artifactName, ref, upstreamURLs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, models.Asset, string, string, []string) []normalize.SBOMSource); ok {
+		r0 = returnFunc(ctx, tx, organizationID, asset, artifactName, ref, upstreamURLs)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]normalize.SBOMSource)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, models.Asset, string, string, []string) []dtos.ExternalReferenceError); ok {
-		r1 = returnFunc(ctx, tx, asset, artifactName, ref, upstreamURLs)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, models.Asset, string, string, []string) []dtos.ExternalReferenceError); ok {
+		r1 = returnFunc(ctx, tx, organizationID, asset, artifactName, ref, upstreamURLs)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).([]dtos.ExternalReferenceError)
@@ -91,15 +82,16 @@ type ScanService_FetchSbomsFromUpstream_Call struct {
 // FetchSbomsFromUpstream is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
+//   - organizationID uuid.UUID
 //   - asset models.Asset
 //   - artifactName string
 //   - ref string
 //   - upstreamURLs []string
-func (_e *ScanService_Expecter) FetchSbomsFromUpstream(ctx any, tx any, asset any, artifactName any, ref any, upstreamURLs any) *ScanService_FetchSbomsFromUpstream_Call {
-	return &ScanService_FetchSbomsFromUpstream_Call{Call: _e.mock.On("FetchSbomsFromUpstream", ctx, tx, asset, artifactName, ref, upstreamURLs)}
+func (_e *ScanService_Expecter) FetchSbomsFromUpstream(ctx interface{}, tx interface{}, organizationID interface{}, asset interface{}, artifactName interface{}, ref interface{}, upstreamURLs interface{}) *ScanService_FetchSbomsFromUpstream_Call {
+	return &ScanService_FetchSbomsFromUpstream_Call{Call: _e.mock.On("FetchSbomsFromUpstream", ctx, tx, organizationID, asset, artifactName, ref, upstreamURLs)}
 }
 
-func (_c *ScanService_FetchSbomsFromUpstream_Call) Run(run func(ctx context.Context, tx shared.DB, asset models.Asset, artifactName string, ref string, upstreamURLs []string)) *ScanService_FetchSbomsFromUpstream_Call {
+func (_c *ScanService_FetchSbomsFromUpstream_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, artifactName string, ref string, upstreamURLs []string)) *ScanService_FetchSbomsFromUpstream_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -109,21 +101,25 @@ func (_c *ScanService_FetchSbomsFromUpstream_Call) Run(run func(ctx context.Cont
 		if args[1] != nil {
 			arg1 = args[1].(shared.DB)
 		}
-		var arg2 models.Asset
+		var arg2 uuid.UUID
 		if args[2] != nil {
-			arg2 = args[2].(models.Asset)
+			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 string
+		var arg3 models.Asset
 		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg3 = args[3].(models.Asset)
 		}
 		var arg4 string
 		if args[4] != nil {
 			arg4 = args[4].(string)
 		}
-		var arg5 []string
+		var arg5 string
 		if args[5] != nil {
-			arg5 = args[5].([]string)
+			arg5 = args[5].(string)
+		}
+		var arg6 []string
+		if args[6] != nil {
+			arg6 = args[6].([]string)
 		}
 		run(
 			arg0,
@@ -132,6 +128,7 @@ func (_c *ScanService_FetchSbomsFromUpstream_Call) Run(run func(ctx context.Cont
 			arg3,
 			arg4,
 			arg5,
+			arg6,
 		)
 	})
 	return _c
@@ -142,7 +139,7 @@ func (_c *ScanService_FetchSbomsFromUpstream_Call) Return(sBOMSources []normaliz
 	return _c
 }
 
-func (_c *ScanService_FetchSbomsFromUpstream_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)) *ScanService_FetchSbomsFromUpstream_Call {
+func (_c *ScanService_FetchSbomsFromUpstream_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)) *ScanService_FetchSbomsFromUpstream_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -194,7 +191,7 @@ type ScanService_FetchVexFromUpstream_Call struct {
 //   - ctx context.Context
 //   - assetID uuid.UUID
 //   - upstreamURLs []string
-func (_e *ScanService_Expecter) FetchVexFromUpstream(ctx any, assetID any, upstreamURLs any) *ScanService_FetchVexFromUpstream_Call {
+func (_e *ScanService_Expecter) FetchVexFromUpstream(ctx interface{}, assetID interface{}, upstreamURLs interface{}) *ScanService_FetchVexFromUpstream_Call {
 	return &ScanService_FetchVexFromUpstream_Call{Call: _e.mock.On("FetchVexFromUpstream", ctx, assetID, upstreamURLs)}
 }
 
@@ -290,7 +287,7 @@ type ScanService_HandleFirstPartyVulnResult_Call struct {
 //   - scannerID string
 //   - userID string
 //   - userAgent *string
-func (_e *ScanService_Expecter) HandleFirstPartyVulnResult(ctx any, org any, project any, asset any, assetVersion any, sarifScan any, scannerID any, userID any, userAgent any) *ScanService_HandleFirstPartyVulnResult_Call {
+func (_e *ScanService_Expecter) HandleFirstPartyVulnResult(ctx interface{}, org interface{}, project interface{}, asset interface{}, assetVersion interface{}, sarifScan interface{}, scannerID interface{}, userID interface{}, userAgent interface{}) *ScanService_HandleFirstPartyVulnResult_Call {
 	return &ScanService_HandleFirstPartyVulnResult_Call{Call: _e.mock.On("HandleFirstPartyVulnResult", ctx, org, project, asset, assetVersion, sarifScan, scannerID, userID, userAgent)}
 }
 
@@ -418,7 +415,7 @@ type ScanService_HandleScanResult_Call struct {
 //   - artifact models.Artifact
 //   - userID string
 //   - userAgent *string
-func (_e *ScanService_Expecter) HandleScanResult(ctx any, tx any, org any, project any, asset any, assetVersion any, forest any, vulns any, artifact any, userID any, userAgent any) *ScanService_HandleScanResult_Call {
+func (_e *ScanService_Expecter) HandleScanResult(ctx interface{}, tx interface{}, org interface{}, project interface{}, asset interface{}, assetVersion interface{}, forest interface{}, vulns interface{}, artifact interface{}, userID interface{}, userAgent interface{}) *ScanService_HandleScanResult_Call {
 	return &ScanService_HandleScanResult_Call{Call: _e.mock.On("HandleScanResult", ctx, tx, org, project, asset, assetVersion, forest, vulns, artifact, userID, userAgent)}
 }
 
@@ -554,7 +551,7 @@ type ScanService_HandleScanResultForVulns_Call struct {
 //   - forest normalize.MerkleForest
 //   - dependencyVulns []models.DependencyVuln
 //   - asset models.Asset
-func (_e *ScanService_Expecter) HandleScanResultForVulns(ctx any, tx any, userID any, userAgent any, artifact any, assetVersion any, forest any, dependencyVulns any, asset any) *ScanService_HandleScanResultForVulns_Call {
+func (_e *ScanService_Expecter) HandleScanResultForVulns(ctx interface{}, tx interface{}, userID interface{}, userAgent interface{}, artifact interface{}, assetVersion interface{}, forest interface{}, dependencyVulns interface{}, asset interface{}) *ScanService_HandleScanResultForVulns_Call {
 	return &ScanService_HandleScanResultForVulns_Call{Call: _e.mock.On("HandleScanResultForVulns", ctx, tx, userID, userAgent, artifact, assetVersion, forest, dependencyVulns, asset)}
 }
 
@@ -622,16 +619,16 @@ func (_c *ScanService_HandleScanResultForVulns_Call) RunAndReturn(run func(ctx c
 }
 
 // IngestVEXDocuments provides a mock function for the type ScanService
-func (_mock *ScanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error {
-	ret := _mock.Called(ctx, tx, asset, datasets, rules)
+func (_mock *ScanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error {
+	ret := _mock.Called(ctx, tx, organizationID, asset, datasets, rules)
 
 	if len(ret) == 0 {
 		panic("no return value specified for IngestVEXDocuments")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, models.Asset, []string, []models.DatasetVEXRule) error); ok {
-		r0 = returnFunc(ctx, tx, asset, datasets, rules)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, models.Asset, []string, []models.DatasetVEXRule) error); ok {
+		r0 = returnFunc(ctx, tx, organizationID, asset, datasets, rules)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -646,14 +643,15 @@ type ScanService_IngestVEXDocuments_Call struct {
 // IngestVEXDocuments is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
+//   - organizationID uuid.UUID
 //   - asset models.Asset
 //   - datasets []string
 //   - rules []models.DatasetVEXRule
-func (_e *ScanService_Expecter) IngestVEXDocuments(ctx any, tx any, asset any, datasets any, rules any) *ScanService_IngestVEXDocuments_Call {
-	return &ScanService_IngestVEXDocuments_Call{Call: _e.mock.On("IngestVEXDocuments", ctx, tx, asset, datasets, rules)}
+func (_e *ScanService_Expecter) IngestVEXDocuments(ctx interface{}, tx interface{}, organizationID interface{}, asset interface{}, datasets interface{}, rules interface{}) *ScanService_IngestVEXDocuments_Call {
+	return &ScanService_IngestVEXDocuments_Call{Call: _e.mock.On("IngestVEXDocuments", ctx, tx, organizationID, asset, datasets, rules)}
 }
 
-func (_c *ScanService_IngestVEXDocuments_Call) Run(run func(ctx context.Context, tx shared.DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule)) *ScanService_IngestVEXDocuments_Call {
+func (_c *ScanService_IngestVEXDocuments_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, datasets []string, rules []models.DatasetVEXRule)) *ScanService_IngestVEXDocuments_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -663,17 +661,21 @@ func (_c *ScanService_IngestVEXDocuments_Call) Run(run func(ctx context.Context,
 		if args[1] != nil {
 			arg1 = args[1].(shared.DB)
 		}
-		var arg2 models.Asset
+		var arg2 uuid.UUID
 		if args[2] != nil {
-			arg2 = args[2].(models.Asset)
+			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 []string
+		var arg3 models.Asset
 		if args[3] != nil {
-			arg3 = args[3].([]string)
+			arg3 = args[3].(models.Asset)
 		}
-		var arg4 []models.DatasetVEXRule
+		var arg4 []string
 		if args[4] != nil {
-			arg4 = args[4].([]models.DatasetVEXRule)
+			arg4 = args[4].([]string)
+		}
+		var arg5 []models.DatasetVEXRule
+		if args[5] != nil {
+			arg5 = args[5].([]models.DatasetVEXRule)
 		}
 		run(
 			arg0,
@@ -681,6 +683,7 @@ func (_c *ScanService_IngestVEXDocuments_Call) Run(run func(ctx context.Context,
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -691,22 +694,22 @@ func (_c *ScanService_IngestVEXDocuments_Call) Return(err error) *ScanService_In
 	return _c
 }
 
-func (_c *ScanService_IngestVEXDocuments_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error) *ScanService_IngestVEXDocuments_Call {
+func (_c *ScanService_IngestVEXDocuments_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error) *ScanService_IngestVEXDocuments_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // IngestVexFromExternalReferences provides a mock function for the type ScanService
-func (_mock *ScanService) IngestVexFromExternalReferences(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, asset models.Asset) error {
-	ret := _mock.Called(ctx, tx, bom, asset)
+func (_mock *ScanService) IngestVexFromExternalReferences(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, asset models.Asset) error {
+	ret := _mock.Called(ctx, tx, bom, organizationID, asset)
 
 	if len(ret) == 0 {
 		panic("no return value specified for IngestVexFromExternalReferences")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *cyclonedx.BOM, models.Asset) error); ok {
-		r0 = returnFunc(ctx, tx, bom, asset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *cyclonedx.BOM, uuid.UUID, models.Asset) error); ok {
+		r0 = returnFunc(ctx, tx, bom, organizationID, asset)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -722,12 +725,13 @@ type ScanService_IngestVexFromExternalReferences_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - bom *cyclonedx.BOM
+//   - organizationID uuid.UUID
 //   - asset models.Asset
-func (_e *ScanService_Expecter) IngestVexFromExternalReferences(ctx any, tx any, bom any, asset any) *ScanService_IngestVexFromExternalReferences_Call {
-	return &ScanService_IngestVexFromExternalReferences_Call{Call: _e.mock.On("IngestVexFromExternalReferences", ctx, tx, bom, asset)}
+func (_e *ScanService_Expecter) IngestVexFromExternalReferences(ctx interface{}, tx interface{}, bom interface{}, organizationID interface{}, asset interface{}) *ScanService_IngestVexFromExternalReferences_Call {
+	return &ScanService_IngestVexFromExternalReferences_Call{Call: _e.mock.On("IngestVexFromExternalReferences", ctx, tx, bom, organizationID, asset)}
 }
 
-func (_c *ScanService_IngestVexFromExternalReferences_Call) Run(run func(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, asset models.Asset)) *ScanService_IngestVexFromExternalReferences_Call {
+func (_c *ScanService_IngestVexFromExternalReferences_Call) Run(run func(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, asset models.Asset)) *ScanService_IngestVexFromExternalReferences_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -741,15 +745,20 @@ func (_c *ScanService_IngestVexFromExternalReferences_Call) Run(run func(ctx con
 		if args[2] != nil {
 			arg2 = args[2].(*cyclonedx.BOM)
 		}
-		var arg3 models.Asset
+		var arg3 uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(models.Asset)
+			arg3 = args[3].(uuid.UUID)
+		}
+		var arg4 models.Asset
+		if args[4] != nil {
+			arg4 = args[4].(models.Asset)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -760,7 +769,7 @@ func (_c *ScanService_IngestVexFromExternalReferences_Call) Return(err error) *S
 	return _c
 }
 
-func (_c *ScanService_IngestVexFromExternalReferences_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, asset models.Asset) error) *ScanService_IngestVexFromExternalReferences_Call {
+func (_c *ScanService_IngestVexFromExternalReferences_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, bom *cyclonedx.BOM, organizationID uuid.UUID, asset models.Asset) error) *ScanService_IngestVexFromExternalReferences_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -825,7 +834,7 @@ type ScanService_ScanNormalizedSBOM_Call struct {
 //   - forest normalize.MerkleForest
 //   - userID string
 //   - userAgent *string
-func (_e *ScanService_Expecter) ScanNormalizedSBOM(ctx any, tx any, org any, project any, asset any, assetVersion any, artifact any, forest any, userID any, userAgent any) *ScanService_ScanNormalizedSBOM_Call {
+func (_e *ScanService_Expecter) ScanNormalizedSBOM(ctx interface{}, tx interface{}, org interface{}, project interface{}, asset interface{}, assetVersion interface{}, artifact interface{}, forest interface{}, userID interface{}, userAgent interface{}) *ScanService_ScanNormalizedSBOM_Call {
 	return &ScanService_ScanNormalizedSBOM_Call{Call: _e.mock.On("ScanNormalizedSBOM", ctx, tx, org, project, asset, assetVersion, artifact, forest, userID, userAgent)}
 }
 
@@ -931,7 +940,7 @@ type ScanService_ScanSBOMWithoutSaving_Call struct {
 // ScanSBOMWithoutSaving is a helper method to define mock.On call
 //   - ctx context.Context
 //   - bom *cyclonedx.BOM
-func (_e *ScanService_Expecter) ScanSBOMWithoutSaving(ctx any, bom any) *ScanService_ScanSBOMWithoutSaving_Call {
+func (_e *ScanService_Expecter) ScanSBOMWithoutSaving(ctx interface{}, bom interface{}) *ScanService_ScanSBOMWithoutSaving_Call {
 	return &ScanService_ScanSBOMWithoutSaving_Call{Call: _e.mock.On("ScanSBOMWithoutSaving", ctx, bom)}
 }
 
@@ -998,7 +1007,7 @@ type ScanService_ScanSarifWithoutSaving_Call struct {
 //   - ctx context.Context
 //   - sarifScan sarif.SarifSchema210Json
 //   - scannerID string
-func (_e *ScanService_Expecter) ScanSarifWithoutSaving(ctx any, sarifScan any, scannerID any) *ScanService_ScanSarifWithoutSaving_Call {
+func (_e *ScanService_Expecter) ScanSarifWithoutSaving(ctx interface{}, sarifScan interface{}, scannerID interface{}) *ScanService_ScanSarifWithoutSaving_Call {
 	return &ScanService_ScanSarifWithoutSaving_Call{Call: _e.mock.On("ScanSarifWithoutSaving", ctx, sarifScan, scannerID)}
 }
 
@@ -1086,7 +1095,7 @@ type ScanService_SyncArtifactUpstreamSBOMSources_Call struct {
 //   - artifact models.Artifact
 //   - userID string
 //   - userAgent *string
-func (_e *ScanService_Expecter) SyncArtifactUpstreamSBOMSources(ctx any, tx any, org any, project any, asset any, assetVersion any, artifact any, userID any, userAgent any) *ScanService_SyncArtifactUpstreamSBOMSources_Call {
+func (_e *ScanService_Expecter) SyncArtifactUpstreamSBOMSources(ctx interface{}, tx interface{}, org interface{}, project interface{}, asset interface{}, assetVersion interface{}, artifact interface{}, userID interface{}, userAgent interface{}) *ScanService_SyncArtifactUpstreamSBOMSources_Call {
 	return &ScanService_SyncArtifactUpstreamSBOMSources_Call{Call: _e.mock.On("SyncArtifactUpstreamSBOMSources", ctx, tx, org, project, asset, assetVersion, artifact, userID, userAgent)}
 }
 
@@ -1202,7 +1211,7 @@ type ScanService_SyncArtifactUpstreamSBOMSourcesIfChanged_Call struct {
 //   - artifact models.Artifact
 //   - userID string
 //   - userAgent *string
-func (_e *ScanService_Expecter) SyncArtifactUpstreamSBOMSourcesIfChanged(ctx any, tx any, org any, project any, asset any, assetVersion any, artifact any, userID any, userAgent any) *ScanService_SyncArtifactUpstreamSBOMSourcesIfChanged_Call {
+func (_e *ScanService_Expecter) SyncArtifactUpstreamSBOMSourcesIfChanged(ctx interface{}, tx interface{}, org interface{}, project interface{}, asset interface{}, assetVersion interface{}, artifact interface{}, userID interface{}, userAgent interface{}) *ScanService_SyncArtifactUpstreamSBOMSourcesIfChanged_Call {
 	return &ScanService_SyncArtifactUpstreamSBOMSourcesIfChanged_Call{Call: _e.mock.On("SyncArtifactUpstreamSBOMSourcesIfChanged", ctx, tx, org, project, asset, assetVersion, artifact, userID, userAgent)}
 }
 
@@ -1320,7 +1329,7 @@ type ScanService_VexDatasetFromDocument_Call struct {
 //   - body []byte
 //   - assetID uuid.UUID
 //   - dataset string
-func (_e *ScanService_Expecter) VexDatasetFromDocument(body any, assetID any, dataset any) *ScanService_VexDatasetFromDocument_Call {
+func (_e *ScanService_Expecter) VexDatasetFromDocument(body interface{}, assetID interface{}, dataset interface{}) *ScanService_VexDatasetFromDocument_Call {
 	return &ScanService_VexDatasetFromDocument_Call{Call: _e.mock.On("VexDatasetFromDocument", body, assetID, dataset)}
 }
 
