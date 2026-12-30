@@ -98,7 +98,8 @@ var TablesToSync = map[string]tableProperties{
 
 	// asset level
 	"external_references": {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
-	"dataset_vex_rules":   {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
+	"vex_datasets":        {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "id", ids: "vexDatasetIDs", arrayType: "uuid[]"}}},
+	"dataset_vex_rules":   {importOrder: 4, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{{column: "dataset_id", ids: "vexDatasetIDs", arrayType: "uuid[]"}}},
 	"asset_vex_rules":     {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
 	"asset_versions":      {importOrder: 3, allowedInScopes: []dtos.DataTransferEntityType{orgScope, projectScope, assetScope}, filters: []scopeFilter{assetFilter}},
 
@@ -184,6 +185,8 @@ const resolveAffectedPackageIDsSQL = `SELECT DISTINCT affected_package_id FROM a
 
 // labels defined on the scoped entities, labels of the levels above are not part of project or asset exports
 const resolveLabelIDsSQL = `SELECT id FROM labels WHERE organization_id = ANY($1::uuid[]) OR project_id = ANY($2::uuid[]) OR asset_id = ANY($3::uuid[])`
+
+const resolveVEXDatasetIDsSQL = `SELECT id FROM vex_datasets WHERE organization_id = ANY($1::uuid[]) OR project_id = ANY($2::uuid[]) OR asset_id = ANY($3::uuid[])`
 
 // the asset id is part of the signature hash, so signatures never span multiple assets
 const resolveAssetSignaturesSQL = `SELECT DISTINCT asset_signature::text FROM dependency_vulns WHERE asset_id = ANY($1::uuid[])`
@@ -487,6 +490,10 @@ func resolveScope(ctx context.Context, tx pgx.Tx, options dtos.DataTransferExpor
 		return scope, fmt.Errorf("could not resolve label ids: %w", err)
 	}
 
+	if scope["vexDatasetIDs"], err = collectIDs(ctx, tx, resolveVEXDatasetIDsSQL, scope["orgIDs"], scope["projectIDs"], scope["assetIDs"]); err != nil {
+		return scope, fmt.Errorf("could not resolve vex dataset ids: %w", err)
+	}
+
 	if scope["externalUserIDs"], err = collectIDs(ctx, tx, resolveExternalUserIDsSQL, scope["orgIDs"]); err != nil {
 		return scope, fmt.Errorf("could not resolve external user ids: %w", err)
 	}
@@ -746,14 +753,14 @@ func attachToImportTarget(ctx context.Context, tx pgx.Tx, tableName string, impo
 		if _, err := tx.Exec(ctx, `UPDATE import_staging SET data = jsonb_set(data, '{project_id}', to_jsonb($1::uuid))`, options.TargetProjectID); err != nil {
 			return fmt.Errorf("could not attach imported asset to project: %w", err)
 		}
-	case importMetadata.EntityType == dtos.DataTransferEntityProject && tableName == "labels":
+	case importMetadata.EntityType == dtos.DataTransferEntityProject && (tableName == "labels" || tableName == "vex_datasets"):
 		if _, err := tx.Exec(ctx, `UPDATE import_staging SET data = jsonb_set(data, '{organization_id}', to_jsonb($1::uuid))`, options.TargetOrgID); err != nil {
-			return fmt.Errorf("could not attach imported labels to organization: %w", err)
+			return fmt.Errorf("could not attach imported %s to organization: %w", tableName, err)
 		}
-	case importMetadata.EntityType == dtos.DataTransferEntityAsset && tableName == "labels":
-		// an asset archive only contains asset labels, which also reference the project of the asset
+	case importMetadata.EntityType == dtos.DataTransferEntityAsset && (tableName == "labels" || tableName == "vex_datasets"):
+		// an asset archive only contains asset labels and datasets, which also reference the project of the asset
 		if _, err := tx.Exec(ctx, `UPDATE import_staging SET data = jsonb_set(jsonb_set(data, '{organization_id}', to_jsonb($1::uuid)), '{project_id}', to_jsonb($2::uuid))`, options.TargetOrgID, options.TargetProjectID); err != nil {
-			return fmt.Errorf("could not attach imported labels to project: %w", err)
+			return fmt.Errorf("could not attach imported %s to project: %w", tableName, err)
 		}
 	}
 	return nil

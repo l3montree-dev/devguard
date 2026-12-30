@@ -74,7 +74,8 @@ func (r *externalReferenceRepository) FindByAssetIDWithVexRuleCountPaged(ctx con
 	var total int64
 
 	query := r.GetDB(ctx, tx).Table("external_references").
-		Joins("LEFT JOIN dataset_vex_rules ON dataset_vex_rules.dataset = external_references.url AND dataset_vex_rules.asset_id = external_references.asset_id").
+		Joins("LEFT JOIN vex_datasets ON vex_datasets.name = external_references.url AND vex_datasets.asset_id = external_references.asset_id").
+		Joins("LEFT JOIN dataset_vex_rules ON dataset_vex_rules.dataset_id = vex_datasets.id").
 		Where("external_references.asset_id = ?", assetID).
 		Where("external_references.type != ?", dtos.ExternalReferenceTypeUnknown)
 

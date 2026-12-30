@@ -22,10 +22,10 @@ import (
 	neturl "net/url"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/events"
-	"github.com/l3montree-dev/devguard/services"
 	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/utils"
 	"github.com/labstack/echo/v4"
@@ -106,7 +106,7 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 	}
 
 	reqCtx := ctx.Request().Context()
-	rules, valid, invalid := c.FetchVexFromUpstream(reqCtx, asset.ID, []string{req.URL})
+	documents, valid, invalid := c.FetchVexFromUpstream(reqCtx, asset.ID, []string{req.URL})
 	if len(valid) == 0 {
 		reason := "could not detect the VEX format of the url"
 		if len(invalid) > 0 && invalid[0].Error != nil {
@@ -125,7 +125,8 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "failed to create external reference").WithInternal(err)
 	}
 
-	if err := c.IngestVEXDocuments(reqCtx, tx, shared.GetOrg(ctx).ID, asset, []string{ref.URL}, rules); err != nil {
+	ruleCount, err := c.IngestVEXDocuments(reqCtx, tx, shared.GetOrg(ctx).ID, asset, documents)
+	if err != nil {
 		slog.Error("could not ingest the rules of the external reference", "err", err, "assetID", asset.ID, "url", ref.URL)
 		return echo.NewHTTPError(500, "could not ingest the rules of the external reference").WithInternal(err)
 	}
@@ -139,7 +140,7 @@ func (c *ExternalReferenceController) Create(ctx shared.Context) error {
 		AssetID:      ref.AssetID.String(),
 		URL:          ref.URL,
 		Type:         ref.Type,
-		VexRuleCount: len(rules),
+		VexRuleCount: ruleCount,
 	})
 }
 
@@ -176,7 +177,7 @@ func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, org
 		return nil
 	}
 
-	rules, valid, invalid := c.FetchVexFromUpstream(reqCtx, asset.ID, utils.Map(refs, func(el models.ExternalReference) string {
+	documents, valid, invalid := c.FetchVexFromUpstream(reqCtx, asset.ID, utils.Map(refs, func(el models.ExternalReference) string {
 		return el.URL
 	}))
 
@@ -187,7 +188,7 @@ func (c *ExternalReferenceController) syncVEXSources(reqCtx context.Context, org
 		slog.Error("could not store vex external reference", "err", err, "assetID", asset.ID)
 	}
 
-	if err := c.IngestVEXDocuments(reqCtx, tx, organizationID, asset, services.ExternalReferenceURLs(valid), rules); err != nil {
+	if _, err := c.IngestVEXDocuments(reqCtx, tx, organizationID, asset, documents); err != nil {
 		tx.Rollback()
 		slog.Error("could not sync vex external references", "err", err, "assetID", asset.ID)
 		return echo.NewHTTPError(500, "could not sync vex external references").WithInternal(err)
@@ -285,7 +286,7 @@ func (c *ExternalReferenceController) Delete(ctx shared.Context) error {
 		return echo.NewHTTPError(500, "failed to delete external reference").WithInternal(err)
 	}
 	// the reference no longer lists any statement
-	if err := c.IngestVEXDocuments(reqCtx, tx, shared.GetOrg(ctx).ID, asset, []string{url}, nil); err != nil {
+	if _, err := c.IngestVEXDocuments(reqCtx, tx, shared.GetOrg(ctx).ID, asset, map[string][]schemas.VEXStatement{url: nil}); err != nil {
 		return echo.NewHTTPError(500, "failed to delete the VEX rules of the external reference").WithInternal(err)
 	}
 	if err := tx.Commit().Error; err != nil {

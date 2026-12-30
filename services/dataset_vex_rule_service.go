@@ -116,7 +116,7 @@ func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VE
 	for _, vuln := range vulns {
 		for _, rule := range matches[vuln.ID] {
 			datasetRule := datasetRuleByID[rule.ID]
-			if !datasetRule.AppliesTo(owners[vuln.AssetID]) {
+			if !datasetRule.Dataset.AppliesTo(owners[vuln.AssetID]) {
 				continue
 			}
 			copy, _ := transformer.RecommendationToVEXRule(models.VEXRuleRecommendation{AssetID: vuln.AssetID, DatasetVEXRule: &datasetRule}, "")

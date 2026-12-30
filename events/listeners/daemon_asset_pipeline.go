@@ -415,13 +415,13 @@ func (runner *DaemonRunner) syncAssetDatasets(ctx context.Context, a *assetWithP
 	}
 
 	tx := runner.db.Begin() // nosemgrep: tx-begin-without-defer-rollback
-	rules, valid, invalid := runner.scanService.FetchVexFromUpstream(ctx, asset.ID, utils.Map(vexRefs, func(el models.ExternalReference) string {
+	documents, valid, invalid := runner.scanService.FetchVexFromUpstream(ctx, asset.ID, utils.Map(vexRefs, func(el models.ExternalReference) string {
 		return el.URL
 	}))
 	if err := runner.externalReferenceRepository.SaveFetched(ctx, tx, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err)
 	}
-	if err := runner.scanService.IngestVEXDocuments(ctx, tx, a.org.ID, asset, services.ExternalReferenceURLs(valid), rules); err != nil {
+	if _, err := runner.scanService.IngestVEXDocuments(ctx, tx, a.org.ID, asset, documents); err != nil {
 		slog.Error("could not ingest vex documents", "err", err)
 		tx.Rollback()
 	} else {

@@ -37,7 +37,7 @@ func TestDatasetRuleRecommendationsLoadsArtifactsOncePerBatch(t *testing.T) {
 	const cveID = "CVE-2026-1"
 	const lib = "pkg:npm/lib@1.0.0"
 
-	rules, skipped, err := transformer.DatasetStatementsToRules("rancher", []schemas.VEXStatement{{
+	rules, skipped, err := transformer.DatasetStatementsToRules(uuid.New(), []schemas.VEXStatement{{
 		Vulnerability: new(cveID),
 		PathPattern:   schemas.PathPattern{schemas.PathElement(normalize.Purlify("app", "main")), "*", lib},
 		Status:        schemas.StatusNotAffected,
@@ -103,7 +103,7 @@ func TestDatasetRuleRecommendationsDoesNotRepeatTheRulesPerAsset(t *testing.T) {
 			VulnerabilityPath: []string{"pkg:npm/parent-0@1.0.0", lib},
 		}
 	}
-	rules, skipped, err := transformer.DatasetStatementsToRules("rancher", statements)
+	rules, skipped, err := transformer.DatasetStatementsToRules(uuid.New(), statements)
 	require.NoError(t, err)
 	require.Zero(t, skipped)
 

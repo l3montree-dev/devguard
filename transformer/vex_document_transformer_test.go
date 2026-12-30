@@ -29,9 +29,10 @@ import (
 )
 
 func documentStatementsToVEXRules(t *testing.T, dataset string, statements []schemas.VEXStatement) []models.VEXRule {
-	datasetRules := DocumentStatementsToDatasetRules(uuid.New(), dataset, statements)
+	datasetRules := DocumentStatementsToDatasetRules(uuid.New(), statements)
 	rules := make([]models.VEXRule, 0, len(datasetRules))
 	for _, datasetRule := range datasetRules {
+		datasetRule.Dataset = models.VEXDataset{Name: dataset, AssetID: new(uuid.New())}
 		rule, ok := DatasetVEXRuleToVEXRule(datasetRule)
 		require.True(t, ok)
 		rules = append(rules, rule)

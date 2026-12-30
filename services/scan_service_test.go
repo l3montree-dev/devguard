@@ -28,6 +28,7 @@ import (
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/dtos/sarif"
 	"github.com/l3montree-dev/devguard/mocks"
+	"github.com/l3montree-dev/devguard/shared"
 	"github.com/l3montree-dev/devguard/transformer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -254,8 +255,11 @@ func TestIngestVexFromExternalReferences(t *testing.T) {
 
 		vexRuleRecommendationRepositoryMock := mocks.NewVEXRuleRecommendationRepository(t)
 
-		vexRuleRepositoryMock.EXPECT().ReplaceDocumentDatasets(mock.Anything, mock.Anything, orgID, &asset.ProjectID, &asset.ID, []string{vexURL}, mock.MatchedBy(func(rules []models.DatasetVEXRule) bool {
-			return len(rules) == 1 && rules[0].Dataset == vexURL
+		datasetID := uuid.New()
+		vexRuleRepositoryMock.EXPECT().UpsertDataset(mock.Anything, mock.Anything, &models.VEXDataset{Name: vexURL, OrganizationID: &orgID, ProjectID: &asset.ProjectID, AssetID: &asset.ID}).
+			Run(func(_ context.Context, _ shared.DB, dataset *models.VEXDataset) { dataset.ID = datasetID }).Return(nil)
+		vexRuleRepositoryMock.EXPECT().ReplaceDatasetRules(mock.Anything, mock.Anything, datasetID, mock.MatchedBy(func(rules []models.DatasetVEXRule) bool {
+			return len(rules) == 1 && rules[0].DatasetID == datasetID
 		})).Return(nil)
 		vexRuleRepositoryMock.EXPECT().MarkAsRecommended(mock.Anything, mock.Anything, asset.ID, []string{vexURL}).Return(nil)
 		vexRuleRepositoryMock.EXPECT().FindRecommendedByAssetIDs(mock.Anything, mock.Anything, []uuid.UUID{asset.ID}).Return(nil, nil)

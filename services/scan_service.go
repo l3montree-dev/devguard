@@ -29,6 +29,7 @@ import (
 
 	"github.com/CycloneDX/cyclonedx-go"
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/database/repositories"
 	databasetypes "github.com/l3montree-dev/devguard/database/types"
@@ -760,13 +761,13 @@ func fetchUpstreamURL(ctx context.Context, url string) (cyclonedx.BOM, error) {
 }
 
 // nosemgrep: service-method-missing-ctx
-func (s *scanService) VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, []string, dtos.ExternalReferenceType, error) {
-	return VexDatasetFromDocument(body, assetID, dataset)
+func (s *scanService) VEXStatementsFromDocument(body []byte) ([]schemas.VEXStatement, []string, dtos.ExternalReferenceType, error) {
+	return VEXStatementsFromDocument(body)
 }
 
-// The dataset of every reference is its url. Only the valid references were read, only their datasets may be replaced.
-func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.DatasetVEXRule, []models.ExternalReference, []models.ExternalReference) {
-	rules := make([]models.DatasetVEXRule, 0)
+// The statements by url. Only the valid references are part of it, only their datasets may be replaced.
+func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference) {
+	documents := make(map[string][]schemas.VEXStatement, len(upstreamURLs))
 	valid := make([]models.ExternalReference, 0, len(upstreamURLs))
 	invalid := make([]models.ExternalReference, 0, len(upstreamURLs))
 	mut := sync.Mutex{}
@@ -782,10 +783,10 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 			Error:   new(reason),
 		})
 	}
-	recordValid := func(url string, format dtos.ExternalReferenceType, datasetRules []models.DatasetVEXRule, products []string) {
+	recordValid := func(url string, format dtos.ExternalReferenceType, statements []schemas.VEXStatement, products []string) {
 		mut.Lock()
 		defer mut.Unlock()
-		rules = append(rules, datasetRules...)
+		documents[url] = statements
 		valid = append(valid, models.ExternalReference{
 			URL:      url,
 			AssetID:  assetID,
@@ -820,16 +821,16 @@ func (s *scanService) FetchVexFromUpstream(ctx context.Context, assetID uuid.UUI
 				recordInvalid(url, dtos.ExternalReferenceTypeUnknown, fmt.Sprintf("could not read response body: %v", err))
 				return
 			}
-			datasetRules, products, format, err := s.VexDatasetFromDocument(body, assetID, url)
+			statements, products, format, err := s.VEXStatementsFromDocument(body)
 			if err != nil {
 				recordInvalid(url, format, fmt.Sprintf("could not parse vex file from url: %v", err))
 				return
 			}
-			recordValid(url, format, datasetRules, products)
+			recordValid(url, format, statements, products)
 		})
 	}
 	wg.Wait()
-	return rules, valid, invalid
+	return documents, valid, invalid
 }
 
 // SyncArtifactUpstreamSBOMSources orchestrates the complete security lifecycle for an artifact:
@@ -1041,16 +1042,13 @@ func (s *scanService) IngestVexFromExternalReferences(ctx context.Context, tx sh
 		return nil
 	}
 
-	rules, valid, invalid := s.FetchVexFromUpstream(ctx, asset.ID, externalURLs)
+	documents, valid, invalid := s.FetchVexFromUpstream(ctx, asset.ID, externalURLs)
 
 	if err := s.externalReferenceRepository.SaveFetched(ctx, tx, valid, invalid); err != nil {
 		slog.Error("could not store vex external reference", "err", err)
 		return err
 	}
 
-	return s.IngestVEXDocuments(ctx, tx, organizationID, asset, ExternalReferenceURLs(valid), rules)
-}
-
-func ExternalReferenceURLs(refs []models.ExternalReference) []string {
-	return utils.Map(refs, func(ref models.ExternalReference) string { return ref.URL })
+	_, err := s.IngestVEXDocuments(ctx, tx, organizationID, asset, documents)
+	return err
 }

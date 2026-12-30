@@ -16,8 +16,6 @@
 package models
 
 import (
-	"cmp"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -36,7 +34,7 @@ const (
 // A copy of an instance dataset only echoes the dataset, it neither votes in crowdsourced vexing nor is submitted to
 // the exchange. A copy of a VEX document of the asset is a statement of the asset like a manual rule.
 const AssetOwnVEXRuleCondition = `(asset_vex_rules.was_recommended = false OR EXISTS (
-	SELECT 1 FROM dataset_vex_rules d WHERE d.asset_id = asset_vex_rules.asset_id AND d.dataset = asset_vex_rules.vex_source))`
+	SELECT 1 FROM vex_datasets d WHERE d.asset_id = asset_vex_rules.asset_id AND d.name = asset_vex_rules.vex_source))`
 
 // crowdsourced vexing of the instance, computed from the asset rules of all its assets. The exchange never lists it.
 const CrowdsourcedVexingDataset = "crowdsourced-vexing"
@@ -48,13 +46,9 @@ const CrowdsourcedVexingDataset = "crowdsourced-vexing"
 // Like an asset rule, either a path pattern, looked up by its vulnerability and purl, or a CEL expression, whose
 // vulnerability is set when it only checks one.
 type DatasetVEXRule struct {
-	ID      string `json:"id" gorm:"primaryKey"`
-	Dataset string `json:"dataset" gorm:"type:text;not null"`
-	// The level of the rule: no id for the instance, the organization alone, organization and project, or all three for
-	// a VEX document of the asset, uploaded or upstream.
-	OrganizationID *uuid.UUID `json:"organizationId" gorm:"type:uuid"`
-	ProjectID      *uuid.UUID `json:"projectId" gorm:"type:uuid"`
-	AssetID        *uuid.UUID `json:"assetId" gorm:"type:uuid"`
+	ID        string     `json:"id" gorm:"primaryKey"`
+	DatasetID uuid.UUID  `json:"datasetId" gorm:"type:uuid;not null"`
+	Dataset   VEXDataset `json:"dataset" gorm:"foreignKey:DatasetID;references:ID"`
 
 	Vulnerability *string              `json:"vulnerability" gorm:"type:text"`
 	PathPattern   *schemas.PathPattern `json:"pathPattern" gorm:"type:text"`
@@ -71,12 +65,6 @@ type DatasetVEXRule struct {
 
 	// the recommendation daemon only evaluates changed rules again, write rules with UpsertChangedDatasetVEXRules
 	UpdatedAt time.Time `json:"updatedAt"`
-}
-
-// ownerIDs are the ones of an asset, see FindDatasetRuleOwners.
-func (r DatasetVEXRule) AppliesTo(ownerIDs []uuid.UUID) bool {
-	owner := cmp.Or(r.AssetID, r.ProjectID, r.OrganizationID)
-	return owner == nil || slices.Contains(ownerIDs, *owner)
 }
 
 // Every sync writes all rules of a dataset again, an unchanged one has to keep its updated_at.
@@ -114,7 +102,6 @@ func (r DatasetVEXRule) Statement() schemas.VEXStatement {
 		Justification:   r.Justification,
 		ImpactStatement: r.ImpactStatement,
 		ActionStatement: r.ActionStatement,
-		Dataset:         &r.Dataset,
 		Timestamp:       r.Timestamp,
 		Confidence:      r.Confidence,
 	}

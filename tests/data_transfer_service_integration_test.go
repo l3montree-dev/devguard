@@ -287,6 +287,7 @@ var dataTransferExportedTables = []string{
 	"sboms",
 	"asset_vex_rules",
 	"dataset_vex_rules",
+	"vex_datasets",
 	"vuln_events",
 }
 

@@ -20,6 +20,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
@@ -27,19 +28,37 @@ import (
 	"github.com/l3montree-dev/devguard/utils"
 )
 
-// Every dataset is replaced completely, including one without rules: a document no longer listing a statement deletes
-// its rule. Only the datasets that were read successfully may be passed, a failed fetch would delete the rules.
-func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error {
-	if len(datasets) == 0 {
-		return nil
+// The statements by the name of their dataset. Every dataset is replaced completely, including one without statements:
+// a document no longer listing a statement deletes its rule. Only the documents that were read successfully may be
+// passed, a failed fetch would delete the rules. Returns the number of stored rules.
+func (s *scanService) StoreVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, documents map[string][]schemas.VEXStatement) (int, error) {
+	stored := 0
+	for name, statements := range documents {
+		dataset := models.VEXDataset{Name: name, OrganizationID: &organizationID, ProjectID: projectID, AssetID: assetID}
+		if err := s.vexRuleRepository.UpsertDataset(ctx, tx, &dataset); err != nil {
+			return 0, fmt.Errorf("failed to store the dataset of the VEX document: %w", err)
+		}
+		rules := transformer.DocumentStatementsToDatasetRules(dataset.ID, statements)
+		if err := s.vexRuleRepository.ReplaceDatasetRules(ctx, tx, dataset.ID, rules); err != nil {
+			return 0, fmt.Errorf("failed to store the rules of the VEX document: %w", err)
+		}
+		stored += len(rules)
 	}
-	if err := s.vexRuleRepository.ReplaceDocumentDatasets(ctx, tx, organizationID, &asset.ProjectID, &asset.ID, datasets, rules); err != nil {
-		return fmt.Errorf("failed to store the VEX documents: %w", err)
+	return stored, nil
+}
+
+func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, asset models.Asset, documents map[string][]schemas.VEXStatement) (int, error) {
+	if len(documents) == 0 {
+		return 0, nil
 	}
-	if err := s.vexRuleRepository.MarkAsRecommended(ctx, tx, asset.ID, datasets); err != nil {
-		return fmt.Errorf("failed to mark the rules of the VEX documents: %w", err)
+	stored, err := s.StoreVEXDocuments(ctx, tx, organizationID, &asset.ProjectID, &asset.ID, documents)
+	if err != nil {
+		return 0, err
 	}
-	return SyncRecommendedVEXRules(ctx, tx, s.vexRuleRepository, s.vexRuleRecommendationRepository, s.dependencyVulnRepository, asset)
+	if err := s.vexRuleRepository.MarkAsRecommended(ctx, tx, asset.ID, utils.Keys(documents)); err != nil {
+		return 0, fmt.Errorf("failed to mark the rules of the VEX documents: %w", err)
+	}
+	return stored, SyncRecommendedVEXRules(ctx, tx, s.vexRuleRepository, s.vexRuleRecommendationRepository, s.dependencyVulnRepository, asset)
 }
 
 // The recommendation daemons only run periodically, without this a vuln covered by an already uploaded VEX document
@@ -185,13 +204,13 @@ func DeleteUnlistedRecommendedVEXRules(ctx context.Context, tx shared.DB, vexRul
 	}
 	datasetRulesByKey := make(map[datasetRuleKey][]models.DatasetVEXRule, len(datasetRules))
 	for _, datasetRule := range datasetRules {
-		key := datasetRuleKeyOf(datasetRule.Dataset, datasetRule.Vulnerability)
+		key := datasetRuleKeyOf(datasetRule.Dataset.Name, datasetRule.Vulnerability)
 		datasetRulesByKey[key] = append(datasetRulesByKey[key], datasetRule)
 	}
 
 	isListed := func(copy models.VEXRule) bool {
 		for _, datasetRule := range datasetRulesByKey[datasetRuleKeyOf(copy.VexSource, copy.Vulnerability)] {
-			if !datasetRule.AppliesTo(owners[copy.AssetID]) {
+			if !datasetRule.Dataset.AppliesTo(owners[copy.AssetID]) {
 				continue
 			}
 			rule, ok := transformer.RecommendationToVEXRule(models.VEXRuleRecommendation{AssetID: copy.AssetID, DatasetVEXRule: &datasetRule}, "")

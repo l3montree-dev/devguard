@@ -26,6 +26,7 @@ import (
 	cdx "github.com/CycloneDX/cyclonedx-go"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/dtos/sarif"
@@ -44,18 +45,16 @@ type ScanController struct {
 	assetVersionService    shared.AssetVersionService
 	artifactService        shared.ArtifactService
 	shared.ScanService
-	broker            events.Broker
-	vexRuleRepository shared.VEXRuleRepository
+	broker events.Broker
 }
 
-func NewScanController(scanService shared.ScanService, assetVersionRepository shared.AssetVersionRepository, assetVersionService shared.AssetVersionService, artifactService shared.ArtifactService, broker events.Broker, vexRuleRepository shared.VEXRuleRepository) *ScanController {
+func NewScanController(scanService shared.ScanService, assetVersionRepository shared.AssetVersionRepository, assetVersionService shared.AssetVersionService, artifactService shared.ArtifactService, broker events.Broker) *ScanController {
 	return &ScanController{
 		assetVersionService:    assetVersionService,
 		assetVersionRepository: assetVersionRepository,
 		artifactService:        artifactService,
 		ScanService:            scanService,
 		broker:                 broker,
-		vexRuleRepository:      vexRuleRepository,
 	}
 }
 
@@ -100,9 +99,7 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 		span.SetAttributes(attribute.String("asset.slug", shared.GetAsset(ctx).Slug))
 	}
 
-	// part of the rule ids, the same document may be uploaded on several levels
-	ownerID := utils.OrDefault(assetID, utils.OrDefault(projectID, organizationID))
-	rules, _, format, err := s.VexDatasetFromDocument(body, ownerID, origin)
+	statements, _, format, err := s.VEXStatementsFromDocument(body)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
@@ -112,10 +109,11 @@ func (s *ScanController) UploadVEX(ctx shared.Context) error {
 	tx := s.assetVersionRepository.GetDB(reqCtx, nil).Begin()
 	defer tx.Rollback()
 
+	documents := map[string][]schemas.VEXStatement{origin: statements}
 	if assetID == nil {
-		err = s.vexRuleRepository.ReplaceDocumentDatasets(reqCtx, tx, organizationID, projectID, nil, []string{origin}, rules)
+		_, err = s.StoreVEXDocuments(reqCtx, tx, organizationID, projectID, nil, documents)
 	} else {
-		err = s.IngestVEXDocuments(reqCtx, tx, organizationID, shared.GetAsset(ctx), []string{origin}, rules)
+		_, err = s.IngestVEXDocuments(reqCtx, tx, organizationID, shared.GetAsset(ctx), documents)
 	}
 	if err != nil {
 		slog.Error("could not ingest uploaded vex", "err", err, "format", format)
