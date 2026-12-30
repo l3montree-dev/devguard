@@ -76,7 +76,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 			},
 		}
 
-		mockAdminClient.On("ListUser", mock.MatchedBy(func(req client.IdentityAPIListIdentitiesRequest) bool {
+		mockAdminClient.On("ListUsers", mock.MatchedBy(func(ids *[]string) bool {
 			return true
 		})).Return(identities, nil)
 
@@ -118,7 +118,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 		mockRBAC.On("GetAllMembersOfAsset", assetID.String()).Return([]string{userID}, nil)
 		mockRBAC.On("IsManagedViaTeamInAsset", mock.Anything, assetID.String()).Return(false, nil)
 		mockRBAC.On("GetInvitationsOfAsset", assetID.String()).Return(map[string]shared.Role{invitationID: shared.RoleAdmin}, nil)
-		mockAdminClient.On("ListUser", mock.Anything).Return([]client.Identity{{Id: userID, Traits: map[string]any{}}}, nil)
+		mockAdminClient.On("ListUsers", mock.Anything).Return([]client.Identity{{Id: userID, Traits: map[string]any{}}}, nil)
 		mockRBAC.On("GetAssetRole", userID, assetID.String()).Return(shared.RoleMember, nil)
 		mockRBAC.On("GetInheritedAssetRole", mock.Anything, assetID.String()).Return(shared.Role(""), nil)
 
@@ -174,7 +174,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 		mockRBAC.On("GetAllMembersOfAsset", assetID.String()).Return([]string{"user-123"}, nil)
 		mockRBAC.On("IsManagedViaTeamInAsset", mock.Anything, assetID.String()).Return(false, nil)
 		mockRBAC.On("GetInvitationsOfAsset", assetID.String()).Return(map[string]shared.Role{}, nil)
-		mockAdminClient.On("ListUser", mock.Anything).Return([]client.Identity{}, errors.New("auth service error"))
+		mockAdminClient.On("ListUsers", mock.Anything).Return([]client.Identity{}, errors.New("auth service error"))
 
 		shared.SetAsset(ctx, asset)
 		shared.SetRBAC(ctx, mockRBAC)
@@ -214,7 +214,7 @@ func TestFetchMembersOfAsset(t *testing.T) {
 			},
 		}
 
-		mockAdminClient.On("ListUser", mock.Anything).Return(identities, nil)
+		mockAdminClient.On("ListUsers", mock.Anything).Return(identities, nil)
 		mockRBAC.On("GetAssetRole", userID1, assetID.String()).Return(shared.RoleMember, nil)
 		mockRBAC.On("GetInheritedAssetRole", mock.Anything, assetID.String()).Return(shared.Role(""), nil)
 

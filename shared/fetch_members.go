@@ -28,7 +28,6 @@ import (
 	"github.com/hashicorp/golang-lru/v2/expirable"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/utils"
-	"github.com/ory/client-go"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -150,7 +149,7 @@ func fetchMembersOfOrganization(ctx context.Context, organization models.Org, ac
 	users := make([]dtos.User, 0, len(members))
 	if len(members) > 0 {
 		// fetch the users from the auth service
-		m, err := authAdminClient.ListUser(client.IdentityAPIListIdentitiesRequest{}.Ids(members))
+		m, err := authAdminClient.ListUsers(&members)
 		if err != nil {
 			return nil, err
 		}

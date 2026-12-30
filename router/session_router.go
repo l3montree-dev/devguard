@@ -37,6 +37,7 @@ func NewSessionRouter(
 	scanController *controllers.ScanController,
 	attestationController *controllers.AttestationController,
 	patController *controllers.PatController,
+	userController *controllers.UserController,
 	assetRepository shared.AssetRepository,
 	projectRepository shared.ProjectRepository,
 	casbinRBACProvider shared.RBACProvider,
@@ -53,6 +54,7 @@ func NewSessionRouter(
 	sessionRouter.GET("/oauth2/gitlab/:integrationName/", integrationController.GitLabOauth2Login)
 	sessionRouter.GET("/oauth2/gitlab/callback/:integrationName/", integrationController.GitLabOauth2Callback)
 	sessionRouter.GET("/whoami/", controllers.Whoami)
+	sessionRouter.DELETE("/account/", userController.DeleteAccount, middlewares.NeededScope([]string{"manage"}))
 	sessionRouter.GET("/integrations/repositories/", integrationController.SessionListRepositories)
 	sessionRouter.POST("/accept-invitation/", orgController.AcceptInvitation, middlewares.NeededScope([]string{"manage"}))
 

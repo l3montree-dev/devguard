@@ -47,6 +47,63 @@ func (_m *AdminClient) EXPECT() *AdminClient_Expecter {
 	return &AdminClient_Expecter{mock: &_m.Mock}
 }
 
+// DeleteIdentity provides a mock function for the type AdminClient
+func (_mock *AdminClient) DeleteIdentity(ctx context.Context, userID string) error {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteIdentity")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// AdminClient_DeleteIdentity_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteIdentity'
+type AdminClient_DeleteIdentity_Call struct {
+	*mock.Call
+}
+
+// DeleteIdentity is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID string
+func (_e *AdminClient_Expecter) DeleteIdentity(ctx any, userID any) *AdminClient_DeleteIdentity_Call {
+	return &AdminClient_DeleteIdentity_Call{Call: _e.mock.On("DeleteIdentity", ctx, userID)}
+}
+
+func (_c *AdminClient_DeleteIdentity_Call) Run(run func(ctx context.Context, userID string)) *AdminClient_DeleteIdentity_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *AdminClient_DeleteIdentity_Call) Return(err error) *AdminClient_DeleteIdentity_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *AdminClient_DeleteIdentity_Call) RunAndReturn(run func(ctx context.Context, userID string) error) *AdminClient_DeleteIdentity_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetIdentity provides a mock function for the type AdminClient
 func (_mock *AdminClient) GetIdentity(ctx context.Context, userID string) (client.Identity, error) {
 	ret := _mock.Called(ctx, userID)
@@ -179,50 +236,50 @@ func (_c *AdminClient_GetIdentityWithCredentials_Call) RunAndReturn(run func(ctx
 	return _c
 }
 
-// ListUser provides a mock function for the type AdminClient
-func (_mock *AdminClient) ListUser(client1 client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error) {
-	ret := _mock.Called(client1)
+// ListUsers provides a mock function for the type AdminClient
+func (_mock *AdminClient) ListUsers(ids *[]string) ([]client.Identity, error) {
+	ret := _mock.Called(ids)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ListUser")
+		panic("no return value specified for ListUsers")
 	}
 
 	var r0 []client.Identity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error)); ok {
-		return returnFunc(client1)
+	if returnFunc, ok := ret.Get(0).(func(*[]string) ([]client.Identity, error)); ok {
+		return returnFunc(ids)
 	}
-	if returnFunc, ok := ret.Get(0).(func(client.IdentityAPIListIdentitiesRequest) []client.Identity); ok {
-		r0 = returnFunc(client1)
+	if returnFunc, ok := ret.Get(0).(func(*[]string) []client.Identity); ok {
+		r0 = returnFunc(ids)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]client.Identity)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(client.IdentityAPIListIdentitiesRequest) error); ok {
-		r1 = returnFunc(client1)
+	if returnFunc, ok := ret.Get(1).(func(*[]string) error); ok {
+		r1 = returnFunc(ids)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// AdminClient_ListUser_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUser'
-type AdminClient_ListUser_Call struct {
+// AdminClient_ListUsers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUsers'
+type AdminClient_ListUsers_Call struct {
 	*mock.Call
 }
 
-// ListUser is a helper method to define mock.On call
-//   - client1 client.IdentityAPIListIdentitiesRequest
-func (_e *AdminClient_Expecter) ListUser(client1 any) *AdminClient_ListUser_Call {
-	return &AdminClient_ListUser_Call{Call: _e.mock.On("ListUser", client1)}
+// ListUsers is a helper method to define mock.On call
+//   - ids *[]string
+func (_e *AdminClient_Expecter) ListUsers(ids any) *AdminClient_ListUsers_Call {
+	return &AdminClient_ListUsers_Call{Call: _e.mock.On("ListUsers", ids)}
 }
 
-func (_c *AdminClient_ListUser_Call) Run(run func(client1 client.IdentityAPIListIdentitiesRequest)) *AdminClient_ListUser_Call {
+func (_c *AdminClient_ListUsers_Call) Run(run func(ids *[]string)) *AdminClient_ListUsers_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 client.IdentityAPIListIdentitiesRequest
+		var arg0 *[]string
 		if args[0] != nil {
-			arg0 = args[0].(client.IdentityAPIListIdentitiesRequest)
+			arg0 = args[0].(*[]string)
 		}
 		run(
 			arg0,
@@ -231,12 +288,12 @@ func (_c *AdminClient_ListUser_Call) Run(run func(client1 client.IdentityAPIList
 	return _c
 }
 
-func (_c *AdminClient_ListUser_Call) Return(identitys []client.Identity, err error) *AdminClient_ListUser_Call {
+func (_c *AdminClient_ListUsers_Call) Return(identitys []client.Identity, err error) *AdminClient_ListUsers_Call {
 	_c.Call.Return(identitys, err)
 	return _c
 }
 
-func (_c *AdminClient_ListUser_Call) RunAndReturn(run func(client1 client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error)) *AdminClient_ListUser_Call {
+func (_c *AdminClient_ListUsers_Call) RunAndReturn(run func(ids *[]string) ([]client.Identity, error)) *AdminClient_ListUsers_Call {
 	_c.Call.Return(run)
 	return _c
 }

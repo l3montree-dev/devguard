@@ -137,6 +137,7 @@ const (
 var routeAccess = []routeSpec{
 	route("GET", "/api/v1/.well-known/csaf-aggregator/aggregator.json/", Public, NoScope),
 	route("POST", "/api/v1/accept-invitation/", Authenticated, ManageScope),
+	route("DELETE", "/api/v1/account/", Authenticated, ManageScope),
 	route("GET", "/api/v1/admin/", InstanceAdmin, NoScope),
 	route("PATCH", "/api/v1/admin/assets/:assetID/", InstanceAdmin, NoScope),
 	route("POST", "/api/v1/admin/daemons/asset-pipeline-all/trigger/", InstanceAdmin, NoScope),

@@ -35,7 +35,7 @@ func (service AdminService) GetAdminsForOrg(ctx context.Context, orgID uuid.UUID
 		return []dtos.User{}, nil
 	}
 
-	memberIdentities, err := adminClient.ListUser(client.IdentityAPIListIdentitiesRequest{}.Ids(adminIDs))
+	memberIdentities, err := adminClient.ListUsers(&adminIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func (service AdminService) GetAdminsForOrg(ctx context.Context, orgID uuid.UUID
 }
 
 func (service AdminService) GetUserIDFromMail(ctx context.Context, adminClient shared.AdminClient, email string) (uuid.UUID, error) {
-	allUsers, err := adminClient.ListUser(client.IdentityAPIListIdentitiesRequest{})
+	allUsers, err := adminClient.ListUsers(nil)
 	if err != nil {
 		return uuid.UUID{}, err
 	}
@@ -141,7 +141,7 @@ func (service AdminService) GetInstanceUsageStatistics(ctx context.Context, tx *
 		return dtos.InstanceUsageStatistics{}, fmt.Errorf("could not calculate usage statistics from database: %w", err)
 	}
 
-	users, err := authClient.ListUser(client.IdentityAPIListIdentitiesRequest{})
+	users, err := authClient.ListUsers(nil)
 	if err != nil {
 		return dtos.InstanceUsageStatistics{}, fmt.Errorf("could not list users from oras: %w", err)
 	}

@@ -126,6 +126,7 @@ var ControllerModule = fx.Options(
 
 	// Authentication & Access
 	fx.Provide(NewPatController),
+	fx.Provide(NewUserController),
 	fx.Provide(NewScanController),
 
 	// MCP

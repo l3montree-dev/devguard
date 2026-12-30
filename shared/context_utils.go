@@ -25,6 +25,7 @@ import (
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -86,9 +87,10 @@ func MaybeGetThirdPartyIntegration(ctx Context) (IntegrationAggregate, bool) {
 }
 
 type AdminClient interface {
-	ListUser(client client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error)
+	ListUsers(ids *[]string) ([]client.Identity, error)
 	GetIdentity(ctx context.Context, userID string) (client.Identity, error)
 	GetIdentityWithCredentials(ctx context.Context, userID string) (client.Identity, error)
+	DeleteIdentity(ctx context.Context, userID string) error
 }
 
 type PublicClient interface {
@@ -278,9 +280,92 @@ func calculateBackoffTime(retries int) time.Duration {
 	return backoff/2 + time.Duration(rand.Int63n(int64(backoff/2))) // #nosec
 }
 
-func (a AdminClientImplementation) ListUser(request client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error) {
-	clients, _, err := a.apiClient.IdentityAPI.ListIdentitiesExecute(request)
-	return clients, err
+const kratosMaxPageSize = 500
+
+func nextPageToken(resp *http.Response) string {
+	if resp == nil {
+		return ""
+	}
+	for link := range strings.SplitSeq(resp.Header.Get("Link"), ",") {
+		target, params, ok := strings.Cut(link, ";")
+		if !ok || !strings.Contains(params, `rel="next"`) {
+			continue
+		}
+		u, err := url.Parse(strings.Trim(strings.TrimSpace(target), "<>"))
+		if err != nil {
+			return ""
+		}
+		return u.Query().Get("page_token")
+	}
+	return ""
+}
+
+func (a AdminClientImplementation) listAllUsers() ([]client.Identity, error) {
+	var identities []client.Identity
+	request := client.IdentityAPIListIdentitiesRequest{}.PageSize(kratosMaxPageSize)
+	previousToken := ""
+	for {
+		page, resp, err := a.apiClient.IdentityAPI.ListIdentitiesExecute(request)
+		if err != nil {
+			return nil, err
+		}
+		identities = append(identities, page...)
+		token := nextPageToken(resp)
+		if token == "" || token == previousToken {
+			return identities, nil
+		}
+		previousToken = token
+		request = request.PageToken(token)
+	}
+}
+
+func (a AdminClientImplementation) listUsersByIDs(ids []string) ([]client.Identity, error) {
+	identities := make([]client.Identity, 0, len(ids))
+	for chunk := range slices.Chunk(ids, kratosMaxPageSize) {
+		page, _, err := a.apiClient.IdentityAPI.ListIdentitiesExecute(
+			client.IdentityAPIListIdentitiesRequest{}.Ids(chunk).PageSize(kratosMaxPageSize),
+		)
+		if err != nil {
+			return nil, err
+		}
+		identities = append(identities, page...)
+	}
+	return identities, nil
+}
+
+const DeletedUserName = "Deleted User"
+
+func (a AdminClientImplementation) ListUsers(ids *[]string) ([]client.Identity, error) {
+	if ids == nil {
+		return a.listAllUsers()
+	}
+	if len(*ids) == 0 {
+		return []client.Identity{}, nil
+	}
+
+	identities, err := a.listUsersByIDs(*ids)
+	if err != nil {
+		return nil, err
+	}
+
+	found := make(map[string]struct{}, len(identities))
+	for _, identity := range identities {
+		found[identity.Id] = struct{}{}
+	}
+	for _, id := range *ids {
+		if _, ok := found[id]; ok {
+			continue
+		}
+		found[id] = struct{}{}
+		identities = append(identities, client.Identity{
+			Id: id,
+			Traits: map[string]any{
+				"name":  DeletedUserName,
+				"email": DeletedUserName,
+			},
+		})
+	}
+	return identities, nil
 }
 
 func (a AdminClientImplementation) GetIdentityWithCredentials(ctx context.Context, userID string) (client.Identity, error) {
@@ -297,6 +382,11 @@ func (a AdminClientImplementation) GetIdentity(ctx context.Context, userID strin
 		return *request, err
 	}
 	return *request, nil
+}
+
+func (a AdminClientImplementation) DeleteIdentity(ctx context.Context, userID string) error {
+	_, err := a.apiClient.IdentityAPI.DeleteIdentity(ctx, userID).Execute()
+	return err
 }
 
 func SetAuthAdminClient(ctx Context, i AdminClient) {
