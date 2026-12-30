@@ -90,7 +90,7 @@ func (f *TestFixture) InviteMember(t testing.TB, e *echo.Echo, org models.Org, i
 	shared.SetRBAC(ctx, f.App.RBACProvider.GetDomainRBAC(org.ID.String()))
 
 	adminClient := &mocks.AdminClient{}
-	adminClient.On("ListUser", mock.Anything).Return([]client.Identity{}, nil)
+	adminClient.On("ListUsers", mock.Anything).Return([]client.Identity{}, nil)
 	shared.SetAuthAdminClient(ctx, adminClient)
 	integration := &mocks.IntegrationAggregate{}
 	integration.On("GetUsers", mock.Anything).Return([]dtos.User{})
@@ -163,7 +163,7 @@ func (f *TestFixture) GetOrgMembers(t testing.TB, e *echo.Echo, org models.Org, 
 	}
 
 	adminClient := mocks.NewAdminClient(t)
-	adminClient.On("ListUser", mock.Anything).Return(filteredIdentities, nil)
+	adminClient.On("ListUsers", mock.Anything).Return(filteredIdentities, nil)
 	shared.SetAuthAdminClient(ctx, adminClient)
 
 	integration := mocks.NewIntegrationAggregate(t)

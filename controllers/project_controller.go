@@ -126,7 +126,7 @@ func FetchMembersOfProject(ctx shared.Context) ([]dtos.User, error) {
 	// get the auth admin client from the context
 	authAdminClient := shared.GetAuthAdminClient(ctx)
 	// fetch the users from the auth service
-	m, err := authAdminClient.ListUser(client.IdentityAPIListIdentitiesRequest{}.Ids(members))
+	m, err := authAdminClient.ListUsers(&members)
 
 	if err != nil {
 		return nil, echo.NewHTTPError(500, "could not get members").WithInternal(err)

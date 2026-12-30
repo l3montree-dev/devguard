@@ -86,9 +86,10 @@ func MaybeGetThirdPartyIntegration(ctx Context) (IntegrationAggregate, bool) {
 }
 
 type AdminClient interface {
-	ListUser(client client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error)
+	ListUsers(ids *[]string) ([]client.Identity, error)
 	GetIdentity(ctx context.Context, userID string) (client.Identity, error)
 	GetIdentityWithCredentials(ctx context.Context, userID string) (client.Identity, error)
+	DeleteIdentity(ctx context.Context, userID string) error
 }
 
 type PublicClient interface {
@@ -278,9 +279,44 @@ func calculateBackoffTime(retries int) time.Duration {
 	return backoff/2 + time.Duration(rand.Int63n(int64(backoff/2))) // #nosec
 }
 
-func (a AdminClientImplementation) ListUser(request client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error) {
+func (a AdminClientImplementation) listUser(request client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error) {
 	clients, _, err := a.apiClient.IdentityAPI.ListIdentitiesExecute(request)
 	return clients, err
+}
+
+const DeletedUserName = "Deleted User"
+
+func (a AdminClientImplementation) ListUsers(ids *[]string) ([]client.Identity, error) {
+	if ids == nil {
+		return a.listUser(client.IdentityAPIListIdentitiesRequest{})
+	}
+	if len(*ids) == 0 {
+		return []client.Identity{}, nil
+	}
+
+	identities, err := a.listUser(client.IdentityAPIListIdentitiesRequest{}.Ids(*ids))
+	if err != nil {
+		return nil, err
+	}
+
+	found := make(map[string]struct{}, len(identities))
+	for _, identity := range identities {
+		found[identity.Id] = struct{}{}
+	}
+	for _, id := range *ids {
+		if _, ok := found[id]; ok {
+			continue
+		}
+		found[id] = struct{}{}
+		identities = append(identities, client.Identity{
+			Id: id,
+			Traits: map[string]any{
+				"name":  DeletedUserName,
+				"email": DeletedUserName,
+			},
+		})
+	}
+	return identities, nil
 }
 
 func (a AdminClientImplementation) GetIdentityWithCredentials(ctx context.Context, userID string) (client.Identity, error) {
@@ -297,6 +333,11 @@ func (a AdminClientImplementation) GetIdentity(ctx context.Context, userID strin
 		return *request, err
 	}
 	return *request, nil
+}
+
+func (a AdminClientImplementation) DeleteIdentity(ctx context.Context, userID string) error {
+	_, err := a.apiClient.IdentityAPI.DeleteIdentity(ctx, userID).Execute()
+	return err
 }
 
 func SetAuthAdminClient(ctx Context, i AdminClient) {

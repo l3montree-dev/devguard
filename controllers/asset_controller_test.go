@@ -161,7 +161,7 @@ func TestHTTPControllerMembers(t *testing.T) {
 			},
 		}
 
-		mockAdminClient.On("ListUser", mock.Anything).Return(identities, nil)
+		mockAdminClient.On("ListUsers", mock.Anything).Return(identities, nil)
 		mockRBAC.On("GetAssetRole", userID, assetID.String()).Return(shared.RoleMember, nil)
 		mockRBAC.On("GetInheritedAssetRole", userID, assetID.String()).Return(shared.Role(""), nil)
 

@@ -706,7 +706,7 @@ func buildFullRouterServer(t *testing.T, public bool) (*echo.Echo, *TestApp) {
 		Return(func(_ context.Context, userID string) (client.Identity, error) {
 			return client.Identity{Id: userID, Traits: map[string]any{"email": userID + "@test.local"}}, nil
 		})
-	adminClient.On("ListUser", mock.Anything).Maybe().Return([]client.Identity{}, nil)
+	adminClient.On("ListUsers", mock.Anything).Maybe().Return([]client.Identity{}, nil)
 
 	var apiServer api.Server
 	app, fxApp := NewTestAppWithT(t, db, pool, &TestAppOptions{

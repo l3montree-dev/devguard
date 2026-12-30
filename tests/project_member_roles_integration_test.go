@@ -169,7 +169,7 @@ func (f *TestFixture) GetProjectMembers(t testing.TB, e *echo.Echo, org models.O
 	}
 
 	adminClient := mocks.NewAdminClient(t)
-	adminClient.On("ListUser", mock.Anything).Return(filteredIdentities, nil)
+	adminClient.On("ListUsers", mock.Anything).Return(filteredIdentities, nil)
 	shared.SetAuthAdminClient(ctx, adminClient)
 
 	require.NoError(t, f.App.ProjectController.Members(ctx))
@@ -268,7 +268,7 @@ func (f *TestFixture) GetAssetMembers(t testing.TB, e *echo.Echo, org models.Org
 	shared.SetRBAC(ctx, f.App.RBACProvider.GetDomainRBAC(org.ID.String()))
 
 	adminClient := mocks.NewAdminClient(t)
-	adminClient.On("ListUser", mock.Anything).Return(filteredIdentities, nil)
+	adminClient.On("ListUsers", mock.Anything).Return(filteredIdentities, nil)
 	shared.SetAuthAdminClient(ctx, adminClient)
 
 	require.NoError(t, f.App.AssetController.Members(ctx))
