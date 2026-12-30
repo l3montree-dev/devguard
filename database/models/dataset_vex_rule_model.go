@@ -48,9 +48,12 @@ const CrowdsourcedVexingDataset = "crowdsourced-vexing"
 type DatasetVEXRule struct {
 	ID      string `json:"id" gorm:"primaryKey"`
 	Dataset string `json:"dataset" gorm:"type:text;not null"`
-	// a VEX document of the asset, uploaded or upstream. It is only recommended to the asset. Without asset the
-	// dataset belongs to the instance.
-	AssetID       *uuid.UUID           `json:"assetId" gorm:"type:uuid"`
+	// The level of the rule: no id for the instance, the organization alone, organization and project, or all three for
+	// a VEX document of the asset, uploaded or upstream.
+	OrganizationID *uuid.UUID `json:"organizationId" gorm:"type:uuid"`
+	ProjectID      *uuid.UUID `json:"projectId" gorm:"type:uuid"`
+	AssetID        *uuid.UUID `json:"assetId" gorm:"type:uuid"`
+
 	Vulnerability *string              `json:"vulnerability" gorm:"type:text"`
 	PathPattern   *schemas.PathPattern `json:"pathPattern" gorm:"type:text"`
 	StatedPackage string               `gorm:"type:text;not null"`

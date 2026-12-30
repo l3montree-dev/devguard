@@ -342,6 +342,14 @@ func (r *vexRuleRepository) ReplaceDocumentDatasets(ctx context.Context, tx *gor
 	if len(rules) == 0 {
 		return nil
 	}
+	var project models.Project
+	if err := db.Joins("JOIN assets ON assets.project_id = projects.id").Where("assets.id = ?", assetID).First(&project).Error; err != nil {
+		return err
+	}
+	for i := range rules {
+		rules[i].OrganizationID = &project.OrganizationID
+		rules[i].ProjectID = &project.ID
+	}
 	return db.Clauses(models.UpsertChangedDatasetVEXRules).CreateInBatches(rules, 1000).Error
 }
 
