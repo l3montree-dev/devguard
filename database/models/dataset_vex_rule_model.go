@@ -16,6 +16,8 @@
 package models
 
 import (
+	"cmp"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -69,6 +71,12 @@ type DatasetVEXRule struct {
 
 	// the recommendation daemon only evaluates changed rules again, write rules with UpsertChangedDatasetVEXRules
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// ownerIDs are the ones of an asset, see FindDatasetRuleOwners.
+func (r DatasetVEXRule) AppliesTo(ownerIDs []uuid.UUID) bool {
+	owner := cmp.Or(r.AssetID, r.ProjectID, r.OrganizationID)
+	return owner == nil || slices.Contains(ownerIDs, *owner)
 }
 
 // Every sync writes all rules of a dataset again, an unchanged one has to keep its updated_at.

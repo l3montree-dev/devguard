@@ -21,6 +21,7 @@ func TestRunVEXRuleRecommendationDaemonFailingAfterTheFirstBatch(t *testing.T) {
 	configService.EXPECT().GetJSONConfig(mock.Anything, vexRuleRecommendationLastRunKey, mock.Anything).Return(gorm.ErrRecordNotFound)
 	vexRuleRepository := mocks.NewVEXRuleRepository(t)
 	vexRuleRepository.EXPECT().FindVulnerabilitiesOfChangedDatasetRules(mock.Anything, mock.Anything, mock.Anything).Return([]string{vuln.CVEID}, nil)
+	vexRuleRepository.EXPECT().FindDatasetRuleOwners(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 	vexRuleRepository.EXPECT().FindDatasetRuleCandidates(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 	dependencyVulnRepository := mocks.NewDependencyVulnRepository(t)
 	dependencyVulnRepository.EXPECT().GetArtifactsByVulnIDs(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)

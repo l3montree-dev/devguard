@@ -58,6 +58,7 @@ func TestDatasetRuleRecommendationsLoadsArtifactsOncePerBatch(t *testing.T) {
 	}
 
 	repository := mocks.NewVEXRuleRepository(t)
+	repository.EXPECT().FindDatasetRuleOwners(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 	repository.EXPECT().FindDatasetRuleCandidates(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(rules, nil)
 	repository.EXPECT().FindRecommendedByAssetIDs(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 
@@ -107,6 +108,7 @@ func TestDatasetRuleRecommendationsDoesNotRepeatTheRulesPerAsset(t *testing.T) {
 	require.Zero(t, skipped)
 
 	repository := mocks.NewVEXRuleRepository(t)
+	repository.EXPECT().FindDatasetRuleOwners(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 	repository.EXPECT().FindDatasetRuleCandidates(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(rules, nil)
 	repository.EXPECT().FindRecommendedByAssetIDs(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
 

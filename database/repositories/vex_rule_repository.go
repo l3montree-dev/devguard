@@ -272,13 +272,43 @@ func purlWithoutVersionSQL(element string) string {
 	return "replace(regexp_replace(lower(" + element + "), @version_and_qualifiers, ''), '%40', chr(64))"
 }
 
-// candidates only, the path pattern or the CEL expression still has to match and a document rule only applies to its
-// own asset. vulnerabilities and firstElements are pairs, a path pattern is looked up by both. The versions are ignored
+// The asset itself, its project with all parents and the organization: an asset only gets the dataset rules of those.
+func (r *vexRuleRepository) FindDatasetRuleOwners(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
+	var rows []struct {
+		AssetID uuid.UUID
+		OwnerID uuid.UUID
+	}
+	err := r.GetDB(ctx, tx).Raw(`
+		WITH RECURSIVE ancestors AS (
+			SELECT a.id AS asset_id, p.id, p.parent_id, p.organization_id
+			FROM assets a JOIN projects p ON p.id = a.project_id
+			WHERE a.id = ANY (?)
+			UNION ALL
+			SELECT child.asset_id, parent.id, parent.parent_id, parent.organization_id
+			FROM ancestors child JOIN projects parent ON parent.id = child.parent_id
+		)
+		SELECT asset_id, asset_id AS owner_id FROM ancestors
+		UNION
+		SELECT asset_id, id FROM ancestors
+		UNION
+		SELECT asset_id, organization_id FROM ancestors`, pq.Array(assetIDs)).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	owners := make(map[uuid.UUID][]uuid.UUID, len(assetIDs))
+	for _, row := range rows {
+		owners[row.AssetID] = append(owners[row.AssetID], row.OwnerID)
+	}
+	return owners, nil
+}
+
+// candidates only, the path pattern or the CEL expression still has to match and a document rule only applies to the
+// assets below its owner. vulnerabilities and firstElements are pairs, a path pattern is looked up by both. The versions are ignored
 // since a pattern may contain a version range.
 //
 // The CTE has to stay materialized, otherwise postgres may read all rules of a vulnerability again for every pair. The
 // repeated vulnerabilities have to be removed, they made postgres choose a plan which took 400ms longer.
-func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error) {
+func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *gorm.DB, ownerIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error) {
 	if len(vulnerabilities) == 0 {
 		return nil, nil
 	}
@@ -287,7 +317,7 @@ func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *g
 		WITH rules AS MATERIALIZED (
 			SELECT id, vulnerability, path_pattern, split_part(path_pattern, ' ', 1) AS first_element
 			FROM dataset_vex_rules
-			WHERE (organization_id IS NULL OR asset_id = ANY (@asset_ids))
+			WHERE (organization_id IS NULL OR COALESCE(asset_id, project_id, organization_id) = ANY (@owner_ids))
 				AND (vulnerability IS NULL OR vulnerability = ANY (ARRAY(SELECT DISTINCT unnest(CAST(@vulnerabilities AS text[])))))
 		)
 		SELECT * FROM dataset_vex_rules WHERE id IN (
@@ -299,7 +329,7 @@ func (r *vexRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx *g
 			)
 		)`,
 		sql.Named("version_and_qualifiers", "(@[^@/]*)?([?#].*)?$"),
-		sql.Named("asset_ids", pq.Array(assetIDs)),
+		sql.Named("owner_ids", pq.Array(ownerIDs)),
 		sql.Named("vulnerabilities", pq.Array(vulnerabilities)),
 		sql.Named("first_elements", pq.Array(firstElements)),
 	).Scan(&rules).Error
@@ -315,13 +345,13 @@ func (r *vexRuleRepository) FindVulnerabilitiesOfChangedDatasetRules(ctx context
 }
 
 // the dataset rules a copy in the asset rules may come from
-func (r *vexRuleRepository) FindDatasetRulesOfAssets(ctx context.Context, tx *gorm.DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error) {
+func (r *vexRuleRepository) FindDatasetRulesOfOwners(ctx context.Context, tx *gorm.DB, ownerIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error) {
 	if len(datasets) == 0 {
 		return nil, nil
 	}
 	var rules []models.DatasetVEXRule
 	err := r.GetDB(ctx, tx).
-		Where("organization_id IS NULL OR asset_id = ANY (?)", pq.Array(assetIDs)).
+		Where("organization_id IS NULL OR COALESCE(asset_id, project_id, organization_id) = ANY (?)", pq.Array(ownerIDs)).
 		Where("dataset = ANY (?)", pq.Array(datasets)).
 		Where("vulnerability IS NULL OR vulnerability = ANY (?)", pq.Array(vulnerabilities)).
 		Find(&rules).Error

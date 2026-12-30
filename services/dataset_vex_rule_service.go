@@ -18,6 +18,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/google/uuid"
@@ -45,6 +46,15 @@ func datasetRuleLookupKeys(vulns []models.DependencyVuln) (vulnerabilities []str
 	return vulnerabilities, firstElements
 }
 
+func datasetRuleOwners(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, assetIDs []uuid.UUID) (ownersByAsset map[uuid.UUID][]uuid.UUID, ownerIDs []uuid.UUID, err error) {
+	ownersByAsset, err = vexRuleRepository.FindDatasetRuleOwners(ctx, tx, assetIDs)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to fetch the owners of the dataset rules: %w", err)
+	}
+	ownerIDs = utils.UniqBy(slices.Concat(slices.Collect(maps.Values(ownersByAsset))...), func(id uuid.UUID) uuid.UUID { return id })
+	return ownersByAsset, ownerIDs, nil
+}
+
 // A dataset rule already copied into the asset rules is no candidate of that asset, otherwise a copy whose vuln stays
 // open (an affected statement only comments) would be recommended again on every run.
 func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VEXRuleRepository, tx shared.DB, vulns []models.DependencyVuln, loadArtifacts ArtifactLoader) ([]models.VEXRuleRecommendation, error) {
@@ -68,8 +78,12 @@ func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VE
 		assets[vuln.AssetID] = struct{}{}
 	}
 	assetIDs := utils.Keys(assets)
+	owners, ownerIDs, err := datasetRuleOwners(ctx, tx, vexRuleRepository, assetIDs)
+	if err != nil {
+		return nil, err
+	}
 	vulnerabilities, firstElements := datasetRuleLookupKeys(vulns)
-	datasetRules, err := vexRuleRepository.FindDatasetRuleCandidates(ctx, tx, assetIDs, vulnerabilities, firstElements)
+	datasetRules, err := vexRuleRepository.FindDatasetRuleCandidates(ctx, tx, ownerIDs, vulnerabilities, firstElements)
 	if err != nil {
 		return nil, fmt.Errorf("could not load the dataset rule candidates: %w", err)
 	}
@@ -102,7 +116,7 @@ func DatasetRuleRecommendations(ctx context.Context, vexRuleRepository shared.VE
 	for _, vuln := range vulns {
 		for _, rule := range matches[vuln.ID] {
 			datasetRule := datasetRuleByID[rule.ID]
-			if datasetRule.AssetID != nil && *datasetRule.AssetID != vuln.AssetID {
+			if !datasetRule.AppliesTo(owners[vuln.AssetID]) {
 				continue
 			}
 			copy, _ := transformer.RecommendationToVEXRule(models.VEXRuleRecommendation{AssetID: vuln.AssetID, DatasetVEXRule: &datasetRule}, "")

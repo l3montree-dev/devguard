@@ -408,7 +408,8 @@ type VEXRuleRepository interface {
 	CreateIfNotExists(ctx context.Context, tx DB, rules []models.VEXRule) error
 	FindRecommendedByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	MarkAsRecommended(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string) error
-	FindDatasetRulesOfAssets(ctx context.Context, tx DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)
+	FindDatasetRuleOwners(ctx context.Context, tx DB, assetIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error)
+	FindDatasetRulesOfOwners(ctx context.Context, tx DB, ownerIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)
 	ReplaceDocumentDatasets(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error
 	DeleteUploadedDataset(ctx context.Context, tx DB, assetID uuid.UUID, dataset string) error
 	FindOpenVexRulesByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
@@ -417,7 +418,7 @@ type VEXRuleRepository interface {
 	FindByAssetIDAndPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, packageName string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.GroupWithItems[models.VEXRule]], error)
 	FindByID(ctx context.Context, tx DB, id string) (models.VEXRule, error)
 	FindByAssetAndVexSource(ctx context.Context, tx DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error)
-	FindDatasetRuleCandidates(ctx context.Context, tx DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error)
+	FindDatasetRuleCandidates(ctx context.Context, tx DB, ownerIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error)
 	FindVulnerabilitiesOfChangedDatasetRules(ctx context.Context, tx DB, changedSince time.Time) ([]string, error)
 	ListDatasets(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXDataset, error)
 	FindDatasetPackagesPaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, pageInfo PageInfo, search string) (Paged[dtos.Group], error)

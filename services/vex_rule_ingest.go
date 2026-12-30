@@ -175,7 +175,11 @@ func DeleteUnlistedRecommendedVEXRules(ctx context.Context, tx shared.DB, vexRul
 			vulnerabilities[*rule.Vulnerability] = struct{}{}
 		}
 	}
-	datasetRules, err := vexRuleRepository.FindDatasetRulesOfAssets(ctx, tx, assetIDs, utils.Keys(datasets), utils.Keys(vulnerabilities))
+	owners, ownerIDs, err := datasetRuleOwners(ctx, tx, vexRuleRepository, assetIDs)
+	if err != nil {
+		return err
+	}
+	datasetRules, err := vexRuleRepository.FindDatasetRulesOfOwners(ctx, tx, ownerIDs, utils.Keys(datasets), utils.Keys(vulnerabilities))
 	if err != nil {
 		return fmt.Errorf("failed to fetch the dataset rules: %w", err)
 	}
@@ -187,7 +191,7 @@ func DeleteUnlistedRecommendedVEXRules(ctx context.Context, tx shared.DB, vexRul
 
 	isListed := func(copy models.VEXRule) bool {
 		for _, datasetRule := range datasetRulesByKey[datasetRuleKeyOf(copy.VexSource, copy.Vulnerability)] {
-			if datasetRule.AssetID != nil && *datasetRule.AssetID != copy.AssetID {
+			if !datasetRule.AppliesTo(owners[copy.AssetID]) {
 				continue
 			}
 			rule, ok := transformer.RecommendationToVEXRule(models.VEXRuleRecommendation{AssetID: copy.AssetID, DatasetVEXRule: &datasetRule}, "")
