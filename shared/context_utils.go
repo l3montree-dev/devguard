@@ -25,6 +25,7 @@ import (
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -279,22 +280,70 @@ func calculateBackoffTime(retries int) time.Duration {
 	return backoff/2 + time.Duration(rand.Int63n(int64(backoff/2))) // #nosec
 }
 
-func (a AdminClientImplementation) listUser(request client.IdentityAPIListIdentitiesRequest) ([]client.Identity, error) {
-	clients, _, err := a.apiClient.IdentityAPI.ListIdentitiesExecute(request)
-	return clients, err
+const kratosMaxPageSize = 500
+
+func nextPageToken(resp *http.Response) string {
+	if resp == nil {
+		return ""
+	}
+	for link := range strings.SplitSeq(resp.Header.Get("Link"), ",") {
+		target, params, ok := strings.Cut(link, ";")
+		if !ok || !strings.Contains(params, `rel="next"`) {
+			continue
+		}
+		u, err := url.Parse(strings.Trim(strings.TrimSpace(target), "<>"))
+		if err != nil {
+			return ""
+		}
+		return u.Query().Get("page_token")
+	}
+	return ""
+}
+
+func (a AdminClientImplementation) listAllUsers() ([]client.Identity, error) {
+	var identities []client.Identity
+	request := client.IdentityAPIListIdentitiesRequest{}.PageSize(kratosMaxPageSize)
+	previousToken := ""
+	for {
+		page, resp, err := a.apiClient.IdentityAPI.ListIdentitiesExecute(request)
+		if err != nil {
+			return nil, err
+		}
+		identities = append(identities, page...)
+		token := nextPageToken(resp)
+		if token == "" || token == previousToken {
+			return identities, nil
+		}
+		previousToken = token
+		request = request.PageToken(token)
+	}
+}
+
+func (a AdminClientImplementation) listUsersByIDs(ids []string) ([]client.Identity, error) {
+	identities := make([]client.Identity, 0, len(ids))
+	for chunk := range slices.Chunk(ids, kratosMaxPageSize) {
+		page, _, err := a.apiClient.IdentityAPI.ListIdentitiesExecute(
+			client.IdentityAPIListIdentitiesRequest{}.Ids(chunk).PageSize(kratosMaxPageSize),
+		)
+		if err != nil {
+			return nil, err
+		}
+		identities = append(identities, page...)
+	}
+	return identities, nil
 }
 
 const DeletedUserName = "Deleted User"
 
 func (a AdminClientImplementation) ListUsers(ids *[]string) ([]client.Identity, error) {
 	if ids == nil {
-		return a.listUser(client.IdentityAPIListIdentitiesRequest{})
+		return a.listAllUsers()
 	}
 	if len(*ids) == 0 {
 		return []client.Identity{}, nil
 	}
 
-	identities, err := a.listUser(client.IdentityAPIListIdentitiesRequest{}.Ids(*ids))
+	identities, err := a.listUsersByIDs(*ids)
 	if err != nil {
 		return nil, err
 	}
