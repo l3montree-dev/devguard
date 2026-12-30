@@ -21,19 +21,10 @@ func NewVEXRuleRepository(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *VEXRuleRepository {
-	if helper, ok := t.(interface{ Helper() }); ok {
-		helper.Helper()
-	}
-
 	mock := &VEXRuleRepository{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() {
-		if helper, ok := t.(interface{ Helper() }); ok {
-			helper.Helper()
-		}
-		mock.AssertExpectations(t)
-	})
+	t.Cleanup(func() { mock.AssertExpectations(t) })
 
 	return mock
 }
@@ -87,7 +78,7 @@ type VEXRuleRepository_All_Call struct {
 // All is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-func (_e *VEXRuleRepository_Expecter) All(ctx any, tx any) *VEXRuleRepository_All_Call {
+func (_e *VEXRuleRepository_Expecter) All(ctx interface{}, tx interface{}) *VEXRuleRepository_All_Call {
 	return &VEXRuleRepository_All_Call{Call: _e.mock.On("All", ctx, tx)}
 }
 
@@ -145,7 +136,7 @@ type VEXRuleRepository_Begin_Call struct {
 
 // Begin is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *VEXRuleRepository_Expecter) Begin(ctx any) *VEXRuleRepository_Begin_Call {
+func (_e *VEXRuleRepository_Expecter) Begin(ctx interface{}) *VEXRuleRepository_Begin_Call {
 	return &VEXRuleRepository_Begin_Call{Call: _e.mock.On("Begin", ctx)}
 }
 
@@ -162,8 +153,8 @@ func (_c *VEXRuleRepository_Begin_Call) Run(run func(ctx context.Context)) *VEXR
 	return _c
 }
 
-func (_c *VEXRuleRepository_Begin_Call) Return(dB shared.DB) *VEXRuleRepository_Begin_Call {
-	_c.Call.Return(dB)
+func (_c *VEXRuleRepository_Begin_Call) Return(v shared.DB) *VEXRuleRepository_Begin_Call {
+	_c.Call.Return(v)
 	return _c
 }
 
@@ -198,7 +189,7 @@ type VEXRuleRepository_Create_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - rule *models.VEXRule
-func (_e *VEXRuleRepository_Expecter) Create(ctx any, tx any, rule any) *VEXRuleRepository_Create_Call {
+func (_e *VEXRuleRepository_Expecter) Create(ctx interface{}, tx interface{}, rule interface{}) *VEXRuleRepository_Create_Call {
 	return &VEXRuleRepository_Create_Call{Call: _e.mock.On("Create", ctx, tx, rule)}
 }
 
@@ -261,7 +252,7 @@ type VEXRuleRepository_CreateIfNotExists_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - rules []models.VEXRule
-func (_e *VEXRuleRepository_Expecter) CreateIfNotExists(ctx any, tx any, rules any) *VEXRuleRepository_CreateIfNotExists_Call {
+func (_e *VEXRuleRepository_Expecter) CreateIfNotExists(ctx interface{}, tx interface{}, rules interface{}) *VEXRuleRepository_CreateIfNotExists_Call {
 	return &VEXRuleRepository_CreateIfNotExists_Call{Call: _e.mock.On("CreateIfNotExists", ctx, tx, rules)}
 }
 
@@ -324,7 +315,7 @@ type VEXRuleRepository_Delete_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - rule models.VEXRule
-func (_e *VEXRuleRepository_Expecter) Delete(ctx any, tx any, rule any) *VEXRuleRepository_Delete_Call {
+func (_e *VEXRuleRepository_Expecter) Delete(ctx interface{}, tx interface{}, rule interface{}) *VEXRuleRepository_Delete_Call {
 	return &VEXRuleRepository_Delete_Call{Call: _e.mock.On("Delete", ctx, tx, rule)}
 }
 
@@ -387,7 +378,7 @@ type VEXRuleRepository_DeleteBatch_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - rules []models.VEXRule
-func (_e *VEXRuleRepository_Expecter) DeleteBatch(ctx any, tx any, rules any) *VEXRuleRepository_DeleteBatch_Call {
+func (_e *VEXRuleRepository_Expecter) DeleteBatch(ctx interface{}, tx interface{}, rules interface{}) *VEXRuleRepository_DeleteBatch_Call {
 	return &VEXRuleRepository_DeleteBatch_Call{Call: _e.mock.On("DeleteBatch", ctx, tx, rules)}
 }
 
@@ -450,7 +441,7 @@ type VEXRuleRepository_DeleteByAssetID_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - assetID uuid.UUID
-func (_e *VEXRuleRepository_Expecter) DeleteByAssetID(ctx any, tx any, assetID any) *VEXRuleRepository_DeleteByAssetID_Call {
+func (_e *VEXRuleRepository_Expecter) DeleteByAssetID(ctx interface{}, tx interface{}, assetID interface{}) *VEXRuleRepository_DeleteByAssetID_Call {
 	return &VEXRuleRepository_DeleteByAssetID_Call{Call: _e.mock.On("DeleteByAssetID", ctx, tx, assetID)}
 }
 
@@ -488,16 +479,16 @@ func (_c *VEXRuleRepository_DeleteByAssetID_Call) RunAndReturn(run func(ctx cont
 }
 
 // DeleteUploadedDataset provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) DeleteUploadedDataset(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) error {
-	ret := _mock.Called(ctx, tx, assetID, dataset)
+func (_mock *VEXRuleRepository) DeleteUploadedDataset(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, datasetID uuid.UUID) error {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID, datasetID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for DeleteUploadedDataset")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string) error); ok {
-		r0 = returnFunc(ctx, tx, assetID, dataset)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID, datasetID)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -512,13 +503,15 @@ type VEXRuleRepository_DeleteUploadedDataset_Call struct {
 // DeleteUploadedDataset is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - assetID uuid.UUID
-//   - dataset string
-func (_e *VEXRuleRepository_Expecter) DeleteUploadedDataset(ctx any, tx any, assetID any, dataset any) *VEXRuleRepository_DeleteUploadedDataset_Call {
-	return &VEXRuleRepository_DeleteUploadedDataset_Call{Call: _e.mock.On("DeleteUploadedDataset", ctx, tx, assetID, dataset)}
+//   - organizationID uuid.UUID
+//   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
+//   - datasetID uuid.UUID
+func (_e *VEXRuleRepository_Expecter) DeleteUploadedDataset(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}, datasetID interface{}) *VEXRuleRepository_DeleteUploadedDataset_Call {
+	return &VEXRuleRepository_DeleteUploadedDataset_Call{Call: _e.mock.On("DeleteUploadedDataset", ctx, tx, organizationID, projectID, assetID, datasetID)}
 }
 
-func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string)) *VEXRuleRepository_DeleteUploadedDataset_Call {
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, datasetID uuid.UUID)) *VEXRuleRepository_DeleteUploadedDataset_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -532,15 +525,25 @@ func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Run(run func(ctx context
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 string
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg3 = args[3].(*uuid.UUID)
+		}
+		var arg4 *uuid.UUID
+		if args[4] != nil {
+			arg4 = args[4].(*uuid.UUID)
+		}
+		var arg5 uuid.UUID
+		if args[5] != nil {
+			arg5 = args[5].(uuid.UUID)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -551,7 +554,7 @@ func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) Return(err error) *VEXRu
 	return _c
 }
 
-func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string) error) *VEXRuleRepository_DeleteUploadedDataset_Call {
+func (_c *VEXRuleRepository_DeleteUploadedDataset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, datasetID uuid.UUID) error) *VEXRuleRepository_DeleteUploadedDataset_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -594,7 +597,7 @@ type VEXRuleRepository_FindByAssetAndVexSource_Call struct {
 //   - tx shared.DB
 //   - assetID uuid.UUID
 //   - vexSource string
-func (_e *VEXRuleRepository_Expecter) FindByAssetAndVexSource(ctx any, tx any, assetID any, vexSource any) *VEXRuleRepository_FindByAssetAndVexSource_Call {
+func (_e *VEXRuleRepository_Expecter) FindByAssetAndVexSource(ctx interface{}, tx interface{}, assetID interface{}, vexSource interface{}) *VEXRuleRepository_FindByAssetAndVexSource_Call {
 	return &VEXRuleRepository_FindByAssetAndVexSource_Call{Call: _e.mock.On("FindByAssetAndVexSource", ctx, tx, assetID, vexSource)}
 }
 
@@ -673,7 +676,7 @@ type VEXRuleRepository_FindByAssetID_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - assetID uuid.UUID
-func (_e *VEXRuleRepository_Expecter) FindByAssetID(ctx any, tx any, assetID any) *VEXRuleRepository_FindByAssetID_Call {
+func (_e *VEXRuleRepository_Expecter) FindByAssetID(ctx interface{}, tx interface{}, assetID interface{}) *VEXRuleRepository_FindByAssetID_Call {
 	return &VEXRuleRepository_FindByAssetID_Call{Call: _e.mock.On("FindByAssetID", ctx, tx, assetID)}
 }
 
@@ -749,7 +752,7 @@ type VEXRuleRepository_FindByAssetIDAndPackagePaged_Call struct {
 //   - pageInfo shared.PageInfo
 //   - search string
 //   - filterQuery []shared.FilterQuery
-func (_e *VEXRuleRepository_Expecter) FindByAssetIDAndPackagePaged(ctx any, tx any, assetID any, packageName any, pageInfo any, search any, filterQuery any) *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call {
+func (_e *VEXRuleRepository_Expecter) FindByAssetIDAndPackagePaged(ctx interface{}, tx interface{}, assetID interface{}, packageName interface{}, pageInfo interface{}, search interface{}, filterQuery interface{}) *VEXRuleRepository_FindByAssetIDAndPackagePaged_Call {
 	return &VEXRuleRepository_FindByAssetIDAndPackagePaged_Call{Call: _e.mock.On("FindByAssetIDAndPackagePaged", ctx, tx, assetID, packageName, pageInfo, search, filterQuery)}
 }
 
@@ -845,7 +848,7 @@ type VEXRuleRepository_FindByAssetIDPaged_Call struct {
 //   - search string
 //   - filterQuery []shared.FilterQuery
 //   - sortQuery []shared.SortQuery
-func (_e *VEXRuleRepository_Expecter) FindByAssetIDPaged(ctx any, tx any, assetID any, pageInfo any, search any, filterQuery any, sortQuery any) *VEXRuleRepository_FindByAssetIDPaged_Call {
+func (_e *VEXRuleRepository_Expecter) FindByAssetIDPaged(ctx interface{}, tx interface{}, assetID interface{}, pageInfo interface{}, search interface{}, filterQuery interface{}, sortQuery interface{}) *VEXRuleRepository_FindByAssetIDPaged_Call {
 	return &VEXRuleRepository_FindByAssetIDPaged_Call{Call: _e.mock.On("FindByAssetIDPaged", ctx, tx, assetID, pageInfo, search, filterQuery, sortQuery)}
 }
 
@@ -939,7 +942,7 @@ type VEXRuleRepository_FindByAssetIDs_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - assetIDs []uuid.UUID
-func (_e *VEXRuleRepository_Expecter) FindByAssetIDs(ctx any, tx any, assetIDs any) *VEXRuleRepository_FindByAssetIDs_Call {
+func (_e *VEXRuleRepository_Expecter) FindByAssetIDs(ctx interface{}, tx interface{}, assetIDs interface{}) *VEXRuleRepository_FindByAssetIDs_Call {
 	return &VEXRuleRepository_FindByAssetIDs_Call{Call: _e.mock.On("FindByAssetIDs", ctx, tx, assetIDs)}
 }
 
@@ -1011,7 +1014,7 @@ type VEXRuleRepository_FindByID_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - id string
-func (_e *VEXRuleRepository_Expecter) FindByID(ctx any, tx any, id any) *VEXRuleRepository_FindByID_Call {
+func (_e *VEXRuleRepository_Expecter) FindByID(ctx interface{}, tx interface{}, id interface{}) *VEXRuleRepository_FindByID_Call {
 	return &VEXRuleRepository_FindByID_Call{Call: _e.mock.On("FindByID", ctx, tx, id)}
 }
 
@@ -1049,8 +1052,8 @@ func (_c *VEXRuleRepository_FindByID_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // FindDatasetPackagesPaged provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindDatasetPackagesPaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
-	ret := _mock.Called(ctx, tx, assetID, dataset, pageInfo, search)
+func (_mock *VEXRuleRepository) FindDatasetPackagesPaged(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, datasetID uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error) {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID, datasetID, pageInfo, search)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindDatasetPackagesPaged")
@@ -1058,16 +1061,16 @@ func (_mock *VEXRuleRepository) FindDatasetPackagesPaged(ctx context.Context, tx
 
 	var r0 shared.Paged[dtos.Group]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string) (shared.Paged[dtos.Group], error)); ok {
-		return returnFunc(ctx, tx, assetID, dataset, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, shared.PageInfo, string) (shared.Paged[dtos.Group], error)); ok {
+		return returnFunc(ctx, tx, organizationID, projectID, assetID, datasetID, pageInfo, search)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string) shared.Paged[dtos.Group]); ok {
-		r0 = returnFunc(ctx, tx, assetID, dataset, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, shared.PageInfo, string) shared.Paged[dtos.Group]); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID, datasetID, pageInfo, search)
 	} else {
 		r0 = ret.Get(0).(shared.Paged[dtos.Group])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, string, shared.PageInfo, string) error); ok {
-		r1 = returnFunc(ctx, tx, assetID, dataset, pageInfo, search)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, shared.PageInfo, string) error); ok {
+		r1 = returnFunc(ctx, tx, organizationID, projectID, assetID, datasetID, pageInfo, search)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1082,15 +1085,17 @@ type VEXRuleRepository_FindDatasetPackagesPaged_Call struct {
 // FindDatasetPackagesPaged is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - assetID uuid.UUID
-//   - dataset string
+//   - organizationID uuid.UUID
+//   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
+//   - datasetID uuid.UUID
 //   - pageInfo shared.PageInfo
 //   - search string
-func (_e *VEXRuleRepository_Expecter) FindDatasetPackagesPaged(ctx any, tx any, assetID any, dataset any, pageInfo any, search any) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
-	return &VEXRuleRepository_FindDatasetPackagesPaged_Call{Call: _e.mock.On("FindDatasetPackagesPaged", ctx, tx, assetID, dataset, pageInfo, search)}
+func (_e *VEXRuleRepository_Expecter) FindDatasetPackagesPaged(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}, datasetID interface{}, pageInfo interface{}, search interface{}) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
+	return &VEXRuleRepository_FindDatasetPackagesPaged_Call{Call: _e.mock.On("FindDatasetPackagesPaged", ctx, tx, organizationID, projectID, assetID, datasetID, pageInfo, search)}
 }
 
-func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string)) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
+func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, datasetID uuid.UUID, pageInfo shared.PageInfo, search string)) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1104,17 +1109,25 @@ func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) Run(run func(ctx cont
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 string
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg3 = args[3].(*uuid.UUID)
 		}
-		var arg4 shared.PageInfo
+		var arg4 *uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].(shared.PageInfo)
+			arg4 = args[4].(*uuid.UUID)
 		}
-		var arg5 string
+		var arg5 uuid.UUID
 		if args[5] != nil {
-			arg5 = args[5].(string)
+			arg5 = args[5].(uuid.UUID)
+		}
+		var arg6 shared.PageInfo
+		if args[6] != nil {
+			arg6 = args[6].(shared.PageInfo)
+		}
+		var arg7 string
+		if args[7] != nil {
+			arg7 = args[7].(string)
 		}
 		run(
 			arg0,
@@ -1123,6 +1136,8 @@ func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) Run(run func(ctx cont
 			arg3,
 			arg4,
 			arg5,
+			arg6,
+			arg7,
 		)
 	})
 	return _c
@@ -1133,14 +1148,14 @@ func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) Return(paged shared.P
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error)) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
+func (_c *VEXRuleRepository_FindDatasetPackagesPaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, datasetID uuid.UUID, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.Group], error)) *VEXRuleRepository_FindDatasetPackagesPaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // FindDatasetRuleCandidates provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error) {
-	ret := _mock.Called(ctx, tx, assetIDs, vulnerabilities, firstElements)
+func (_mock *VEXRuleRepository) FindDatasetRuleCandidates(ctx context.Context, tx shared.DB, ownerIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error) {
+	ret := _mock.Called(ctx, tx, ownerIDs, vulnerabilities, firstElements)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindDatasetRuleCandidates")
@@ -1149,17 +1164,17 @@ func (_mock *VEXRuleRepository) FindDatasetRuleCandidates(ctx context.Context, t
 	var r0 []models.DatasetVEXRule
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, []string) ([]models.DatasetVEXRule, error)); ok {
-		return returnFunc(ctx, tx, assetIDs, vulnerabilities, firstElements)
+		return returnFunc(ctx, tx, ownerIDs, vulnerabilities, firstElements)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, []string) []models.DatasetVEXRule); ok {
-		r0 = returnFunc(ctx, tx, assetIDs, vulnerabilities, firstElements)
+		r0 = returnFunc(ctx, tx, ownerIDs, vulnerabilities, firstElements)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]models.DatasetVEXRule)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, []string, []string) error); ok {
-		r1 = returnFunc(ctx, tx, assetIDs, vulnerabilities, firstElements)
+		r1 = returnFunc(ctx, tx, ownerIDs, vulnerabilities, firstElements)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1174,14 +1189,14 @@ type VEXRuleRepository_FindDatasetRuleCandidates_Call struct {
 // FindDatasetRuleCandidates is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - assetIDs []uuid.UUID
+//   - ownerIDs []uuid.UUID
 //   - vulnerabilities []string
 //   - firstElements []string
-func (_e *VEXRuleRepository_Expecter) FindDatasetRuleCandidates(ctx any, tx any, assetIDs any, vulnerabilities any, firstElements any) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
-	return &VEXRuleRepository_FindDatasetRuleCandidates_Call{Call: _e.mock.On("FindDatasetRuleCandidates", ctx, tx, assetIDs, vulnerabilities, firstElements)}
+func (_e *VEXRuleRepository_Expecter) FindDatasetRuleCandidates(ctx interface{}, tx interface{}, ownerIDs interface{}, vulnerabilities interface{}, firstElements interface{}) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+	return &VEXRuleRepository_FindDatasetRuleCandidates_Call{Call: _e.mock.On("FindDatasetRuleCandidates", ctx, tx, ownerIDs, vulnerabilities, firstElements)}
 }
 
-func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) Run(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) Run(run func(ctx context.Context, tx shared.DB, ownerIDs []uuid.UUID, vulnerabilities []string, firstElements []string)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1219,14 +1234,88 @@ func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) Return(datasetVEXRul
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+func (_c *VEXRuleRepository_FindDatasetRuleCandidates_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, ownerIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error)) *VEXRuleRepository_FindDatasetRuleCandidates_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FindDatasetRuleOwners provides a mock function for the type VEXRuleRepository
+func (_mock *VEXRuleRepository) FindDatasetRuleOwners(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
+	ret := _mock.Called(ctx, tx, assetIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindDatasetRuleOwners")
+	}
+
+	var r0 map[uuid.UUID][]uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error)); ok {
+		return returnFunc(ctx, tx, assetIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) map[uuid.UUID][]uuid.UUID); ok {
+		r0 = returnFunc(ctx, tx, assetIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID][]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, assetIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// VEXRuleRepository_FindDatasetRuleOwners_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindDatasetRuleOwners'
+type VEXRuleRepository_FindDatasetRuleOwners_Call struct {
+	*mock.Call
+}
+
+// FindDatasetRuleOwners is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - assetIDs []uuid.UUID
+func (_e *VEXRuleRepository_Expecter) FindDatasetRuleOwners(ctx interface{}, tx interface{}, assetIDs interface{}) *VEXRuleRepository_FindDatasetRuleOwners_Call {
+	return &VEXRuleRepository_FindDatasetRuleOwners_Call{Call: _e.mock.On("FindDatasetRuleOwners", ctx, tx, assetIDs)}
+}
+
+func (_c *VEXRuleRepository_FindDatasetRuleOwners_Call) Run(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID)) *VEXRuleRepository_FindDatasetRuleOwners_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRepository_FindDatasetRuleOwners_Call) Return(uUIDToUUIDs map[uuid.UUID][]uuid.UUID, err error) *VEXRuleRepository_FindDatasetRuleOwners_Call {
+	_c.Call.Return(uUIDToUUIDs, err)
+	return _c
+}
+
+func (_c *VEXRuleRepository_FindDatasetRuleOwners_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error)) *VEXRuleRepository_FindDatasetRuleOwners_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // FindDatasetRulesByPackagePaged provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error) {
-	ret := _mock.Called(ctx, tx, assetID, dataset, packageName, pageInfo, search)
+func (_mock *VEXRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, datasetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error) {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID, datasetID, packageName, pageInfo, search)
 
 	if len(ret) == 0 {
 		panic("no return value specified for FindDatasetRulesByPackagePaged")
@@ -1234,16 +1323,16 @@ func (_mock *VEXRuleRepository) FindDatasetRulesByPackagePaged(ctx context.Conte
 
 	var r0 shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, string, shared.PageInfo, string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)); ok {
-		return returnFunc(ctx, tx, assetID, dataset, packageName, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, string, shared.PageInfo, string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)); ok {
+		return returnFunc(ctx, tx, organizationID, projectID, assetID, datasetID, packageName, pageInfo, search)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, string, string, shared.PageInfo, string) shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]]); ok {
-		r0 = returnFunc(ctx, tx, assetID, dataset, packageName, pageInfo, search)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, string, shared.PageInfo, string) shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]]); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID, datasetID, packageName, pageInfo, search)
 	} else {
 		r0 = ret.Get(0).(shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]])
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, string, string, shared.PageInfo, string) error); ok {
-		r1 = returnFunc(ctx, tx, assetID, dataset, packageName, pageInfo, search)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID, uuid.UUID, string, shared.PageInfo, string) error); ok {
+		r1 = returnFunc(ctx, tx, organizationID, projectID, assetID, datasetID, packageName, pageInfo, search)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1258,16 +1347,18 @@ type VEXRuleRepository_FindDatasetRulesByPackagePaged_Call struct {
 // FindDatasetRulesByPackagePaged is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - assetID uuid.UUID
-//   - dataset string
+//   - organizationID uuid.UUID
+//   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
+//   - datasetID uuid.UUID
 //   - packageName string
 //   - pageInfo shared.PageInfo
 //   - search string
-func (_e *VEXRuleRepository_Expecter) FindDatasetRulesByPackagePaged(ctx any, tx any, assetID any, dataset any, packageName any, pageInfo any, search any) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
-	return &VEXRuleRepository_FindDatasetRulesByPackagePaged_Call{Call: _e.mock.On("FindDatasetRulesByPackagePaged", ctx, tx, assetID, dataset, packageName, pageInfo, search)}
+func (_e *VEXRuleRepository_Expecter) FindDatasetRulesByPackagePaged(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}, datasetID interface{}, packageName interface{}, pageInfo interface{}, search interface{}) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
+	return &VEXRuleRepository_FindDatasetRulesByPackagePaged_Call{Call: _e.mock.On("FindDatasetRulesByPackagePaged", ctx, tx, organizationID, projectID, assetID, datasetID, packageName, pageInfo, search)}
 }
 
-func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string)) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
+func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, datasetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string)) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1281,21 +1372,29 @@ func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) Run(run func(ct
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 string
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].(string)
+			arg3 = args[3].(*uuid.UUID)
 		}
-		var arg4 string
+		var arg4 *uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].(string)
+			arg4 = args[4].(*uuid.UUID)
 		}
-		var arg5 shared.PageInfo
+		var arg5 uuid.UUID
 		if args[5] != nil {
-			arg5 = args[5].(shared.PageInfo)
+			arg5 = args[5].(uuid.UUID)
 		}
 		var arg6 string
 		if args[6] != nil {
 			arg6 = args[6].(string)
+		}
+		var arg7 shared.PageInfo
+		if args[7] != nil {
+			arg7 = args[7].(shared.PageInfo)
+		}
+		var arg8 string
+		if args[8] != nil {
+			arg8 = args[8].(string)
 		}
 		run(
 			arg0,
@@ -1305,6 +1404,8 @@ func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) Run(run func(ct
 			arg4,
 			arg5,
 			arg6,
+			arg7,
+			arg8,
 		)
 	})
 	return _c
@@ -1315,93 +1416,7 @@ func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) Return(paged sh
 	return _c
 }
 
-func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, dataset string, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// FindDatasetRulesOfAssets provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindDatasetRulesOfAssets(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error) {
-	ret := _mock.Called(ctx, tx, assetIDs, datasets, vulnerabilities)
-
-	if len(ret) == 0 {
-		panic("no return value specified for FindDatasetRulesOfAssets")
-	}
-
-	var r0 []models.DatasetVEXRule
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, []string) ([]models.DatasetVEXRule, error)); ok {
-		return returnFunc(ctx, tx, assetIDs, datasets, vulnerabilities)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID, []string, []string) []models.DatasetVEXRule); ok {
-		r0 = returnFunc(ctx, tx, assetIDs, datasets, vulnerabilities)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]models.DatasetVEXRule)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID, []string, []string) error); ok {
-		r1 = returnFunc(ctx, tx, assetIDs, datasets, vulnerabilities)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// VEXRuleRepository_FindDatasetRulesOfAssets_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindDatasetRulesOfAssets'
-type VEXRuleRepository_FindDatasetRulesOfAssets_Call struct {
-	*mock.Call
-}
-
-// FindDatasetRulesOfAssets is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - assetIDs []uuid.UUID
-//   - datasets []string
-//   - vulnerabilities []string
-func (_e *VEXRuleRepository_Expecter) FindDatasetRulesOfAssets(ctx any, tx any, assetIDs any, datasets any, vulnerabilities any) *VEXRuleRepository_FindDatasetRulesOfAssets_Call {
-	return &VEXRuleRepository_FindDatasetRulesOfAssets_Call{Call: _e.mock.On("FindDatasetRulesOfAssets", ctx, tx, assetIDs, datasets, vulnerabilities)}
-}
-
-func (_c *VEXRuleRepository_FindDatasetRulesOfAssets_Call) Run(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string)) *VEXRuleRepository_FindDatasetRulesOfAssets_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 []uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].([]uuid.UUID)
-		}
-		var arg3 []string
-		if args[3] != nil {
-			arg3 = args[3].([]string)
-		}
-		var arg4 []string
-		if args[4] != nil {
-			arg4 = args[4].([]string)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-			arg4,
-		)
-	})
-	return _c
-}
-
-func (_c *VEXRuleRepository_FindDatasetRulesOfAssets_Call) Return(datasetVEXRules []models.DatasetVEXRule, err error) *VEXRuleRepository_FindDatasetRulesOfAssets_Call {
-	_c.Call.Return(datasetVEXRules, err)
-	return _c
-}
-
-func (_c *VEXRuleRepository_FindDatasetRulesOfAssets_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)) *VEXRuleRepository_FindDatasetRulesOfAssets_Call {
+func (_c *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID, datasetID uuid.UUID, packageName string, pageInfo shared.PageInfo, search string) (shared.Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)) *VEXRuleRepository_FindDatasetRulesByPackagePaged_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1443,7 +1458,7 @@ type VEXRuleRepository_FindOpenVexRulesByAssetIDs_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - assetIDs []uuid.UUID
-func (_e *VEXRuleRepository_Expecter) FindOpenVexRulesByAssetIDs(ctx any, tx any, assetIDs any) *VEXRuleRepository_FindOpenVexRulesByAssetIDs_Call {
+func (_e *VEXRuleRepository_Expecter) FindOpenVexRulesByAssetIDs(ctx interface{}, tx interface{}, assetIDs interface{}) *VEXRuleRepository_FindOpenVexRulesByAssetIDs_Call {
 	return &VEXRuleRepository_FindOpenVexRulesByAssetIDs_Call{Call: _e.mock.On("FindOpenVexRulesByAssetIDs", ctx, tx, assetIDs)}
 }
 
@@ -1518,7 +1533,7 @@ type VEXRuleRepository_FindPackagesByAssetIDPaged_Call struct {
 //   - pageInfo shared.PageInfo
 //   - search string
 //   - filterQuery []shared.FilterQuery
-func (_e *VEXRuleRepository_Expecter) FindPackagesByAssetIDPaged(ctx any, tx any, assetID any, pageInfo any, search any, filterQuery any) *VEXRuleRepository_FindPackagesByAssetIDPaged_Call {
+func (_e *VEXRuleRepository_Expecter) FindPackagesByAssetIDPaged(ctx interface{}, tx interface{}, assetID interface{}, pageInfo interface{}, search interface{}, filterQuery interface{}) *VEXRuleRepository_FindPackagesByAssetIDPaged_Call {
 	return &VEXRuleRepository_FindPackagesByAssetIDPaged_Call{Call: _e.mock.On("FindPackagesByAssetIDPaged", ctx, tx, assetID, pageInfo, search, filterQuery)}
 }
 
@@ -1570,80 +1585,6 @@ func (_c *VEXRuleRepository_FindPackagesByAssetIDPaged_Call) RunAndReturn(run fu
 	return _c
 }
 
-// FindRecommendedByAssetIDs provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) FindRecommendedByAssetIDs(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID) ([]models.VEXRule, error) {
-	ret := _mock.Called(ctx, tx, assetIDs)
-
-	if len(ret) == 0 {
-		panic("no return value specified for FindRecommendedByAssetIDs")
-	}
-
-	var r0 []models.VEXRule
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) ([]models.VEXRule, error)); ok {
-		return returnFunc(ctx, tx, assetIDs)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, []uuid.UUID) []models.VEXRule); ok {
-		r0 = returnFunc(ctx, tx, assetIDs)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]models.VEXRule)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, []uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, tx, assetIDs)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// VEXRuleRepository_FindRecommendedByAssetIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindRecommendedByAssetIDs'
-type VEXRuleRepository_FindRecommendedByAssetIDs_Call struct {
-	*mock.Call
-}
-
-// FindRecommendedByAssetIDs is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - assetIDs []uuid.UUID
-func (_e *VEXRuleRepository_Expecter) FindRecommendedByAssetIDs(ctx any, tx any, assetIDs any) *VEXRuleRepository_FindRecommendedByAssetIDs_Call {
-	return &VEXRuleRepository_FindRecommendedByAssetIDs_Call{Call: _e.mock.On("FindRecommendedByAssetIDs", ctx, tx, assetIDs)}
-}
-
-func (_c *VEXRuleRepository_FindRecommendedByAssetIDs_Call) Run(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID)) *VEXRuleRepository_FindRecommendedByAssetIDs_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 []uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].([]uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *VEXRuleRepository_FindRecommendedByAssetIDs_Call) Return(vEXRules []models.VEXRule, err error) *VEXRuleRepository_FindRecommendedByAssetIDs_Call {
-	_c.Call.Return(vEXRules, err)
-	return _c
-}
-
-func (_c *VEXRuleRepository_FindRecommendedByAssetIDs_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)) *VEXRuleRepository_FindRecommendedByAssetIDs_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // FindVulnerabilitiesOfChangedDatasetRules provides a mock function for the type VEXRuleRepository
 func (_mock *VEXRuleRepository) FindVulnerabilitiesOfChangedDatasetRules(ctx context.Context, tx shared.DB, changedSince time.Time) ([]string, error) {
 	ret := _mock.Called(ctx, tx, changedSince)
@@ -1681,7 +1622,7 @@ type VEXRuleRepository_FindVulnerabilitiesOfChangedDatasetRules_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - changedSince time.Time
-func (_e *VEXRuleRepository_Expecter) FindVulnerabilitiesOfChangedDatasetRules(ctx any, tx any, changedSince any) *VEXRuleRepository_FindVulnerabilitiesOfChangedDatasetRules_Call {
+func (_e *VEXRuleRepository_Expecter) FindVulnerabilitiesOfChangedDatasetRules(ctx interface{}, tx interface{}, changedSince interface{}) *VEXRuleRepository_FindVulnerabilitiesOfChangedDatasetRules_Call {
 	return &VEXRuleRepository_FindVulnerabilitiesOfChangedDatasetRules_Call{Call: _e.mock.On("FindVulnerabilitiesOfChangedDatasetRules", ctx, tx, changedSince)}
 }
 
@@ -1745,7 +1686,7 @@ type VEXRuleRepository_GetDB_Call struct {
 // GetDB is a helper method to define mock.On call
 //   - ctx context.Context
 //   - db shared.DB
-func (_e *VEXRuleRepository_Expecter) GetDB(ctx any, db any) *VEXRuleRepository_GetDB_Call {
+func (_e *VEXRuleRepository_Expecter) GetDB(ctx interface{}, db interface{}) *VEXRuleRepository_GetDB_Call {
 	return &VEXRuleRepository_GetDB_Call{Call: _e.mock.On("GetDB", ctx, db)}
 }
 
@@ -1767,8 +1708,8 @@ func (_c *VEXRuleRepository_GetDB_Call) Run(run func(ctx context.Context, db sha
 	return _c
 }
 
-func (_c *VEXRuleRepository_GetDB_Call) Return(dB shared.DB) *VEXRuleRepository_GetDB_Call {
-	_c.Call.Return(dB)
+func (_c *VEXRuleRepository_GetDB_Call) Return(v shared.DB) *VEXRuleRepository_GetDB_Call {
+	_c.Call.Return(v)
 	return _c
 }
 
@@ -1778,8 +1719,8 @@ func (_c *VEXRuleRepository_GetDB_Call) RunAndReturn(run func(ctx context.Contex
 }
 
 // ListDatasets provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) ListDatasets(ctx context.Context, tx shared.DB, assetID uuid.UUID) ([]dtos.VEXDataset, error) {
-	ret := _mock.Called(ctx, tx, assetID)
+func (_mock *VEXRuleRepository) ListDatasets(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]dtos.VEXDataset, error) {
+	ret := _mock.Called(ctx, tx, organizationID, projectID, assetID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListDatasets")
@@ -1787,18 +1728,18 @@ func (_mock *VEXRuleRepository) ListDatasets(ctx context.Context, tx shared.DB, 
 
 	var r0 []dtos.VEXDataset
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) ([]dtos.VEXDataset, error)); ok {
-		return returnFunc(ctx, tx, assetID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) ([]dtos.VEXDataset, error)); ok {
+		return returnFunc(ctx, tx, organizationID, projectID, assetID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID) []dtos.VEXDataset); ok {
-		r0 = returnFunc(ctx, tx, assetID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) []dtos.VEXDataset); ok {
+		r0 = returnFunc(ctx, tx, organizationID, projectID, assetID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]dtos.VEXDataset)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, tx, assetID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, shared.DB, uuid.UUID, *uuid.UUID, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, tx, organizationID, projectID, assetID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1813,12 +1754,14 @@ type VEXRuleRepository_ListDatasets_Call struct {
 // ListDatasets is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tx shared.DB
-//   - assetID uuid.UUID
-func (_e *VEXRuleRepository_Expecter) ListDatasets(ctx any, tx any, assetID any) *VEXRuleRepository_ListDatasets_Call {
-	return &VEXRuleRepository_ListDatasets_Call{Call: _e.mock.On("ListDatasets", ctx, tx, assetID)}
+//   - organizationID uuid.UUID
+//   - projectID *uuid.UUID
+//   - assetID *uuid.UUID
+func (_e *VEXRuleRepository_Expecter) ListDatasets(ctx interface{}, tx interface{}, organizationID interface{}, projectID interface{}, assetID interface{}) *VEXRuleRepository_ListDatasets_Call {
+	return &VEXRuleRepository_ListDatasets_Call{Call: _e.mock.On("ListDatasets", ctx, tx, organizationID, projectID, assetID)}
 }
 
-func (_c *VEXRuleRepository_ListDatasets_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID)) *VEXRuleRepository_ListDatasets_Call {
+func (_c *VEXRuleRepository_ListDatasets_Call) Run(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID)) *VEXRuleRepository_ListDatasets_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1832,147 +1775,13 @@ func (_c *VEXRuleRepository_ListDatasets_Call) Run(run func(ctx context.Context,
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *VEXRuleRepository_ListDatasets_Call) Return(vEXDatasets []dtos.VEXDataset, err error) *VEXRuleRepository_ListDatasets_Call {
-	_c.Call.Return(vEXDatasets, err)
-	return _c
-}
-
-func (_c *VEXRuleRepository_ListDatasets_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID) ([]dtos.VEXDataset, error)) *VEXRuleRepository_ListDatasets_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// MarkAsRecommended provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) MarkAsRecommended(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasets []string) error {
-	ret := _mock.Called(ctx, tx, assetID, datasets)
-
-	if len(ret) == 0 {
-		panic("no return value specified for MarkAsRecommended")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, []string) error); ok {
-		r0 = returnFunc(ctx, tx, assetID, datasets)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// VEXRuleRepository_MarkAsRecommended_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkAsRecommended'
-type VEXRuleRepository_MarkAsRecommended_Call struct {
-	*mock.Call
-}
-
-// MarkAsRecommended is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - assetID uuid.UUID
-//   - datasets []string
-func (_e *VEXRuleRepository_Expecter) MarkAsRecommended(ctx any, tx any, assetID any, datasets any) *VEXRuleRepository_MarkAsRecommended_Call {
-	return &VEXRuleRepository_MarkAsRecommended_Call{Call: _e.mock.On("MarkAsRecommended", ctx, tx, assetID, datasets)}
-}
-
-func (_c *VEXRuleRepository_MarkAsRecommended_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasets []string)) *VEXRuleRepository_MarkAsRecommended_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 []string
+		var arg3 *uuid.UUID
 		if args[3] != nil {
-			arg3 = args[3].([]string)
+			arg3 = args[3].(*uuid.UUID)
 		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-		)
-	})
-	return _c
-}
-
-func (_c *VEXRuleRepository_MarkAsRecommended_Call) Return(err error) *VEXRuleRepository_MarkAsRecommended_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *VEXRuleRepository_MarkAsRecommended_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasets []string) error) *VEXRuleRepository_MarkAsRecommended_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// ReplaceDocumentDatasets provides a mock function for the type VEXRuleRepository
-func (_mock *VEXRuleRepository) ReplaceDocumentDatasets(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error {
-	ret := _mock.Called(ctx, tx, assetID, datasets, rules)
-
-	if len(ret) == 0 {
-		panic("no return value specified for ReplaceDocumentDatasets")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, []string, []models.DatasetVEXRule) error); ok {
-		r0 = returnFunc(ctx, tx, assetID, datasets, rules)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// VEXRuleRepository_ReplaceDocumentDatasets_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceDocumentDatasets'
-type VEXRuleRepository_ReplaceDocumentDatasets_Call struct {
-	*mock.Call
-}
-
-// ReplaceDocumentDatasets is a helper method to define mock.On call
-//   - ctx context.Context
-//   - tx shared.DB
-//   - assetID uuid.UUID
-//   - datasets []string
-//   - rules []models.DatasetVEXRule
-func (_e *VEXRuleRepository_Expecter) ReplaceDocumentDatasets(ctx any, tx any, assetID any, datasets any, rules any) *VEXRuleRepository_ReplaceDocumentDatasets_Call {
-	return &VEXRuleRepository_ReplaceDocumentDatasets_Call{Call: _e.mock.On("ReplaceDocumentDatasets", ctx, tx, assetID, datasets, rules)}
-}
-
-func (_c *VEXRuleRepository_ReplaceDocumentDatasets_Call) Run(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule)) *VEXRuleRepository_ReplaceDocumentDatasets_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 shared.DB
-		if args[1] != nil {
-			arg1 = args[1].(shared.DB)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 []string
-		if args[3] != nil {
-			arg3 = args[3].([]string)
-		}
-		var arg4 []models.DatasetVEXRule
+		var arg4 *uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].([]models.DatasetVEXRule)
+			arg4 = args[4].(*uuid.UUID)
 		}
 		run(
 			arg0,
@@ -1985,12 +1794,81 @@ func (_c *VEXRuleRepository_ReplaceDocumentDatasets_Call) Run(run func(ctx conte
 	return _c
 }
 
-func (_c *VEXRuleRepository_ReplaceDocumentDatasets_Call) Return(err error) *VEXRuleRepository_ReplaceDocumentDatasets_Call {
+func (_c *VEXRuleRepository_ListDatasets_Call) Return(vEXDatasets []dtos.VEXDataset, err error) *VEXRuleRepository_ListDatasets_Call {
+	_c.Call.Return(vEXDatasets, err)
+	return _c
+}
+
+func (_c *VEXRuleRepository_ListDatasets_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, assetID *uuid.UUID) ([]dtos.VEXDataset, error)) *VEXRuleRepository_ListDatasets_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReplaceDatasetRules provides a mock function for the type VEXRuleRepository
+func (_mock *VEXRuleRepository) ReplaceDatasetRules(ctx context.Context, tx shared.DB, datasetID uuid.UUID, rules []models.DatasetVEXRule) error {
+	ret := _mock.Called(ctx, tx, datasetID, rules)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReplaceDatasetRules")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, uuid.UUID, []models.DatasetVEXRule) error); ok {
+		r0 = returnFunc(ctx, tx, datasetID, rules)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// VEXRuleRepository_ReplaceDatasetRules_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceDatasetRules'
+type VEXRuleRepository_ReplaceDatasetRules_Call struct {
+	*mock.Call
+}
+
+// ReplaceDatasetRules is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - datasetID uuid.UUID
+//   - rules []models.DatasetVEXRule
+func (_e *VEXRuleRepository_Expecter) ReplaceDatasetRules(ctx interface{}, tx interface{}, datasetID interface{}, rules interface{}) *VEXRuleRepository_ReplaceDatasetRules_Call {
+	return &VEXRuleRepository_ReplaceDatasetRules_Call{Call: _e.mock.On("ReplaceDatasetRules", ctx, tx, datasetID, rules)}
+}
+
+func (_c *VEXRuleRepository_ReplaceDatasetRules_Call) Run(run func(ctx context.Context, tx shared.DB, datasetID uuid.UUID, rules []models.DatasetVEXRule)) *VEXRuleRepository_ReplaceDatasetRules_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 []models.DatasetVEXRule
+		if args[3] != nil {
+			arg3 = args[3].([]models.DatasetVEXRule)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRepository_ReplaceDatasetRules_Call) Return(err error) *VEXRuleRepository_ReplaceDatasetRules_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *VEXRuleRepository_ReplaceDocumentDatasets_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error) *VEXRuleRepository_ReplaceDocumentDatasets_Call {
+func (_c *VEXRuleRepository_ReplaceDatasetRules_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, datasetID uuid.UUID, rules []models.DatasetVEXRule) error) *VEXRuleRepository_ReplaceDatasetRules_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -2021,7 +1899,7 @@ type VEXRuleRepository_Update_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - rule *models.VEXRule
-func (_e *VEXRuleRepository_Expecter) Update(ctx any, tx any, rule any) *VEXRuleRepository_Update_Call {
+func (_e *VEXRuleRepository_Expecter) Update(ctx interface{}, tx interface{}, rule interface{}) *VEXRuleRepository_Update_Call {
 	return &VEXRuleRepository_Update_Call{Call: _e.mock.On("Update", ctx, tx, rule)}
 }
 
@@ -2084,7 +1962,7 @@ type VEXRuleRepository_Upsert_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - rule *models.VEXRule
-func (_e *VEXRuleRepository_Expecter) Upsert(ctx any, tx any, rule any) *VEXRuleRepository_Upsert_Call {
+func (_e *VEXRuleRepository_Expecter) Upsert(ctx interface{}, tx interface{}, rule interface{}) *VEXRuleRepository_Upsert_Call {
 	return &VEXRuleRepository_Upsert_Call{Call: _e.mock.On("Upsert", ctx, tx, rule)}
 }
 
@@ -2147,7 +2025,7 @@ type VEXRuleRepository_UpsertBatch_Call struct {
 //   - ctx context.Context
 //   - tx shared.DB
 //   - rules []models.VEXRule
-func (_e *VEXRuleRepository_Expecter) UpsertBatch(ctx any, tx any, rules any) *VEXRuleRepository_UpsertBatch_Call {
+func (_e *VEXRuleRepository_Expecter) UpsertBatch(ctx interface{}, tx interface{}, rules interface{}) *VEXRuleRepository_UpsertBatch_Call {
 	return &VEXRuleRepository_UpsertBatch_Call{Call: _e.mock.On("UpsertBatch", ctx, tx, rules)}
 }
 
@@ -2180,6 +2058,69 @@ func (_c *VEXRuleRepository_UpsertBatch_Call) Return(err error) *VEXRuleReposito
 }
 
 func (_c *VEXRuleRepository_UpsertBatch_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, rules []models.VEXRule) error) *VEXRuleRepository_UpsertBatch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpsertDataset provides a mock function for the type VEXRuleRepository
+func (_mock *VEXRuleRepository) UpsertDataset(ctx context.Context, tx shared.DB, dataset *models.VEXDataset) error {
+	ret := _mock.Called(ctx, tx, dataset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpsertDataset")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, shared.DB, *models.VEXDataset) error); ok {
+		r0 = returnFunc(ctx, tx, dataset)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// VEXRuleRepository_UpsertDataset_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpsertDataset'
+type VEXRuleRepository_UpsertDataset_Call struct {
+	*mock.Call
+}
+
+// UpsertDataset is a helper method to define mock.On call
+//   - ctx context.Context
+//   - tx shared.DB
+//   - dataset *models.VEXDataset
+func (_e *VEXRuleRepository_Expecter) UpsertDataset(ctx interface{}, tx interface{}, dataset interface{}) *VEXRuleRepository_UpsertDataset_Call {
+	return &VEXRuleRepository_UpsertDataset_Call{Call: _e.mock.On("UpsertDataset", ctx, tx, dataset)}
+}
+
+func (_c *VEXRuleRepository_UpsertDataset_Call) Run(run func(ctx context.Context, tx shared.DB, dataset *models.VEXDataset)) *VEXRuleRepository_UpsertDataset_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 shared.DB
+		if args[1] != nil {
+			arg1 = args[1].(shared.DB)
+		}
+		var arg2 *models.VEXDataset
+		if args[2] != nil {
+			arg2 = args[2].(*models.VEXDataset)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *VEXRuleRepository_UpsertDataset_Call) Return(err error) *VEXRuleRepository_UpsertDataset_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *VEXRuleRepository_UpsertDataset_Call) RunAndReturn(run func(ctx context.Context, tx shared.DB, dataset *models.VEXDataset) error) *VEXRuleRepository_UpsertDataset_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -45,6 +45,9 @@ func NewProjectRouter(
 	logController *controllers.LogController,
 	labelController *controllers.LabelController,
 	teamController *controllers.TeamController,
+	scanController *controllers.ScanController,
+	vexRuleController *controllers.VEXRuleController,
+	externalReferenceController *controllers.ExternalReferenceController,
 ) ProjectRouter {
 	/**
 	Project scoped router
@@ -112,6 +115,15 @@ func NewProjectRouter(
 	projectUpdateAccessControlRequired.POST("/members/", projectController.InviteMembers)
 	projectUpdateAccessControlRequired.POST("/pats/", patController.CreateForProject)
 	projectUpdateAccessControlRequired.POST("/labels/", labelController.Create)
+	projectUpdateAccessControlRequired.POST("/vex/", scanController.UploadVEX)
+	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/", vexRuleController.ListDatasets)
+	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/:datasetID/packages/", vexRuleController.ListDatasetPackages)
+	projectUpdateAccessControlRequired.GET("/vex-rules/datasets/:datasetID/packages/vulns/", vexRuleController.ListDatasetRulesByPackage)
+	projectUpdateAccessControlRequired.DELETE("/vex-rules/datasets/:datasetID/", vexRuleController.DeleteUploadedDataset)
+	projectUpdateAccessControlRequired.GET("/external-references/", externalReferenceController.List)
+	projectUpdateAccessControlRequired.POST("/external-references/", externalReferenceController.Create)
+	projectUpdateAccessControlRequired.POST("/external-references/sync/", externalReferenceController.Sync)
+	projectUpdateAccessControlRequired.DELETE("/external-references/:url/", externalReferenceController.Delete)
 	projectUpdateAccessControlRequired.GET("/pats/", patController.ListByProject)
 
 	projectUpdateAccessControlRequired.DELETE("/integrations/webhook/:id/", webhookIntegration.ProjectDelete)

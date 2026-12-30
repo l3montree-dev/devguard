@@ -52,6 +52,9 @@ func NewOrgRouter(
 	assetRepository shared.AssetRepository,
 	labelController *controllers.LabelController,
 	teamController *controllers.TeamController,
+	scanController *controllers.ScanController,
+	vexRuleController *controllers.VEXRuleController,
+	externalReferenceController *controllers.ExternalReferenceController,
 ) OrgRouter {
 	/**
 	Organization router
@@ -152,6 +155,15 @@ func NewOrgRouter(
 	organizationUpdateAccessControlRequired.POST("/integrations/gitlab/test-and-save/", integrationController.TestAndSaveGitlabIntegration)
 	organizationUpdateAccessControlRequired.POST("/pats/", patController.CreateForOrg)
 	organizationUpdateAccessControlRequired.POST("/labels/", labelController.Create)
+	organizationUpdateAccessControlRequired.POST("/vex/", scanController.UploadVEX)
+	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/", vexRuleController.ListDatasets)
+	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/:datasetID/packages/", vexRuleController.ListDatasetPackages)
+	organizationUpdateAccessControlRequired.GET("/vex-rules/datasets/:datasetID/packages/vulns/", vexRuleController.ListDatasetRulesByPackage)
+	organizationUpdateAccessControlRequired.DELETE("/vex-rules/datasets/:datasetID/", vexRuleController.DeleteUploadedDataset)
+	organizationUpdateAccessControlRequired.GET("/external-references/", externalReferenceController.List)
+	organizationUpdateAccessControlRequired.POST("/external-references/", externalReferenceController.Create)
+	organizationUpdateAccessControlRequired.POST("/external-references/sync/", externalReferenceController.Sync)
+	organizationUpdateAccessControlRequired.DELETE("/external-references/:url/", externalReferenceController.Delete)
 	organizationUpdateAccessControlRequired.POST("/teams/", teamController.Create)
 	organizationUpdateAccessControlRequired.POST("/teams/:teamID/members/", teamController.AddMembers)
 

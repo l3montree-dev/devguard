@@ -105,7 +105,7 @@ const dataTransferTestCVEID = "CVE-2026-0001"
 
 // creates at least one row in every table of services.TablesToSync, all reachable from the returned org
 func (f *TestFixture) CreateTestData() (models.Org, error) {
-	org, _, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
+	org, project, asset, assetVersion := f.CreateOrgProjectAssetAndVersion()
 
 	// fills artifacts, sboms, sbom_merkle_nodes and sbom_merkle_edges
 	if err := seedDirectDependencies(f.DB, assetVersion, "test-artifact", "pkg:npm/test-component@1.0.0"); err != nil {
@@ -135,8 +135,8 @@ func (f *TestFixture) CreateTestData() (models.Org, error) {
 		return org, err
 	}
 
-	externalReference := models.ExternalReference{AssetID: asset.ID, URL: "https://example.com/vex.json", Type: dtos.ExternalReferenceTypeOpenVEX}
-	if err := f.DB.Create(&externalReference).Error; err != nil {
+	externalReference := models.ExternalReference{URL: "https://example.com/vex.json", Type: dtos.ExternalReferenceTypeOpenVEX}
+	if err := f.App.ExternalReferenceRepository.Create(context.Background(), nil, org.ID, &project.ID, &asset.ID, &externalReference); err != nil {
 		return org, err
 	}
 
@@ -287,6 +287,7 @@ var dataTransferExportedTables = []string{
 	"sboms",
 	"asset_vex_rules",
 	"dataset_vex_rules",
+	"vex_datasets",
 	"vuln_events",
 }
 

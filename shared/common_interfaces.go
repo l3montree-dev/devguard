@@ -406,22 +406,21 @@ type VEXRuleRepository interface {
 	FindByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	CreateIfNotExists(ctx context.Context, tx DB, rules []models.VEXRule) error
-	FindRecommendedByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
-	MarkAsRecommended(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string) error
-	FindDatasetRulesOfAssets(ctx context.Context, tx DB, assetIDs []uuid.UUID, datasets []string, vulnerabilities []string) ([]models.DatasetVEXRule, error)
-	ReplaceDocumentDatasets(ctx context.Context, tx DB, assetID uuid.UUID, datasets []string, rules []models.DatasetVEXRule) error
-	DeleteUploadedDataset(ctx context.Context, tx DB, assetID uuid.UUID, dataset string) error
+	FindDatasetRuleOwners(ctx context.Context, tx DB, assetIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error)
+	UpsertDataset(ctx context.Context, tx DB, dataset *models.VEXDataset) error
+	ReplaceDatasetRules(ctx context.Context, tx DB, datasetID uuid.UUID, rules []models.DatasetVEXRule) error
+	DeleteUploadedDataset(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID) error
 	FindOpenVexRulesByAssetIDs(ctx context.Context, tx DB, assetIDs []uuid.UUID) ([]models.VEXRule, error)
 	FindByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[models.VEXRule], error)
 	FindPackagesByAssetIDPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.Group], error)
 	FindByAssetIDAndPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, packageName string, pageInfo PageInfo, search string, filterQuery []FilterQuery) (Paged[dtos.GroupWithItems[models.VEXRule]], error)
 	FindByID(ctx context.Context, tx DB, id string) (models.VEXRule, error)
 	FindByAssetAndVexSource(ctx context.Context, tx DB, assetID uuid.UUID, vexSource string) ([]models.VEXRule, error)
-	FindDatasetRuleCandidates(ctx context.Context, tx DB, assetIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error)
+	FindDatasetRuleCandidates(ctx context.Context, tx DB, ownerIDs []uuid.UUID, vulnerabilities []string, firstElements []string) ([]models.DatasetVEXRule, error)
 	FindVulnerabilitiesOfChangedDatasetRules(ctx context.Context, tx DB, changedSince time.Time) ([]string, error)
-	ListDatasets(ctx context.Context, tx DB, assetID uuid.UUID) ([]dtos.VEXDataset, error)
-	FindDatasetPackagesPaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
-	FindDatasetRulesByPackagePaged(ctx context.Context, tx DB, assetID uuid.UUID, dataset string, packageName string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)
+	ListDatasets(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID) ([]dtos.VEXDataset, error)
+	FindDatasetPackagesPaged(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID, pageInfo PageInfo, search string) (Paged[dtos.Group], error)
+	FindDatasetRulesByPackagePaged(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, datasetID uuid.UUID, packageName string, pageInfo PageInfo, search string) (Paged[dtos.GroupWithItems[models.DatasetVEXRule]], error)
 	Create(ctx context.Context, tx DB, rule *models.VEXRule) error
 	Upsert(ctx context.Context, tx DB, rule *models.VEXRule) error
 	UpsertBatch(ctx context.Context, tx DB, rules []models.VEXRule) error
@@ -471,11 +470,11 @@ type InvitationRepository interface {
 }
 
 type ExternalReferenceRepository interface {
-	Create(ctx context.Context, tx DB, t *models.ExternalReference) error
-	SaveFetched(ctx context.Context, tx DB, fetched, failed []models.ExternalReference) error
-	FindByAssetID(ctx context.Context, tx DB, assetID uuid.UUID) ([]models.ExternalReference, error)
-	DeleteByURL(ctx context.Context, tx DB, assetID uuid.UUID, url string) error
-	FindByAssetIDWithVexRuleCountPaged(ctx context.Context, tx DB, assetID uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[dtos.ExternalReference], error)
+	Create(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, t *models.ExternalReference) error
+	SaveFetched(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, fetched, failed []models.ExternalReference) error
+	FindByLevel(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID) ([]models.ExternalReference, error)
+	DeleteByURL(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, url string) error
+	FindByLevelWithVexRuleCountPaged(ctx context.Context, tx DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, pageInfo PageInfo, search string, filterQuery []FilterQuery, sortQuery []SortQuery) (Paged[dtos.ExternalReference], error)
 }
 
 type ExternalEntityProviderService interface {
@@ -596,13 +595,15 @@ type ScanService interface {
 	// the upstream syncs return the vulns their scan opened
 	SyncArtifactUpstreamSBOMSources(ctx context.Context, tx DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact, userID string, userAgent *string) (normalize.MerkleForest, []models.DependencyVuln, error)
 	SyncArtifactUpstreamSBOMSourcesIfChanged(ctx context.Context, tx DB, org models.Org, project models.Project, asset models.Asset, assetVersion models.AssetVersion, artifact models.Artifact, userID string, userAgent *string) (rescanned bool, opened []models.DependencyVuln, err error)
-	VexDatasetFromDocument(body []byte, assetID uuid.UUID, dataset string) ([]models.DatasetVEXRule, []string, dtos.ExternalReferenceType, error)
-	FetchSbomsFromUpstream(ctx context.Context, tx DB, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)
-	FetchVexFromUpstream(ctx context.Context, assetID uuid.UUID, upstreamURLs []string) ([]models.DatasetVEXRule, []models.ExternalReference, []models.ExternalReference)
+	VEXStatementsFromDocument(body []byte) ([]schemas.VEXStatement, []string, dtos.ExternalReferenceType, error)
+	FetchSbomsFromUpstream(ctx context.Context, tx DB, organizationID uuid.UUID, asset models.Asset, artifactName string, ref string, upstreamURLs []string) ([]normalize.SBOMSource, []dtos.ExternalReferenceError)
+	FetchVexFromUpstream(ctx context.Context, upstreamURLs []string) (map[string][]schemas.VEXStatement, []models.ExternalReference, []models.ExternalReference)
 	ScanSBOMWithoutSaving(ctx context.Context, bom *cyclonedx.BOM) (dtos.ScanResponse, error)
 	ScanSarifWithoutSaving(ctx context.Context, sarifScan sarif.SarifSchema210Json, scannerID string) (dtos.FirstPartyScanResponse, error)
-	IngestVexFromExternalReferences(ctx context.Context, tx DB, bom *cyclonedx.BOM, asset models.Asset) error
-	IngestVEXDocuments(ctx context.Context, tx DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error
+	// without an asset the documents belong to the project, without a project to the organization
+	IngestVexFromExternalReferences(ctx context.Context, tx DB, bom *cyclonedx.BOM, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset) error
+	IngestVexFromUpstream(ctx context.Context, tx DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, upstreamURLs []string) error
+	IngestVEXDocuments(ctx context.Context, tx DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, documents map[string][]schemas.VEXStatement) (int, error)
 }
 
 type ConfigRepository interface {

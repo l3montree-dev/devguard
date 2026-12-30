@@ -20,6 +20,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/l3montree-dev/devguard-central-vex-exchange/schemas"
 	"github.com/l3montree-dev/devguard/database/models"
 	"github.com/l3montree-dev/devguard/dtos"
 	"github.com/l3montree-dev/devguard/shared"
@@ -27,19 +28,41 @@ import (
 	"github.com/l3montree-dev/devguard/utils"
 )
 
-// Every dataset is replaced completely, including one without rules: a document no longer listing a statement deletes
-// its rule. Only the datasets that were read successfully may be passed, a failed fetch would delete the rules.
-func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, asset models.Asset, datasets []string, rules []models.DatasetVEXRule) error {
-	if len(datasets) == 0 {
+// The statements by the name of their dataset. Every dataset is replaced completely, including one without statements:
+// a document no longer listing a statement deletes its dataset rule. Only the documents that were read successfully may be
+// passed, a failed fetch would delete the rules. Returns the number of stored rules.
+func (s *scanService) storeVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID, assetID *uuid.UUID, documents map[string][]schemas.VEXStatement) (int, error) {
+	stored := 0
+	for name, statements := range documents {
+		dataset := models.VEXDataset{Name: name, OrganizationID: &organizationID, ProjectID: projectID, AssetID: assetID}
+		if err := s.vexRuleRepository.UpsertDataset(ctx, tx, &dataset); err != nil {
+			return 0, fmt.Errorf("failed to store the dataset of the VEX document: %w", err)
+		}
+		rules := transformer.DocumentStatementsToDatasetRules(dataset.ID, statements)
+		if err := s.vexRuleRepository.ReplaceDatasetRules(ctx, tx, dataset.ID, rules); err != nil {
+			return 0, fmt.Errorf("failed to store the rules of the VEX document: %w", err)
+		}
+		stored += len(rules)
+	}
+	return stored, nil
+}
+
+func (s *scanService) IngestVEXDocuments(ctx context.Context, tx shared.DB, organizationID uuid.UUID, projectID *uuid.UUID, asset *models.Asset, documents map[string][]schemas.VEXStatement) (int, error) {
+	if len(documents) == 0 {
+		return 0, nil
+	}
+	stored, err := s.storeVEXDocuments(ctx, tx, organizationID, projectID, assetIDOf(asset), documents)
+	if err != nil || asset == nil {
+		return stored, err
+	}
+	return stored, SyncRecommendedVEXRules(ctx, tx, s.vexRuleRepository, s.vexRuleRecommendationRepository, s.dependencyVulnRepository, *asset)
+}
+
+func assetIDOf(asset *models.Asset) *uuid.UUID {
+	if asset == nil {
 		return nil
 	}
-	if err := s.vexRuleRepository.ReplaceDocumentDatasets(ctx, tx, asset.ID, datasets, rules); err != nil {
-		return fmt.Errorf("failed to store the VEX documents: %w", err)
-	}
-	if err := s.vexRuleRepository.MarkAsRecommended(ctx, tx, asset.ID, datasets); err != nil {
-		return fmt.Errorf("failed to mark the rules of the VEX documents: %w", err)
-	}
-	return SyncRecommendedVEXRules(ctx, tx, s.vexRuleRepository, s.vexRuleRecommendationRepository, s.dependencyVulnRepository, asset)
+	return &asset.ID
 }
 
 // The recommendation daemons only run periodically, without this a vuln covered by an already uploaded VEX document
@@ -77,13 +100,10 @@ func RecommendDatasetRulesToAsset(ctx context.Context, tx shared.DB, vexRuleRepo
 	return nil
 }
 
-// Recommends the dataset rules to the open vulns of the asset, deletes the copies their dataset no longer lists and
-// copies the recommendations reaching the threshold of the asset.
+// The dataset rules are synced data, their copies in the asset rules are user data: no sync changes or deletes a copy,
+// even if its dataset changed the statement or no longer exists.
 func SyncRecommendedVEXRules(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, vexRuleRecommendationRepository shared.VEXRuleRecommendationRepository, dependencyVulnRepository shared.DependencyVulnRepository, asset models.Asset) error {
 	if err := RecommendDatasetRulesToAsset(ctx, tx, vexRuleRepository, vexRuleRecommendationRepository, dependencyVulnRepository, asset.ID); err != nil {
-		return err
-	}
-	if err := DeleteUnlistedRecommendedVEXRules(ctx, tx, vexRuleRepository, dependencyVulnRepository, []uuid.UUID{asset.ID}); err != nil {
 		return err
 	}
 	applied, err := CopyAutoApplicableRecommendations(ctx, tx, vexRuleRepository, vexRuleRecommendationRepository, asset)
@@ -146,68 +166,6 @@ func CopyRecommendations(ctx context.Context, tx shared.DB, vexRuleRepository sh
 		return nil, fmt.Errorf("failed to delete the copied recommendations: %w", err)
 	}
 	return copied, nil
-}
-
-type datasetRuleKey struct {
-	dataset       string
-	vulnerability string
-}
-
-func datasetRuleKeyOf(dataset string, vulnerability *string) datasetRuleKey {
-	return datasetRuleKey{dataset: dataset, vulnerability: utils.SafeDereference(vulnerability)}
-}
-
-// A copy is listed as long as one of the dataset rules converts to the same rule, a changed statement replaces its
-// copy. A copy keeps the dataset and vulnerability of its dataset rule, only those rules are converted.
-func DeleteUnlistedRecommendedVEXRules(ctx context.Context, tx shared.DB, vexRuleRepository shared.VEXRuleRepository, dependencyVulnRepository shared.DependencyVulnRepository, assetIDs []uuid.UUID) error {
-	copies, err := vexRuleRepository.FindRecommendedByAssetIDs(ctx, tx, assetIDs)
-	if err != nil {
-		return fmt.Errorf("failed to fetch the recommended rules: %w", err)
-	}
-	if len(copies) == 0 {
-		return nil
-	}
-	datasets := make(map[string]struct{}, len(copies))
-	vulnerabilities := make(map[string]struct{}, len(copies))
-	for _, rule := range copies {
-		datasets[rule.VexSource] = struct{}{}
-		if rule.Vulnerability != nil {
-			vulnerabilities[*rule.Vulnerability] = struct{}{}
-		}
-	}
-	datasetRules, err := vexRuleRepository.FindDatasetRulesOfAssets(ctx, tx, assetIDs, utils.Keys(datasets), utils.Keys(vulnerabilities))
-	if err != nil {
-		return fmt.Errorf("failed to fetch the dataset rules: %w", err)
-	}
-	datasetRulesByKey := make(map[datasetRuleKey][]models.DatasetVEXRule, len(datasetRules))
-	for _, datasetRule := range datasetRules {
-		key := datasetRuleKeyOf(datasetRule.Dataset, datasetRule.Vulnerability)
-		datasetRulesByKey[key] = append(datasetRulesByKey[key], datasetRule)
-	}
-
-	isListed := func(copy models.VEXRule) bool {
-		for _, datasetRule := range datasetRulesByKey[datasetRuleKeyOf(copy.VexSource, copy.Vulnerability)] {
-			if datasetRule.AssetID != nil && *datasetRule.AssetID != copy.AssetID {
-				continue
-			}
-			rule, ok := transformer.RecommendationToVEXRule(models.VEXRuleRecommendation{AssetID: copy.AssetID, DatasetVEXRule: &datasetRule}, "")
-			if ok && rule.ID == copy.ID {
-				return true
-			}
-		}
-		return false
-	}
-	unlisted := utils.Filter(copies, func(rule models.VEXRule) bool { return !isListed(rule) })
-	if len(unlisted) == 0 {
-		return nil
-	}
-	if err := RevertVEXRules(ctx, tx, dependencyVulnRepository, utils.Map(unlisted, func(rule models.VEXRule) string { return rule.ID })); err != nil {
-		return err
-	}
-	if err := vexRuleRepository.DeleteBatch(ctx, tx, unlisted); err != nil {
-		return fmt.Errorf("failed to delete the unlisted recommended rules: %w", err)
-	}
-	return nil
 }
 
 // Every rule is evaluated against one vuln per signature in the state its event type applies to.

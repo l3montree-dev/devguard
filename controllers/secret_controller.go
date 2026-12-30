@@ -72,6 +72,15 @@ func scopeIDs(ctx shared.Context) (uuid.UUID, *uuid.UUID, *uuid.UUID) {
 	return orgID, projectID, assetID
 }
 
+// nil on the level of an organization or project
+func maybeAsset(ctx shared.Context) *models.Asset {
+	asset, err := shared.MaybeGetAsset(ctx)
+	if err != nil {
+		return nil
+	}
+	return &asset
+}
+
 func (c *SecretController) list(ctx shared.Context) error {
 	orgID, projectID, assetID := scopeIDs(ctx)
 	// we swallow the error - if there is no asset, we will go with nil asset name

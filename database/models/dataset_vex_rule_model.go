@@ -32,9 +32,9 @@ const (
 )
 
 // A copy of an instance dataset only echoes the dataset, it neither votes in crowdsourced vexing nor is submitted to
-// the exchange. A copy of a VEX document of the asset is a statement of the asset like a manual rule.
-const AssetOwnVEXRuleCondition = `(asset_vex_rules.was_recommended = false OR EXISTS (
-	SELECT 1 FROM dataset_vex_rules d WHERE d.asset_id = asset_vex_rules.asset_id AND d.dataset = asset_vex_rules.vex_source))`
+// the exchange. A copy of a VEX document of the asset, its projects or organization is a statement like a manual rule.
+const AssetOwnVEXRuleCondition = `(asset_vex_rules.vex_source = ? OR EXISTS (
+	SELECT 1 FROM vex_datasets d WHERE d.id = asset_vex_rules.dataset_id AND d.organization_id IS NOT NULL))`
 
 // crowdsourced vexing of the instance, computed from the asset rules of all its assets. The exchange never lists it.
 const CrowdsourcedVexingDataset = "crowdsourced-vexing"
@@ -46,11 +46,10 @@ const CrowdsourcedVexingDataset = "crowdsourced-vexing"
 // Like an asset rule, either a path pattern, looked up by its vulnerability and purl, or a CEL expression, whose
 // vulnerability is set when it only checks one.
 type DatasetVEXRule struct {
-	ID      string `json:"id" gorm:"primaryKey"`
-	Dataset string `json:"dataset" gorm:"type:text;not null"`
-	// a VEX document of the asset, uploaded or upstream. It is only recommended to the asset. Without asset the
-	// dataset belongs to the instance.
-	AssetID       *uuid.UUID           `json:"assetId" gorm:"type:uuid"`
+	ID        string     `json:"id" gorm:"primaryKey"`
+	DatasetID uuid.UUID  `json:"datasetId" gorm:"type:uuid;not null"`
+	Dataset   VEXDataset `json:"dataset" gorm:"foreignKey:DatasetID;references:ID"`
+
 	Vulnerability *string              `json:"vulnerability" gorm:"type:text"`
 	PathPattern   *schemas.PathPattern `json:"pathPattern" gorm:"type:text"`
 	StatedPackage string               `gorm:"type:text;not null"`
@@ -103,7 +102,6 @@ func (r DatasetVEXRule) Statement() schemas.VEXStatement {
 		Justification:   r.Justification,
 		ImpactStatement: r.ImpactStatement,
 		ActionStatement: r.ActionStatement,
-		Dataset:         &r.Dataset,
 		Timestamp:       r.Timestamp,
 		Confidence:      r.Confidence,
 	}

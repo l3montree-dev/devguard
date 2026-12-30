@@ -20,7 +20,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -61,33 +60,40 @@ func createRecommendationTestVuln(t *testing.T, f *TestFixture, asset models.Ass
 	return vuln
 }
 
-func createDatasetRule(t *testing.T, f *TestFixture, dataset, cveID string, confidence *float64) models.DatasetVEXRule {
+func storeDatasetRule(t *testing.T, f *TestFixture, dataset models.VEXDataset, statement schemas.VEXStatement) models.DatasetVEXRule {
 	t.Helper()
-	statement := schemas.VEXStatement{
+	require.NoError(t, f.App.VexRuleRepository.UpsertDataset(context.Background(), nil, &dataset))
+	rules, skipped, err := transformer.DatasetStatementsToRules(dataset.ID, []schemas.VEXStatement{statement})
+	require.NoError(t, err)
+	require.Zero(t, skipped)
+	require.NoError(t, f.DB.Omit("Dataset").Save(&rules[0]).Error)
+	rules[0].Dataset = dataset
+	return rules[0]
+}
+
+func notAffectedStatement(cveID string, confidence *float64) schemas.VEXStatement {
+	return schemas.VEXStatement{
 		Vulnerability: new(cveID),
 		PathPattern:   schemas.PathPattern{"*", recommendationTestPurl},
 		Status:        schemas.StatusNotAffected,
 		Justification: new(schemas.JustificationVulnerableCodeNotInExecutePath),
 		Confidence:    confidence,
 	}
-	rules, skipped, err := transformer.DatasetStatementsToRules(dataset, []schemas.VEXStatement{statement})
-	require.NoError(t, err)
-	require.Zero(t, skipped)
-	require.NoError(t, f.DB.Create(&rules[0]).Error)
-	return rules[0]
+}
+
+func createDatasetRule(t *testing.T, f *TestFixture, dataset, cveID string, confidence *float64) models.DatasetVEXRule {
+	t.Helper()
+	return storeDatasetRule(t, f, models.VEXDataset{Name: dataset}, notAffectedStatement(cveID, confidence))
 }
 
 func createAffectedDatasetRule(t *testing.T, f *TestFixture, dataset, cveID string) {
 	t.Helper()
-	rules, skipped, err := transformer.DatasetStatementsToRules(dataset, []schemas.VEXStatement{{
+	storeDatasetRule(t, f, models.VEXDataset{Name: dataset}, schemas.VEXStatement{
 		Vulnerability:   new(cveID),
 		PathPattern:     schemas.PathPattern{"*", recommendationTestPurl},
 		Status:          schemas.StatusAffected,
 		ActionStatement: new("upgrade"),
-	}})
-	require.NoError(t, err)
-	require.Zero(t, skipped)
-	require.NoError(t, f.DB.Create(&rules[0]).Error)
+	})
 }
 
 func assetRulesByKind(t *testing.T, f *TestFixture, assetID uuid.UUID) ([]models.VEXRule, []models.VEXRule) {
@@ -166,10 +172,10 @@ func TestVEXRuleRecommendationDaemon_RecommendsAndAppliesDatasetRules(t *testing
 		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
 		require.NoError(t, runner.RunVEXRuleRecommendationApplyDaemon(ctx))
 		require.NoError(t, f.DB.Where("asset_id = ? AND vex_source <> 'suse'", asset.ID).Find(&pathPatternRules).Error)
-		assert.Empty(t, pathPatternRules, "a copied rule is deleted once its dataset withdraws the statement")
+		assert.Len(t, pathPatternRules, 1, "a copied rule stays if its dataset withdraws the statement")
 		vuln, err = f.App.DependencyVulnRepository.Read(ctx, nil, authoritative.ID)
 		require.NoError(t, err)
-		assert.Equal(t, dtos.VulnStateOpen, vuln.State, "deleting the copy reverts the vuln")
+		assert.Equal(t, dtos.VulnStateFalsePositive, vuln.State, "the copy still applies")
 	})
 }
 
@@ -228,21 +234,25 @@ func TestVEXRuleController_AcceptRecommendation(t *testing.T) {
 	})
 }
 
-func deleteUploadedDataset(t *testing.T, f *TestFixture, asset models.Asset, dataset string) (*httptest.ResponseRecorder, error) {
+func deleteUploadedDataset(t *testing.T, f *TestFixture, asset models.Asset, datasetID uuid.UUID) (*httptest.ResponseRecorder, error) {
 	t.Helper()
 	recorder := httptest.NewRecorder()
 	ctx := echo.New().NewContext(httptest.NewRequest("DELETE", "/", nil), recorder)
-	ctx.SetParamNames("dataset")
-	ctx.SetParamValues(url.QueryEscape(dataset))
+	ctx.SetParamNames("datasetID")
+	ctx.SetParamValues(datasetID.String())
+	var project models.Project
+	require.NoError(t, f.DB.Preload("Organization").First(&project, "id = ?", asset.ProjectID).Error)
+	shared.SetOrg(ctx, project.Organization)
+	shared.SetProject(ctx, project)
 	shared.SetAsset(ctx, asset)
 	return recorder, f.App.VEXRuleController.DeleteUploadedDataset(ctx)
 }
 
 func createAssetDatasetRule(t *testing.T, f *TestFixture, asset models.Asset, dataset, cveID string) models.DatasetVEXRule {
 	t.Helper()
-	rule := createDatasetRule(t, f, dataset, cveID, nil)
-	require.NoError(t, f.DB.Model(&rule).Update("asset_id", asset.ID).Error)
-	return rule
+	var project models.Project
+	require.NoError(t, f.DB.First(&project, "id = ?", asset.ProjectID).Error)
+	return storeDatasetRule(t, f, models.VEXDataset{Name: dataset, OrganizationID: &project.OrganizationID, ProjectID: &project.ID, AssetID: &asset.ID}, notAffectedStatement(cveID, nil))
 }
 
 func TestVEXRuleController_DeleteUploadedDataset(t *testing.T) {
@@ -251,7 +261,7 @@ func TestVEXRuleController_DeleteUploadedDataset(t *testing.T) {
 		otherAsset := f.CreateAsset(project.ID, "other-asset")
 		uploaded := createAssetDatasetRule(t, f, asset, "upload.json", "CVE-2026-5001")
 		upstream := createAssetDatasetRule(t, f, asset, "https://example.com/vex.json", "CVE-2026-5002")
-		require.NoError(t, f.DB.Create(&models.ExternalReference{AssetID: asset.ID, URL: upstream.Dataset, Type: dtos.ExternalReferenceTypeOpenVEX}).Error)
+		require.NoError(t, f.App.ExternalReferenceRepository.Create(context.Background(), nil, project.OrganizationID, &project.ID, &asset.ID, &models.ExternalReference{URL: upstream.Dataset.Name, Type: dtos.ExternalReferenceTypeOpenVEX}))
 		instance := createDatasetRule(t, f, "rancher", "CVE-2026-5003", nil)
 
 		ruleExists := func(rule models.DatasetVEXRule) bool {
@@ -261,17 +271,17 @@ func TestVEXRuleController_DeleteUploadedDataset(t *testing.T) {
 		}
 
 		for _, tc := range []struct {
-			name    string
-			asset   models.Asset
-			dataset string
+			name      string
+			asset     models.Asset
+			datasetID uuid.UUID
 		}{
-			{"another asset cannot delete the uploaded document", otherAsset, uploaded.Dataset},
-			{"an upstream URL is not deleted as uploaded document", asset, upstream.Dataset},
-			{"an instance dataset is not deleted", asset, instance.Dataset},
-			{"an unknown document is not found", asset, "unknown.json"},
+			{"another asset cannot delete the uploaded document", otherAsset, uploaded.DatasetID},
+			{"an upstream URL is not deleted as uploaded document", asset, upstream.DatasetID},
+			{"an instance dataset is not deleted", asset, instance.DatasetID},
+			{"an unknown document is not found", asset, uuid.New()},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				_, err := deleteUploadedDataset(t, f, tc.asset, tc.dataset)
+				_, err := deleteUploadedDataset(t, f, tc.asset, tc.datasetID)
 				var httpErr *echo.HTTPError
 				require.ErrorAs(t, err, &httpErr)
 				assert.Equal(t, 404, httpErr.Code)
@@ -279,7 +289,7 @@ func TestVEXRuleController_DeleteUploadedDataset(t *testing.T) {
 		}
 
 		t.Run("deletes the rules of the uploaded document", func(t *testing.T) {
-			recorder, err := deleteUploadedDataset(t, f, asset, uploaded.Dataset)
+			recorder, err := deleteUploadedDataset(t, f, asset, uploaded.DatasetID)
 			require.NoError(t, err)
 			assert.Equal(t, 204, recorder.Code)
 			assert.False(t, ruleExists(uploaded))
@@ -291,7 +301,7 @@ func TestVEXRuleController_DeleteUploadedDataset(t *testing.T) {
 
 func TestVEXRuleRepository_ListDatasets(t *testing.T) {
 	WithTestApp(t, "../initdb.sql", func(f *TestFixture) {
-		_, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
+		org, project, asset, _ := f.CreateOrgProjectAssetAndVersion()
 		otherAsset := f.CreateAsset(project.ID, "other-asset")
 
 		createDatasetRule(t, f, "rancher", "CVE-2026-6001", nil)
@@ -306,10 +316,10 @@ func TestVEXRuleRepository_ListDatasets(t *testing.T) {
 		require.NoError(t, f.DB.Model(&othersUpload).UpdateColumn("stated_package", "pkg:npm/other@1.0.0").Error)
 		createAssetDatasetRule(t, f, otherAsset, "other.json", "CVE-2026-6008")
 		upstream := createAssetDatasetRule(t, f, asset, "https://example.com/vex.json", "CVE-2026-6009")
-		require.NoError(t, f.DB.Create(&models.ExternalReference{AssetID: asset.ID, URL: upstream.Dataset, Type: dtos.ExternalReferenceTypeOpenVEX, Products: []string{"product"}}).Error)
-		require.NoError(t, f.DB.Create(&models.ExternalReference{AssetID: asset.ID, URL: "https://example.com/broken.json", Type: dtos.ExternalReferenceTypeOpenVEX, Error: new("not found")}).Error)
+		require.NoError(t, f.App.ExternalReferenceRepository.Create(context.Background(), nil, org.ID, &project.ID, &asset.ID, &models.ExternalReference{URL: upstream.Dataset.Name, Type: dtos.ExternalReferenceTypeOpenVEX, Products: []string{"product"}}))
+		require.NoError(t, f.App.ExternalReferenceRepository.Create(context.Background(), nil, org.ID, &project.ID, &asset.ID, &models.ExternalReference{URL: "https://example.com/broken.json", Type: dtos.ExternalReferenceTypeOpenVEX, Error: new("not found")}))
 
-		datasets, err := f.App.VexRuleRepository.ListDatasets(context.Background(), nil, asset.ID)
+		datasets, err := f.App.VexRuleRepository.ListDatasets(context.Background(), nil, org.ID, &project.ID, &asset.ID)
 		require.NoError(t, err)
 
 		byName := map[string]dtos.VEXDataset{}
@@ -327,9 +337,9 @@ func TestVEXRuleRepository_ListDatasets(t *testing.T) {
 		assert.Equal(t, int64(4), byName["upload.json"].RuleCount)
 		assert.Equal(t, []string{"pkg:npm/a@1.0.0", recommendationTestPurl}, byName["upload.json"].Products)
 
-		assert.Equal(t, dtos.VEXDatasetKindURL, byName[upstream.Dataset].Kind)
-		assert.Equal(t, int64(1), byName[upstream.Dataset].RuleCount)
-		assert.Equal(t, []string{"product"}, byName[upstream.Dataset].Products)
+		assert.Equal(t, dtos.VEXDatasetKindURL, byName[upstream.Dataset.Name].Kind)
+		assert.Equal(t, int64(1), byName[upstream.Dataset.Name].RuleCount)
+		assert.Equal(t, []string{"product"}, byName[upstream.Dataset.Name].Products)
 
 		broken := byName["https://example.com/broken.json"]
 		assert.Equal(t, dtos.VEXDatasetKindURL, broken.Kind)
@@ -419,7 +429,7 @@ func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *tes
 		require.NoError(t, runner.RunVEXRuleRecommendationDaemon(ctx))
 
 		var internalRules []models.DatasetVEXRule
-		require.NoError(t, f.DB.Where("dataset = ?", models.CrowdsourcedVexingDataset).Find(&internalRules).Error)
+		require.NoError(t, f.DB.Where("dataset_id IN (SELECT id FROM vex_datasets WHERE name = ?)", models.CrowdsourcedVexingDataset).Find(&internalRules).Error)
 		require.Len(t, internalRules, 1, "a CEL rule and a path pattern without purl do not vote")
 		assert.True(t, internalRules[0].IsPathPattern(), "a path pattern rule votes as path pattern")
 		assert.Equal(t, "CVE-2026-3001", *internalRules[0].Vulnerability)
@@ -428,7 +438,7 @@ func TestVEXRuleRecommendationDaemon_ComputesTheCrowdsourcedVexingDataset(t *tes
 		recommendation, err := f.App.VexRuleRecommendationRepository.FindByDependencyVulnID(ctx, nil, open.ID)
 		require.NoError(t, err)
 		require.NotNil(t, recommendation.DatasetVEXRule)
-		assert.Equal(t, models.CrowdsourcedVexingDataset, recommendation.DatasetVEXRule.Dataset)
+		assert.Equal(t, models.CrowdsourcedVexingDataset, recommendation.DatasetVEXRule.Dataset.Name)
 	})
 }
 
@@ -496,7 +506,7 @@ func TestVEXRuleRecommendationDaemon_OnlyEvaluatesChangesAgain(t *testing.T) {
 		require.Equal(t, []string{"CVE-2026-6002", "CVE-2026-6003", "CVE-2026-6004", "CVE-2026-6005"}, recommendedVulnerabilities(t, f), "a closed vuln has no recommendation")
 
 		// a sync has to keep the timestamp of an unchanged rule, otherwise every run evaluates the vulns of all rules
-		require.NoError(t, f.DB.Exec("DELETE FROM dataset_vex_rules").Error)
+		require.NoError(t, f.DB.Exec("DELETE FROM vex_datasets").Error)
 		createDatasetRule(t, f, "rancher", "CVE-2026-7001", new(0.3))
 		createDatasetRule(t, f, "rancher", "CVE-2026-7002", new(0.3))
 		var rules []models.DatasetVEXRule
